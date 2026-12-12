@@ -58,7 +58,7 @@ Run `npm run dev:booking` in one terminal and `npm run dev` in another. Emails a
 To go live:
 
 1. Apply `supabase/migrations/202612120001_meeting_booking.sql`. Until then `/book` keeps showing Calendly.
-2. Set `RESEND_API_KEY`, `NOTIFICATIONS_FROM` and `NOTIFICATIONS_CRON_SECRET` on the host.
+2. Set `RESEND_API_KEY`, `NOTIFICATIONS_FROM` and `NOTIFICATIONS_CRON_SECRET` on the host. The sender must be on the domain verified in Resend, `gammadevelopers.ai`.
 3. Fill in and run `supabase/booking-reminder-cron.sql` for the meeting day reminders.
 4. Add the meeting link and the notification emails in `/super-admin/calendar`.
 
