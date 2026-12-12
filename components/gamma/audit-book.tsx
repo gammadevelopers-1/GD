@@ -1,4 +1,4 @@
-import { CalendlyEmbed } from "@/components/common/calendly-embed";
+import { BookingWidget } from "@/components/booking/booking-widget";
 import { audit } from "@/lib/content/audit";
 import { site } from "@/lib/content/site";
 
@@ -42,11 +42,8 @@ export function AuditBook() {
           </ul>
         </div>
 
-        {/* Gradient hairline so the calendar reads as the page's destination. */}
-        <div className="mt-[clamp(40px,4.4vw,64px)] rounded-[16px] bg-[linear-gradient(180deg,rgba(13,119,40,0.3),rgba(20,23,26,0.07)_55%,rgba(20,23,26,0.05))] p-px shadow-[0_1px_2px_rgba(20,23,26,0.05),0_40px_90px_-56px_rgba(13,119,40,0.55)]">
-          <div className="overflow-hidden rounded-[15px] bg-white">
-            <CalendlyEmbed url={site.calendly} />
-          </div>
+        <div className="mx-auto mt-[clamp(40px,4.4vw,64px)] max-w-[1132px]">
+          <BookingWidget />
         </div>
 
         <p className="t-meta text-dim mt-6 text-center">

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-import { CalendlyEmbed } from "@/components/common/calendly-embed";
+import { BookingWidget } from "@/components/booking/booking-widget";
 import { book } from "@/lib/content/book";
 import { site } from "@/lib/content/site";
 import { pageMeta } from "@/lib/seo";
@@ -51,7 +51,7 @@ export default function BookPage() {
         {/* Clears the fixed StickyNav, which is dark while this hero is behind it. */}
         <div aria-hidden className="h-[72px] shrink-0" />
 
-        <div className="mx-auto flex w-full max-w-[1280px] flex-col items-center px-6 pt-[clamp(36px,4vw,60px)] pb-[clamp(44px,4.8vw,72px)] text-center">
+        <div className="mx-auto flex w-full max-w-[1280px] flex-col items-center px-6 pt-[clamp(28px,3.2vw,48px)] pb-[clamp(150px,15vw,210px)] text-center">
           <p className="t-eyebrow text-dim-dark flex items-center gap-3">
             <span aria-hidden className="bg-dark-line-strong h-px w-8" />
             {book.eyebrow}
@@ -69,7 +69,24 @@ export default function BookPage() {
         </div>
       </section>
 
-      <section className="mx-auto w-full max-w-[1280px] px-6 pt-[clamp(48px,5.4vw,80px)] pb-[clamp(44px,4.8vw,64px)]">
+      <section
+        id="calendar"
+        className="relative z-10 mx-auto -mt-[clamp(106px,11vw,160px)] w-full max-w-[1180px] px-4 sm:px-6"
+      >
+        <BookingWidget />
+
+        <p className="t-meta text-dim mt-6 text-center">
+          {book.fallback}{" "}
+          <a
+            href={`mailto:${site.email}`}
+            className="text-ink hover:text-green-ink font-medium underline underline-offset-4 transition-colors duration-200"
+          >
+            {site.email}
+          </a>
+        </p>
+      </section>
+
+      <section className="mx-auto w-full max-w-[1180px] px-4 pt-[clamp(44px,4.8vw,72px)] pb-[clamp(52px,5.4vw,80px)] sm:px-6">
         <ul className={cn(cardLight, "grid overflow-hidden sm:grid-cols-3")}>
           {book.steps.map((step, i) => (
             <li
@@ -90,20 +107,6 @@ export default function BookPage() {
             </li>
           ))}
         </ul>
-
-        <div className={cn(cardLight, "mt-5 overflow-hidden bg-white")}>
-          <CalendlyEmbed url={site.calendly} />
-        </div>
-
-        <p className="t-meta text-dim mt-6 text-center">
-          {book.fallback}{" "}
-          <a
-            href={`mailto:${site.email}`}
-            className="text-ink hover:text-green-ink font-medium underline underline-offset-4 transition-colors duration-200"
-          >
-            {site.email}
-          </a>
-        </p>
       </section>
     </main>
   );

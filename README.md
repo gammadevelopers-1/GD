@@ -34,6 +34,36 @@ The `proxy.ts` file performs the initial session gate. It is not the data-securi
 
 The migration intentionally does not create a credentials/secrets table. The product brief requires secrets to be built last, with a dedicated encryption and audit design.
 
+## Meeting calendar
+
+- `/book` is the public calendar. The questions come first, then the day and time in the guest's own time zone.
+- `/book/manage/<token>` is the private link in each email, used to reschedule or cancel.
+- `/super-admin` has the meetings, the calendar settings and the questions. It needs an owner login unless `SUPER_ADMIN_OPEN=true`.
+
+To try it on a laptop without any keys, put this in `.env.local`:
+
+```
+SUPER_ADMIN_OPEN=true
+NEXT_PUBLIC_SITE_URL=http://localhost:3000
+NEXT_PUBLIC_SUPABASE_URL=http://localhost:54329
+SUPABASE_SECRET_KEY=local
+RESEND_BASE_URL=http://localhost:54329
+RESEND_API_KEY=local
+NOTIFICATIONS_FROM=Gamma Developers <hello@example.com>
+NOTIFICATIONS_CRON_SECRET=local
+```
+
+Run `npm run dev:booking` in one terminal and `npm run dev` in another. Emails are not really sent, they show up at `http://localhost:54329/outbox`.
+
+To go live:
+
+1. Apply `supabase/migrations/202612120001_meeting_booking.sql`. Until then `/book` keeps showing Calendly.
+2. Set `RESEND_API_KEY`, `NOTIFICATIONS_FROM` and `NOTIFICATIONS_CRON_SECRET` on the host.
+3. Fill in and run `supabase/booking-reminder-cron.sql` for the meeting day reminders.
+4. Add the meeting link and the notification emails in `/super-admin/calendar`.
+
+`npm run test:booking` checks the time zones, the free times and the database rules.
+
 ## Permission model
 
 - Owners can access all release-one records.
