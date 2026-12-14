@@ -10,7 +10,12 @@ export type NotificationKind =
   | "project_lead"
   | "week_planned"
   | "task_assigned"
-  | "session_revoked";
+  | "session_revoked"
+  | "sales_meeting"
+  | "sales_meeting_soon"
+  | "sales_notes_due"
+  | "sales_step"
+  | "sales_follow_up";
 
 export type Notification = {
   id: string;

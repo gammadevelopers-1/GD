@@ -1,0 +1,597 @@
+"use server";
+
+import { randomUUID } from "node:crypto";
+import { revalidatePath } from "next/cache";
+import { after } from "next/server";
+
+import { getViewer } from "@/data/auth";
+import {
+  findPeople,
+  getCall,
+  getLeads,
+  getPerson,
+  getSalesAccess,
+  getSalesOptions,
+  knownLinks,
+  write,
+  type SalesResult,
+} from "@/data/sales";
+import { isClock, isDateKey, isTimezone } from "@/lib/booking/schedule";
+import { bookingOrigin } from "@/lib/booking/notify";
+import { isUuid } from "@/lib/projects/validation";
+import type { ImportRow } from "@/lib/sales/csv";
+import {
+  filterParams,
+  readFilters,
+  type LeadFilters,
+} from "@/lib/sales/filters";
+import {
+  buildCallEmail,
+  mailPerson,
+  type CallEmailKind,
+} from "@/lib/sales/email";
+import {
+  dropCall,
+  googleBusy,
+  pushCall,
+  removeGoogleLogin,
+} from "@/lib/sales/google";
+import { cleanLink, cleanLinkedin } from "@/lib/sales/linkedin";
+import { isStage, isTemperature } from "@/lib/sales/stages";
+import type { Call, PersonPage, SalesSettings } from "@/lib/sales/types";
+import { readPerson, type PersonInput } from "@/lib/sales/validate";
+import { createClient } from "@/lib/supabase/server";
+
+const FILE_BUCKET = "app-sales-files";
+const FILE_MAX = 25 * 1024 * 1024;
+
+const readFilterInput = (filters: LeadFilters) =>
+  readFilters(Object.fromEntries(filterParams(filters)));
+
+const wrong = (message: string) => ({ ok: false as const, message });
+const GONE = wrong("That is no longer here. Reload the page.");
+
+async function save<T = null>(fn: string, args: Record<string, unknown>) {
+  const result = await write<T>(fn, args);
+  if (result.ok) revalidatePath("/sales", "layout");
+  return result;
+}
+
+export async function searchPeople(query: string) {
+  const access = await getSalesAccess();
+  return access.use ? findPeople(String(query).slice(0, 80)) : [];
+}
+
+export async function savePerson(
+  id: string | null,
+  input: Partial<PersonInput>,
+): Promise<SalesResult<string>> {
+  if (id && !isUuid(id)) return GONE;
+  const read = readPerson(input);
+  if (!read.ok) return read;
+  if (!id && (!read.value.fullName || !read.value.linkedinUrl))
+    return wrong("Add the name and the LinkedIn profile.");
+  const before = id ? await getPerson(id) : null;
+  const saved = await save<string>("app_sales_save_person", {
+    target: id,
+    payload: read.value,
+  });
+  if (saved.ok && before) await inviteLater(before, read.value.email);
+  return saved;
+}
+
+async function inviteLater(before: PersonPage, email: unknown) {
+  if (typeof email !== "string" || !email) return;
+  if (email === before.person.email) return;
+  const call = before.meetings.find(
+    (item) => item.status === "booked" && new Date(item.startsAt) > new Date(),
+  );
+  if (!call) return;
+  const { settings } = await getSalesOptions();
+  await pushCall({ ...call, email }, await bookingOrigin(), settings.timezone);
+}
+
+export async function removePerson(id: string) {
+  if (!isUuid(id)) return GONE;
+  return save("app_sales_remove_person", { target: id });
+}
+
+export async function setTemperature(id: string, value: string) {
+  if (!isUuid(id) || !isTemperature(value)) return GONE;
+  return save("app_sales_set_temperature", { target: id, value });
+}
+
+export async function setLeadOwner(id: string, owner: string) {
+  if (!isUuid(id) || !isUuid(owner)) return GONE;
+  return save("app_sales_set_owner", { target: id, new_owner: owner });
+}
+
+function readStageFields(stage: string, fields: Record<string, string>) {
+  if (!isStage(stage)) return wrong("That stage does not exist.");
+  const value = { ...fields };
+  if (value.date && !isDateKey(value.date)) return wrong("Pick a date.");
+  if (value.proposalUrl) {
+    const url = cleanLink(value.proposalUrl);
+    if (!url) return wrong("The proposal link is not a valid link.");
+    value.proposalUrl = url;
+  }
+  if (value.value) {
+    const amount = Number(value.value.replace(/[, ]/g, ""));
+    if (!Number.isFinite(amount) || amount <= 0 || amount > 1e11)
+      return wrong("The value must be a number above zero.");
+    value.value = String(amount);
+  }
+  if (value.messageNumber && !/^([1-9]|[1-4]\d|50)$/.test(value.messageNumber))
+    return wrong("The message number must be between 1 and 50.");
+  return { ok: true as const, value };
+}
+
+export async function moveLead(
+  id: string,
+  stage: string,
+  fields: Record<string, string> = {},
+) {
+  if (!isUuid(id)) return GONE;
+  const read = readStageFields(stage, fields);
+  if (!read.ok) return read;
+  return save("app_sales_move", {
+    target: id,
+    to_stage: stage,
+    fields: read.value,
+  });
+}
+
+export async function addNote(id: string, body: string) {
+  if (!isUuid(id)) return GONE;
+  return save("app_sales_add_note", {
+    target: id,
+    body: String(body).slice(0, 8000),
+  });
+}
+
+export async function logMessage(
+  id: string,
+  input: { direction: "sent" | "received"; body: string; date: string },
+) {
+  if (!isUuid(id)) return GONE;
+  if (!isDateKey(input.date)) return wrong("Pick a date.");
+  return save("app_sales_log_message", {
+    target: id,
+    direction: input.direction === "sent" ? "sent" : "received",
+    body: String(input.body).slice(0, 8000),
+    on_date: input.date,
+  });
+}
+
+export async function saveStep(input: {
+  id: string | null;
+  personId: string;
+  meetingId: string | null;
+  title: string;
+  who: string;
+  dueOn: string;
+}) {
+  if (!isUuid(input.personId)) return GONE;
+  if (!isDateKey(input.dueOn)) return wrong("Pick a due date.");
+  if (!input.title.trim()) return wrong("Write what has to happen.");
+  const theirs = input.who === "theirs";
+  if (!theirs && !isUuid(input.who)) return wrong("Pick who does it.");
+  return save("app_sales_save_step", {
+    target: input.id,
+    person_id: input.personId,
+    meeting_id: input.meetingId,
+    title: input.title.slice(0, 300),
+    side: theirs ? "theirs" : "ours",
+    owner_id: theirs ? null : input.who,
+    due_on: input.dueOn,
+  });
+}
+
+export async function tickStep(id: string, done: boolean) {
+  if (!isUuid(id)) return GONE;
+  return save("app_sales_tick_step", { target: id, done: Boolean(done) });
+}
+
+export async function removeStep(id: string) {
+  if (!isUuid(id)) return GONE;
+  return save("app_sales_remove_step", { target: id });
+}
+
+type FileTarget = {
+  personId: string;
+  meetingId: string | null;
+  direction: "received" | "sent";
+};
+
+export async function addLink(
+  target: FileTarget,
+  input: { name: string; url: string },
+) {
+  if (!isUuid(target.personId)) return GONE;
+  const url = cleanLink(input.url);
+  if (!url) return wrong("That link does not look right.");
+  return save("app_sales_add_file", {
+    person_id: target.personId,
+    payload: {
+      direction: target.direction,
+      meetingId: target.meetingId,
+      name: (input.name.trim() || new URL(url).hostname).slice(0, 200),
+      url,
+    },
+  });
+}
+
+export async function startUpload(
+  personId: string,
+  file: { name: string; size: number },
+): Promise<SalesResult<{ path: string; url: string }>> {
+  if (!isUuid(personId)) return GONE;
+  if (!file.size) return wrong("That file is empty.");
+  if (file.size > FILE_MAX) return wrong("Files can be up to 25 MB.");
+  const safe = file.name.replace(/[^\w.-]+/g, "_").slice(-100) || "file";
+  const path = `${personId}/${randomUUID()}-${safe}`;
+  const supabase = await createClient();
+  const { data, error } = await supabase.storage
+    .from(FILE_BUCKET)
+    .createSignedUploadUrl(path);
+  if (error || !data) return wrong("The upload could not start. Try again.");
+  return { ok: true, data: { path, url: data.signedUrl } };
+}
+
+export async function finishUpload(
+  target: FileTarget,
+  file: { path: string; name: string; size: number; type: string },
+) {
+  if (!isUuid(target.personId)) return GONE;
+  return save("app_sales_add_file", {
+    person_id: target.personId,
+    payload: {
+      direction: target.direction,
+      meetingId: target.meetingId,
+      name: file.name.slice(0, 200),
+      path: file.path,
+      mimeType: file.type.slice(0, 120),
+      sizeBytes: Math.round(file.size),
+    },
+  });
+}
+
+export async function removeFile(id: string) {
+  if (!isUuid(id)) return GONE;
+  return save("app_sales_remove_file", { target: id });
+}
+
+async function checkGoogle(
+  startsAt: string,
+  endsAt: string,
+  settings: SalesSettings,
+  own?: Call,
+) {
+  const google = await googleBusy(startsAt, endsAt);
+  if (!google.connected) return null;
+  if (!google.ok)
+    return `Google Calendar could not be checked. ${google.problem}`;
+  const clash = google.busy.some(
+    (slot) =>
+      new Date(slot.startsAt) < new Date(endsAt) &&
+      new Date(slot.endsAt) > new Date(startsAt) &&
+      !(
+        own &&
+        new Date(slot.startsAt) >= new Date(own.startsAt) &&
+        new Date(slot.endsAt) <= new Date(own.endsAt)
+      ),
+  );
+  return clash
+    ? `${settings.host} is busy then in Google Calendar. Pick another time.`
+    : null;
+}
+
+function tellHost(
+  kind: CallEmailKind,
+  call: Call,
+  settings: SalesSettings,
+  viewerId: string | undefined,
+  reason?: string,
+) {
+  after(async () => {
+    if (!settings.hostId || settings.hostId === viewerId) return;
+    await mailPerson(
+      settings.hostId,
+      buildCallEmail(kind, {
+        call,
+        origin: await bookingOrigin(),
+        timezone: settings.timezone,
+        reason,
+      }),
+    );
+  });
+}
+
+function readSlot(startsAt: string, minutes: number) {
+  const start = new Date(startsAt);
+  if (Number.isNaN(start.getTime())) return null;
+  return {
+    startsAt: start.toISOString(),
+    endsAt: new Date(start.getTime() + minutes * 60_000).toISOString(),
+  };
+}
+
+export async function bookCall(input: {
+  personId: string | null;
+  person: Partial<PersonInput>;
+  startsAt: string;
+}): Promise<SalesResult<{ id: string }>> {
+  if (input.personId && !isUuid(input.personId)) return GONE;
+  const access = await getSalesAccess();
+  if (!access.use) return wrong("You do not have access to Sales.");
+  const read = readPerson(input.person);
+  if (!read.ok) return read;
+  if (!read.value.fullName || !read.value.linkedinUrl)
+    return wrong("Add the name and the LinkedIn profile.");
+
+  const [viewer, { settings }] = await Promise.all([
+    getViewer(),
+    getSalesOptions(),
+  ]);
+  const slot = readSlot(input.startsAt, settings.callMinutes);
+  if (!slot) return wrong("Pick a time on the calendar.");
+  const clash = await checkGoogle(slot.startsAt, slot.endsAt, settings);
+  if (clash) return wrong(clash);
+
+  const booked = await write<Call>("app_sales_book", {
+    target: input.personId,
+    person: read.value,
+    slot_start: slot.startsAt,
+    slot_end: slot.endsAt,
+  });
+  if (!booked.ok) return booked;
+
+  const synced = await pushCall(
+    booked.data,
+    await bookingOrigin(),
+    settings.timezone,
+  );
+  tellHost("booked", { ...booked.data, ...synced }, settings, viewer?.id);
+  revalidatePath("/sales", "layout");
+  return { ok: true, data: { id: booked.data.id } };
+}
+
+export async function rescheduleCall(
+  id: string,
+  startsAt: string,
+  reason: string,
+): Promise<SalesResult> {
+  if (!isUuid(id)) return GONE;
+  const access = await getSalesAccess();
+  if (!access.use) return wrong("You do not have access to Sales.");
+  const [viewer, page, { settings }] = await Promise.all([
+    getViewer(),
+    getCall(id),
+    getSalesOptions(),
+  ]);
+  if (!page) return GONE;
+  const slot = readSlot(startsAt, settings.callMinutes);
+  if (!slot) return wrong("Pick a time on the calendar.");
+  const clash = await checkGoogle(
+    slot.startsAt,
+    slot.endsAt,
+    settings,
+    page.meeting,
+  );
+  if (clash) return wrong(clash);
+
+  const moved = await write<Call>("app_sales_reschedule", {
+    target: id,
+    slot_start: slot.startsAt,
+    slot_end: slot.endsAt,
+    reason: reason.trim().slice(0, 500) || null,
+  });
+  if (!moved.ok) return moved;
+  const synced = await pushCall(
+    moved.data,
+    await bookingOrigin(),
+    settings.timezone,
+  );
+  tellHost(
+    "moved",
+    { ...moved.data, ...synced },
+    settings,
+    viewer?.id,
+    reason.trim(),
+  );
+  revalidatePath("/sales", "layout");
+  return { ok: true, data: null };
+}
+
+export async function cancelCall(
+  id: string,
+  reason: string,
+): Promise<SalesResult> {
+  if (!isUuid(id)) return GONE;
+  const cancelled = await write<Call>("app_sales_cancel", {
+    target: id,
+    reason: reason.trim().slice(0, 500) || null,
+  });
+  if (!cancelled.ok) return cancelled;
+  const [viewer, { settings }] = await Promise.all([
+    getViewer(),
+    getSalesOptions(),
+  ]);
+  await dropCall(cancelled.data);
+  tellHost("cancelled", cancelled.data, settings, viewer?.id, reason.trim());
+  revalidatePath("/sales", "layout");
+  return { ok: true, data: null };
+}
+
+export async function markNoShow(id: string) {
+  if (!isUuid(id)) return GONE;
+  return save("app_sales_no_show", { target: id });
+}
+
+export async function saveCall(
+  id: string,
+  input: { notes: string; outcome: string },
+) {
+  if (!isUuid(id)) return GONE;
+  if (input.notes.length > 20_000)
+    return wrong("The notes can be up to 20,000 characters.");
+  return save("app_sales_save_meeting", {
+    target: id,
+    notes: input.notes,
+    outcome: input.outcome || null,
+  });
+}
+
+export async function retrySync(id: string): Promise<SalesResult> {
+  if (!isUuid(id)) return GONE;
+  const access = await getSalesAccess();
+  if (!access.use) return wrong("You do not have access to Sales.");
+  const [page, { settings }] = await Promise.all([
+    getCall(id),
+    getSalesOptions(),
+  ]);
+  if (!page || page.meeting.status !== "booked") return GONE;
+  await pushCall(page.meeting, await bookingOrigin(), settings.timezone);
+  revalidatePath("/sales", "layout");
+  return { ok: true, data: null };
+}
+
+export type BulkChange =
+  | {
+      kind: "temperature" | "owner" | "profile" | "campaign";
+      value: string;
+    }
+  | { kind: "stage"; value: string; fields: Record<string, string> }
+  | { kind: "remove" };
+
+export async function changeLeads(
+  ids: string[],
+  change: BulkChange,
+): Promise<
+  SalesResult<{ changed: number; failed: number; problem: string | null }>
+> {
+  const targets = ids.filter(isUuid).slice(0, 1000);
+  if (!targets.length) return wrong("Pick some leads first.");
+  let payload: BulkChange = change;
+  if (change.kind === "stage") {
+    const read = readStageFields(change.value, change.fields);
+    if (!read.ok) return read;
+    payload = { ...change, fields: read.value };
+  }
+  return save("app_sales_bulk", { targets, change: payload });
+}
+
+export async function matchingLeads(filters: LeadFilters): Promise<string[]> {
+  const access = await getSalesAccess();
+  if (!access.use) return [];
+  const { rows } = await getLeads(readFilterInput(filters), "newest", 0, 1000);
+  return rows.map((lead) => lead.id);
+}
+
+export async function checkImport(urls: string[]): Promise<string[]> {
+  const access = await getSalesAccess();
+  if (!access.setup) return [];
+  return knownLinks(urls.slice(0, 1000).map(String));
+}
+
+export async function importLeads(input: {
+  batch: string;
+  fileName: string;
+  defaults: { profileId: string; campaignId: string; ownerId: string };
+  rows: ImportRow[];
+}): Promise<SalesResult<{ added: number; skipped: number }>> {
+  if (!isUuid(input.batch)) return GONE;
+  const people = input.rows.slice(0, 1000).flatMap((row) => {
+    const linkedinUrl = cleanLinkedin(row.linkedinUrl);
+    return linkedinUrl && row.fullName.trim() ? [{ ...row, linkedinUrl }] : [];
+  });
+  return save("app_sales_import", {
+    batch: input.batch,
+    file_name: input.fileName.slice(0, 200) || "leads.csv",
+    defaults: input.defaults,
+    people,
+  });
+}
+
+export async function saveSettings(
+  input: Omit<SalesSettings, "host" | "jobsRanAt">,
+) {
+  if (!input.hostId || !isUuid(input.hostId))
+    return wrong("Pick who takes the calls.");
+  if (!isTimezone(input.timezone)) return wrong("Pick a time zone.");
+  if (![input.dayFrom, input.dayTo, input.digestTime].every(isClock))
+    return wrong("Check the times.");
+  if (input.dayFrom === input.dayTo)
+    return wrong("The calendar has to open before it closes.");
+  if (!input.workDays.length) return wrong("Pick at least one day.");
+  return save("app_sales_save_settings", { payload: input });
+}
+
+export async function saveLinkedinProfile(
+  id: string | null,
+  input: {
+    name: string;
+    linkedinUrl: string;
+    region: string;
+    industry: string;
+    offer: string;
+  },
+) {
+  if (id && !isUuid(id)) return GONE;
+  if (!input.name.trim()) return wrong("Add a name.");
+  const url = input.linkedinUrl.trim() ? cleanLinkedin(input.linkedinUrl) : "";
+  if (url === null) return wrong("The LinkedIn link does not look right.");
+  return save("app_sales_save_profile", {
+    target: id,
+    payload: {
+      name: input.name.slice(0, 80),
+      linkedinUrl: url,
+      region: input.region.slice(0, 120),
+      industry: input.industry.slice(0, 120),
+      offer: input.offer.slice(0, 300),
+    },
+  });
+}
+
+export async function saveCampaign(
+  id: string | null,
+  input: { name: string; profileId: string },
+) {
+  if (id && !isUuid(id)) return GONE;
+  if (!input.name.trim()) return wrong("Add a name.");
+  return save("app_sales_save_campaign", {
+    target: id,
+    payload: { name: input.name.slice(0, 80), profileId: input.profileId },
+  });
+}
+
+export async function archiveSetup(
+  what: "profile" | "campaign",
+  id: string,
+  archived: boolean,
+) {
+  if (!isUuid(id)) return GONE;
+  return save("app_sales_archive_setup", { what, target: id, archived });
+}
+
+export async function setSalesAccess(
+  id: string,
+  access: { use: boolean; setup: boolean; review: boolean },
+) {
+  if (!isUuid(id)) return GONE;
+  return save("app_sales_set_access", {
+    target: id,
+    can_use: access.use,
+    can_setup: access.setup,
+    can_review: access.review,
+  });
+}
+
+export async function disconnectGoogle(): Promise<SalesResult> {
+  const access = await getSalesAccess();
+  if (!access.setup) return wrong("You do not have access to this.");
+  const result = await removeGoogleLogin();
+  if (!result.ok) return wrong("That did not save. Try again.");
+  revalidatePath("/sales", "layout");
+  return { ok: true, data: null };
+}

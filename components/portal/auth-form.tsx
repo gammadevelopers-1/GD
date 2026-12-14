@@ -6,9 +6,7 @@ import type { PortalAuthState } from "@/app/(portal)/portal/sign-in/actions";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
 import { Button } from "@/components/ui/button";
-
-const FIELD =
-  "h-12 w-full rounded-xl border border-white/10 bg-white/[0.055] px-4 text-[15px] text-white transition outline-none placeholder:text-white/25 focus:border-brand/60 focus:ring-4 focus:ring-brand/10";
+import { INPUT_DARK } from "@/lib/admin-ui";
 
 export type Field = {
   name: string;
@@ -50,7 +48,7 @@ export function AuthForm({
               autoFocus={index === 0}
               autoComplete={field.autoComplete}
               placeholder={field.placeholder}
-              className={FIELD}
+              className={INPUT_DARK}
             />
           ) : (
             <Input
@@ -61,7 +59,7 @@ export function AuthForm({
               autoFocus={index === 0}
               autoComplete={field.autoComplete}
               placeholder={field.placeholder}
-              className={FIELD}
+              className={INPUT_DARK}
             />
           )}
         </label>

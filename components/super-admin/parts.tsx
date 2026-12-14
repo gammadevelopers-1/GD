@@ -95,6 +95,13 @@ export function MeetingStatusPill({
   return <Pill tone="info">Booked</Pill>;
 }
 
+function showActiveTab(list: HTMLDivElement | null) {
+  const active = list?.querySelector<HTMLElement>('[data-state="active"]');
+  if (!list || !active) return;
+  list.scrollLeft =
+    active.offsetLeft - (list.clientWidth - active.offsetWidth) / 2;
+}
+
 export function TabBar({
   label,
   tabs,
@@ -104,6 +111,7 @@ export function TabBar({
 }) {
   return (
     <TabsList
+      ref={showActiveTab}
       variant="line"
       aria-label={label}
       className="flex h-auto w-full justify-start gap-1 overflow-x-auto border-b border-black/[0.08] p-0"

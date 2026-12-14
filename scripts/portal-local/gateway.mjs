@@ -1,0 +1,346 @@
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
+import { createServer } from "node:http";
+import { dirname } from "node:path";
+
+import { readJwt, signJwt } from "./database.mjs";
+import { fakeGoogle } from "./google.mjs";
+
+export const PUBLISHABLE_KEY = "local-publishable-key";
+export const SECRET_KEY = "local-secret-key";
+
+const HOUR = 3600;
+const escape = (value) =>
+  String(value).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+
+function bearer(request) {
+  const token = (request.headers.authorization ?? "").replace(/^Bearer /, "");
+  if (token === SECRET_KEY || request.headers.apikey === SECRET_KEY)
+    return signJwt({ role: "service_role" });
+  if (!token || token === PUBLISHABLE_KEY) return signJwt({ role: "anon" });
+  return token;
+}
+
+const publicUser = (row) => ({
+  id: row.id,
+  aud: "authenticated",
+  role: "authenticated",
+  email: row.email,
+  email_confirmed_at: row.email_confirmed_at,
+  app_metadata: row.raw_app_meta_data,
+  user_metadata: row.raw_user_meta_data,
+  created_at: row.created_at,
+  updated_at: row.updated_at,
+});
+
+export function startGateway({ port, restPort, folder }) {
+  const outbox = `${folder}/outbox`;
+  const files = `${folder}/files`;
+  mkdirSync(outbox, { recursive: true });
+  const google = fakeGoogle(`${folder}/google.json`);
+  const rest = `http://127.0.0.1:${restPort}`;
+
+  async function dev(fn, args, token = signJwt({ role: "service_role" })) {
+    const response = await fetch(`${rest}/rpc/${fn}`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Content-Profile": "dev",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(args),
+    });
+    const text = await response.text();
+    const data = text ? JSON.parse(text) : null;
+    if (!response.ok) throw new Error(data?.message ?? "Not allowed");
+    return data;
+  }
+
+  async function session(user, sid) {
+    const row = publicUser(user);
+    return {
+      access_token: signJwt(
+        {
+          sub: row.id,
+          aud: "authenticated",
+          role: "authenticated",
+          email: row.email,
+          session_id: sid,
+          app_metadata: row.app_metadata,
+          user_metadata: row.user_metadata,
+        },
+        12 * HOUR,
+      ),
+      token_type: "bearer",
+      expires_in: 12 * HOUR,
+      expires_at: Math.floor(Date.now() / 1000) + 12 * HOUR,
+      refresh_token: signJwt({ sub: row.id, sid, refresh: true }),
+      user: row,
+    };
+  }
+
+  async function auth(request, path, query, raw) {
+    const body = raw.length ? JSON.parse(raw.toString("utf8")) : {};
+    if (path === "/token" && query.get("grant_type") === "password") {
+      const user = await dev("sign_in", {
+        address: body.email,
+        secret: body.password,
+      });
+      if (!user)
+        return { status: 400, json: { msg: "Invalid login credentials" } };
+      const sid = await dev("open_session", {
+        target: user.id,
+        agent: String(request.headers["user-agent"] ?? ""),
+      });
+      return { json: await session(user, sid) };
+    }
+    if (path === "/token") {
+      const claims = readJwt(body.refresh_token);
+      const user = claims && (await dev("account", { target: claims.sub }));
+      return user
+        ? { json: await session(user, claims.sid) }
+        : { status: 400, json: { msg: "Signed out" } };
+    }
+    if (path === "/user") {
+      const claims = readJwt(bearer(request));
+      const user =
+        claims?.sub && (await dev("account", { target: claims.sub }));
+      return user
+        ? { json: publicUser(user) }
+        : { status: 401, json: { msg: "Signed out" } };
+    }
+    if (path === "/logout") return { status: 204 };
+    if (path === "/admin/users" && request.method === "POST")
+      return { json: publicUser(await dev("add_account", { payload: body })) };
+    return { status: 404, json: { msg: "Not part of the local portal." } };
+  }
+
+  async function storage(request, path, query, raw) {
+    const token = bearer(request);
+    const keep = (bucket, name, bytes, type) => {
+      const file = `${files}/${bucket}/${name}`;
+      mkdirSync(dirname(file), { recursive: true });
+      writeFileSync(file, bytes);
+      writeFileSync(`${file}.type`, type || "application/octet-stream");
+    };
+    const sign = (bucket, name) =>
+      `/object/sign/${bucket}/${name}?token=${signJwt({ file: `${bucket}/${name}` }, HOUR)}`;
+
+    const upload = /^\/object\/upload\/sign\/([^/]+)\/(.+)$/.exec(path);
+    if (upload) {
+      const [, bucket, name] = upload;
+      const place = `${bucket}/${name}`;
+      if (request.method === "POST") {
+        await dev("put_object", { bucket, path: name }, token);
+        return {
+          json: {
+            url: `/object/upload/sign/${place}?token=${signJwt({ upload: place }, HOUR)}`,
+          },
+        };
+      }
+      if (readJwt(query.get("token"))?.upload !== place)
+        return { status: 403, json: { message: "Bad token" } };
+      const type = request.headers["content-type"] ?? "";
+      if (type.startsWith("multipart/")) {
+        const form = await new Response(raw, {
+          headers: { "content-type": type },
+        }).formData();
+        const file = [...form.values()].find((item) => item instanceof Blob);
+        keep(bucket, name, Buffer.from(await file.arrayBuffer()), file.type);
+      } else keep(bucket, name, raw, type);
+      return { json: { Key: place } };
+    }
+
+    const signed = /^\/object\/sign\/([^/]+)(?:\/(.+))?$/.exec(path);
+    if (signed && request.method === "GET") {
+      const place = `${signed[1]}/${signed[2]}`;
+      const file = `${files}/${place}`;
+      if (readJwt(query.get("token"))?.file !== place || !existsSync(file))
+        return { status: 404, json: { message: "Not found" } };
+      return {
+        bytes: readFileSync(file),
+        type: readFileSync(`${file}.type`, "utf8"),
+        name: query.get("download"),
+      };
+    }
+    if (signed) {
+      const wanted = signed[2]
+        ? [signed[2]]
+        : JSON.parse(raw.toString("utf8")).paths;
+      const seen = await dev(
+        "seen",
+        { bucket: signed[1], paths: wanted },
+        token,
+      );
+      if (signed[2])
+        return seen.length
+          ? { json: { signedURL: sign(signed[1], signed[2]) } }
+          : { status: 404, json: { message: "Not found" } };
+      return {
+        json: wanted.map((name) => ({
+          path: name,
+          signedURL: seen.includes(name) ? sign(signed[1], name) : null,
+          error: seen.includes(name) ? null : "Not found",
+        })),
+      };
+    }
+
+    const object = /^\/object\/([^/]+)(?:\/(.+))?$/.exec(path);
+    if (object && request.method === "DELETE") {
+      const { prefixes } = JSON.parse(raw.toString("utf8"));
+      const gone = await dev(
+        "drop_objects",
+        { bucket: object[1], paths: prefixes },
+        token,
+      );
+      return { json: gone.map((name) => ({ name })) };
+    }
+    if (object) {
+      const type = request.headers["content-type"] ?? "";
+      await dev("put_object", { bucket: object[1], path: object[2] }, token);
+      if (type.startsWith("multipart/")) {
+        const form = await new Response(raw, {
+          headers: { "content-type": type },
+        }).formData();
+        const file = [...form.values()].find((item) => item instanceof Blob);
+        keep(
+          object[1],
+          object[2],
+          Buffer.from(await file.arrayBuffer()),
+          file.type,
+        );
+      } else keep(object[1], object[2], raw, type);
+      return { json: { Key: `${object[1]}/${object[2]}`, Id: object[2] } };
+    }
+    return { status: 404, json: { message: "Not found" } };
+  }
+
+  function inbox() {
+    const rows = readdirSync(outbox)
+      .sort()
+      .reverse()
+      .map((file) => {
+        const mail = JSON.parse(readFileSync(`${outbox}/${file}`, "utf8"));
+        return `<li><a href="/outbox/${file.replace(".json", "")}"><b>${escape(mail.subject)}</b><br><small>to ${escape(mail.to.join(", "))}</small></a></li>`;
+      });
+    return `<!doctype html><meta name="viewport" content="width=device-width"><title>Local emails</title>
+<style>body{font:15px system-ui;max-width:680px;margin:40px auto;padding:0 16px}li{list-style:none;border-top:1px solid #ddd}ul{padding:0}a{display:block;padding:12px 0;color:#14171a;text-decoration:none}</style>
+<h1>Local emails</h1><p>Nothing here was really sent.</p><ul>${rows.join("") || "<li>No emails yet.</li>"}</ul>`;
+  }
+
+  async function answer(request, url, raw) {
+    const { pathname, searchParams } = url;
+    const path = decodeURIComponent(pathname);
+    if (path.startsWith("/auth/v1"))
+      return auth(request, path.slice(8), searchParams, raw);
+    if (path.startsWith("/storage/v1"))
+      return storage(request, path.slice(11), searchParams, raw);
+    if (path.startsWith("/google")) {
+      const form = (request.headers["content-type"] ?? "").includes("json");
+      return google({
+        method: request.method,
+        path: path.slice(7),
+        query: searchParams,
+        body: form && raw.length ? JSON.parse(raw.toString("utf8")) : {},
+      });
+    }
+    if (path === "/emails") {
+      const mail = JSON.parse(raw.toString("utf8"));
+      const id = String(Date.now()) + Math.random().toString(16).slice(2, 6);
+      writeFileSync(`${outbox}/${id}.json`, JSON.stringify(mail, null, 2));
+      console.log(`email  ${mail.subject}  to ${mail.to.join(", ")}`);
+      return { json: { id } };
+    }
+    if (path === "/outbox") return { html: inbox() };
+    const mail = /^\/outbox\/(\w+)$/.exec(path);
+    if (mail && existsSync(`${outbox}/${mail[1]}.json`))
+      return {
+        html: JSON.parse(readFileSync(`${outbox}/${mail[1]}.json`, "utf8"))
+          .html,
+      };
+    return { status: 404, json: { message: "Not found" } };
+  }
+
+  async function passToRest(request, response, url, raw) {
+    const headers = new Headers();
+    for (const [key, value] of Object.entries(request.headers))
+      if (
+        /^(accept|accept-profile|content-profile|content-type|prefer|range|range-unit)$/.test(
+          key,
+        )
+      )
+        headers.set(key, value);
+    headers.set("Authorization", `Bearer ${bearer(request)}`);
+    const reply = await fetch(
+      `${rest}${url.pathname.slice("/rest/v1".length)}${url.search}`,
+      {
+        method: request.method,
+        headers,
+        body: raw.length ? raw : undefined,
+      },
+    );
+    const out = {};
+    for (const key of ["content-type", "content-range", "preference-applied"])
+      if (reply.headers.has(key)) out[key] = reply.headers.get(key);
+    response.writeHead(reply.status, out);
+    response.end(Buffer.from(await reply.arrayBuffer()));
+  }
+
+  const server = createServer(async (request, response) => {
+    const url = new URL(request.url, "http://localhost");
+    const open = {
+      "Access-Control-Allow-Origin": "*",
+      "Access-Control-Allow-Headers": "*",
+      "Access-Control-Allow-Methods": "*",
+    };
+    if (request.method === "OPTIONS") {
+      response.writeHead(204, open);
+      return response.end();
+    }
+    try {
+      const chunks = [];
+      for await (const chunk of request) chunks.push(chunk);
+      const raw = Buffer.concat(chunks);
+      if (url.pathname.startsWith("/rest/v1/"))
+        return await passToRest(request, response, url, raw);
+
+      const reply = await answer(request, url, raw);
+      const status = reply.status ?? 200;
+      if (reply.bytes) {
+        response.writeHead(status, {
+          ...open,
+          "Content-Type": reply.type,
+          ...(reply.name !== null && reply.name !== undefined
+            ? {
+                "Content-Disposition": `attachment; filename="${reply.name.replace(/"/g, "")}"`,
+              }
+            : {}),
+        });
+        return response.end(reply.bytes);
+      }
+      response.writeHead(status, {
+        ...open,
+        "Content-Type": reply.html
+          ? "text/html; charset=utf-8"
+          : "application/json",
+      });
+      response.end(
+        status === 204 ? undefined : (reply.html ?? JSON.stringify(reply.json)),
+      );
+    } catch (error) {
+      response.writeHead(400, { ...open, "Content-Type": "application/json" });
+      response.end(
+        JSON.stringify({ message: error.message, msg: error.message }),
+      );
+    }
+  });
+  return new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(port, "127.0.0.1", () => resolve(server));
+  });
+}

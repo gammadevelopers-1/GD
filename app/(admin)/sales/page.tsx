@@ -1,0 +1,28 @@
+import type { Metadata } from "next";
+
+import { TodayScreen } from "@/components/admin/sales/today-screen";
+import { getSalesOptions, getToday, requireSales } from "@/data/sales";
+
+export const metadata: Metadata = { title: "Sales today" };
+
+export default async function SalesTodayPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ view?: string }>;
+}) {
+  await requireSales();
+  const everyone = (await searchParams).view === "everyone";
+  const [data, options] = await Promise.all([
+    getToday(!everyone),
+    getSalesOptions(),
+  ]);
+
+  return (
+    <TodayScreen
+      data={data}
+      options={options}
+      everyone={everyone}
+      now={new Date().getTime()}
+    />
+  );
+}

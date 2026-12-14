@@ -42,6 +42,9 @@ export const BUTTON_DANGER = `inline-flex items-center justify-center gap-1.5 ro
 
 export const INPUT = `w-full rounded-xl border border-black/[0.09] bg-white px-3 text-sm outline-none transition duration-150 placeholder:text-black/30 hover:border-black/20 focus:border-black/35 focus-visible:ring-0`;
 
+export const INPUT_DARK =
+  "h-12 w-full rounded-xl border border-white/10 bg-white/[0.055] px-4 text-[15px] text-white transition outline-none placeholder:text-white/25 focus:border-brand/60 focus:ring-4 focus:ring-brand/10 disabled:cursor-not-allowed disabled:opacity-40 autofill:bg-clip-padding autofill:caret-white autofill:shadow-[inset_0_0_0_60px_#15181b] autofill:[-webkit-text-fill-color:white]";
+
 export const INPUT_SMALL = `rounded-lg border border-black/[0.09] bg-white px-2.5 text-xs outline-none transition duration-150 placeholder:text-black/30 hover:border-black/20 focus:border-black/35 focus-visible:ring-0`;
 
 export const REVEAL_ON_HOVER =

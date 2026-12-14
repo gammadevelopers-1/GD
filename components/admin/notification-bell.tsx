@@ -3,11 +3,14 @@
 import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import {
+  AlarmClock,
   Bell,
+  CalendarCheck,
   CalendarRange,
   FolderKanban,
   KeyRound,
   ListChecks,
+  NotebookPen,
   ShieldAlert,
   Star,
 } from "lucide-react";
@@ -30,6 +33,11 @@ const ICONS: Record<NotificationKind, typeof Bell> = {
   week_planned: CalendarRange,
   task_assigned: ListChecks,
   session_revoked: ShieldAlert,
+  sales_meeting: CalendarCheck,
+  sales_meeting_soon: AlarmClock,
+  sales_notes_due: NotebookPen,
+  sales_step: ListChecks,
+  sales_follow_up: AlarmClock,
 };
 
 export function NotificationBell({ inbox }: { inbox: Inbox }) {

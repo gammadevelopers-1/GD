@@ -1,0 +1,264 @@
+import type { Interval } from "@/lib/booking/schedule";
+import type { RoleKind, Stage, Temperature } from "@/lib/sales/stages";
+
+export type SalesAccess = {
+  use: boolean;
+  setup: boolean;
+  review: boolean;
+  owner: boolean;
+};
+
+export type SalesSettings = {
+  hostId: string | null;
+  host: string;
+  timezone: string;
+  dayFrom: string;
+  dayTo: string;
+  workDays: number[];
+  callMinutes: number;
+  remindMinutes: number;
+  digestTime: string;
+  messageGapDays: number;
+  maxMessages: number;
+  jobsRanAt: string | null;
+};
+
+export type GoogleStatus = {
+  email: string;
+  connectedAt: string;
+  lastOkAt: string | null;
+  lastError: string | null;
+} | null;
+
+export type LinkedinProfile = {
+  id: string;
+  name: string;
+  linkedinUrl: string | null;
+  region: string;
+  industry: string;
+  offer: string;
+  archived: boolean;
+};
+
+export type Campaign = {
+  id: string;
+  name: string;
+  profileId: string | null;
+  archived: boolean;
+};
+
+export type SalesMember = { id: string; name: string };
+
+export type SalesOptions = {
+  today: string;
+  settings: SalesSettings;
+  google: GoogleStatus;
+  profiles: LinkedinProfile[];
+  campaigns: Campaign[];
+  team: SalesMember[];
+};
+
+export type LeadCard = {
+  id: string;
+  fullName: string;
+  company: string;
+  jobTitle: string;
+  roleKind: RoleKind | null;
+  linkedinUrl: string;
+  stage: Stage;
+  stageAt: string;
+  temperature: Temperature;
+  profile: string | null;
+  campaign: string | null;
+  owner: string | null;
+  requestSentOn: string | null;
+  connectedOn: string | null;
+  messageNumber: number;
+  nextMessageOn: string | null;
+  replySummary: string;
+  proposalUrl: string | null;
+  wonService: string | null;
+  wonValue: number | null;
+  wonCurrency: string | null;
+  lostReason: string | null;
+  revisitOn: string | null;
+  createdAt: string;
+  nextStepOn: string | null;
+  meeting: ({ id: string } & Interval) | null;
+};
+
+export type Person = LeadCard & {
+  chatUrl: string | null;
+  email: string | null;
+  phone: string | null;
+  location: string;
+  timezone: string | null;
+  background: string;
+  reason: string;
+  offered: string;
+  profileId: string | null;
+  campaignId: string | null;
+  ownerId: string | null;
+  lastMessageOn: string | null;
+  proposalSentOn: string | null;
+  wonOn: string | null;
+  lostOn: string | null;
+  missing: string | null;
+};
+
+export type CallContext = {
+  fullName: string;
+  linkedinUrl: string;
+  chatUrl: string | null;
+  company: string;
+  roleKind: RoleKind | null;
+  jobTitle: string;
+  background: string;
+  reason: string;
+  replySummary: string;
+  offered: string;
+};
+
+export type CallStatus = "booked" | "done" | "no_show" | "cancelled";
+
+export type Call = Interval & {
+  id: string;
+  personId: string;
+  status: CallStatus;
+  host: string | null;
+  bookedBy: string | null;
+  context: CallContext;
+  notes: string;
+  outcome: Temperature | null;
+  savedAt: string | null;
+  savedBy: string | null;
+  cancelReason: string | null;
+  meetUrl: string | null;
+  googleLink: string | null;
+  syncState: "off" | "synced" | "failed";
+  syncError: string | null;
+  name: string;
+  company: string;
+  temperature: Temperature;
+  timezone: string | null;
+  email: string | null;
+};
+
+export type Step = {
+  id: string;
+  personId: string;
+  meetingId: string | null;
+  title: string;
+  side: "ours" | "theirs";
+  ownerId: string | null;
+  owner: string | null;
+  dueOn: string;
+  doneAt: string | null;
+  name: string;
+  company: string;
+};
+
+export type SalesFile = {
+  id: string;
+  meetingId: string | null;
+  direction: "received" | "sent";
+  name: string;
+  url: string | null;
+  sizeBytes: number | null;
+  mimeType: string | null;
+  addedBy: string | null;
+  createdAt: string;
+};
+
+export type TimelineEvent = {
+  id: number;
+  kind:
+    | "added"
+    | "note"
+    | "message_sent"
+    | "message_received"
+    | "stage"
+    | "temperature"
+    | "context"
+    | "owner"
+    | "meeting"
+    | "step"
+    | "file";
+  title: string;
+  body: string | null;
+  meetingId: string | null;
+  actor: string | null;
+  createdAt: string;
+};
+
+export type PersonPage = {
+  person: Person;
+  meetings: Call[];
+  steps: Step[];
+  files: SalesFile[];
+  events: TimelineEvent[];
+};
+
+export type CallPage = {
+  meeting: Call;
+  person: Person;
+  steps: Step[];
+  files: SalesFile[];
+};
+
+export type CalendarWeek = { meetings: Call[]; busy: Interval[] };
+
+export type TodayData = {
+  meetings: Call[];
+  notesDue: Call[];
+  steps: Step[];
+  messages: LeadCard[];
+  messagesTotal: number;
+};
+
+export type Board = Partial<
+  Record<Stage, { total: number; cards: LeadCard[] }>
+>;
+
+export type SalesDashboard = {
+  funnel: { id: string | null; name: string | null; reached: number[] }[];
+  meetings: {
+    booked: number;
+    held: number;
+    noShow: number;
+    upcoming: number;
+    notesDue: number;
+  };
+  weeks: { startsOn: string; held: number; noShow: number }[];
+  proposals: number;
+  wins: {
+    id: string;
+    fullName: string;
+    company: string;
+    service: string;
+    value: number;
+    currency: string;
+    wonOn: string;
+    profile: string | null;
+  }[];
+  overdueSteps: number;
+};
+
+export type ImportRun = {
+  id: string;
+  fileName: string;
+  added: number;
+  skipped: number;
+  by: string | null;
+  createdAt: string;
+};
+
+export type AccessRow = {
+  id: string;
+  name: string;
+  jobTitle: string | null;
+  owner: boolean;
+  use: boolean;
+  setup: boolean;
+  review: boolean;
+};

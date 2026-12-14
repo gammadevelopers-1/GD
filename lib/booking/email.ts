@@ -70,7 +70,7 @@ const esc = (value: string) =>
 
 const lines = (value: string) => esc(value).replace(/\r?\n/g, "<br>");
 
-const firstName = (name: string) => name.trim().split(/\s+/)[0] ?? name;
+export const firstName = (name: string) => name.trim().split(/\s+/)[0] ?? name;
 
 export function manageUrl(origin: string | null, token: string) {
   return origin ? `${origin}/book/manage/${token}` : null;
@@ -162,7 +162,7 @@ function plain(layout: Layout) {
   return out.join("\n");
 }
 
-function finish(subject: string, layout: Layout): BuiltEmail {
+export function finish(subject: string, layout: Layout): BuiltEmail {
   return { subject, html: render(layout), body: plain(layout) };
 }
 

@@ -1,0 +1,139 @@
+import "server-only";
+
+import { cache } from "react";
+import { forbidden } from "next/navigation";
+
+import { requireViewer } from "@/data/auth";
+import {
+  filtersForDb,
+  PAGE_SIZE,
+  type LeadFilters,
+  type LeadSort,
+} from "@/lib/sales/filters";
+import type {
+  AccessRow,
+  Board,
+  CalendarWeek,
+  CallPage,
+  ImportRun,
+  Person,
+  PersonPage,
+  SalesAccess,
+  SalesDashboard,
+  SalesOptions,
+  TodayData,
+} from "@/lib/sales/types";
+import { createClient } from "@/lib/supabase/server";
+
+const NO_ACCESS: SalesAccess = {
+  use: false,
+  setup: false,
+  review: false,
+  owner: false,
+};
+
+async function rpc(fn: string, args: Record<string, unknown> = {}) {
+  const supabase = await createClient();
+  return supabase.rpc(fn, args);
+}
+
+async function read<T>(
+  fn: string,
+  args: Record<string, unknown> = {},
+): Promise<T> {
+  const { data, error } = await rpc(fn, args);
+  if (error) throw new Error(`${fn}: ${error.message}`);
+  return data as T;
+}
+
+export const getSalesAccess = cache(
+  async (): Promise<SalesAccess & { ready: boolean }> => {
+    const { data, error } = await rpc("app_sales_access");
+    if (error) return { ...NO_ACCESS, ready: false };
+    return { ...(data as SalesAccess), ready: true };
+  },
+);
+
+export async function requireSales(need: "use" | "setup" | "review" = "use") {
+  const [viewer, access] = await Promise.all([
+    requireViewer(),
+    getSalesAccess(),
+  ]);
+  if (!access[need]) forbidden();
+  return { viewer, access };
+}
+
+export const getSalesOptions = cache(() =>
+  read<SalesOptions>("app_sales_options"),
+);
+
+export const getCalendarWeek = (from: string, to: string) =>
+  read<CalendarWeek>("app_sales_calendar", { from_at: from, to_at: to });
+
+export const getPerson = cache((id: string) =>
+  read<PersonPage | null>("app_sales_person", { target: id }),
+);
+
+export const getCall = cache((id: string) =>
+  read<CallPage | null>("app_sales_meeting", { target: id }),
+);
+
+export const getToday = (onlyMine: boolean) =>
+  read<TodayData>("app_sales_today", { only_mine: onlyMine });
+
+export const getBoard = (filters: LeadFilters) =>
+  read<Board>("app_sales_board", { filters: filtersForDb(filters) });
+
+export const getLeads = (
+  filters: LeadFilters,
+  sort: LeadSort,
+  skip = 0,
+  take = PAGE_SIZE,
+) =>
+  read<{ total: number; rows: Person[] }>("app_sales_leads", {
+    filters: filtersForDb(filters),
+    sort,
+    skip,
+    take,
+  });
+
+export const getSalesDashboard = (since: string | null) =>
+  read<SalesDashboard>("app_sales_dashboard", { since });
+
+export const getImports = () => read<ImportRun[]>("app_sales_imports");
+
+export const getAccessRows = () => read<AccessRow[]>("app_sales_team");
+
+export const findPeople = (query: string) =>
+  read<Person[]>("app_sales_find", { query });
+
+export const knownLinks = (urls: string[]) =>
+  read<string[]>("app_sales_known", { urls });
+
+export const getFilePath = (id: string) =>
+  read<string | null>("app_sales_file_path", { target: id });
+
+export type SalesResult<T = null> =
+  { ok: true; data: T } | { ok: false; message: string; existingId?: string };
+
+export async function write<T = null>(
+  fn: string,
+  args: Record<string, unknown>,
+): Promise<SalesResult<T>> {
+  const { data, error } = await rpc(fn, args);
+  if (!error) return { ok: true, data: data as T };
+
+  const twin = /^person_exists:([0-9a-f-]{36})$/.exec(error.message);
+  if (twin)
+    return {
+      ok: false,
+      message: "This LinkedIn profile already has a page.",
+      existingId: twin[1],
+    };
+  if (error.code === "P0001" || error.code === "42501")
+    return { ok: false, message: error.message };
+  if (error.code?.startsWith("23") || error.code?.startsWith("22"))
+    return { ok: false, message: "Something in the form is not valid." };
+  console.error(`[sales] ${fn}`, error.message);
+  return { ok: false, message: "That did not save. Try again." };
+}

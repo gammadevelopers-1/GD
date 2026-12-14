@@ -43,3 +43,6 @@ ds-bundle/
 
 # Local database and emails from scripts/booking-dev.mjs
 /.booking-dev/
+
+# Local database and emails from scripts/portal-dev.mjs
+/.portal-dev/

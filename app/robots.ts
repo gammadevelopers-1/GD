@@ -16,6 +16,7 @@ export default function robots(): MetadataRoute.Robots {
           "/people",
           "/clients",
           "/cms",
+          "/sales",
           "/portal",
           "/super-admin",
           "/book/manage",

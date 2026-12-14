@@ -1,5 +1,3 @@
-import { timingSafeEqual } from "node:crypto";
-
 import { NextResponse } from "next/server";
 
 import {
@@ -10,21 +8,14 @@ import {
 } from "@/data/booking";
 import { badRequest, bookingFailure } from "@/lib/booking/http";
 import { bookingOrigin, sendGuestEmail } from "@/lib/booking/notify";
+import { cronAllowed } from "@/lib/notifications/cron";
 import { notificationsConfigured } from "@/lib/notifications/send";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-function secretMatches(provided: string | null) {
-  const expected = process.env.NOTIFICATIONS_CRON_SECRET?.trim();
-  if (!expected || !provided) return false;
-  const a = Buffer.from(provided);
-  const b = Buffer.from(expected);
-  return a.length === b.length && timingSafeEqual(a, b);
-}
-
 export async function POST(request: Request) {
-  if (!secretMatches(request.headers.get("x-notification-secret")))
+  if (!cronAllowed(request))
     return badRequest("Not authorised.", {}, 401);
   if (!notificationsConfigured())
     return badRequest("Email is not set up.", {}, 503);

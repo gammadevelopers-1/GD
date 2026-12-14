@@ -6,6 +6,7 @@ import { PasswordInput } from "@/components/ui/password-input";
 import { login, type LoginState } from "./actions";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { INPUT_DARK } from "@/lib/admin-ui";
 
 const initialState: LoginState = {};
 
@@ -26,7 +27,7 @@ export function LoginForm({ next = "/dashboard" }: { next?: string }) {
           type="email"
           autoComplete="email"
           placeholder="you@gammadevelopers.ai"
-          className="focus:border-brand/60 focus:ring-brand/10 h-12 w-full rounded-xl border border-white/10 bg-white/[0.055] px-4 text-[15px] text-white transition outline-none placeholder:text-white/25 focus:ring-4"
+          className={INPUT_DARK}
           required
         />
       </label>
@@ -37,7 +38,7 @@ export function LoginForm({ next = "/dashboard" }: { next?: string }) {
           name="password"
           autoComplete="current-password"
           placeholder="Your password"
-          className="focus:border-brand/60 focus:ring-brand/10 h-12 w-full rounded-xl border border-white/10 bg-white/[0.055] px-4 text-[15px] text-white transition outline-none placeholder:text-white/25 focus:ring-4"
+          className={INPUT_DARK}
           tone="dark"
           required
         />

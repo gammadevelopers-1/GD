@@ -4,12 +4,19 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Building2,
+  CalendarDays,
+  ChartNoAxesColumn,
   CircleGauge,
+  Contact,
   FilePenLine,
+  FileUp,
   FolderKanban,
   Inbox,
+  KanbanSquare,
+  ListTodo,
   LogOut,
   Settings,
+  SlidersHorizontal,
   UserRound,
   UsersRound,
 } from "lucide-react";
@@ -22,6 +29,7 @@ import {
   SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
+  SidebarGroupLabel,
   SidebarHeader,
   SidebarInset,
   SidebarMenu,
@@ -34,14 +42,55 @@ import {
 } from "@/components/ui/sidebar";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import type { AppRole, Viewer } from "@/data/auth";
+import type { SalesAccess } from "@/lib/sales/types";
 
-type NavItem = {
+type NavLinkItem = {
   label: string;
   href: string;
   icon: typeof CircleGauge;
-  roles: AppRole[];
   inProgress?: boolean;
+  exact?: boolean;
+  also?: string;
 };
+
+type NavItem = NavLinkItem & { roles: AppRole[] };
+
+const salesNav: (NavLinkItem & { need: "use" | "setup" | "review" })[] = [
+  { label: "Today", href: "/sales", icon: ListTodo, need: "use", exact: true },
+  {
+    label: "Calendar",
+    href: "/sales/calendar",
+    icon: CalendarDays,
+    need: "use",
+    also: "/sales/meetings/",
+  },
+  {
+    label: "Pipeline",
+    href: "/sales/pipeline",
+    icon: KanbanSquare,
+    need: "use",
+  },
+  {
+    label: "Leads",
+    href: "/sales/leads",
+    icon: Contact,
+    need: "use",
+    also: "/sales/people/",
+  },
+  {
+    label: "Dashboard",
+    href: "/sales/dashboard",
+    icon: ChartNoAxesColumn,
+    need: "review",
+  },
+  { label: "Import", href: "/sales/import", icon: FileUp, need: "setup" },
+  {
+    label: "Sales settings",
+    href: "/sales/settings",
+    icon: SlidersHorizontal,
+    need: "setup",
+  },
+];
 
 const workspaceNav: NavItem[] = [
   {
@@ -100,12 +149,14 @@ const accountNav: NavItem[] = [
 
 export function AdminShell({
   viewer,
+  sales,
   bell,
   account,
   defaultSidebarOpen,
   children,
 }: {
   viewer: Viewer;
+  sales: SalesAccess;
   bell: React.ReactNode;
   account: React.ReactNode;
   defaultSidebarOpen: boolean;
@@ -114,6 +165,7 @@ export function AdminShell({
   const pathname = usePathname();
   const allowed = (items: NavItem[]) =>
     items.filter((item) => item.roles.includes(viewer.role));
+  const salesItems = salesNav.filter((item) => sales[item.need]);
 
   return (
     <TooltipProvider>
@@ -163,6 +215,28 @@ export function AdminShell({
                 </SidebarMenu>
               </SidebarGroupContent>
             </SidebarGroup>
+
+            {salesItems.length ? (
+              <>
+                <SidebarSeparator className="mx-3 my-1 h-px group-data-[collapsible=icon]:mx-1" />
+                <SidebarGroup className="pt-0 group-data-[collapsible=icon]:p-1">
+                  <SidebarGroupLabel className="text-sidebar-foreground/50 px-3 font-mono text-[10px] tracking-[0.16em] uppercase">
+                    Sales
+                  </SidebarGroupLabel>
+                  <SidebarGroupContent>
+                    <SidebarMenu className="gap-1.5">
+                      {salesItems.map((item) => (
+                        <NavLink
+                          key={item.href}
+                          item={item}
+                          pathname={pathname}
+                        />
+                      ))}
+                    </SidebarMenu>
+                  </SidebarGroupContent>
+                </SidebarGroup>
+              </>
+            ) : null}
 
             <SidebarSeparator className="mx-3 my-1 h-px group-data-[collapsible=icon]:mx-1" />
 
@@ -220,15 +294,24 @@ export function AdminShell({
   );
 }
 
-function NavLink({ item, pathname }: { item: NavItem; pathname: string }) {
+function NavLink({
+  item,
+  pathname,
+}: {
+  item: NavLinkItem;
+  pathname: string;
+}) {
+  const active =
+    pathname === item.href ||
+    (!item.exact && pathname.startsWith(`${item.href}/`)) ||
+    Boolean(item.also && pathname.startsWith(item.also));
+
   return (
     <SidebarMenuItem>
       <SidebarMenuButton
         asChild
         size="lg"
-        isActive={
-          pathname === item.href || pathname.startsWith(`${item.href}/`)
-        }
+        isActive={active}
         tooltip={item.label}
         className="data-active:bg-brand/10 data-active:text-brand data-active:hover:bg-brand/16 data-active:hover:text-brand gap-3 px-3 text-[13.5px] font-medium transition-colors duration-150 group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:gap-0 group-data-[collapsible=icon]:px-0! data-active:font-semibold [&_svg]:size-[18px]"
       >

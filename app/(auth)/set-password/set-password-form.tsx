@@ -8,12 +8,9 @@ import { PASSWORD_MIN } from "@/lib/team/records";
 import { setPassword, type SetPasswordState } from "./actions";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { INPUT_DARK } from "@/lib/admin-ui";
 
 const initialState: SetPasswordState = {};
-
-const FIELD =
-  "h-12 w-full rounded-xl border border-white/10 bg-white/[0.055] px-4 text-[15px] text-white transition outline-none placeholder:text-white/25 focus:border-brand/60 focus:ring-4 focus:ring-brand/10 disabled:cursor-not-allowed disabled:opacity-40";
-
 
 export function SetPasswordForm({
   token,
@@ -62,7 +59,7 @@ export function SetPasswordForm({
             value={email}
             readOnly
             tabIndex={-1}
-            className={`${FIELD} cursor-default text-white/55`}
+            className={`${INPUT_DARK} cursor-default text-white/55`}
           />
         </label>
       ) : null}
@@ -76,7 +73,7 @@ export function SetPasswordForm({
           autoComplete="new-password"
           minLength={PASSWORD_MIN}
           placeholder={`At least ${PASSWORD_MIN} characters`}
-          className={FIELD}
+          className={INPUT_DARK}
           tone="dark"
           value={password}
           onChange={(event) => setPasswordValue(event.target.value)}
@@ -102,7 +99,7 @@ export function SetPasswordForm({
           autoComplete="new-password"
           minLength={PASSWORD_MIN}
           placeholder="Type it again"
-          className={FIELD}
+          className={INPUT_DARK}
           tone="dark"
           value={confirmation}
           onChange={(event) => setConfirmation(event.target.value)}

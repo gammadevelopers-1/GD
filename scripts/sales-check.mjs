@@ -1,0 +1,489 @@
+import { registerHooks } from "node:module";
+
+import { openPortalDb } from "./portal-local/database.mjs";
+
+registerHooks({
+  resolve(name, context, next) {
+    return next(
+      name.startsWith("@/")
+        ? new URL(`../${name.slice(2)}.ts`, import.meta.url).href
+        : name,
+      context,
+    );
+  },
+});
+const { cleanLinkedin } = await import("../lib/sales/linkedin.ts");
+const { guessFields, parseCsv, readRows, toCsv } =
+  await import("../lib/sales/csv.ts");
+const { buildWeek, weekStart } = await import("../lib/sales/week.ts");
+
+let pass = 0;
+let fail = 0;
+
+function check(name, actual, expected) {
+  const got = JSON.stringify(actual);
+  const want = JSON.stringify(expected);
+  if (got === want) {
+    pass += 1;
+    console.log(`  ok   ${name}`);
+  } else {
+    fail += 1;
+    console.log(`  FAIL ${name}\n         got ${got}\n        want ${want}`);
+  }
+}
+
+console.log("\n1. LinkedIn links and CSV files");
+const same = "https://www.linkedin.com/in/jane-doe";
+for (const link of [
+  "linkedin.com/in/jane-doe",
+  "https://www.linkedin.com/in/jane-doe/",
+  "https://www.linkedin.com/in/jane-doe?trk=people",
+])
+  check(link, cleanLinkedin(link), same);
+check("other site", cleanLinkedin("https://example.com/in/jane"), null);
+check("look alike site", cleanLinkedin("https://evil-linkedin.com/in/x"), null);
+
+const table = parseCsv(
+  '﻿First Name;Last Name;Profile URL;Company;Job Title\r\nJane;Doe;linkedin.com/in/jane-doe;"Doe; Sons";Co-founder\r\nJane;Doe;https://linkedin.com/in/jane-doe/;x;y\r\nNo;Link;;x;y\r\n',
+);
+const fields = guessFields(table.headers);
+check("columns guessed", fields, [
+  "firstName",
+  "lastName",
+  "linkedinUrl",
+  "company",
+  "jobTitle",
+]);
+const rows = readRows(table, fields);
+check(
+  "good row",
+  [rows[0].row.fullName, rows[0].row.company],
+  ["Jane Doe", "Doe; Sons"],
+);
+check("founder found in the title", rows[0].row.roleKind, "founder");
+check(
+  "bad rows",
+  rows.slice(1).map((row) => row.problem),
+  ["Twice in this file", "No LinkedIn profile"],
+);
+check(
+  "a formula is not exported as a formula",
+  toCsv(["a"], [["=1+1"]]).includes("'=1+1"),
+  true,
+);
+
+console.log("\n2. Calendar grid");
+const hours = {
+  timezone: "Asia/Karachi",
+  dayFrom: "18:00",
+  dayTo: "20:00",
+  workDays: [1, 2, 3, 4, 5],
+  callMinutes: 30,
+};
+check(
+  "sunday opens next week",
+  weekStart(null, "2026-12-20", hours.workDays),
+  "2026-12-21",
+);
+const grid = buildWeek({
+  monday: "2026-12-21",
+  settings: hours,
+  calls: [],
+  busy: [{ startsAt: "2026-12-21T13:15:00Z", endsAt: "2026-12-21T13:45:00Z" }],
+  now: new Date("2026-12-21T13:05:00Z").getTime(),
+});
+check(
+  "past, busy and free",
+  grid.cells[0].map((cell) => cell.state),
+  ["busy", "busy", "free", "free"],
+);
+check("6 PM in Karachi", grid.cells[1][0].startsAt, "2026-12-22T13:00:00.000Z");
+
+const { db } = await openPortalDb("memory://");
+const OWNER = "d0f00000-0000-4000-8000-000000000001";
+const SELLER = "d0f00000-0000-4000-8000-000000000002";
+const MEMBER = "d0f00000-0000-4000-8000-000000000003";
+for (const [id, name, role] of [
+  [OWNER, "Host", "owner"],
+  [SELLER, "Seller", "member"],
+  [MEMBER, "Member", "member"],
+])
+  await db.query("select dev.add_account($1)", [
+    JSON.stringify({
+      id,
+      email: `${name.toLowerCase()}@gamma.test`,
+      password: "x",
+      app_metadata: { role },
+      user_metadata: { full_name: name },
+    }),
+  ]);
+
+async function call(user, fn, args = {}) {
+  const role =
+    user === "server" ? "service_role" : user ? "authenticated" : "anon";
+  const names = Object.keys(args);
+  return db.transaction(async (tx) => {
+    await tx.query("select set_config('request.jwt.claims', $1, true)", [
+      JSON.stringify({ sub: user === "server" ? undefined : user, role }),
+    ]);
+    await tx.exec(`set local role ${role}`);
+    const { rows: found } = await tx.query(
+      `select public.${fn}(${names.map((name, i) => `${name} => $${i + 1}`).join(", ")}) as out`,
+      names.map((name) => args[name]),
+    );
+    return found[0].out;
+  });
+}
+
+async function refused(user, fn, args) {
+  try {
+    await call(user, fn, args);
+    return "allowed";
+  } catch (error) {
+    return error.message;
+  }
+}
+
+const at = (days, hour) => {
+  const date = new Date(Date.now() + days * 86_400_000);
+  date.setUTCHours(hour, 0, 0, 0);
+  return date;
+};
+const slot = (start) => ({
+  slot_start: start.toISOString(),
+  slot_end: new Date(start.getTime() + 30 * 60_000).toISOString(),
+});
+const day = async (days) =>
+  (
+    await db.query("select (private.sales_today() + $1::int)::text as on_day", [
+      days,
+    ])
+  ).rows[0].on_day;
+const stageOf = async (id) =>
+  (await call(OWNER, "app_sales_person", { target: id })).person.stage;
+
+console.log("\n3. Who can open it");
+check(
+  "visitor",
+  /permission denied/.test(await refused(null, "app_sales_board")),
+  true,
+);
+check(
+  "member without access",
+  (await refused(MEMBER, "app_sales_board")) !== "allowed",
+  true,
+);
+check(
+  "member cannot give access",
+  (await refused(MEMBER, "app_sales_set_access", {
+    target: MEMBER,
+    can_use: true,
+    can_setup: true,
+    can_review: true,
+  })) !== "allowed",
+  true,
+);
+await call(OWNER, "app_sales_set_access", {
+  target: SELLER,
+  can_use: true,
+  can_setup: true,
+  can_review: false,
+});
+check("seller", (await call(SELLER, "app_sales_access")).use, true);
+check(
+  "seller cannot open the dashboard",
+  (await refused(SELLER, "app_sales_dashboard")) !== "allowed",
+  true,
+);
+check(
+  "seller cannot read the Google login",
+  /permission denied/.test(await refused(SELLER, "app_sales_google_secret")),
+  true,
+);
+for (const name of ["people", "meetings", "google", "files"]) {
+  const direct = await db
+    .transaction(async (tx) => {
+      await tx.exec("set local role authenticated");
+      return tx.query(`select * from public.app_sales_${name}`);
+    })
+    .then(() => "open")
+    .catch(() => "closed");
+  check(`table ${name}`, direct, "closed");
+}
+await db.query("update public.app_sales_settings set host_id = $1", [OWNER]);
+
+console.log("\n4. One person, one page");
+const person = {
+  fullName: "Jane Doe",
+  linkedinUrl: same,
+  company: "Doe and Sons",
+  roleKind: "founder",
+  background: "Two shops",
+};
+const jane = await call(SELLER, "app_sales_save_person", {
+  target: null,
+  payload: person,
+});
+check(
+  "same profile refused",
+  await refused(SELLER, "app_sales_save_person", {
+    target: null,
+    payload: {
+      fullName: "J",
+      linkedinUrl: "https://linkedin.com/in/Jane-Doe/",
+    },
+  }),
+  `person_exists:${jane}`,
+);
+
+console.log("\n5. No context, no booking");
+const when = at(3, 14);
+check(
+  "missing reason",
+  (
+    await refused(SELLER, "app_sales_book", {
+      target: jane,
+      person,
+      ...slot(when),
+    })
+  ).includes("why they are coming"),
+  true,
+);
+const full = { ...person, reason: "Loses bookings" };
+const booked = await call(SELLER, "app_sales_book", {
+  target: jane,
+  person: full,
+  ...slot(when),
+});
+check(
+  "booked",
+  [booked.status, await stageOf(jane)],
+  ["booked", "meeting_booked"],
+);
+check(
+  "past time refused",
+  (await refused(SELLER, "app_sales_book", {
+    target: null,
+    person: { ...full, linkedinUrl: `${same}-2` },
+    ...slot(at(-1, 14)),
+  })) !== "allowed",
+  true,
+);
+check(
+  "same time refused",
+  (await refused(SELLER, "app_sales_book", {
+    target: null,
+    person: { ...full, linkedinUrl: `${same}-3` },
+    ...slot(when),
+  })) !== "allowed",
+  true,
+);
+const taken = await call("server", "app_booking_calendar");
+check(
+  "busy on the public calendar",
+  JSON.stringify(taken.busy ?? taken).includes(when.toISOString().slice(0, 16)),
+  true,
+);
+
+console.log("\n6. No notes, no close");
+check(
+  "before the call",
+  (await refused(OWNER, "app_sales_save_meeting", {
+    target: booked.id,
+    notes: "x",
+    outcome: "hot",
+  })) !== "allowed",
+  true,
+);
+await db.query(
+  "update public.app_sales_meetings set starts_at = now() - interval '1 hour', ends_at = now() - interval '30 minutes' where id = $1",
+  [booked.id],
+);
+check(
+  "without a next step",
+  (await refused(OWNER, "app_sales_save_meeting", {
+    target: booked.id,
+    notes: "Good",
+    outcome: "hot",
+  })) !== "allowed",
+  true,
+);
+check(
+  "proposal before notes",
+  (await refused(OWNER, "app_sales_move", {
+    target: jane,
+    to_stage: "proposal_sent",
+    fields: { proposalUrl: "https://example.com" },
+  })) !== "allowed",
+  true,
+);
+await call(OWNER, "app_sales_save_step", {
+  target: null,
+  person_id: jane,
+  meeting_id: booked.id,
+  title: "Send plan",
+  side: "ours",
+  owner_id: OWNER,
+  due_on: await day(1),
+});
+check(
+  "without notes",
+  (await refused(OWNER, "app_sales_save_meeting", {
+    target: booked.id,
+    notes: " ",
+    outcome: "hot",
+  })) !== "allowed",
+  true,
+);
+await call(OWNER, "app_sales_save_meeting", {
+  target: booked.id,
+  notes: "Good",
+  outcome: "hot",
+});
+const after = await call(OWNER, "app_sales_person", { target: jane });
+check(
+  "saved",
+  [after.person.stage, after.person.temperature],
+  ["meeting_done", "hot"],
+);
+await call(SELLER, "app_sales_save_person", {
+  target: jane,
+  payload: { company: "New name" },
+});
+check(
+  "context stays as it was at the call",
+  (await call(OWNER, "app_sales_meeting", { target: booked.id })).meeting
+    .context.company,
+  "Doe and Sons",
+);
+
+console.log("\n7. Stages ask for what they need");
+const lead = await call(SELLER, "app_sales_save_person", {
+  target: null,
+  payload: {
+    fullName: "Lead",
+    linkedinUrl: "https://www.linkedin.com/in/lead-1",
+  },
+});
+for (const [stage, empty, filled] of [
+  ["request_sent", {}, { date: await day(-9) }],
+  ["connected", {}, { date: await day(-8) }],
+  ["messaged", {}, { messageNumber: "1", date: await day(-7) }],
+  ["replied", {}, { replySummary: "Tell me more" }],
+  ["lost", {}, { reason: "No budget" }],
+  ["nurture", { date: await day(0) }, { date: await day(1) }],
+]) {
+  check(
+    `${stage} needs its field`,
+    (await refused(SELLER, "app_sales_move", {
+      target: lead,
+      to_stage: stage,
+      fields: empty,
+    })) !== "allowed",
+    true,
+  );
+  await call(SELLER, "app_sales_move", {
+    target: lead,
+    to_stage: stage,
+    fields: filled,
+  });
+  check(`${stage} saved`, await stageOf(lead), stage);
+}
+check(
+  "booked only through the calendar",
+  (await refused(SELLER, "app_sales_move", {
+    target: lead,
+    to_stage: "meeting_booked",
+    fields: {},
+  })) !== "allowed",
+  true,
+);
+check(
+  "won needs a finished call",
+  (await refused(SELLER, "app_sales_move", {
+    target: lead,
+    to_stage: "won",
+    fields: { service: "x", value: "5" },
+  })) !== "allowed",
+  true,
+);
+await db.query(
+  "update public.app_sales_people set revisit_on = private.sales_today() where id = $1",
+  [lead],
+);
+await call(SELLER, "app_sales_board");
+check("back to Replied on the revisit date", await stageOf(lead), "replied");
+
+console.log("\n8. Import");
+const people = [1, 2, 3].map((n) => ({
+  fullName: `Import ${n}`,
+  linkedinUrl: `https://www.linkedin.com/in/import-${n}`,
+}));
+const batch = "d0f00000-0000-4000-8000-0000000000aa";
+const args = {
+  batch,
+  file_name: "a.csv",
+  defaults: {},
+  people: JSON.stringify([...people, { fullName: "Jane", linkedinUrl: same }]),
+};
+check("added and skipped", await call(SELLER, "app_sales_import", args), {
+  added: 3,
+  skipped: 1,
+});
+check("again adds nobody", await call(SELLER, "app_sales_import", args), {
+  added: 0,
+  skipped: 4,
+});
+
+console.log("\n9. Reminders");
+const bob = await call(SELLER, "app_sales_book", {
+  target: null,
+  person: {
+    ...full,
+    fullName: "Bob",
+    linkedinUrl: "https://www.linkedin.com/in/bob",
+  },
+  ...slot(at(4, 15)),
+});
+await db.query(
+  "update public.app_sales_meetings set starts_at = now() + interval '50 minutes', ends_at = now() + interval '80 minutes', scheduled_at = now() - interval '1 day' where id = $1",
+  [bob.id],
+);
+await db.query(
+  "update public.app_sales_steps set due_on = private.sales_today() - 2",
+);
+await db.query(
+  "update public.app_sales_settings set digest_time = '00:00', digest_on = null",
+);
+const first = await call("server", "app_sales_reminders");
+check(
+  "one hour before",
+  first.soon.map((item) => item.name),
+  ["Bob"],
+);
+check(
+  "overdue reaches the host and the lead owner",
+  first.digest.map((item) => item.name).sort(),
+  ["Host", "Seller"],
+);
+const second = await call("server", "app_sales_reminders");
+check(
+  "only once",
+  [second.soon.length, second.notes.length, second.digest.length],
+  [0, 0, 0],
+);
+await db.query(
+  "update public.app_sales_meetings set starts_at = now() - interval '2 hours', ends_at = now() - interval '1 hour' where id = $1",
+  [bob.id],
+);
+check(
+  "notes due",
+  (await call("server", "app_sales_reminders")).notes.map((item) => item.name),
+  ["Bob"],
+);
+await call(OWNER, "app_sales_no_show", { target: bob.id });
+check("no show goes back to Replied", await stageOf(bob.personId), "replied");
+
+await db.close();
+console.log(`\n${pass} passed, ${fail} failed`);
+process.exit(fail ? 1 : 0);

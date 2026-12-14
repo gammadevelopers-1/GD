@@ -18,7 +18,9 @@
     "test:links": "node scripts/link-base-check.mjs",
     "create:owner": "node scripts/create-owner.mjs",
     "dev:booking": "node scripts/booking-dev.mjs",
-    "test:booking": "node scripts/booking-check.mjs"
+    "test:booking": "node scripts/booking-check.mjs",
+    "dev:portal": "node scripts/portal-dev.mjs",
+    "test:sales": "node scripts/sales-check.mjs"
   },
   "dependencies": {
     "@gsap/react": "^2.1.2",
@@ -55,6 +57,7 @@
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.3",
+    "@electric-sql/pglite-socket": "^0.3.4",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
     "@types/react": "^19",

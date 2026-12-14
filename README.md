@@ -64,6 +64,28 @@ To go live:
 
 `npm run test:booking` checks the time zones, the free times and the database rules.
 
+## Sales
+
+Everything about a prospect on one page, from the first LinkedIn message to the close. It lives under `/sales` in the portal.
+
+- Owners see all of it and give others access in Sales settings, under Who has access.
+- A call cannot be booked without the context, and cannot be closed without notes and one next step.
+- Calls booked here and on `/book` share one calendar, so a slot is never taken twice.
+
+To try it on a laptop, run `npm run dev:portal`. It starts its own database with made up leads, a fake inbox and a fake Google Calendar, and prints the logins. Nothing reaches the live site and no real emails go out. Add `-- --reset` to start clean.
+
+To try it with a real Google Calendar, add `http://localhost:3000/api/sales/google/callback` to the same Google keys, put `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `.env.local` and run `npm run dev:portal -- --google`. It has its own empty database, so no made up calls land in the calendar.
+
+To go live:
+
+1. Apply `supabase/migrations/202612140001_sales.sql`.
+2. The host makes the Google keys with the same Google account whose calendar is used. Open https://console.cloud.google.com/auth/overview/personal, pick Web application and add the redirect `https://<site>/api/sales/google/callback`. Then turn on the Google Calendar API in that project. An External app works too, but it must be published, in testing mode Google ends the login after 7 days.
+3. Set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `CREDENTIAL_ENCRYPTION_KEYS` on the host.
+4. The host opens Sales settings, Calendar, and connects Google Calendar.
+5. Fill in and run `supabase/sales-reminder-cron.sql` for the reminders.
+
+`npm run test:sales` checks access, the booking and closing rules, imports and reminders.
+
 ## Permission model
 
 - Owners can access all release-one records.
