@@ -1,53 +1,24 @@
 "use client";
 
 import { useState } from "react";
-import {
-  Archive,
-  ArchiveRestore,
-  MoreHorizontal,
-  Pencil,
-  Plus,
-} from "lucide-react";
 
-import {
-  archiveSetup,
-  saveCampaign,
-  saveSettings,
-  setSalesAccess,
-} from "@/app/(admin)/sales/actions";
+import { saveSettings, setSalesAccess } from "@/app/(admin)/sales/actions";
 import { FormSelect } from "@/components/common/form-select";
-import { Modal } from "@/components/admin/projects/modal";
 import {
   Crumbs,
-  Nothing,
   Panel,
   Problem,
   SalesHeading,
   SubmitButton,
 } from "@/components/admin/sales/parts";
-import { TextField } from "@/components/admin/sales/person-fields";
-import { FormEnd } from "@/components/admin/sales/person-form";
 import { useSave } from "@/components/admin/sales/use-save";
 import { Field, Pill, TabBar } from "@/components/super-admin/parts";
-import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { formatShortDay, formatTime } from "@/lib/booking/schedule";
 import type { SettingsTab } from "@/lib/sales/connect";
-import type {
-  AccessRow,
-  Campaign,
-  LinkedinProfile,
-  SalesOptions,
-  SalesSettings,
-} from "@/lib/sales/types";
+import type { AccessRow, SalesOptions, SalesSettings } from "@/lib/sales/types";
 import { cn } from "@/lib/utils";
 
 export function SettingsScreen({
@@ -77,17 +48,10 @@ export function SettingsScreen({
         <TabBar
           label="Sales settings"
           tabs={[
-            { value: "campaigns", label: "Campaigns" },
             { value: "reminders", label: "Reminders" },
             ...(access ? [{ value: "access", label: "Who has access" }] : []),
           ]}
         />
-        <TabsContent value="campaigns">
-          <Campaigns
-            campaigns={options.campaigns}
-            profiles={options.profiles}
-          />
-        </TabsContent>
         <TabsContent value="reminders">
           <Reminders options={options} now={now} />
         </TabsContent>
@@ -98,191 +62,6 @@ export function SettingsScreen({
         ) : null}
       </Tabs>
     </div>
-  );
-}
-
-function AddButton({ label, onClick }: { label: string; onClick: () => void }) {
-  return (
-    <Button
-      type="button"
-      variant="admin-cta"
-      size="admin"
-      data-button-fill
-      onClick={onClick}
-      className="text-[13px]! font-semibold!"
-    >
-      <Plus className="size-4" />
-      <span className="button-fill-fx__label">{label}</span>
-    </Button>
-  );
-}
-
-function SetupRow({
-  what,
-  item,
-  details,
-  onEdit,
-}: {
-  what: "profile" | "campaign";
-  item: { id: string; name: string; archived: boolean };
-  details: React.ReactNode;
-  onEdit: () => void;
-}) {
-  const { pending, save } = useSave();
-  return (
-    <li
-      className={cn(
-        "flex items-center justify-between gap-3 py-3",
-        pending && "opacity-60",
-      )}
-    >
-      <div className={cn("min-w-0", item.archived && "opacity-55")}>
-        <p className="flex items-center gap-2 text-[13px] font-semibold">
-          <span className="truncate">{item.name}</span>
-          {item.archived ? <Pill tone="muted">Archived</Pill> : null}
-        </p>
-        {details ? (
-          <div className="mt-0.5 text-[12.5px] break-words text-black/60">
-            {details}
-          </div>
-        ) : null}
-      </div>
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button
-            type="button"
-            variant="admin-icon"
-            size="none"
-            aria-label={`Options for ${item.name}`}
-          >
-            <MoreHorizontal className="size-4" />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent>
-          <DropdownMenuItem onSelect={onEdit}>
-            <Pencil />
-            Edit
-          </DropdownMenuItem>
-          <DropdownMenuItem
-            onSelect={() =>
-              save(() => archiveSetup(what, item.id, !item.archived), {
-                notice: item.archived ? "Restored" : "Archived",
-                loud: true,
-              })
-            }
-          >
-            {item.archived ? <ArchiveRestore /> : <Archive />}
-            {item.archived ? "Restore" : "Archive"}
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-    </li>
-  );
-}
-
-function Campaigns({
-  campaigns,
-  profiles,
-}: {
-  campaigns: Campaign[];
-  profiles: LinkedinProfile[];
-}) {
-  const [editing, setEditing] = useState<Campaign | "new" | null>(null);
-  const close = () => setEditing(null);
-  return (
-    <Panel
-      title="Campaigns"
-      action={
-        <AddButton label="Add campaign" onClick={() => setEditing("new")} />
-      }
-    >
-      {campaigns.length ? (
-        <ul className="-my-1 divide-y divide-black/[0.06]">
-          {campaigns.map((campaign) => (
-            <SetupRow
-              key={campaign.id}
-              what="campaign"
-              item={campaign}
-              onEdit={() => setEditing(campaign)}
-              details={
-                profiles.find((item) => item.id === campaign.profileId)?.name
-              }
-            />
-          ))}
-        </ul>
-      ) : (
-        <Nothing>No campaigns yet.</Nothing>
-      )}
-      <Modal
-        open={Boolean(editing)}
-        onClose={close}
-        title={editing === "new" ? "Add campaign" : "Edit campaign"}
-      >
-        {editing ? (
-          <CampaignForm
-            campaign={editing === "new" ? null : editing}
-            profiles={profiles}
-            onDone={close}
-          />
-        ) : null}
-      </Modal>
-    </Panel>
-  );
-}
-
-function CampaignForm({
-  campaign,
-  profiles,
-  onDone,
-}: {
-  campaign: Campaign | null;
-  profiles: LinkedinProfile[];
-  onDone: () => void;
-}) {
-  const [name, setName] = useState(campaign?.name ?? "");
-  const [profileId, setProfileId] = useState(campaign?.profileId ?? "");
-  const { pending, problem, save } = useSave();
-  return (
-    <form
-      className="space-y-3.5"
-      onSubmit={(event) => {
-        event.preventDefault();
-        save(() => saveCampaign(campaign?.id ?? null, { name, profileId }), {
-          notice: "Campaign saved",
-          done: onDone,
-        });
-      }}
-    >
-      <TextField
-        id="campaign-name"
-        label="Name"
-        value={name}
-        onChange={setName}
-        maxLength={80}
-        autoFocus
-      />
-      <Field label="Our LinkedIn profile">
-        <FormSelect
-          ariaLabel="Our LinkedIn profile"
-          value={profileId}
-          onValueChange={setProfileId}
-          triggerClassName="h-10! w-full rounded-xl bg-white"
-          options={[
-            { value: "", label: "Any profile" },
-            ...profiles
-              .filter((item) => !item.archived || item.id === profileId)
-              .map((item) => ({ value: item.id, label: item.name })),
-          ]}
-        />
-      </Field>
-      <FormEnd
-        pending={pending}
-        disabled={!name.trim()}
-        label="Save"
-        problem={problem?.message}
-        onCancel={onDone}
-      />
-    </form>
   );
 }
 

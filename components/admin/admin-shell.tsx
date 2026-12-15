@@ -13,6 +13,7 @@ import {
   KanbanSquare,
   ListTodo,
   LogOut,
+  Megaphone,
   Settings,
   UserRound,
   UsersRound,
@@ -53,6 +54,12 @@ type NavLinkItem = {
 type NavItem = NavLinkItem & { roles: AppRole[] };
 
 const salesNav: (NavLinkItem & { need: "use" | "setup" | "review" })[] = [
+  {
+    label: "Campaigns",
+    href: "/sales/campaigns",
+    icon: Megaphone,
+    need: "use",
+  },
   {
     label: "Leads",
     href: "/sales/leads",

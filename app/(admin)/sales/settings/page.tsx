@@ -19,13 +19,13 @@ export default async function SalesSettingsPage({
   ]);
   const tab = SETTINGS_TABS.includes(params.tab as SettingsTab)
     ? (params.tab as SettingsTab)
-    : "campaigns";
+    : "reminders";
 
   return (
     <SettingsScreen
       options={options}
       access={rows}
-      tab={tab === "access" && !rows ? "campaigns" : tab}
+      tab={tab === "access" && !rows ? "reminders" : tab}
       now={new Date().getTime()}
     />
   );

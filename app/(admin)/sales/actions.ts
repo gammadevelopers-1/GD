@@ -525,13 +525,15 @@ export async function saveSettings(
 
 export async function saveCampaign(
   id: string | null,
-  input: { name: string; profileId: string },
+  input: { name: string; profileName: string },
 ) {
   if (id && !isUuid(id)) return GONE;
-  if (!input.name.trim()) return wrong("Add a name.");
   return save("app_sales_save_campaign", {
     target: id,
-    payload: { name: input.name.slice(0, 80), profileId: input.profileId },
+    payload: {
+      name: String(input.name).slice(0, 120),
+      profileName: String(input.profileName).slice(0, 120),
+    },
   });
 }
 

@@ -481,6 +481,44 @@ check(
 await call(OWNER, "app_sales_no_show", { target: bob.id });
 check("no show goes back to Replied", await stageOf(bob.personId), "replied");
 
+console.log("\n10. Campaigns");
+await call(SELLER, "app_sales_save_campaign", {
+  target: null,
+  payload: { name: "", profileName: "" },
+});
+await call(SELLER, "app_sales_save_campaign", {
+  target: null,
+  payload: { name: "Car rentals UAE", profileName: "Ghulam" },
+});
+const campaigns = await call(SELLER, "app_sales_campaign_list");
+const rentals = campaigns.find((item) => item.name === "Car rentals UAE");
+check(
+  "saved with nothing filled in",
+  campaigns.some((item) => item.name === "" && item.profileName === ""),
+  true,
+);
+check("profile is typed", [rentals.profileName, rentals.leads], ["Ghulam", 0]);
+await call(SELLER, "app_sales_save_person", {
+  target: null,
+  payload: {
+    fullName: "In a campaign",
+    linkedinUrl: "",
+    campaignId: rentals.id,
+  },
+});
+check(
+  "counts its leads",
+  (await call(SELLER, "app_sales_campaign_list")).find(
+    (item) => item.id === rentals.id,
+  ).leads,
+  1,
+);
+check(
+  "closed to people without Sales",
+  (await refused(MEMBER, "app_sales_campaign_list")) !== "allowed",
+  true,
+);
+
 await db.close();
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

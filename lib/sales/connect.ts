@@ -16,6 +16,6 @@ export function calendarUrl(origin: string, result: ConnectMessage) {
   return `${origin}/sales/calendar?google=${result}`;
 }
 
-export const SETTINGS_TABS = ["campaigns", "reminders", "access"] as const;
+export const SETTINGS_TABS = ["reminders", "access"] as const;
 
 export type SettingsTab = (typeof SETTINGS_TABS)[number];

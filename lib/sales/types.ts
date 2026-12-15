@@ -47,6 +47,14 @@ export type Campaign = {
   archived: boolean;
 };
 
+export type CampaignRow = {
+  id: string;
+  name: string;
+  profileName: string;
+  leads: number;
+  archived: boolean;
+};
+
 export type SalesMember = { id: string; name: string };
 
 export type SalesOptions = {

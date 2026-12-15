@@ -15,6 +15,7 @@ import type {
   Board,
   CalendarWeek,
   CallPage,
+  CampaignRow,
   ImportRun,
   Person,
   PersonPage,
@@ -101,6 +102,9 @@ export const getSalesDashboard = (since: string | null) =>
   read<SalesDashboard>("app_sales_dashboard", { since });
 
 export const getImports = () => read<ImportRun[]>("app_sales_imports");
+
+export const getCampaigns = () =>
+  read<CampaignRow[]>("app_sales_campaign_list");
 
 export const getAccessRows = () => read<AccessRow[]>("app_sales_team");
 
