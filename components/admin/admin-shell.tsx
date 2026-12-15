@@ -10,6 +10,7 @@ import {
   FilePenLine,
   FolderKanban,
   Inbox,
+  KanbanSquare,
   ListTodo,
   LogOut,
   Settings,
@@ -58,6 +59,12 @@ const salesNav: (NavLinkItem & { need: "use" | "setup" | "review" })[] = [
     icon: Contact,
     need: "use",
     also: "/sales/people/",
+  },
+  {
+    label: "Pipeline",
+    href: "/sales/pipeline",
+    icon: KanbanSquare,
+    need: "use",
   },
   {
     label: "Calendar",
