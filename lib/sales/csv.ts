@@ -114,6 +114,7 @@ export type ImportRow = {
   phone: string;
   location: string;
   background: string;
+  update?: boolean;
 };
 
 export type ReadRow =

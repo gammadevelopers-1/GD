@@ -11,11 +11,13 @@ import {
   Panel,
   Problem,
   SalesHeading,
+  StagePill,
 } from "@/components/admin/sales/parts";
 import { SourceFields } from "@/components/admin/sales/person-fields";
 import { FormSelect } from "@/components/common/form-select";
 import { Field } from "@/components/super-admin/parts";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Progress } from "@/components/ui/progress";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import {
@@ -38,7 +40,7 @@ import {
   type ImportRow,
   type ReadRow,
 } from "@/lib/sales/csv";
-import type { ImportRun, SalesOptions } from "@/lib/sales/types";
+import type { ImportMatch, ImportRun, SalesOptions } from "@/lib/sales/types";
 import { cn } from "@/lib/utils";
 
 const CHECK_SIZE = 1000;
@@ -47,7 +49,10 @@ const STEPS = ["Upload", "Match columns", "Check and import"];
 
 type Good = Extract<ReadRow, { ok: true }>;
 type Bad = Extract<ReadRow, { ok: false }>;
-type Result = { added: number; skipped: number };
+type Result = { added: number; updated: number; skipped: number };
+
+const CHECK =
+  "data-[state=checked]:border-gd-green-edge data-[state=checked]:bg-gd-green-edge border-black/25 bg-white data-[state=checked]:text-white!";
 
 async function readText(file: File) {
   const bytes = await file.arrayBuffer();
@@ -63,19 +68,22 @@ export function ImportScreen({
   options,
   runs,
   viewerId,
+  campaignId = "",
 }: {
   options: SalesOptions;
   runs: ImportRun[];
   viewerId: string;
+  campaignId?: string;
 }) {
   const [file, setFile] = useState<{ name: string; table: CsvTable } | null>(
     null,
   );
   const [fields, setFields] = useState<CsvField[]>([]);
-  const [known, setKnown] = useState<Set<string> | null>(null);
+  const [known, setKnown] = useState<Map<string, ImportMatch> | null>(null);
+  const [update, setUpdate] = useState<ReadonlySet<string>>(new Set());
   const [defaults, setDefaults] = useState({
     profileId: "",
-    campaignId: "",
+    campaignId,
     ownerId: viewerId,
   });
   const [problem, setProblem] = useState<string | null>(null);
@@ -95,7 +103,24 @@ export function ImportScreen({
   const fresh = known
     ? good.filter(({ row }) => !known.has(row.linkedinUrl))
     : [];
-  const already = good.length - fresh.length;
+  const seen = new Set<string>();
+  const dupes = known
+    ? good.filter(({ row }) => {
+        const url = row.linkedinUrl;
+        if (!known.has(url) || seen.has(url)) return false;
+        seen.add(url);
+        return true;
+      })
+    : [];
+  const updating = dupes.filter(({ row }) => update.has(row.linkedinUrl));
+  const left = dupes.length - updating.length;
+  const sending = fresh.length + updating.length;
+  const toggle = (url: string) =>
+    setUpdate((before) => {
+      const next = new Set(before);
+      if (!next.delete(url)) next.add(url);
+      return next;
+    });
 
   const reset = () => {
     setFile(null);
@@ -129,14 +154,16 @@ export function ImportScreen({
     setProblem(null);
     setBusy(true);
     try {
-      const found = new Set<string>();
+      const found = new Map<string, ImportMatch>();
       for (let at = 0; at < good.length; at += CHECK_SIZE) {
         const links = good
           .slice(at, at + CHECK_SIZE)
           .map(({ row }) => row.linkedinUrl);
-        for (const link of await checkImport(links)) found.add(link);
+        for (const match of await checkImport(links))
+          found.set(match.url, match);
       }
       setKnown(found);
+      setUpdate(new Set(found.keys()));
     } catch {
       setProblem("The check did not finish. Try again.");
     }
@@ -147,8 +174,11 @@ export function ImportScreen({
     if (!file) return;
     setProblem(null);
     setBusy(true);
-    const total: Result = { added: 0, skipped: 0 };
-    const people: ImportRow[] = fresh.map(({ row }) => row);
+    const total: Result = { added: 0, updated: 0, skipped: 0 };
+    const people: ImportRow[] = [
+      ...fresh.map(({ row }) => row),
+      ...updating.map(({ row }) => ({ ...row, update: true })),
+    ];
     try {
       for (let at = 0; at < people.length; at += SEND_SIZE) {
         setSent(at);
@@ -160,12 +190,13 @@ export function ImportScreen({
         });
         if (!answer.ok) throw new Error(answer.message);
         total.added += answer.data.added;
+        total.updated += answer.data.updated;
         total.skipped += answer.data.skipped;
       }
       setResult(total);
     } catch (error) {
       setProblem(
-        `${total.added ? `${number(total.added)} leads were added before this stopped. ` : ""}${error instanceof Error && error.message ? error.message : "The import did not finish."} Press Import again, leads already added are skipped.`,
+        `${total.added + total.updated ? `${number(total.added + total.updated)} leads were saved before this stopped. ` : ""}${error instanceof Error && error.message ? error.message : "The import did not finish."} Press Import again, leads already added are skipped.`,
       );
     }
     setSent(null);
@@ -175,7 +206,10 @@ export function ImportScreen({
   return (
     <div className="mx-auto max-w-[1080px]">
       <Crumbs
-        items={[{ label: "Sales", href: "/sales" }, { label: "Import" }]}
+        items={[
+          { label: "Campaigns", href: "/sales/campaigns" },
+          { label: "Import" },
+        ]}
       />
       <SalesHeading title="Import leads" />
 
@@ -215,8 +249,9 @@ export function ImportScreen({
           <p className="text-[13px] leading-6 text-black/70">
             {number(result.added)} {result.added === 1 ? "lead" : "leads"}{" "}
             added.
-            {already + result.skipped
-              ? ` ${number(already + result.skipped)} already in Sales, left as they were.`
+            {result.updated ? ` ${number(result.updated)} updated.` : ""}
+            {left + result.skipped
+              ? ` ${number(left + result.skipped)} already in Sales, left as they were.`
               : ""}
             {bad.length ? ` ${number(bad.length)} rows skipped.` : ""}
           </p>
@@ -227,8 +262,18 @@ export function ImportScreen({
               size="admin-lg"
               data-button-fill
             >
-              <Link href="/sales/campaigns">
-                <span className="button-fill-fx__label">See the campaigns</span>
+              <Link
+                href={
+                  defaults.campaignId
+                    ? `/sales/campaigns/${defaults.campaignId}`
+                    : "/sales/campaigns"
+                }
+              >
+                <span className="button-fill-fx__label">
+                  {defaults.campaignId
+                    ? "Open the campaign"
+                    : "See the campaigns"}
+                </span>
                 <ArrowRight className="size-4" />
               </Link>
             </Button>
@@ -268,7 +313,8 @@ export function ImportScreen({
               {(
                 [
                   ["New leads to add", fresh.length, "text-gd-green-deep"],
-                  ["Already in Sales, left as they are", already, ""],
+                  ["Already in Sales, will be updated", updating.length, ""],
+                  ["Already in Sales, left as they are", left, ""],
                   ["Rows with a problem, skipped", bad.length, ""],
                 ] as const
               ).map(([label, value, ink]) => (
@@ -332,17 +378,124 @@ export function ImportScreen({
               </Field>
             </div>
           </Panel>
+          {dupes.length ? (
+            <Panel
+              className="lg:col-span-2"
+              title={`Already in Sales (${number(dupes.length)})`}
+              action={
+                <Button
+                  type="button"
+                  variant="admin-ghost"
+                  size="admin-sm"
+                  onClick={() =>
+                    setUpdate(
+                      updating.length === dupes.length
+                        ? new Set()
+                        : new Set(dupes.map(({ row }) => row.linkedinUrl)),
+                    )
+                  }
+                  className="text-xs! font-medium!"
+                >
+                  {updating.length === dupes.length ? "Untick all" : "Tick all"}
+                </Button>
+              }
+            >
+              <p className="mb-3 text-[12.5px] leading-5 text-black/60">
+                Ticked people get the details from this file and move to the
+                campaign picked above. Their stage, notes and calls stay.
+              </p>
+              <ScrollArea
+                className="rounded-xl border border-black/[0.07] bg-white"
+                viewportClassName="max-h-96"
+              >
+                <Table className="text-[13px]">
+                  <TableHeader>
+                    <TableRow className="border-black/[0.07] hover:bg-transparent">
+                      <TableHead className="w-11 pl-3">
+                        <Checkbox
+                          checked={
+                            updating.length === dupes.length
+                              ? true
+                              : updating.length
+                                ? "indeterminate"
+                                : false
+                          }
+                          aria-label="Update all"
+                          onCheckedChange={() =>
+                            setUpdate(
+                              updating.length === dupes.length
+                                ? new Set()
+                                : new Set(
+                                    dupes.map(({ row }) => row.linkedinUrl),
+                                  ),
+                            )
+                          }
+                          className={CHECK}
+                        />
+                      </TableHead>
+                      {["Name", "Now in campaign", "Stage"].map((head) => (
+                        <TableHead
+                          key={head}
+                          className="text-[12px] font-medium text-black/55"
+                        >
+                          {head}
+                        </TableHead>
+                      ))}
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {dupes.map(({ row }) => {
+                      const match = known?.get(row.linkedinUrl);
+                      const on = update.has(row.linkedinUrl);
+                      return (
+                        <TableRow
+                          key={row.linkedinUrl}
+                          data-state={on ? "selected" : undefined}
+                          onClick={() => toggle(row.linkedinUrl)}
+                          className="data-[state=selected]:bg-gd-green/[0.06] cursor-pointer border-black/[0.06] hover:bg-black/[0.02]"
+                        >
+                          <TableCell className="pl-3">
+                            <Checkbox
+                              checked={on}
+                              aria-label={`Update ${row.fullName}`}
+                              onClick={(event) => event.stopPropagation()}
+                              onCheckedChange={() => toggle(row.linkedinUrl)}
+                              className={CHECK}
+                            />
+                          </TableCell>
+                          <TableCell className="max-w-72 py-2">
+                            <span className="block truncate font-semibold">
+                              {row.fullName || match?.fullName || "No name"}
+                            </span>
+                            <span className="block truncate text-[12px] text-black/55">
+                              {row.company || match?.company}
+                            </span>
+                          </TableCell>
+                          <TableCell className="text-black/65">
+                            {match?.campaign || "None"}
+                          </TableCell>
+                          <TableCell>
+                            {match ? <StagePill value={match.stage} /> : null}
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              </ScrollArea>
+            </Panel>
+          ) : null}
         </div>
       )}
 
       {sent !== null ? (
         <div className="mt-4">
           <Progress
-            value={Math.round((sent / Math.max(1, fresh.length)) * 100)}
+            value={Math.round((sent / Math.max(1, sending)) * 100)}
             aria-label="Import progress"
           />
           <p className="mt-1.5 text-[12px] text-black/55 tabular-nums">
-            {number(sent)} of {number(fresh.length)}
+            {number(sent)} of {number(sending)}
           </p>
         </div>
       ) : null}
@@ -370,7 +523,7 @@ export function ImportScreen({
             variant="admin-cta"
             size="admin-lg"
             data-button-fill
-            disabled={busy || (step === 1 ? !good.length : !fresh.length)}
+            disabled={busy || (step === 1 ? !good.length : !sending)}
             onClick={() => void (step === 1 ? check() : run())}
             className="text-[13px]! font-semibold!"
           >
@@ -378,7 +531,7 @@ export function ImportScreen({
             <span className="button-fill-fx__label">
               {step === 1
                 ? "Check for duplicates"
-                : `Import ${number(fresh.length)} ${fresh.length === 1 ? "lead" : "leads"}`}
+                : importLabel(fresh.length, updating.length)}
             </span>
           </Button>
         </div>
@@ -412,6 +565,15 @@ export function ImportScreen({
       ) : null}
     </div>
   );
+}
+
+function importLabel(adding: number, updating: number) {
+  const leads = (count: number) =>
+    `${number(count)} ${count === 1 ? "lead" : "leads"}`;
+  if (adding && updating)
+    return `Add ${number(adding)}, update ${number(updating)}`;
+  if (updating) return `Update ${leads(updating)}`;
+  return `Import ${leads(adding)}`;
 }
 
 function Drop({ onFile }: { onFile: (file: File) => void }) {

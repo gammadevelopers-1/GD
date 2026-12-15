@@ -47,6 +47,15 @@ export type Campaign = {
   archived: boolean;
 };
 
+export type ImportMatch = {
+  url: string;
+  id: string;
+  fullName: string;
+  company: string;
+  campaign: string | null;
+  stage: Stage;
+};
+
 export type CampaignRow = {
   id: string;
   name: string;

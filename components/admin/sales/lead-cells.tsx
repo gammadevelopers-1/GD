@@ -58,7 +58,7 @@ function CellMenu({
           size="none"
           aria-label={label}
           className={cn(
-            "group/cell -mx-1.5 inline-flex h-8 max-w-full min-w-12 items-center gap-1 rounded-lg px-1.5 text-left font-normal! transition-colors duration-150 hover:bg-black/[0.045] data-[state=open]:bg-black/[0.06]",
+            "group/cell -mx-1.5 inline-flex h-8 max-w-full min-w-12 items-center gap-1 rounded-lg px-1.5 text-left font-normal! hover:bg-transparent data-[state=open]:bg-transparent",
             wide && "min-w-24",
             FOCUS_RING,
           )}

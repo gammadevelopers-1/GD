@@ -16,6 +16,7 @@ import type {
   CalendarWeek,
   CallPage,
   CampaignRow,
+  ImportMatch,
   ImportRun,
   Person,
   PersonPage,
@@ -111,8 +112,8 @@ export const getAccessRows = () => read<AccessRow[]>("app_sales_team");
 export const findPeople = (query: string) =>
   read<Person[]>("app_sales_find", { query });
 
-export const knownLinks = (urls: string[]) =>
-  read<string[]>("app_sales_known", { urls });
+export const importMatches = (urls: string[]) =>
+  read<ImportMatch[]>("app_sales_import_matches", { urls });
 
 export const getFilePath = (id: string) =>
   read<string | null>("app_sales_file_path", { target: id });

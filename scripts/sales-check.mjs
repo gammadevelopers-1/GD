@@ -426,11 +426,65 @@ const args = {
 check("added and skipped", await call(SELLER, "app_sales_import", args), {
   added: 3,
   skipped: 1,
+  updated: 0,
 });
 check("again adds nobody", await call(SELLER, "app_sales_import", args), {
   added: 0,
   skipped: 4,
+  updated: 0,
 });
+const found = await call(SELLER, "app_sales_import_matches", {
+  urls: [
+    ...people.map((item) => item.linkedinUrl),
+    "https://www.linkedin.com/in/nobody-yet",
+  ],
+});
+check(
+  "finds who is already in Sales",
+  found.map((item) => item.fullName).sort(),
+  ["Import 1", "Import 2", "Import 3"],
+);
+check(
+  "updates only the ticked ones",
+  await call(SELLER, "app_sales_import", {
+    batch,
+    file_name: "a.csv",
+    defaults: {},
+    people: JSON.stringify([
+      { ...people[0], company: "New Co", update: true },
+      { ...people[1], company: "Skipped Co" },
+    ]),
+  }),
+  { added: 0, skipped: 1, updated: 1 },
+);
+check(
+  "ticked one has the new company, the other kept its old one",
+  (
+    await db.query(
+      "select full_name, company from public.app_sales_people where full_name in ('Import 1', 'Import 2') order by full_name",
+    )
+  ).rows.map((row) => row.company),
+  ["New Co", ""],
+);
+check(
+  "an empty cell does not wipe a saved value",
+  await call(SELLER, "app_sales_import", {
+    batch,
+    file_name: "a.csv",
+    defaults: {},
+    people: JSON.stringify([{ ...people[0], company: "", update: true }]),
+  }),
+  { added: 0, skipped: 0, updated: 1 },
+);
+check(
+  "company still there",
+  (
+    await db.query(
+      "select company from public.app_sales_people where full_name = 'Import 1'",
+    )
+  ).rows[0].company,
+  "New Co",
+);
 
 console.log("\n9. Reminders");
 const bob = await call(SELLER, "app_sales_book", {

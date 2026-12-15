@@ -201,7 +201,7 @@ export function LeadsScreen({
             size="admin"
             className="text-[13px]"
           >
-            <Link href="/sales/import">
+            <Link href={`/sales/import?campaign=${campaign.id}`}>
               <FileUp className="size-3.5" />
               Import CSV
             </Link>

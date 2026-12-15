@@ -12,7 +12,7 @@ import {
   getPerson,
   getSalesAccess,
   getSalesOptions,
-  knownLinks,
+  importMatches,
   write,
   type SalesResult,
 } from "@/data/sales";
@@ -38,7 +38,12 @@ import {
 } from "@/lib/sales/google";
 import { cleanLink, cleanLinkedin } from "@/lib/sales/linkedin";
 import { isStage, isTemperature } from "@/lib/sales/stages";
-import type { Call, PersonPage, SalesSettings } from "@/lib/sales/types";
+import type {
+  Call,
+  ImportMatch,
+  PersonPage,
+  SalesSettings,
+} from "@/lib/sales/types";
 import { readPerson, type PersonInput } from "@/lib/sales/validate";
 import { createClient } from "@/lib/supabase/server";
 
@@ -484,10 +489,10 @@ export async function matchingLeads(filters: LeadFilters): Promise<string[]> {
   return rows.map((lead) => lead.id);
 }
 
-export async function checkImport(urls: string[]): Promise<string[]> {
+export async function checkImport(urls: string[]): Promise<ImportMatch[]> {
   const access = await getSalesAccess();
   if (!access.setup) return [];
-  return knownLinks(urls.slice(0, 1000).map(String));
+  return importMatches(urls.slice(0, 1000).map(String));
 }
 
 export async function importLeads(input: {
@@ -495,11 +500,13 @@ export async function importLeads(input: {
   fileName: string;
   defaults: { profileId: string; campaignId: string; ownerId: string };
   rows: ImportRow[];
-}): Promise<SalesResult<{ added: number; skipped: number }>> {
+}): Promise<SalesResult<{ added: number; updated: number; skipped: number }>> {
   if (!isUuid(input.batch)) return GONE;
   const people = input.rows.slice(0, 1000).flatMap((row) => {
     const linkedinUrl = cleanLinkedin(row.linkedinUrl);
-    return linkedinUrl && row.fullName.trim() ? [{ ...row, linkedinUrl }] : [];
+    return linkedinUrl && row.fullName.trim()
+      ? [{ ...row, linkedinUrl, update: row.update === true }]
+      : [];
   });
   return save("app_sales_import", {
     batch: input.batch,
