@@ -24,12 +24,16 @@ import {
 import { EmptyState } from "@/components/admin/empty-state";
 import { ConfirmAction, Modal } from "@/components/admin/projects/modal";
 import { FilterBar } from "@/components/admin/sales/filter-bar";
+import { Crumbs, SalesHeading } from "@/components/admin/sales/parts";
 import {
-  Crumbs,
-  SalesHeading,
-  StagePill,
-  TemperaturePill,
-} from "@/components/admin/sales/parts";
+  OwnerCell,
+  ProfileCell,
+  StageCell,
+  StatusCell,
+  TemperatureCell,
+  type Quick,
+} from "@/components/admin/sales/lead-cells";
+import { useMoveLead } from "@/components/admin/sales/use-move-lead";
 import { Pill } from "@/components/super-admin/parts";
 import { FormEnd, PersonForm } from "@/components/admin/sales/person-form";
 import {
@@ -49,7 +53,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { PANEL, TONE_INK } from "@/lib/admin-ui";
+import { PANEL } from "@/lib/admin-ui";
 import { dayKey } from "@/lib/booking/schedule";
 import {
   filterParams,
@@ -64,7 +68,7 @@ import {
   TEMPERATURES,
   type Stage,
 } from "@/lib/sales/stages";
-import { leadStatus, shortDay } from "@/lib/sales/status";
+import { shortDay } from "@/lib/sales/status";
 import type { CampaignRow, Person, SalesOptions } from "@/lib/sales/types";
 import { cn } from "@/lib/utils";
 
@@ -99,6 +103,9 @@ export function LeadsScreen({
   const [adding, setAdding] = useState(false);
   const [changing, setChanging] = useState(false);
   const { pending, save } = useSave();
+  const { save: saveOne } = useSave();
+  const { move, dialog } = useMoveLead(options.today);
+  const quick: Quick = (work, notice) => saveOne(work, { notice, loud: true });
 
   const path = `/sales/campaigns/${campaign.id}`;
   const scoped = { ...filters, campaign: campaign.id };
@@ -352,19 +359,29 @@ export function LeadsScreen({
                       <PersonLink lead={lead} />
                     </TableCell>
                     <TableCell>
-                      <StagePill value={lead.stage} />
+                      <StageCell lead={lead} onMove={move} />
                     </TableCell>
                     <TableCell>
-                      <TemperaturePill value={lead.temperature} />
+                      <TemperatureCell lead={lead} quick={quick} />
                     </TableCell>
                     <TableCell>
-                      <Status lead={lead} today={options.today} now={now} />
+                      <StatusCell
+                        lead={lead}
+                        today={options.today}
+                        now={now}
+                        quick={quick}
+                        onMove={move}
+                      />
                     </TableCell>
-                    <TableCell className="max-w-40 truncate text-black/65">
-                      {lead.profile}
+                    <TableCell className="max-w-44">
+                      <ProfileCell
+                        lead={lead}
+                        options={options}
+                        quick={quick}
+                      />
                     </TableCell>
-                    <TableCell className="text-black/65">
-                      {lead.owner}
+                    <TableCell className="max-w-40">
+                      <OwnerCell lead={lead} options={options} quick={quick} />
                     </TableCell>
                     <TableCell className="text-black/55 tabular-nums">
                       {shortDay(
@@ -388,10 +405,16 @@ export function LeadsScreen({
                 />
                 <div className="min-w-0 flex-1">
                   <PersonLink lead={lead} />
-                  <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                    <StagePill value={lead.stage} />
-                    <TemperaturePill value={lead.temperature} />
-                    <Status lead={lead} today={options.today} now={now} />
+                  <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 pl-1.5">
+                    <StageCell lead={lead} onMove={move} />
+                    <TemperatureCell lead={lead} quick={quick} />
+                    <StatusCell
+                      lead={lead}
+                      today={options.today}
+                      now={now}
+                      quick={quick}
+                      onMove={move}
+                    />
                   </div>
                 </div>
               </li>
@@ -449,6 +472,7 @@ export function LeadsScreen({
         />
       )}
 
+      {dialog}
       <Modal
         open={adding}
         onClose={() => setAdding(false)}
@@ -494,30 +518,6 @@ function PersonLink({ lead }: { lead: Person }) {
         {[lead.jobTitle, lead.company].filter(Boolean).join(", ")}
       </span>
     </>
-  );
-}
-
-function Status({
-  lead,
-  today,
-  now,
-}: {
-  lead: Person;
-  today: string;
-  now: number;
-}) {
-  const status = leadStatus(lead, today, now);
-  if (!status) return null;
-  return (
-    <span
-      className={cn(
-        "text-[12px] whitespace-nowrap tabular-nums",
-        TONE_INK[status.tone],
-        status.overdue && "font-semibold",
-      )}
-    >
-      {status.label}
-    </span>
   );
 }
 
