@@ -52,6 +52,8 @@ export type CampaignRow = {
   name: string;
   profileName: string;
   leads: number;
+  contacted?: number;
+  replied?: number;
   archived: boolean;
 };
 

@@ -20,7 +20,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { TONE_INK } from "@/lib/admin-ui";
-import { filterParams, type LeadFilters } from "@/lib/sales/filters";
+import type { LeadFilters } from "@/lib/sales/filters";
 import { STAGE_LABEL, STAGES, type Stage } from "@/lib/sales/stages";
 import { leadStatus } from "@/lib/sales/status";
 import type { Board, LeadCard, SalesOptions } from "@/lib/sales/types";
@@ -74,7 +74,6 @@ export function PipelineScreen({
             const cards = column?.cards ?? [];
             const total = column?.total ?? 0;
             const allowed = dragged !== null && dragged.stage !== stage;
-            const all = filterParams({ ...filters, stage });
             return (
               <section
                 key={stage}
@@ -129,12 +128,9 @@ export function PipelineScreen({
                     ))}
                   </ul>
                   {total > cards.length ? (
-                    <Link
-                      href={`/sales/leads?${all}`}
-                      className="focus-visible:ring-gd-green/40 mx-2 mb-2 block rounded-lg py-2 text-center text-[12px] font-medium text-black/60 hover:bg-black/[0.04] hover:text-black focus-visible:ring-2 focus-visible:outline-none"
-                    >
-                      See all {total.toLocaleString("en-US")}
-                    </Link>
+                    <p className="mx-2 mb-2 py-2 text-center text-[12px] text-black/60">
+                      Showing {cards.length} of {total.toLocaleString("en-US")}
+                    </p>
                   ) : null}
                 </ScrollArea>
               </section>

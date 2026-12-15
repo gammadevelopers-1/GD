@@ -8,6 +8,7 @@ import {
   ChevronRight,
   Contact,
   Download,
+  UserRound,
   FileUp,
   Plus,
   Trash2,
@@ -29,6 +30,7 @@ import {
   StagePill,
   TemperaturePill,
 } from "@/components/admin/sales/parts";
+import { Pill } from "@/components/super-admin/parts";
 import { FormEnd, PersonForm } from "@/components/admin/sales/person-form";
 import {
   firstStageFields,
@@ -63,13 +65,14 @@ import {
   type Stage,
 } from "@/lib/sales/stages";
 import { leadStatus, shortDay } from "@/lib/sales/status";
-import type { Person, SalesOptions } from "@/lib/sales/types";
+import type { CampaignRow, Person, SalesOptions } from "@/lib/sales/types";
 import { cn } from "@/lib/utils";
 
 const CHECK =
   "data-[state=checked]:border-gd-green-edge data-[state=checked]:bg-gd-green-edge border-black/25 bg-white data-[state=checked]:text-white!";
 
 export function LeadsScreen({
+  campaign,
   leads,
   total,
   page,
@@ -80,6 +83,7 @@ export function LeadsScreen({
   canRemove,
   canImport,
 }: {
+  campaign: CampaignRow;
   leads: Person[];
   total: number;
   page: number;
@@ -96,13 +100,15 @@ export function LeadsScreen({
   const [changing, setChanging] = useState(false);
   const { pending, save } = useSave();
 
+  const path = `/sales/campaigns/${campaign.id}`;
+  const scoped = { ...filters, campaign: campaign.id };
   const params = filterParams(filters);
   if (sort !== "newest") params.set("sort", sort);
   const link = (change: Record<string, string>) => {
     const next = new URLSearchParams(params);
     for (const [key, value] of Object.entries(change)) next.set(key, value);
     const text = next.toString();
-    return text ? `/sales/leads?${text}` : "/sales/leads";
+    return text ? `${path}?${text}` : path;
   };
 
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
@@ -138,14 +144,26 @@ export function LeadsScreen({
   return (
     <div className="mx-auto max-w-[1400px]">
       <Crumbs
-        items={[{ label: "Sales", href: "/sales" }, { label: "Leads" }]}
+        items={[
+          { label: "Campaigns", href: "/sales/campaigns" },
+          { label: campaign.name || "Untitled campaign" },
+        ]}
       />
       <SalesHeading
-        title="Leads"
+        title={campaign.name || "Untitled campaign"}
         note={
-          <span className="text-[13px] text-black/55 tabular-nums">
-            {total.toLocaleString("en-US")}
-          </span>
+          <>
+            <span className="text-[13px] text-black/55 tabular-nums">
+              {total.toLocaleString("en-US")} {total === 1 ? "lead" : "leads"}
+            </span>
+            {campaign.profileName ? (
+              <Pill tone="muted">
+                <UserRound className="size-3" />
+                {campaign.profileName}
+              </Pill>
+            ) : null}
+            {campaign.archived ? <Pill tone="warning">Archived</Pill> : null}
+          </>
         }
       >
         <FormSelect
@@ -164,7 +182,7 @@ export function LeadsScreen({
           size="admin"
           className="text-[13px]"
         >
-          <a href={`/api/sales/export?${params}`} download>
+          <a href={`/api/sales/export?${filterParams(scoped)}`} download>
             <Download className="size-3.5" />
             Export CSV
           </a>
@@ -196,11 +214,12 @@ export function LeadsScreen({
       </SalesHeading>
 
       <FilterBar
-        path="/sales/leads"
+        path={path}
         filters={filters}
         options={options}
         keep={sort === "newest" ? {} : { sort }}
         withStage
+        withCampaign={false}
       />
 
       {picked.size ? (
@@ -224,7 +243,7 @@ export function LeadsScreen({
                 save(
                   async () => ({
                     ok: true as const,
-                    data: await matchingLeads(filters),
+                    data: await matchingLeads(scoped),
                   }),
                   { loud: true, done: (ids) => setPicked(new Set(ids)) },
                 )
@@ -421,11 +440,11 @@ export function LeadsScreen({
       ) : (
         <EmptyState
           icon={Contact}
-          title={filtered ? "No leads match" : "No leads yet"}
+          title={filtered ? "No leads match" : "No leads in this campaign yet"}
           description={
             filtered
               ? "Change or clear the filters."
-              : "Import a CSV from LinkedIn or add one person."
+              : "Import a CSV or add one person."
           }
         />
       )}
@@ -438,6 +457,7 @@ export function LeadsScreen({
       >
         <PersonForm
           person={null}
+          start={{ campaignId: campaign.id }}
           options={options}
           onDone={(id) => router.push(`/sales/people/${id}`)}
           onCancel={() => setAdding(false)}

@@ -31,12 +31,14 @@ export function FilterBar({
   options,
   keep = {},
   withStage,
+  withCampaign = true,
 }: {
   path: string;
   filters: LeadFilters;
   options: SalesOptions;
   keep?: Record<string, string>;
   withStage?: boolean;
+  withCampaign?: boolean;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -119,12 +121,14 @@ export function FilterBar({
         onChange={(profile) => apply({ profile })}
         options={options.profiles}
       />
-      <Choice
-        label="Campaign"
-        value={filters.campaign}
-        onChange={(campaign) => apply({ campaign })}
-        options={options.campaigns}
-      />
+      {withCampaign ? (
+        <Choice
+          label="Campaign"
+          value={filters.campaign}
+          onChange={(campaign) => apply({ campaign })}
+          options={options.campaigns}
+        />
+      ) : null}
       <Choice
         label="Temperature"
         value={filters.temperature}

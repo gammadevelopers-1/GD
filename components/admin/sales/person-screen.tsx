@@ -103,7 +103,15 @@ export function PersonScreen({
       <Crumbs
         items={[
           { label: "Sales", href: "/sales" },
-          { label: "Leads", href: "/sales/leads" },
+          { label: "Campaigns", href: "/sales/campaigns" },
+          ...(person.campaignId
+            ? [
+                {
+                  label: person.campaign || "Untitled campaign",
+                  href: `/sales/campaigns/${person.campaignId}`,
+                },
+              ]
+            : []),
           { label: person.fullName || "No name" },
         ]}
       />
@@ -318,7 +326,12 @@ export function PersonScreen({
                 save(() => removePerson(person.id), {
                   notice: "Removed",
                   loud: true,
-                  done: () => router.push("/sales/leads"),
+                  done: () =>
+                    router.push(
+                      person.campaignId
+                        ? `/sales/campaigns/${person.campaignId}`
+                        : "/sales/campaigns",
+                    ),
                 })
               }
             />

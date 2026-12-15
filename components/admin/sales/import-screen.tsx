@@ -227,8 +227,8 @@ export function ImportScreen({
               size="admin-lg"
               data-button-fill
             >
-              <Link href="/sales/leads">
-                <span className="button-fill-fx__label">See the leads</span>
+              <Link href="/sales/campaigns">
+                <span className="button-fill-fx__label">See the campaigns</span>
                 <ArrowRight className="size-4" />
               </Link>
             </Button>

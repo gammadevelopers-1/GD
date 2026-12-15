@@ -506,12 +506,13 @@ await call(SELLER, "app_sales_save_person", {
     campaignId: rentals.id,
   },
 });
+const counted = (await call(SELLER, "app_sales_campaign_list")).find(
+  (item) => item.id === rentals.id,
+);
 check(
-  "counts its leads",
-  (await call(SELLER, "app_sales_campaign_list")).find(
-    (item) => item.id === rentals.id,
-  ).leads,
-  1,
+  "counts its leads, none contacted yet",
+  [counted.leads, counted.contacted, counted.replied],
+  [1, 0, 0],
 );
 check(
   "closed to people without Sales",

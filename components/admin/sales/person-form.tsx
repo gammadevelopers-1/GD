@@ -54,17 +54,19 @@ export function FormEnd({
 
 export function PersonForm({
   person,
+  start,
   options,
   onDone,
   onCancel,
 }: {
   person: Person | null;
+  start?: Partial<PersonInput>;
   options: SalesOptions;
   onDone: (id: string) => void;
   onCancel: () => void;
 }) {
   const [value, setValue] = useState(() =>
-    person ? personInput(person) : EMPTY_PERSON,
+    person ? personInput(person) : { ...EMPTY_PERSON, ...start },
   );
   const { pending, problem, save } = useSave();
   const set = (change: Partial<PersonInput>) =>
