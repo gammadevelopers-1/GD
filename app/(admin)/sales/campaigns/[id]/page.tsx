@@ -9,12 +9,7 @@ import {
   requireSales,
 } from "@/data/sales";
 import { isUuid } from "@/lib/projects/validation";
-import {
-  PAGE_SIZE,
-  readFilters,
-  readPage,
-  readSort,
-} from "@/lib/sales/filters";
+import { readFilters, readPage, readSize, readSort } from "@/lib/sales/filters";
 
 export const metadata: Metadata = { title: "Campaign" };
 
@@ -34,9 +29,10 @@ export default async function CampaignPage({
   const filters = { ...readFilters(query), campaign: null };
   const sort = readSort(query);
   const page = readPage(query);
+  const size = readSize(query);
   const [campaigns, leads, options] = await Promise.all([
     getCampaigns(),
-    getLeads({ ...filters, campaign: id }, sort, (page - 1) * PAGE_SIZE),
+    getLeads({ ...filters, campaign: id }, sort, (page - 1) * size, size),
     getSalesOptions(),
   ]);
   const campaign = campaigns.find((item) => item.id === id);
@@ -48,6 +44,7 @@ export default async function CampaignPage({
       leads={leads.rows}
       total={leads.total}
       page={page}
+      size={size}
       sort={sort}
       filters={filters}
       options={options}

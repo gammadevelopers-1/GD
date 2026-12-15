@@ -22,8 +22,10 @@ import { isUuid } from "@/lib/projects/validation";
 import type { ImportRow } from "@/lib/sales/csv";
 import {
   filterParams,
+  LEAD_SORTS,
   readFilters,
   type LeadFilters,
+  type LeadSort,
 } from "@/lib/sales/filters";
 import {
   buildCallEmail,
@@ -482,10 +484,18 @@ export async function changeLeads(
   return save("app_sales_bulk", { targets, change: payload });
 }
 
-export async function matchingLeads(filters: LeadFilters): Promise<string[]> {
+export async function leadIds(
+  filters: LeadFilters,
+  sort: LeadSort,
+  from: number,
+  count: number,
+): Promise<string[]> {
   const access = await getSalesAccess();
   if (!access.use) return [];
-  const { rows } = await getLeads(readFilterInput(filters), "newest", 0, 1000);
+  const skip = Math.max(0, Math.floor(Number(from)) || 0);
+  const take = Math.min(1000, Math.max(1, Math.floor(Number(count)) || 1));
+  const order = sort in LEAD_SORTS ? sort : "newest";
+  const { rows } = await getLeads(readFilterInput(filters), order, skip, take);
   return rows.map((lead) => lead.id);
 }
 

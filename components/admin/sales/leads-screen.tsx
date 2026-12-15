@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState, useTransition } from "react";
 import {
   ChevronLeft,
   ChevronRight,
   Contact,
+  Loader2,
   Download,
   UserRound,
   FileUp,
@@ -18,7 +19,7 @@ import { toast } from "sonner";
 
 import {
   changeLeads,
-  matchingLeads,
+  leadIds,
   type BulkChange,
 } from "@/app/(admin)/sales/actions";
 import { EmptyState } from "@/components/admin/empty-state";
@@ -59,6 +60,7 @@ import {
   filterParams,
   LEAD_SORTS,
   PAGE_SIZE,
+  PAGE_SIZES,
   type LeadFilters,
   type LeadSort,
 } from "@/lib/sales/filters";
@@ -72,6 +74,16 @@ import { shortDay } from "@/lib/sales/status";
 import type { CampaignRow, Person, SalesOptions } from "@/lib/sales/types";
 import { cn } from "@/lib/utils";
 
+const MAX_PICK = 10_000;
+
+type Sweep = {
+  start: number;
+  anchor: number;
+  cursor: number;
+  on: boolean;
+  base: ReadonlySet<string> | null;
+};
+
 const CHECK =
   "data-[state=checked]:border-gd-green-edge data-[state=checked]:bg-gd-green-edge border-black/25 bg-white data-[state=checked]:text-white!";
 
@@ -80,6 +92,7 @@ export function LeadsScreen({
   leads,
   total,
   page,
+  size,
   sort,
   filters,
   options,
@@ -91,6 +104,7 @@ export function LeadsScreen({
   leads: Person[];
   total: number;
   page: number;
+  size: number;
   sort: LeadSort;
   filters: LeadFilters;
   options: SalesOptions;
@@ -100,6 +114,10 @@ export function LeadsScreen({
 }) {
   const router = useRouter();
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
+  const [anchor, setAnchor] = useState<number | null>(null);
+  const [selecting, startSelecting] = useTransition();
+  const boxes = useRef<(HTMLButtonElement | null)[]>([]);
+  const sweep = useRef<Sweep | null>(null);
   const [adding, setAdding] = useState(false);
   const [changing, setChanging] = useState(false);
   const { pending, save } = useSave();
@@ -111,6 +129,10 @@ export function LeadsScreen({
   const scoped = { ...filters, campaign: campaign.id };
   const params = filterParams(filters);
   if (sort !== "newest") params.set("sort", sort);
+  if (size !== PAGE_SIZE) params.set("size", String(size));
+  const keep: Record<string, string> = {};
+  if (sort !== "newest") keep.sort = sort;
+  if (size !== PAGE_SIZE) keep.size = String(size);
   const link = (change: Record<string, string>) => {
     const next = new URLSearchParams(params);
     for (const [key, value] of Object.entries(change)) next.set(key, value);
@@ -118,35 +140,149 @@ export function LeadsScreen({
     return text ? `${path}?${text}` : path;
   };
 
-  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const pages = Math.max(1, Math.ceil(total / size));
+  const start = (page - 1) * size;
   const all = leads.length > 0 && leads.every((lead) => picked.has(lead.id));
-  const toggle = (id: string) =>
-    setPicked((before) => {
-      const next = new Set(before);
-      if (!next.delete(id)) next.add(id);
-      return next;
-    });
-  const none = () => setPicked(new Set());
+  const none = () => {
+    setPicked(new Set());
+    setAnchor(null);
+  };
   const filtered = filterParams(filters).size > 0;
 
-  const run = (change: BulkChange, done?: () => void) =>
-    save(() => changeLeads([...picked], change), {
-      loud: true,
-      done: (result) => {
-        none();
-        done?.();
-        if (result.failed)
-          toast.warning(
-            `${result.changed} changed, ${result.failed} not changed. ${result.problem ?? ""}`,
-          );
-        else
-          toast.success(
-            result.changed === 1
-              ? "1 lead changed"
-              : `${result.changed} leads changed`,
-          );
-      },
+  const mark = (ids: Iterable<string>, on: boolean) =>
+    setPicked((before) => {
+      const next = new Set(before);
+      for (const id of ids)
+        if (on) next.add(id);
+        else next.delete(id);
+      return next;
     });
+
+  const fetchIds = async (from: number, count: number) => {
+    const ids: string[] = [];
+    const end = from + Math.min(count, MAX_PICK);
+    for (let at = from; at < end; at += 1000)
+      ids.push(...(await leadIds(scoped, sort, at, Math.min(1000, end - at))));
+    return ids;
+  };
+
+  const grab = (from: number, count: number, on: boolean) =>
+    startSelecting(async () => {
+      try {
+        mark(await fetchIds(from, count), on);
+      } catch {
+        toast.error("Could not pick those leads. Try again.");
+      }
+    });
+
+  const pickRow = (index: number, shift: boolean) => {
+    const at = start + index;
+    const on = !picked.has(leads[index].id);
+    if (shift && anchor !== null && anchor !== at) {
+      const from = Math.min(anchor, at);
+      const to = Math.max(anchor, at);
+      if (from >= start && to < start + leads.length)
+        mark(
+          leads.slice(from - start, to - start + 1).map((lead) => lead.id),
+          on,
+        );
+      else grab(from, to - from + 1, on);
+    } else mark([leads[index].id], on);
+    setAnchor(at);
+    sweep.current = { start, anchor: index, cursor: index, on, base: null };
+  };
+
+  const onKeys = (event: React.KeyboardEvent) => {
+    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+    const from = boxes.current.findIndex(
+      (box) => box && box === document.activeElement,
+    );
+    if (from < 0 || from >= leads.length) return;
+    event.preventDefault();
+    const step = event.key === "ArrowDown" ? 1 : -1;
+    const to = Math.min(leads.length - 1, Math.max(0, from + step));
+    boxes.current[to]?.focus();
+    if (!event.shiftKey) {
+      sweep.current = null;
+      return;
+    }
+    let now = sweep.current;
+    if (!now || now.start !== start || now.cursor !== from)
+      now = {
+        start,
+        anchor: from,
+        cursor: from,
+        on: !picked.has(leads[from].id),
+        base: picked,
+      };
+    const base = now.base ?? picked;
+    sweep.current = { ...now, cursor: to, base };
+    const next = new Set(base);
+    for (
+      let at = Math.min(now.anchor, to);
+      at <= Math.max(now.anchor, to);
+      at += 1
+    )
+      if (now.on) next.add(leads[at].id);
+      else next.delete(leads[at].id);
+    setPicked(next);
+    setAnchor(start + to);
+  };
+
+  const rowPick = (index: number) => ({
+    onMouseDown: (event: React.MouseEvent) => {
+      if (event.shiftKey) event.preventDefault();
+    },
+    onClick: (event: React.MouseEvent) => {
+      event.preventDefault();
+      pickRow(index, event.shiftKey);
+    },
+  });
+
+  const run = (change: BulkChange, done?: () => void) =>
+    save(
+      async () => {
+        const ids = [...picked];
+        let changed = 0;
+        let failed = 0;
+        let problem: string | null = null;
+        for (let at = 0; at < ids.length; at += 1000) {
+          const answer = await changeLeads(ids.slice(at, at + 1000), change);
+          if (!answer.ok) {
+            if (!changed) return answer;
+            return {
+              ok: true as const,
+              data: {
+                changed,
+                failed: ids.length - changed,
+                problem: answer.message,
+              },
+            };
+          }
+          changed += answer.data.changed;
+          failed += answer.data.failed;
+          problem ??= answer.data.problem;
+        }
+        return { ok: true as const, data: { changed, failed, problem } };
+      },
+      {
+        loud: true,
+        done: (result) => {
+          none();
+          done?.();
+          if (result.failed)
+            toast.warning(
+              `${result.changed} changed, ${result.failed} not changed. ${result.problem ?? ""}`,
+            );
+          else
+            toast.success(
+              result.changed === 1
+                ? "1 lead changed"
+                : `${result.changed} leads changed`,
+            );
+        },
+      },
+    );
 
   return (
     <div className="mx-auto max-w-[1400px]">
@@ -181,6 +317,16 @@ export function LeadsScreen({
           options={Object.entries(LEAD_SORTS).map(([value, label]) => ({
             value,
             label,
+          }))}
+        />
+        <FormSelect
+          ariaLabel="Leads per page"
+          value={String(size)}
+          onValueChange={(value) => router.replace(link({ size: value }))}
+          triggerClassName="h-9! w-auto rounded-xl border-black/10 bg-white px-3 text-[13px]! font-medium!"
+          options={PAGE_SIZES.map((value) => ({
+            value: String(value),
+            label: `${value} per page`,
           }))}
         />
         <Button
@@ -224,7 +370,7 @@ export function LeadsScreen({
         path={path}
         filters={filters}
         options={options}
-        keep={sort === "newest" ? {} : { sort }}
+        keep={keep}
         withStage
         withCampaign={false}
       />
@@ -234,32 +380,33 @@ export function LeadsScreen({
           role="status"
           className={cn(
             "bg-gd-panel-dark sticky top-16 z-10 mb-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl px-4 py-2.5 text-[13px] text-white",
-            pending && "opacity-70",
+            (pending || selecting) && "opacity-70",
           )}
         >
           <span className="font-semibold tabular-nums">
             {picked.size.toLocaleString("en-US")} selected
           </span>
-          {all && total > picked.size && picked.size < 1000 ? (
+          {selecting ? (
+            <span className="flex items-center gap-1.5 text-[12.5px] text-white/70">
+              <Loader2 className="size-3.5 animate-spin" />
+              Picking
+            </span>
+          ) : all && picked.size < Math.min(total, MAX_PICK) ? (
             <Button
               type="button"
               variant="bare"
               size="none"
               disabled={pending}
-              onClick={() =>
-                save(
-                  async () => ({
-                    ok: true as const,
-                    data: await matchingLeads(scoped),
-                  }),
-                  { loud: true, done: (ids) => setPicked(new Set(ids)) },
-                )
-              }
+              onClick={() => grab(0, total, true)}
               className="focus-visible:ring-brand/45 text-[12.5px]! text-white/80 underline underline-offset-4 hover:text-white focus-visible:ring-2"
             >
-              Select all {Math.min(total, 1000).toLocaleString("en-US")}
+              Select all {Math.min(total, MAX_PICK).toLocaleString("en-US")}
             </Button>
-          ) : null}
+          ) : (
+            <span className="hidden text-[12px] text-white/55 sm:inline">
+              Shift + click, or Shift + arrow keys, picks many at once
+            </span>
+          )}
           <span className="ml-auto flex items-center gap-2">
             <Button
               type="button"
@@ -302,7 +449,10 @@ export function LeadsScreen({
 
       {leads.length ? (
         <>
-          <div className={cn(PANEL, "hidden overflow-hidden md:block")}>
+          <div
+            onKeyDown={onKeys}
+            className={cn(PANEL, "hidden overflow-hidden md:block")}
+          >
             <Table className="text-[13px]">
               <TableHeader>
                 <TableRow className="border-black/[0.07] hover:bg-transparent">
@@ -310,15 +460,13 @@ export function LeadsScreen({
                     <Checkbox
                       checked={all}
                       aria-label="Select this page"
-                      onCheckedChange={() =>
-                        setPicked((before) => {
-                          const next = new Set(before);
-                          for (const lead of leads)
-                            if (all) next.delete(lead.id);
-                            else next.add(lead.id);
-                          return next;
-                        })
-                      }
+                      onCheckedChange={() => {
+                        mark(
+                          leads.map((lead) => lead.id),
+                          !all,
+                        );
+                        setAnchor(null);
+                      }}
                       className={CHECK}
                     />
                   </TableHead>
@@ -341,7 +489,7 @@ export function LeadsScreen({
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {leads.map((lead) => (
+                {leads.map((lead, index) => (
                   <TableRow
                     key={lead.id}
                     data-state={picked.has(lead.id) ? "selected" : undefined}
@@ -351,7 +499,10 @@ export function LeadsScreen({
                       <Checkbox
                         checked={picked.has(lead.id)}
                         aria-label={`Select ${lead.fullName}`}
-                        onCheckedChange={() => toggle(lead.id)}
+                        ref={(box) => {
+                          boxes.current[index] = box;
+                        }}
+                        {...rowPick(index)}
                         className={CHECK}
                       />
                     </TableCell>
@@ -395,12 +546,12 @@ export function LeadsScreen({
           </div>
 
           <ul className="space-y-2 md:hidden">
-            {leads.map((lead) => (
+            {leads.map((lead, index) => (
               <li key={lead.id} className={cn(PANEL, "flex gap-3 p-3.5")}>
                 <Checkbox
                   checked={picked.has(lead.id)}
                   aria-label={`Select ${lead.fullName}`}
-                  onCheckedChange={() => toggle(lead.id)}
+                  {...rowPick(index)}
                   className={cn(CHECK, "mt-0.5")}
                 />
                 <div className="min-w-0 flex-1">

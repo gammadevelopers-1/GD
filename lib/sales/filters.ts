@@ -26,6 +26,7 @@ export const LEAD_SORTS = {
 export type LeadSort = keyof typeof LEAD_SORTS;
 
 export const PAGE_SIZE = 50;
+export const PAGE_SIZES = [50, 100, 250, 500] as const;
 
 export const NO_FILTERS: LeadFilters = {
   search: "",
@@ -62,6 +63,11 @@ export function readFilters(params: Params): LeadFilters {
 export function readSort(params: Params): LeadSort {
   const sort = first(params.sort);
   return sort in LEAD_SORTS ? (sort as LeadSort) : "newest";
+}
+
+export function readSize(params: Params) {
+  const size = Number(first(params.size));
+  return (PAGE_SIZES as readonly number[]).includes(size) ? size : PAGE_SIZE;
 }
 
 export function readPage(params: Params) {
