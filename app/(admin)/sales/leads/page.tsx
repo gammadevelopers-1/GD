@@ -36,6 +36,7 @@ export default async function LeadsPage({
       options={options}
       now={new Date().getTime()}
       canRemove={access.setup}
+      canImport={access.setup}
     />
   );
 }

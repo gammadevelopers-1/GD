@@ -8,6 +8,7 @@ import {
   ChevronRight,
   Contact,
   Download,
+  FileUp,
   Plus,
   Trash2,
   X,
@@ -77,6 +78,7 @@ export function LeadsScreen({
   options,
   now,
   canRemove,
+  canImport,
 }: {
   leads: Person[];
   total: number;
@@ -86,6 +88,7 @@ export function LeadsScreen({
   options: SalesOptions;
   now: number;
   canRemove: boolean;
+  canImport: boolean;
 }) {
   const router = useRouter();
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
@@ -166,6 +169,19 @@ export function LeadsScreen({
             Export CSV
           </a>
         </Button>
+        {canImport ? (
+          <Button
+            asChild
+            variant="admin-secondary"
+            size="admin"
+            className="text-[13px]"
+          >
+            <Link href="/sales/import">
+              <FileUp className="size-3.5" />
+              Import CSV
+            </Link>
+          </Button>
+        ) : null}
         <Button
           type="button"
           variant="admin-cta"
@@ -452,7 +468,7 @@ function PersonLink({ lead }: { lead: Person }) {
         href={`/sales/people/${lead.id}`}
         className="focus-visible:ring-gd-green/40 block truncate rounded text-[13px] font-semibold underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:outline-none"
       >
-        {lead.fullName}
+        {lead.fullName || "No name"}
       </Link>
       <span className="block truncate text-[12px] text-black/55">
         {[lead.jobTitle, lead.company].filter(Boolean).join(", ")}

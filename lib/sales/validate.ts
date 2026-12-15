@@ -51,14 +51,13 @@ export function readPerson(
     Object.assign(value, { [key]: text });
   }
 
-  if ("fullName" in value && !value.fullName)
-    return { ok: false, message: "Add the name." };
-  if ("linkedinUrl" in value) {
+  if (value.linkedinUrl) {
     const url = cleanLinkedin(value.linkedinUrl);
     if (!url)
       return {
         ok: false,
-        message: "Add a LinkedIn profile link, like linkedin.com/in/name.",
+        message:
+          "That LinkedIn link does not look right. Use one like linkedin.com/in/name.",
       };
     value.linkedinUrl = url;
   }

@@ -167,7 +167,7 @@ function Cell({
       >
         {cell.first ? (
           <span className="truncate text-[12px] font-semibold">
-            {call.name}
+            {call.name || "No name"}
           </span>
         ) : (
           <span className="sr-only">{call.name}, continued</span>
@@ -203,17 +203,12 @@ function Cell({
       className={cn(
         "flex size-full items-center rounded-lg px-2 text-[12px]",
         selected && "border border-dashed border-blue-700 bg-blue-600/[0.06]",
-        cell.state === "busy" && "bg-black/[0.07] text-black/55",
         cell.state === "past" && "bg-black/[0.02]",
       )}
     >
-      {cell.state === "busy" ? (
-        "Busy"
-      ) : (
-        <span className="sr-only">
-          {clockOf(cell.startsAt, timezone)} not free
-        </span>
-      )}
+      <span className="sr-only">
+        {clockOf(cell.startsAt, timezone)} not free
+      </span>
     </div>
   );
 }

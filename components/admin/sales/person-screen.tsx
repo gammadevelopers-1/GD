@@ -104,14 +104,14 @@ export function PersonScreen({
         items={[
           { label: "Sales", href: "/sales" },
           { label: "Leads", href: "/sales/leads" },
-          { label: person.fullName },
+          { label: person.fullName || "No name" },
         ]}
       />
 
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
         <div className="min-w-0">
           <h1 className="font-display text-[1.75rem] leading-[1.05] font-semibold tracking-[-0.05em] break-words text-[#14171a] sm:text-[2rem]">
-            {person.fullName}
+            {person.fullName || "No name"}
           </h1>
           <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-black/60">
             {roleAtCompany(person) ? (
@@ -120,7 +120,11 @@ export function PersonScreen({
                 <span>·</span>
               </>
             ) : null}
-            <OutLink href={person.linkedinUrl}>LinkedIn profile</OutLink>
+            {person.linkedinUrl ? (
+              <OutLink href={person.linkedinUrl}>LinkedIn profile</OutLink>
+            ) : (
+              <span>No LinkedIn link</span>
+            )}
             {person.chatUrl ? (
               <>
                 <span>·</span>
@@ -374,9 +378,11 @@ function WhoAndWhy({ person }: { person: Person }) {
     ["Company", person.company],
     [
       "LinkedIn profile",
-      <OutLink key="linkedin" href={person.linkedinUrl}>
-        {person.linkedinUrl.replace(/^https:\/\/(www\.)?/, "")}
-      </OutLink>,
+      person.linkedinUrl ? (
+        <OutLink key="linkedin" href={person.linkedinUrl}>
+          {person.linkedinUrl.replace(/^https:\/\/(www\.)?/, "")}
+        </OutLink>
+      ) : null,
     ],
     ["Background", person.background],
     ["Why they are coming", person.reason],

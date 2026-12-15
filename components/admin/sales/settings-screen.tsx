@@ -4,28 +4,22 @@ import { useState } from "react";
 import {
   Archive,
   ArchiveRestore,
-  CalendarCheck,
   MoreHorizontal,
   Pencil,
   Plus,
-  Unplug,
 } from "lucide-react";
 
 import {
   archiveSetup,
-  disconnectGoogle,
   saveCampaign,
-  saveLinkedinProfile,
   saveSettings,
   setSalesAccess,
 } from "@/app/(admin)/sales/actions";
-import { TimezonePicker } from "@/components/booking/timezone-picker";
 import { FormSelect } from "@/components/common/form-select";
-import { ConfirmAction, Modal } from "@/components/admin/projects/modal";
+import { Modal } from "@/components/admin/projects/modal";
 import {
   Crumbs,
   Nothing,
-  OutLink,
   Panel,
   Problem,
   SalesHeading,
@@ -46,11 +40,7 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { formatShortDay, formatTime } from "@/lib/booking/schedule";
-import {
-  CONNECT_MESSAGES,
-  type ConnectMessage,
-  type SettingsTab,
-} from "@/lib/sales/connect";
+import type { SettingsTab } from "@/lib/sales/connect";
 import type {
   AccessRow,
   Campaign,
@@ -60,27 +50,15 @@ import type {
 } from "@/lib/sales/types";
 import { cn } from "@/lib/utils";
 
-const WEEK_DAYS = [
-  [1, "Mon"],
-  [2, "Tue"],
-  [3, "Wed"],
-  [4, "Thu"],
-  [5, "Fri"],
-  [6, "Sat"],
-  [0, "Sun"],
-] as const;
-
 export function SettingsScreen({
   options,
   access,
   tab,
-  google,
   now,
 }: {
   options: SalesOptions;
   access: AccessRow[] | null;
   tab: SettingsTab;
-  google: ConnectMessage | null;
   now: number;
 }) {
   return (
@@ -99,25 +77,16 @@ export function SettingsScreen({
         <TabBar
           label="Sales settings"
           tabs={[
-            { value: "profiles", label: "LinkedIn profiles" },
             { value: "campaigns", label: "Campaigns" },
-            { value: "calendar", label: "Calendar" },
             { value: "reminders", label: "Reminders" },
             ...(access ? [{ value: "access", label: "Who has access" }] : []),
           ]}
         />
-        <TabsContent value="profiles">
-          <Profiles profiles={options.profiles} />
-        </TabsContent>
         <TabsContent value="campaigns">
           <Campaigns
             campaigns={options.campaigns}
             profiles={options.profiles}
           />
-        </TabsContent>
-        <TabsContent value="calendar">
-          <Google options={options} result={google} />
-          <Hours options={options} />
         </TabsContent>
         <TabsContent value="reminders">
           <Reminders options={options} now={now} />
@@ -208,129 +177,6 @@ function SetupRow({
         </DropdownMenuContent>
       </DropdownMenu>
     </li>
-  );
-}
-
-function Profiles({ profiles }: { profiles: LinkedinProfile[] }) {
-  const [editing, setEditing] = useState<LinkedinProfile | "new" | null>(null);
-  const close = () => setEditing(null);
-  return (
-    <Panel
-      title="LinkedIn profiles we send from"
-      action={
-        <AddButton label="Add profile" onClick={() => setEditing("new")} />
-      }
-    >
-      {profiles.length ? (
-        <ul className="-my-1 divide-y divide-black/[0.06]">
-          {profiles.map((profile) => (
-            <SetupRow
-              key={profile.id}
-              what="profile"
-              item={profile}
-              onEdit={() => setEditing(profile)}
-              details={
-                <>
-                  {[profile.region, profile.industry, profile.offer]
-                    .filter(Boolean)
-                    .join(", ")}
-                  {profile.linkedinUrl ? (
-                    <p>
-                      <OutLink href={profile.linkedinUrl}>
-                        {profile.linkedinUrl.replace(/^https:\/\/(www\.)?/, "")}
-                      </OutLink>
-                    </p>
-                  ) : null}
-                </>
-              }
-            />
-          ))}
-        </ul>
-      ) : (
-        <Nothing>No profiles yet. Leads are counted per profile.</Nothing>
-      )}
-      <Modal
-        open={Boolean(editing)}
-        onClose={close}
-        title={editing === "new" ? "Add profile" : "Edit profile"}
-      >
-        {editing ? (
-          <ProfileForm
-            profile={editing === "new" ? null : editing}
-            onDone={close}
-          />
-        ) : null}
-      </Modal>
-    </Panel>
-  );
-}
-
-function ProfileForm({
-  profile,
-  onDone,
-}: {
-  profile: LinkedinProfile | null;
-  onDone: () => void;
-}) {
-  const [value, setValue] = useState({
-    name: profile?.name ?? "",
-    linkedinUrl: profile?.linkedinUrl ?? "",
-    region: profile?.region ?? "",
-    industry: profile?.industry ?? "",
-    offer: profile?.offer ?? "",
-  });
-  const { pending, problem, save } = useSave();
-  const field = (key: keyof typeof value) => ({
-    id: `profile-${key}`,
-    value: value[key],
-    onChange: (next: string) =>
-      setValue((before) => ({ ...before, [key]: next })),
-  });
-  return (
-    <form
-      className="space-y-3.5"
-      onSubmit={(event) => {
-        event.preventDefault();
-        save(() => saveLinkedinProfile(profile?.id ?? null, value), {
-          notice: "Profile saved",
-          done: onDone,
-        });
-      }}
-    >
-      <TextField {...field("name")} label="Name" maxLength={80} autoFocus />
-      <TextField
-        {...field("linkedinUrl")}
-        label="LinkedIn link"
-        placeholder="Optional"
-      />
-      <div className="grid gap-3.5 sm:grid-cols-2">
-        <TextField
-          {...field("region")}
-          label="Region"
-          placeholder="Optional"
-          maxLength={120}
-        />
-        <TextField
-          {...field("industry")}
-          label="Industry"
-          placeholder="Optional"
-          maxLength={120}
-        />
-      </div>
-      <TextField
-        {...field("offer")}
-        label="What it offers"
-        placeholder="Optional"
-        maxLength={300}
-      />
-      <FormEnd
-        pending={pending}
-        disabled={!value.name.trim()}
-        label="Save"
-        problem={problem?.message}
-        onCancel={onDone}
-      />
-    </form>
   );
 }
 
@@ -440,101 +286,6 @@ function CampaignForm({
   );
 }
 
-function Google({
-  options,
-  result,
-}: {
-  options: SalesOptions;
-  result: ConnectMessage | null;
-}) {
-  const { google, settings } = options;
-  const { pending, save } = useSave();
-  const bad = result && result !== "connected";
-  return (
-    <Panel
-      title="Google Calendar"
-      action={
-        google ? (
-          google.lastError ? (
-            <Pill tone="danger">Needs attention</Pill>
-          ) : (
-            <Pill tone="ok">Connected</Pill>
-          )
-        ) : (
-          <Pill tone="warning">Not connected</Pill>
-        )
-      }
-      className="mb-4"
-    >
-      {bad ? (
-        <Problem className="mb-3">{CONNECT_MESSAGES[result]}</Problem>
-      ) : null}
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="min-w-0 text-[13px] leading-6 text-black/70">
-          {google ? (
-            <>
-              <p className="font-semibold break-all text-black/85">
-                {google.email}
-              </p>
-              <p className="text-[12px] text-black/55 tabular-nums">
-                {google.lastOkAt
-                  ? `Last checked ${formatShortDay(google.lastOkAt, settings.timezone)}, ${formatTime(google.lastOkAt, settings.timezone)}`
-                  : `Connected ${formatShortDay(google.connectedAt, settings.timezone)}`}
-              </p>
-              {google.lastError ? (
-                <Problem className="mt-1.5">{google.lastError}</Problem>
-              ) : null}
-            </>
-          ) : (
-            <p>
-              {settings.host} signs in once with Gmail. Calls then show up in
-              that calendar with a Meet link.
-            </p>
-          )}
-        </div>
-        <div className="flex gap-2">
-          {google ? (
-            <ConfirmAction
-              label={
-                <>
-                  <Unplug className="size-3.5" />
-                  Disconnect
-                </>
-              }
-              confirmLabel="Disconnect"
-              question="New calls will no longer reach Google Calendar and busy times will not be checked. Events already there stay."
-              pending={pending}
-              className="focus-visible:ring-gd-green/40 h-10 gap-2 rounded-xl border border-black/[0.1] bg-white px-4 text-[13px]! font-medium! text-black/65 hover:border-black/25 hover:text-black focus-visible:ring-2"
-              onConfirm={() =>
-                save(() => disconnectGoogle(), {
-                  notice: "Disconnected",
-                  loud: true,
-                })
-              }
-            />
-          ) : null}
-          <Button
-            asChild
-            variant={
-              google && !google.lastError ? "admin-secondary" : "admin-cta"
-            }
-            size="admin-lg"
-            data-button-fill={google && !google.lastError ? undefined : true}
-            className="text-[13px]"
-          >
-            <a href="/api/sales/google/connect">
-              <CalendarCheck className="size-4" />
-              <span className="button-fill-fx__label">
-                {google ? "Connect again" : "Connect Google Calendar"}
-              </span>
-            </a>
-          </Button>
-        </div>
-      </div>
-    </Panel>
-  );
-}
-
 function useSettings(options: SalesOptions) {
   const [value, setValue] = useState<SalesSettings>(options.settings);
   const saving = useSave();
@@ -568,111 +319,6 @@ const minutes = (value: number) =>
     : `${value} minutes`;
 
 const SELECT = "h-10! w-full rounded-xl bg-white";
-
-function Hours({ options }: { options: SalesOptions }) {
-  const { value, set, submit, pending, problem } = useSettings(options);
-  return (
-    <Panel title="Calls">
-      <form
-        className="space-y-4"
-        onSubmit={submit([
-          "hostId",
-          "timezone",
-          "dayFrom",
-          "dayTo",
-          "workDays",
-          "callMinutes",
-        ])}
-      >
-        <div className="grid gap-3.5 sm:grid-cols-2">
-          <Field label="Who takes the calls">
-            <FormSelect
-              ariaLabel="Who takes the calls"
-              value={value.hostId ?? ""}
-              onValueChange={(hostId) => set({ hostId })}
-              triggerClassName={SELECT}
-              options={[
-                ...(value.hostId
-                  ? []
-                  : [{ value: "", label: "Pick a person" }]),
-                ...options.team.map((member) => ({
-                  value: member.id,
-                  label: member.name,
-                })),
-              ]}
-            />
-          </Field>
-          <Field label="Time zone">
-            <TimezonePicker
-              value={value.timezone}
-              onChange={(timezone) => set({ timezone })}
-              className="h-10 w-full rounded-xl"
-            />
-          </Field>
-          <Field label="Calendar shows">
-            <div className="flex items-center gap-2 text-[13px] text-black/55">
-              <Clock
-                label="From"
-                value={value.dayFrom}
-                onChange={(dayFrom) => set({ dayFrom })}
-              />
-              to
-              <Clock
-                label="To"
-                value={value.dayTo}
-                onChange={(dayTo) => set({ dayTo })}
-              />
-            </div>
-          </Field>
-          <Field label="Call length">
-            <FormSelect
-              ariaLabel="Call length"
-              value={String(value.callMinutes)}
-              onValueChange={(next) => set({ callMinutes: Number(next) })}
-              triggerClassName={SELECT}
-              options={counted([15, 30, 45, 60], value.callMinutes, minutes)}
-            />
-          </Field>
-        </div>
-        <Field label="Days">
-          <div className="flex flex-wrap gap-1.5">
-            {WEEK_DAYS.map(([day, label]) => {
-              const on = value.workDays.includes(day);
-              return (
-                <Button
-                  key={day}
-                  type="button"
-                  variant="bare"
-                  size="none"
-                  aria-pressed={on}
-                  onClick={() =>
-                    set({
-                      workDays: on
-                        ? value.workDays.filter((item) => item !== day)
-                        : [...value.workDays, day].sort(),
-                    })
-                  }
-                  className={cn(
-                    "focus-visible:ring-gd-green/40 h-9 w-13 rounded-xl border text-[13px]! transition duration-150 focus-visible:ring-2",
-                    on
-                      ? "border-gd-panel-dark bg-gd-panel-dark font-semibold! text-white"
-                      : "border-black/[0.09] bg-white text-black/60 hover:border-black/25 hover:text-black",
-                  )}
-                >
-                  {label}
-                </Button>
-              );
-            })}
-          </div>
-        </Field>
-        {problem ? <Problem>{problem.message}</Problem> : null}
-        <div className="flex justify-end">
-          <SubmitButton pending={pending}>Save</SubmitButton>
-        </div>
-      </form>
-    </Panel>
-  );
-}
 
 function Clock({
   label,

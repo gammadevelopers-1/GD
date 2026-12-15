@@ -80,7 +80,7 @@ export function CallScreen({
         items={[
           { label: "Sales", href: "/sales" },
           { label: "Calendar", href: "/sales/calendar" },
-          { label: call.name },
+          { label: call.name || "No name" },
         ]}
       />
 
@@ -262,7 +262,9 @@ function Context({ call }: { call: Call }) {
     [
       "LinkedIn",
       <span key="linkedin" className="flex flex-wrap gap-x-3">
-        <OutLink href={context.linkedinUrl}>Profile</OutLink>
+        {context.linkedinUrl ? (
+          <OutLink href={context.linkedinUrl}>Profile</OutLink>
+        ) : null}
         {context.chatUrl ? (
           <OutLink href={context.chatUrl}>Chat</OutLink>
         ) : null}

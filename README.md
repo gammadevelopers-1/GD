@@ -78,10 +78,10 @@ To try it with a real Google Calendar, add `http://localhost:3000/api/sales/goog
 
 To go live:
 
-1. Apply `supabase/migrations/202612140001_sales.sql`.
+1. Apply `supabase/migrations/202612140001_sales.sql`, then `supabase/migrations/202612150001_sales_nothing_required.sql`.
 2. The host makes the Google keys with the same Google account whose calendar is used. Open https://console.cloud.google.com/auth/overview/personal, pick Web application and add the redirect `https://<site>/api/sales/google/callback`. Then turn on the Google Calendar API in that project. An External app works too, but it must be published, in testing mode Google ends the login after 7 days.
 3. Set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `CREDENTIAL_ENCRYPTION_KEYS` on the host.
-4. The host opens Sales settings, Calendar, and connects Google Calendar.
+4. The host opens Sales, Calendar, and connects Google Calendar.
 5. Fill in and run `supabase/sales-reminder-cron.sql` for the reminders.
 
 `npm run test:sales` checks access, the booking and closing rules, imports and reminders.

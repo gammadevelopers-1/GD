@@ -20,6 +20,7 @@ import {
   TextField,
   TimezoneField,
 } from "@/components/admin/sales/person-fields";
+import { GooglePanel } from "@/components/admin/sales/google-panel";
 import { PersonPicker } from "@/components/admin/sales/person-picker";
 import { useSave } from "@/components/admin/sales/use-save";
 import { WeekGrid } from "@/components/admin/sales/week-grid";
@@ -33,8 +34,8 @@ import {
   formatShortDay,
   formatTime,
   zoneCity,
-  type Interval,
 } from "@/lib/booking/schedule";
+import type { ConnectMessage } from "@/lib/sales/connect";
 import type {
   CalendarWeek,
   Call,
@@ -44,17 +45,12 @@ import type {
 import { buildWeek } from "@/lib/sales/week";
 import { cn } from "@/lib/utils";
 
-export type GoogleWeek =
-  | { state: "off" }
-  | { state: "failed"; problem: string }
-  | { state: "synced"; busy: Interval[] };
-
 export function CalendarScreen({
   monday,
   now,
   options,
   calendar,
-  google,
+  googleResult,
   person,
   moving,
   slot,
@@ -64,13 +60,13 @@ export function CalendarScreen({
   now: number;
   options: SalesOptions;
   calendar: CalendarWeek;
-  google: GoogleWeek;
+  googleResult: ConnectMessage | null;
   person: Person | null;
   moving: Call | null;
   slot: string | null;
   canSetUp: boolean;
 }) {
-  const { settings, today } = options;
+  const { settings, today, google } = options;
   const { timezone } = settings;
   const router = useRouter();
   const [selected, setSelected] = useState<string | null>(slot);
@@ -81,14 +77,10 @@ export function CalendarScreen({
         monday,
         settings,
         calls: calendar.meetings,
-        busy: [
-          ...calendar.busy,
-          ...(google.state === "synced" ? google.busy : []),
-        ],
         now,
         moving: moving ?? undefined,
       }),
-    [monday, settings, calendar, google, now, moving],
+    [monday, settings, calendar, now, moving],
   );
   const [pickedDay, setDay] = useState(slot ? dayKey(slot, timezone) : "");
   const day =
@@ -114,10 +106,10 @@ export function CalendarScreen({
       <SalesHeading
         title={`${settings.host}'s calendar`}
         note={
-          google.state === "synced" ? (
+          google && !google.lastError ? (
             <Pill tone="ok">Synced with Google Calendar</Pill>
-          ) : google.state === "failed" ? (
-            <Pill tone="danger">Google Calendar is not answering</Pill>
+          ) : google ? (
+            <Pill tone="danger">Google Calendar needs attention</Pill>
           ) : (
             <Pill tone="warning">Google Calendar not connected</Pill>
           )
@@ -167,22 +159,8 @@ export function CalendarScreen({
         </Button>
       </SalesHeading>
 
-      {google.state === "failed" || (google.state === "off" && canSetUp) ? (
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-700/25 bg-amber-500/10 px-4 py-3 text-[12.5px] leading-5 text-amber-900">
-          <span>
-            {google.state === "failed"
-              ? google.problem
-              : `Busy times and Meet links need ${settings.host}'s Google account. Until then only calls booked here are shown.`}
-          </span>
-          {canSetUp ? (
-            <Link
-              href="/sales/settings?tab=calendar"
-              className="font-semibold underline underline-offset-4"
-            >
-              Open settings
-            </Link>
-          ) : null}
-        </div>
+      {canSetUp ? (
+        <GooglePanel options={options} result={googleResult} />
       ) : null}
 
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
@@ -291,16 +269,7 @@ function BookPanel({
     setValue((before) => ({ ...before, ...change }));
   const chosen = Boolean(personId) || adding;
 
-  const ready =
-    chosen &&
-    Boolean(selected) &&
-    [value.fullName, value.linkedinUrl, value.company].every((text) =>
-      text.trim(),
-    ) &&
-    Boolean(value.roleKind) &&
-    (value.roleKind !== "other" || Boolean(value.jobTitle.trim())) &&
-    Boolean(value.background.trim()) &&
-    Boolean(value.reason.trim());
+  const ready = chosen && Boolean(selected);
 
   const pick = (found: Person) => {
     setPersonId(found.id);

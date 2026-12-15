@@ -89,13 +89,12 @@ const grid = buildWeek({
   monday: "2026-12-21",
   settings: hours,
   calls: [],
-  busy: [{ startsAt: "2026-12-21T13:15:00Z", endsAt: "2026-12-21T13:45:00Z" }],
   now: new Date("2026-12-21T13:05:00Z").getTime(),
 });
 check(
-  "past, busy and free",
+  "past and free",
   grid.cells[0].map((cell) => cell.state),
-  ["busy", "busy", "free", "free"],
+  ["past", "free", "free", "free"],
 );
 check("6 PM in Karachi", grid.cells[1][0].startsAt, "2026-12-22T13:00:00.000Z");
 
@@ -235,24 +234,22 @@ check(
   }),
   `person_exists:${jane}`,
 );
-
-console.log("\n5. No context, no booking");
-const when = at(3, 14);
+const blank = { target: null, payload: { fullName: "", linkedinUrl: "" } };
 check(
-  "missing reason",
-  (
-    await refused(SELLER, "app_sales_book", {
-      target: jane,
-      person,
-      ...slot(when),
-    })
-  ).includes("why they are coming"),
-  true,
+  "nothing required, twice",
+  [
+    typeof (await call(SELLER, "app_sales_save_person", blank)),
+    typeof (await call(SELLER, "app_sales_save_person", blank)),
+  ],
+  ["string", "string"],
 );
+
+console.log("\n5. Booking needs no context");
+const when = at(3, 14);
 const full = { ...person, reason: "Loses bookings" };
 const booked = await call(SELLER, "app_sales_book", {
   target: jane,
-  person: full,
+  person,
   ...slot(when),
 });
 check(

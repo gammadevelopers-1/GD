@@ -98,7 +98,7 @@ export function PersonPicker({
                 >
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[13px] font-medium">
-                      {person.fullName}
+                      {person.fullName || "No name"}
                     </span>
                     <span className="block truncate text-[11.5px] text-black/50">
                       {person.company || "No company"}

@@ -243,7 +243,7 @@ function CallText({ call, time }: { call: Call; time: string }) {
         href={`/sales/meetings/${call.id}`}
         className="focus-visible:ring-gd-green/40 block truncate rounded text-[13px] font-semibold underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:outline-none"
       >
-        {call.name}
+        {call.name || "No name"}
       </Link>
       <p className="truncate text-[12px] text-black/55 tabular-nums first-letter:uppercase">
         {[time, call.company].filter(Boolean).join(", ")}
@@ -365,7 +365,7 @@ function MessageRow({
           href={`/sales/people/${lead.id}`}
           className="focus-visible:ring-gd-green/40 block truncate rounded text-[13px] font-semibold underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:outline-none"
         >
-          {lead.fullName}
+          {lead.fullName || "No name"}
         </Link>
         <p className="text-[12px] text-black/55 tabular-nums">
           Message {next} of {max},{" "}

@@ -5,7 +5,7 @@ import { getViewer } from "@/data/auth";
 import { getSalesAccess } from "@/data/sales";
 import { bookingOrigin } from "@/lib/booking/notify";
 import { finishSignIn } from "@/lib/google/calendar";
-import { GOOGLE_STATE_COOKIE, settingsUrl } from "@/lib/sales/connect";
+import { GOOGLE_STATE_COOKIE, calendarUrl } from "@/lib/sales/connect";
 import { saveGoogleLogin, syncCalls } from "@/lib/sales/google";
 
 export const dynamic = "force-dynamic";
@@ -23,9 +23,9 @@ export async function GET(request: Request) {
   const expected = store.get(GOOGLE_STATE_COOKIE)?.value;
   store.delete({ name: GOOGLE_STATE_COOKIE, path: "/api/sales/google" });
   if (!expected || url.searchParams.get("state") !== expected)
-    return NextResponse.redirect(settingsUrl(origin, "expired"));
+    return NextResponse.redirect(calendarUrl(origin, "expired"));
   const code = url.searchParams.get("code");
-  if (!code) return NextResponse.redirect(settingsUrl(origin, "refused"));
+  if (!code) return NextResponse.redirect(calendarUrl(origin, "refused"));
 
   try {
     const login = await finishSignIn(
@@ -36,9 +36,9 @@ export async function GET(request: Request) {
     if (!saved.ok) throw new Error(saved.message);
   } catch (error) {
     console.error("[sales] google connect", error);
-    return NextResponse.redirect(settingsUrl(origin, "failed"));
+    return NextResponse.redirect(calendarUrl(origin, "failed"));
   }
 
   after(() => syncCalls(origin));
-  return NextResponse.redirect(settingsUrl(origin, "connected"));
+  return NextResponse.redirect(calendarUrl(origin, "connected"));
 }

@@ -12,16 +12,10 @@ export const CONNECT_MESSAGES = {
 
 export type ConnectMessage = keyof typeof CONNECT_MESSAGES;
 
-export function settingsUrl(origin: string, result: ConnectMessage) {
-  return `${origin}/sales/settings?tab=calendar&google=${result}`;
+export function calendarUrl(origin: string, result: ConnectMessage) {
+  return `${origin}/sales/calendar?google=${result}`;
 }
 
-export const SETTINGS_TABS = [
-  "profiles",
-  "campaigns",
-  "calendar",
-  "reminders",
-  "access",
-] as const;
+export const SETTINGS_TABS = ["campaigns", "reminders", "access"] as const;
 
 export type SettingsTab = (typeof SETTINGS_TABS)[number];

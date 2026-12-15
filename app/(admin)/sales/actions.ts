@@ -69,8 +69,6 @@ export async function savePerson(
   if (id && !isUuid(id)) return GONE;
   const read = readPerson(input);
   if (!read.ok) return read;
-  if (!id && (!read.value.fullName || !read.value.linkedinUrl))
-    return wrong("Add the name and the LinkedIn profile.");
   const before = id ? await getPerson(id) : null;
   const saved = await save<string>("app_sales_save_person", {
     target: id,
@@ -326,8 +324,6 @@ export async function bookCall(input: {
   if (!access.use) return wrong("You do not have access to Sales.");
   const read = readPerson(input.person);
   if (!read.ok) return read;
-  if (!read.value.fullName || !read.value.linkedinUrl)
-    return wrong("Add the name and the LinkedIn profile.");
 
   const [viewer, { settings }] = await Promise.all([
     getViewer(),
@@ -525,32 +521,6 @@ export async function saveSettings(
     return wrong("The calendar has to open before it closes.");
   if (!input.workDays.length) return wrong("Pick at least one day.");
   return save("app_sales_save_settings", { payload: input });
-}
-
-export async function saveLinkedinProfile(
-  id: string | null,
-  input: {
-    name: string;
-    linkedinUrl: string;
-    region: string;
-    industry: string;
-    offer: string;
-  },
-) {
-  if (id && !isUuid(id)) return GONE;
-  if (!input.name.trim()) return wrong("Add a name.");
-  const url = input.linkedinUrl.trim() ? cleanLinkedin(input.linkedinUrl) : "";
-  if (url === null) return wrong("The LinkedIn link does not look right.");
-  return save("app_sales_save_profile", {
-    target: id,
-    payload: {
-      name: input.name.slice(0, 80),
-      linkedinUrl: url,
-      region: input.region.slice(0, 120),
-      industry: input.industry.slice(0, 120),
-      offer: input.offer.slice(0, 300),
-    },
-  });
 }
 
 export async function saveCampaign(

@@ -5,18 +5,14 @@ import { usePathname } from "next/navigation";
 import {
   Building2,
   CalendarDays,
-  ChartNoAxesColumn,
   CircleGauge,
   Contact,
   FilePenLine,
-  FileUp,
   FolderKanban,
   Inbox,
-  KanbanSquare,
   ListTodo,
   LogOut,
   Settings,
-  SlidersHorizontal,
   UserRound,
   UsersRound,
 } from "lucide-react";
@@ -56,20 +52,6 @@ type NavLinkItem = {
 type NavItem = NavLinkItem & { roles: AppRole[] };
 
 const salesNav: (NavLinkItem & { need: "use" | "setup" | "review" })[] = [
-  { label: "Today", href: "/sales", icon: ListTodo, need: "use", exact: true },
-  {
-    label: "Calendar",
-    href: "/sales/calendar",
-    icon: CalendarDays,
-    need: "use",
-    also: "/sales/meetings/",
-  },
-  {
-    label: "Pipeline",
-    href: "/sales/pipeline",
-    icon: KanbanSquare,
-    need: "use",
-  },
   {
     label: "Leads",
     href: "/sales/leads",
@@ -78,18 +60,13 @@ const salesNav: (NavLinkItem & { need: "use" | "setup" | "review" })[] = [
     also: "/sales/people/",
   },
   {
-    label: "Dashboard",
-    href: "/sales/dashboard",
-    icon: ChartNoAxesColumn,
-    need: "review",
+    label: "Calendar",
+    href: "/sales/calendar",
+    icon: CalendarDays,
+    need: "use",
+    also: "/sales/meetings/",
   },
-  { label: "Import", href: "/sales/import", icon: FileUp, need: "setup" },
-  {
-    label: "Sales settings",
-    href: "/sales/settings",
-    icon: SlidersHorizontal,
-    need: "setup",
-  },
+  { label: "Today", href: "/sales", icon: ListTodo, need: "use", exact: true },
 ];
 
 const workspaceNav: NavItem[] = [
@@ -294,13 +271,7 @@ export function AdminShell({
   );
 }
 
-function NavLink({
-  item,
-  pathname,
-}: {
-  item: NavLinkItem;
-  pathname: string;
-}) {
+function NavLink({ item, pathname }: { item: NavLinkItem; pathname: string }) {
   const active =
     pathname === item.href ||
     (!item.exact && pathname.startsWith(`${item.href}/`)) ||

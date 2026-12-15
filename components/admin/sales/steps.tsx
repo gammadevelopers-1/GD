@@ -174,7 +174,7 @@ export function StepRow({
                 href={`/sales/people/${step.personId}`}
                 className="font-medium text-black/75 underline-offset-4 hover:underline"
               >
-                {step.name}
+                {step.name || "No name"}
               </Link>
               <span>·</span>
             </>

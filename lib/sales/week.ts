@@ -12,7 +12,7 @@ const MINUTE = 60_000;
 
 export type WeekCell = {
   startsAt: string;
-  state: "free" | "busy" | "call" | "past" | "short";
+  state: "free" | "call" | "past" | "short";
   call: Call | null;
   first: boolean;
 };
@@ -57,14 +57,12 @@ export function buildWeek({
   monday,
   settings,
   calls,
-  busy,
   now,
   moving,
 }: {
   monday: string;
   settings: Hours;
   calls: Call[];
-  busy: Interval[];
   now: number;
   moving?: Interval & { id: string };
 }): WeekGrid {
@@ -77,14 +75,6 @@ export function buildWeek({
 
   const days = weekDays(monday, settings.workDays);
   const others = calls.filter((call) => call.id !== moving?.id);
-  const blocked = busy.filter(
-    (slot) =>
-      !(
-        moving &&
-        new Date(slot.startsAt) >= new Date(moving.startsAt) &&
-        new Date(slot.endsAt) <= new Date(moving.endsAt)
-      ),
-  );
   const hits = (from: number, to: number) => (item: Interval) =>
     new Date(item.startsAt).getTime() < to &&
     new Date(item.endsAt).getTime() > from;
@@ -120,13 +110,10 @@ export function buildWeek({
           };
         }
         const last = start + settings.callMinutes * MINUTE;
-        const state = blocked.some(hits(start, end))
-          ? "busy"
-          : start <= now
+        const state =
+          start <= now
             ? "past"
-            : last > shut ||
-                others.some(hits(start, last)) ||
-                blocked.some(hits(start, last))
+            : last > shut || others.some(hits(start, last))
               ? "short"
               : "free";
         return { startsAt, state, call: null, first: false };

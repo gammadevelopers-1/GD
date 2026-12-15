@@ -7,7 +7,7 @@ import { getSalesAccess } from "@/data/sales";
 import { bookingOrigin } from "@/lib/booking/notify";
 import { credentialsConfigured } from "@/lib/credentials/crypto";
 import { googleSignInUrl } from "@/lib/google/calendar";
-import { GOOGLE_STATE_COOKIE, settingsUrl } from "@/lib/sales/connect";
+import { GOOGLE_STATE_COOKIE, calendarUrl } from "@/lib/sales/connect";
 
 export const dynamic = "force-dynamic";
 
@@ -16,11 +16,11 @@ export async function GET(request: Request) {
   const origin = (await bookingOrigin()) ?? new URL(request.url).origin;
   if (!access.setup) return NextResponse.redirect(`${origin}/sales`);
   if (!credentialsConfigured())
-    return NextResponse.redirect(settingsUrl(origin, "no-key"));
+    return NextResponse.redirect(calendarUrl(origin, "no-key"));
 
   const state = randomBytes(24).toString("base64url");
   const url = googleSignInUrl(`${origin}/api/sales/google/callback`, state);
-  if (!url) return NextResponse.redirect(settingsUrl(origin, "no-google"));
+  if (!url) return NextResponse.redirect(calendarUrl(origin, "no-google"));
 
   (await cookies()).set(GOOGLE_STATE_COOKIE, state, {
     httpOnly: true,

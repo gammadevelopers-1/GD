@@ -103,7 +103,7 @@ function eventFor(
     roleAtCompany(call.context),
     page && `Context and notes: ${page}`,
     person && `Person page: ${person}`,
-    `LinkedIn: ${call.context.linkedinUrl}`,
+    call.context.linkedinUrl && `LinkedIn: ${call.context.linkedinUrl}`,
   ];
   return {
     summary: shared
