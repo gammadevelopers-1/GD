@@ -14,6 +14,7 @@ import {
   StagePill,
 } from "@/components/admin/sales/parts";
 import { SourceFields } from "@/components/admin/sales/person-fields";
+import { useRangePick } from "@/components/admin/sales/use-range-pick";
 import { FormSelect } from "@/components/common/form-select";
 import { Field } from "@/components/super-admin/parts";
 import { Button } from "@/components/ui/button";
@@ -115,12 +116,11 @@ export function ImportScreen({
   const updating = dupes.filter(({ row }) => update.has(row.linkedinUrl));
   const left = dupes.length - updating.length;
   const sending = fresh.length + updating.length;
-  const toggle = (url: string) =>
-    setUpdate((before) => {
-      const next = new Set(before);
-      if (!next.delete(url)) next.add(url);
-      return next;
-    });
+  const ranges = useRangePick(
+    dupes.map(({ row }) => row.linkedinUrl),
+    update,
+    setUpdate,
+  );
 
   const reset = () => {
     setFile(null);
@@ -402,11 +402,13 @@ export function ImportScreen({
             >
               <p className="mb-3 text-[12.5px] leading-5 text-black/60">
                 Ticked people get the details from this file and move to the
-                campaign picked above. Their stage, notes and calls stay.
+                campaign picked above. Their stage, notes and calls stay. Shift
+                + click or Shift + arrow keys ticks many at once.
               </p>
               <ScrollArea
                 className="rounded-xl border border-black/[0.07] bg-white"
                 viewportClassName="max-h-96"
+                onKeyDown={ranges.onKeyDown}
               >
                 <Table className="text-[13px]">
                   <TableHeader>
@@ -444,22 +446,21 @@ export function ImportScreen({
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {dupes.map(({ row }) => {
+                    {dupes.map(({ row }, index) => {
                       const match = known?.get(row.linkedinUrl);
                       const on = update.has(row.linkedinUrl);
                       return (
                         <TableRow
                           key={row.linkedinUrl}
                           data-state={on ? "selected" : undefined}
-                          onClick={() => toggle(row.linkedinUrl)}
+                          {...ranges.row(index)}
                           className="data-[state=selected]:bg-gd-green/[0.06] cursor-pointer border-black/[0.06] hover:bg-black/[0.02]"
                         >
                           <TableCell className="pl-3">
                             <Checkbox
                               checked={on}
                               aria-label={`Update ${row.fullName}`}
-                              onClick={(event) => event.stopPropagation()}
-                              onCheckedChange={() => toggle(row.linkedinUrl)}
+                              {...ranges.box(index)}
                               className={CHECK}
                             />
                           </TableCell>
