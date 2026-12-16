@@ -12,7 +12,6 @@ export type LeadFilters = {
   campaign: string | null;
   temperature: Temperature | null;
   stage: Stage | null;
-  overdue: boolean;
 };
 
 export const LEAD_SORTS = {
@@ -33,7 +32,6 @@ export const NO_FILTERS: LeadFilters = {
   campaign: null,
   temperature: null,
   stage: null,
-  overdue: false,
 };
 
 type Params = Record<string, string | string[] | undefined>;
@@ -53,7 +51,6 @@ export function readFilters(params: Params): LeadFilters {
     campaign: uuid(params.campaign),
     temperature: isTemperature(temperature) ? temperature : null,
     stage: isStage(stage) ? stage : null,
-    overdue: first(params.overdue) === "1",
   };
 }
 
@@ -79,7 +76,6 @@ export function filterParams(filters: LeadFilters) {
     const value = filters[key];
     if (value) params.set(key, value);
   }
-  if (filters.overdue) params.set("overdue", "1");
   return params;
 }
 

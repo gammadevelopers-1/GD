@@ -142,21 +142,6 @@ export function FilterBar({
           name: TEMPERATURE_LABEL[value],
         }))}
       />
-      <Button
-        type="button"
-        variant="bare"
-        size="none"
-        aria-pressed={filters.overdue}
-        onClick={() => apply({ overdue: !filters.overdue })}
-        className={cn(
-          "focus-visible:ring-gd-green/40 h-9 rounded-full border px-3.5 text-[12.5px]! transition duration-150 focus-visible:ring-2",
-          filters.overdue
-            ? "border-red-700/30 bg-red-600/15 font-semibold! text-red-800"
-            : "border-black/10 bg-white text-black/65 hover:border-black/25 hover:text-black",
-        )}
-      >
-        Overdue
-      </Button>
       {active ? (
         <Button
           type="button"
