@@ -37,6 +37,7 @@ export type LinkedinProfile = {
   region: string;
   industry: string;
   offer: string;
+  color: number;
   archived: boolean;
 };
 
@@ -63,7 +64,15 @@ export type CampaignRow = {
   leads: number;
   contacted?: number;
   replied?: number;
+  profiles?: CampaignProfile[];
   archived: boolean;
+};
+
+export type CampaignProfile = {
+  id: string;
+  name: string;
+  color: number;
+  leads: number;
 };
 
 export type SalesMember = { id: string; name: string };

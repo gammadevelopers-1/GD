@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import {
   Archive,
@@ -10,12 +11,17 @@ import {
   MoreHorizontal,
   Pencil,
   Plus,
+  Trash2,
 } from "lucide-react";
 
-import { archiveSetup, saveCampaign } from "@/app/(admin)/sales/actions";
+import {
+  archiveSetup,
+  deleteCampaign,
+  saveCampaign,
+} from "@/app/(admin)/sales/actions";
 import { EmptyState } from "@/components/admin/empty-state";
 import { Modal } from "@/components/admin/projects/modal";
-import { SalesHeading } from "@/components/admin/sales/parts";
+import { ProfileBadge, SalesHeading } from "@/components/admin/sales/parts";
 import { FormEnd } from "@/components/admin/sales/person-form";
 import { useSave } from "@/components/admin/sales/use-save";
 import { Field } from "@/components/super-admin/parts";
@@ -29,6 +35,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
@@ -92,7 +99,7 @@ export function CampaignsScreen({
         <EmptyState
           icon={Megaphone}
           title="No campaigns yet"
-          description="Make one for each list you work, like Car rentals UAE on Ghulam's profile."
+          description="Make one for each list you work, like Car rentals UAE, then import its CSV."
           action={create}
         />
       )}
@@ -126,7 +133,7 @@ export function CampaignsScreen({
       <Modal
         open={Boolean(editing)}
         onClose={() => setEditing(null)}
-        title={editing === "new" ? "New campaign" : "Edit campaign"}
+        title={editing === "new" ? "New campaign" : "Rename campaign"}
       >
         {editing ? (
           <CampaignForm
@@ -154,7 +161,7 @@ function CampaignList({
         <Table className="text-[13px]">
           <TableHeader>
             <TableRow className="border-black/[0.07] hover:bg-transparent">
-              {["Campaign", "LinkedIn profile"].map((head) => (
+              {["Campaign", "LinkedIn profiles"].map((head) => (
                 <TableHead
                   key={head}
                   className="pl-4 text-[12px] font-medium text-black/55 first:pl-5"
@@ -193,7 +200,7 @@ function CampaignList({
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <CampaignLink row={row} />
-                <Profile name={row.profileName} className="mt-1.5" />
+                <Profiles row={row} className="mt-2" />
               </div>
               {canEdit ? <RowMenu row={row} onEdit={onEdit} /> : null}
             </div>
@@ -233,8 +240,8 @@ function CampaignLine({
       <TableCell className="max-w-80 py-3.5 pl-5">
         <CampaignLink row={row} />
       </TableCell>
-      <TableCell className="pl-4">
-        <Profile name={row.profileName} />
+      <TableCell className="max-w-80 pl-4">
+        <Profiles row={row} />
       </TableCell>
       <TableCell className="text-right font-semibold tabular-nums">
         {row.leads.toLocaleString("en-US")}
@@ -272,27 +279,43 @@ function CampaignLink({ row }: { row: CampaignRow }) {
   );
 }
 
-function Profile({ name, className }: { name: string; className?: string }) {
-  if (!name)
+function Profiles({
+  row,
+  className,
+}: {
+  row: CampaignRow;
+  className?: string;
+}) {
+  const profiles = row.profiles ?? [];
+  if (!profiles.length)
     return (
       <span className={cn("block text-[12.5px] text-black/35", className)}>
-        Not set
+        {row.leads ? "No profile" : "Import a CSV"}
       </span>
     );
+  const shown = profiles.slice(0, 3);
+  const more = profiles.length - shown.length;
   return (
-    <span
-      className={cn(
-        "flex min-w-0 items-center gap-2 text-[12.5px] text-black/70",
-        className,
-      )}
-    >
-      <span
-        aria-hidden
-        className="grid size-5 shrink-0 place-items-center rounded-full bg-black/[0.07] text-[10px] font-semibold text-black/60 uppercase"
-      >
-        {name.trim().charAt(0)}
-      </span>
-      <span className="truncate">{name}</span>
+    <span className={cn("flex flex-wrap items-center gap-1.5", className)}>
+      {shown.map((item) => (
+        <ProfileBadge
+          key={item.id}
+          name={item.name}
+          color={item.color}
+          count={item.leads}
+        />
+      ))}
+      {more ? (
+        <span
+          className="text-[12px] text-black/45 tabular-nums"
+          title={profiles
+            .slice(3)
+            .map((item) => `${item.name} (${item.leads})`)
+            .join(", ")}
+        >
+          +{more}
+        </span>
+      ) : null}
     </span>
   );
 }
@@ -328,41 +351,98 @@ function Reach({ row, className }: { row: CampaignRow; className?: string }) {
 
 function RowMenu({ row, onEdit }: { row: CampaignRow; onEdit: Edit }) {
   const { pending, save } = useSave();
+  const [deleting, setDeleting] = useState(false);
+  const name = row.name || "Untitled campaign";
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button
-          variant="admin-icon"
-          size="none"
-          disabled={pending}
-          aria-label={`More for ${row.name || "Untitled campaign"}`}
-          className="relative z-10"
-        >
-          <MoreHorizontal className="size-4" />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="min-w-40">
-        <DropdownMenuItem onSelect={() => onEdit(row)}>
-          <Pencil className="size-3.5" />
-          Edit
-        </DropdownMenuItem>
-        <DropdownMenuItem
-          onSelect={() =>
-            save(() => archiveSetup("campaign", row.id, !row.archived), {
-              notice: row.archived ? "Campaign restored" : "Campaign archived",
-              loud: true,
-            })
-          }
-        >
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button
+            variant="admin-icon"
+            size="none"
+            disabled={pending}
+            aria-label={`More for ${name}`}
+            className="relative z-10"
+          >
+            <MoreHorizontal className="size-4" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="min-w-44">
+          <DropdownMenuItem onSelect={() => onEdit(row)}>
+            <Pencil className="size-3.5" />
+            Rename
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            onSelect={() =>
+              save(() => archiveSetup("campaign", row.id, !row.archived), {
+                notice: row.archived
+                  ? "Campaign restored"
+                  : "Campaign archived",
+                loud: true,
+              })
+            }
+          >
+            {row.archived ? (
+              <ArchiveRestore className="size-3.5" />
+            ) : (
+              <Archive className="size-3.5" />
+            )}
+            {row.archived ? "Restore" : "Archive"}
+          </DropdownMenuItem>
           {row.archived ? (
-            <ArchiveRestore className="size-3.5" />
-          ) : (
-            <Archive className="size-3.5" />
-          )}
-          {row.archived ? "Restore" : "Archive"}
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                variant="destructive"
+                onSelect={() => setDeleting(true)}
+              >
+                <Trash2 className="size-3.5" />
+                Delete forever
+              </DropdownMenuItem>
+            </>
+          ) : null}
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <Modal
+        open={deleting}
+        onClose={() => setDeleting(false)}
+        title={`Delete ${name} forever?`}
+      >
+        <p className="text-[13px] leading-6 text-black/70">
+          {row.leads
+            ? `The campaign and its ${row.leads.toLocaleString("en-US")} ${row.leads === 1 ? "lead" : "leads"} are deleted, with their calls, notes and files. This cannot be undone.`
+            : "The campaign is deleted. This cannot be undone."}
+        </p>
+        <div className="mt-5 flex justify-end gap-2">
+          <Button
+            type="button"
+            variant="admin-ghost"
+            size="admin-lg"
+            onClick={() => setDeleting(false)}
+            className="text-[13px]! font-medium!"
+          >
+            Cancel
+          </Button>
+          <Button
+            type="button"
+            variant="admin-danger"
+            size="admin-lg"
+            disabled={pending}
+            onClick={() =>
+              save(() => deleteCampaign(row.id), {
+                notice: "Campaign deleted",
+                loud: true,
+                done: () => setDeleting(false),
+              })
+            }
+            className="text-[13px]! font-semibold!"
+          >
+            <Trash2 className="size-3.5" />
+            Delete forever
+          </Button>
+        </div>
+      </Modal>
+    </>
   );
 }
 
@@ -373,8 +453,8 @@ function CampaignForm({
   campaign: CampaignRow | null;
   onDone: () => void;
 }) {
+  const router = useRouter();
   const [name, setName] = useState(campaign?.name ?? "");
-  const [profileName, setProfileName] = useState(campaign?.profileName ?? "");
   const { pending, problem, save } = useSave();
 
   return (
@@ -382,9 +462,12 @@ function CampaignForm({
       className="space-y-3.5"
       onSubmit={(event) => {
         event.preventDefault();
-        save(() => saveCampaign(campaign?.id ?? null, { name, profileName }), {
-          notice: campaign ? "Campaign saved" : "Campaign created",
-          done: onDone,
+        save(() => saveCampaign(campaign?.id ?? null, { name }), {
+          notice: campaign ? "Campaign renamed" : "Campaign created",
+          done: (id) => {
+            onDone();
+            if (!campaign) router.push(`/sales/campaigns/${id}`);
+          },
         });
       }}
     >
@@ -397,17 +480,6 @@ function CampaignForm({
           placeholder="Car rentals UAE"
           maxLength={120}
           autoFocus
-          className="h-10 text-[13px]"
-        />
-      </Field>
-      <Field label="LinkedIn profile" htmlFor="campaign-profile">
-        <Input
-          id="campaign-profile"
-          variant="admin"
-          value={profileName}
-          onChange={(event) => setProfileName(event.target.value)}
-          placeholder="Ghulam"
-          maxLength={120}
           className="h-10 text-[13px]"
         />
       </Field>

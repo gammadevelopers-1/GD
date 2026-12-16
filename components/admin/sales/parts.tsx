@@ -225,3 +225,87 @@ export function OutLink({
     </a>
   );
 }
+
+const PROFILE_COLORS = [
+  { tag: "border-sky-700/20 bg-sky-500/10 text-sky-950", tile: "bg-sky-600" },
+  {
+    tag: "border-violet-700/20 bg-violet-500/10 text-violet-950",
+    tile: "bg-violet-600",
+  },
+  {
+    tag: "border-teal-700/20 bg-teal-500/10 text-teal-950",
+    tile: "bg-teal-600",
+  },
+  {
+    tag: "border-fuchsia-700/20 bg-fuchsia-500/10 text-fuchsia-950",
+    tile: "bg-fuchsia-600",
+  },
+  {
+    tag: "border-orange-700/20 bg-orange-500/10 text-orange-950",
+    tile: "bg-orange-600",
+  },
+  {
+    tag: "border-indigo-700/20 bg-indigo-500/10 text-indigo-950",
+    tile: "bg-indigo-600",
+  },
+  {
+    tag: "border-lime-700/25 bg-lime-500/15 text-lime-950",
+    tile: "bg-lime-700",
+  },
+  {
+    tag: "border-rose-700/20 bg-rose-500/10 text-rose-950",
+    tile: "bg-rose-600",
+  },
+  {
+    tag: "border-cyan-700/20 bg-cyan-500/10 text-cyan-950",
+    tile: "bg-cyan-700",
+  },
+  {
+    tag: "border-yellow-700/25 bg-yellow-400/20 text-yellow-950",
+    tile: "bg-yellow-600",
+  },
+] as const;
+
+const colorOf = (color: number) =>
+  PROFILE_COLORS[
+    (Number.isInteger(color) ? Math.abs(color) : 0) % PROFILE_COLORS.length
+  ];
+
+export const profileTile = (color: number) => colorOf(color).tile;
+
+export function ProfileBadge({
+  name,
+  color,
+  count,
+  className,
+}: {
+  name: string;
+  color: number;
+  count?: number;
+  className?: string;
+}) {
+  const look = colorOf(color);
+  return (
+    <span
+      className={cn(
+        "inline-flex max-w-full min-w-0 shrink-0 items-center gap-1.5 rounded-md border py-0.5 pr-2 pl-0.5 text-[11.5px] font-medium whitespace-nowrap",
+        look.tag,
+        className,
+      )}
+    >
+      <span
+        aria-hidden
+        className={cn(
+          "grid size-4 shrink-0 place-items-center rounded-[4px] text-[9.5px] font-bold text-white uppercase",
+          look.tile,
+        )}
+      >
+        {name.trim().charAt(0) || "?"}
+      </span>
+      <span className="truncate">{name}</span>
+      {count !== undefined ? (
+        <span className="tabular-nums opacity-60">{count}</span>
+      ) : null}
+    </span>
+  );
+}

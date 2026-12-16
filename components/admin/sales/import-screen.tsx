@@ -13,7 +13,7 @@ import {
   SalesHeading,
   StagePill,
 } from "@/components/admin/sales/parts";
-import { SourceFields } from "@/components/admin/sales/person-fields";
+import { ProfilePicker } from "@/components/admin/sales/profile-picker";
 import { useRangePick } from "@/components/admin/sales/use-range-pick";
 import { FormSelect } from "@/components/common/form-select";
 import { Field } from "@/components/super-admin/parts";
@@ -354,14 +354,35 @@ export function ImportScreen({
             ) : null}
           </Panel>
           <Panel title="For every lead in this file">
-            <div className="space-y-3.5">
-              <SourceFields
-                value={defaults}
-                set={(change) =>
-                  setDefaults((before) => ({ ...before, ...change }))
-                }
-                options={options}
-              />
+            <div className="space-y-4">
+              <Field label="Which LinkedIn profile is this file from?">
+                <ProfilePicker
+                  profiles={options.profiles}
+                  value={defaults.profileId}
+                  onChange={(profileId) =>
+                    setDefaults((before) => ({ ...before, profileId }))
+                  }
+                />
+              </Field>
+              <Field label="Campaign">
+                <FormSelect
+                  ariaLabel="Campaign"
+                  value={defaults.campaignId}
+                  onValueChange={(campaignId) =>
+                    setDefaults((before) => ({ ...before, campaignId }))
+                  }
+                  triggerClassName="h-10! w-full rounded-xl bg-white"
+                  options={[
+                    { value: "", label: "No campaign" },
+                    ...options.campaigns
+                      .filter(
+                        (item) =>
+                          !item.archived || item.id === defaults.campaignId,
+                      )
+                      .map((item) => ({ value: item.id, label: item.name })),
+                  ]}
+                />
+              </Field>
               <Field label="Owner">
                 <FormSelect
                   ariaLabel="Owner"

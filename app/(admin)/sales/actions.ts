@@ -548,16 +548,41 @@ export async function saveSettings(
 
 export async function saveCampaign(
   id: string | null,
-  input: { name: string; profileName: string },
-) {
+  input: { name: string },
+): Promise<SalesResult<string>> {
   if (id && !isUuid(id)) return GONE;
-  return save("app_sales_save_campaign", {
-    target: id,
-    payload: {
-      name: String(input.name).slice(0, 120),
-      profileName: String(input.profileName).slice(0, 120),
-    },
+  const target = id ?? randomUUID();
+  const saved = await save("app_sales_save_campaign", {
+    target,
+    payload: { name: String(input.name).slice(0, 120) },
   });
+  return saved.ok ? { ok: true, data: target } : saved;
+}
+
+export async function deleteCampaign(id: string): Promise<SalesResult> {
+  if (!isUuid(id)) return GONE;
+  const gone = await write<string[]>("app_sales_delete_campaign", {
+    target: id,
+  });
+  if (!gone.ok) return gone;
+  const paths = (gone.data ?? []).filter(
+    (path): path is string => typeof path === "string" && path.length > 0,
+  );
+  if (paths.length) {
+    const supabase = await createClient();
+    for (let at = 0; at < paths.length; at += 100)
+      await supabase.storage
+        .from(FILE_BUCKET)
+        .remove(paths.slice(at, at + 100));
+  }
+  revalidatePath("/sales", "layout");
+  return { ok: true, data: null };
+}
+
+export async function addProfile(name: string): Promise<SalesResult<string>> {
+  const clean = String(name).trim().slice(0, 80);
+  if (!clean) return wrong("Type the profile name.");
+  return save<string>("app_sales_add_profile", { profile_name: clean });
 }
 
 export async function archiveSetup(

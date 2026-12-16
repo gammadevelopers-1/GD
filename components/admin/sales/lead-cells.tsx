@@ -8,7 +8,12 @@ import {
   setLeadOwner,
   setTemperature,
 } from "@/app/(admin)/sales/actions";
-import { StagePill, TemperaturePill } from "@/components/admin/sales/parts";
+import {
+  ProfileBadge,
+  profileTile,
+  StagePill,
+  TemperaturePill,
+} from "@/components/admin/sales/parts";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -198,14 +203,15 @@ export function ProfileCell({
   const profiles = options.profiles.filter(
     (item) => !item.archived || item.id === lead.profileId,
   );
-  if (!profiles.length)
-    return <span className="text-black/65">{lead.profile}</span>;
+  const current = options.profiles.find((item) => item.id === lead.profileId);
+  const badge = current ? (
+    <ProfileBadge name={current.name} color={current.color} />
+  ) : (
+    <span className="text-[12px] text-black/35">None</span>
+  );
+  if (!profiles.length) return badge;
   return (
-    <CellMenu
-      label={`Change profile of ${named(lead)}`}
-      wide
-      trigger={<span className="text-black/65">{lead.profile}</span>}
-    >
+    <CellMenu label={`Change profile of ${named(lead)}`} wide trigger={badge}>
       {profiles.map((item) => (
         <Choice
           key={item.id}
@@ -213,10 +219,14 @@ export function ProfileCell({
           onSelect={() =>
             quick(
               () => changeLeads([lead.id], { kind: "profile", value: item.id }),
-              "Profile changed",
+              `Moved to ${item.name}`,
             )
           }
         >
+          <span
+            aria-hidden
+            className={cn("size-2.5 rounded-[3px]", profileTile(item.color))}
+          />
           {item.name}
         </Choice>
       ))}

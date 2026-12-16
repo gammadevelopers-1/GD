@@ -581,6 +581,83 @@ check(
   true,
 );
 
+console.log("\n11. A LinkedIn profile for each file");
+const ghulam = await call(SELLER, "app_sales_add_profile", {
+  profile_name: "Ghulam",
+});
+check(
+  "same name is the same profile",
+  await call(SELLER, "app_sales_add_profile", { profile_name: " ghulam " }),
+  ghulam,
+);
+const abubakar = await call(SELLER, "app_sales_add_profile", {
+  profile_name: "Abubakar",
+});
+const colours = (await call(SELLER, "app_sales_options")).profiles
+  .filter((item) => item.id === ghulam || item.id === abubakar)
+  .map((item) => item.color);
+check("each profile has its own colour", colours[0] !== colours[1], true);
+for (const [n, profileId] of [
+  [1, ghulam],
+  [2, abubakar],
+  [3, abubakar],
+]) {
+  await call(SELLER, "app_sales_save_person", {
+    target: null,
+    payload: {
+      fullName: `Profile lead ${n}`,
+      linkedinUrl: `https://www.linkedin.com/in/profile-lead-${n}`,
+      campaignId: rentals.id,
+      profileId,
+    },
+  });
+}
+check(
+  "a campaign lists its profiles, most leads first",
+  (await call(SELLER, "app_sales_campaign_list"))
+    .find((item) => item.id === rentals.id)
+    .profiles.map((item) => [item.name, item.leads]),
+  [
+    ["Abubakar", 2],
+    ["Ghulam", 1],
+  ],
+);
+
+console.log("\n12. Delete a campaign forever");
+check(
+  "not while it is active",
+  (await refused(SELLER, "app_sales_delete_campaign", {
+    target: rentals.id,
+  })) !== "allowed",
+  true,
+);
+await call(SELLER, "app_sales_archive_setup", {
+  what: "campaign",
+  target: rentals.id,
+  archived: true,
+});
+check(
+  "closed to people without Sales",
+  (await refused(MEMBER, "app_sales_delete_campaign", {
+    target: rentals.id,
+  })) !== "allowed",
+  true,
+);
+check(
+  "gives back the files to remove",
+  await call(SELLER, "app_sales_delete_campaign", { target: rentals.id }),
+  [],
+);
+const left = await db.query(
+  "select (select count(*) from public.app_sales_campaigns where id = $1)::int as campaigns, (select count(*) from public.app_sales_people where campaign_id = $1)::int as people",
+  [rentals.id],
+);
+check(
+  "the campaign and its leads are gone",
+  [left.rows[0].campaigns, left.rows[0].people],
+  [0, 0],
+);
+
 await db.close();
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
