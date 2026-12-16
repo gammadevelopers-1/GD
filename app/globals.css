@@ -343,6 +343,25 @@ body:has(.admin-shell)
   }
 }
 
+@utility no-scrollbar {
+  scrollbar-width: none;
+}
+
+@layer base {
+  [data-slot="dropdown-menu-content"],
+  [data-slot="select-content"],
+  [data-slot="popover-content"],
+  [data-slot="dialog-content"],
+  [data-slot="sheet-content"],
+  [data-slot="dropdown-menu-content"] *,
+  [data-slot="select-content"] *,
+  [data-slot="popover-content"] *,
+  [data-slot="dialog-content"] *,
+  [data-slot="sheet-content"] * {
+    scrollbar-width: none;
+  }
+}
+
 /* Marketing primitives keep the home page's rhythm and brand actions aligned. */
 .marketing-container {
   width: 100%;

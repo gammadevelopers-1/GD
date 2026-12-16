@@ -202,7 +202,7 @@ function Card({
               <MoreHorizontal className="size-4" />
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent className="max-h-80 overflow-y-auto">
+          <DropdownMenuContent className="max-h-(--radix-dropdown-menu-content-available-height) overflow-y-auto">
             {STAGES.filter((stage) => stage !== lead.stage).map((stage) => (
               <DropdownMenuItem key={stage} onSelect={() => onMove(stage)}>
                 {STAGE_LABEL[stage]}
