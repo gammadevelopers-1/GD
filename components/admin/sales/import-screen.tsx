@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useRef, useState } from "react";
-import { ArrowRight, Check, FileUp, Loader2, Upload } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ArrowRight, Check, Loader2 } from "lucide-react";
 
 import { checkImport, importLeads } from "@/app/(admin)/sales/actions";
 import {
@@ -13,6 +13,7 @@ import {
   SalesHeading,
   StagePill,
 } from "@/components/admin/sales/parts";
+import { CsvDrop, takeFile } from "@/components/admin/sales/csv-drop";
 import { ProfilePicker } from "@/components/admin/sales/profile-picker";
 import { useRangePick } from "@/components/admin/sales/use-range-pick";
 import { FormSelect } from "@/components/common/form-select";
@@ -149,6 +150,11 @@ export function ImportScreen({
     setFields(guessFields(table.headers, table.rows.slice(0, 200)));
     setFile({ name: picked.name, table });
   }
+
+  useEffect(() => {
+    const waiting = takeFile();
+    if (waiting) queueMicrotask(() => void open(waiting));
+  }, []);
 
   async function check() {
     setProblem(null);
@@ -289,7 +295,7 @@ export function ImportScreen({
           </div>
         </Panel>
       ) : step === 0 ? (
-        <Drop onFile={(picked) => void open(picked)} />
+        <CsvDrop onFile={(picked) => void open(picked)} />
       ) : step === 1 && file ? (
         <Match
           file={file}
@@ -596,56 +602,6 @@ function importLabel(adding: number, updating: number) {
     return `Add ${number(adding)}, update ${number(updating)}`;
   if (updating) return `Update ${leads(updating)}`;
   return `Import ${leads(adding)}`;
-}
-
-function Drop({ onFile }: { onFile: (file: File) => void }) {
-  const input = useRef<HTMLInputElement>(null);
-  const [over, setOver] = useState(false);
-  return (
-    <>
-      <input
-        ref={input}
-        type="file"
-        accept=".csv,.tsv,.txt,text/csv"
-        className="sr-only"
-        tabIndex={-1}
-        aria-hidden
-        onChange={(event) => {
-          const picked = event.target.files?.[0];
-          event.target.value = "";
-          if (picked) onFile(picked);
-        }}
-      />
-      <Button
-        type="button"
-        variant="admin-dashed"
-        size="none"
-        onClick={() => input.current?.click()}
-        onDragOver={(event) => {
-          event.preventDefault();
-          setOver(true);
-        }}
-        onDragLeave={() => setOver(false)}
-        onDrop={(event) => {
-          event.preventDefault();
-          setOver(false);
-          const picked = event.dataTransfer.files[0];
-          if (picked) onFile(picked);
-        }}
-        className={cn(
-          "min-h-44 flex-col gap-3 text-[13px]! font-semibold!",
-          over && "border-brand/60 bg-brand/[0.06]",
-        )}
-      >
-        {over ? (
-          <FileUp className="size-5" />
-        ) : (
-          <Upload className="size-5 text-black/40" />
-        )}
-        Drop a CSV here or browse
-      </Button>
-    </>
-  );
 }
 
 function Match({

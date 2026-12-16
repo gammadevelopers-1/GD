@@ -23,6 +23,7 @@ import {
   type BulkChange,
 } from "@/app/(admin)/sales/actions";
 import { EmptyState } from "@/components/admin/empty-state";
+import { CsvDrop, holdFile } from "@/components/admin/sales/csv-drop";
 import { ConfirmAction, Modal } from "@/components/admin/projects/modal";
 import { FilterBar } from "@/components/admin/sales/filter-bar";
 import { Crumbs, SalesHeading } from "@/components/admin/sales/parts";
@@ -596,14 +597,22 @@ export function LeadsScreen({
             </nav>
           ) : null}
         </>
+      ) : !filtered && canImport ? (
+        <CsvDrop
+          label="Drop a CSV to import leads"
+          hint="Or click to pick a file"
+          className="min-h-64"
+          onFile={(file) => {
+            holdFile(file);
+            router.push(`/sales/import?campaign=${campaign.id}`);
+          }}
+        />
       ) : (
         <EmptyState
           icon={Contact}
           title={filtered ? "No leads match" : "No leads in this campaign yet"}
           description={
-            filtered
-              ? "Change or clear the filters."
-              : "Import a CSV or add one person."
+            filtered ? "Change or clear the filters." : "Add one person."
           }
         />
       )}
