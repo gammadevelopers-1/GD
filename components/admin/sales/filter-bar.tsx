@@ -32,6 +32,7 @@ export function FilterBar({
   keep = {},
   withStage,
   withCampaign = true,
+  end,
 }: {
   path: string;
   filters: LeadFilters;
@@ -39,6 +40,7 @@ export function FilterBar({
   keep?: Record<string, string>;
   withStage?: boolean;
   withCampaign?: boolean;
+  end?: React.ReactNode;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -176,6 +178,9 @@ export function FilterBar({
           <X className="size-3.5" />
           Clear
         </Button>
+      ) : null}
+      {end ? (
+        <div className="col-span-2 flex gap-2 sm:ml-auto">{end}</div>
       ) : null}
     </section>
   );

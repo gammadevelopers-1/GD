@@ -76,6 +76,12 @@ export async function savePerson(
   if (id && !isUuid(id)) return GONE;
   const read = readPerson(input);
   if (!read.ok) return read;
+  if (
+    (!id || ("fullName" in read.value && "linkedinUrl" in read.value)) &&
+    !read.value.fullName &&
+    !read.value.linkedinUrl
+  )
+    return wrong("Add a name or a LinkedIn link.");
   const before = id ? await getPerson(id) : null;
   const saved = await save<string>("app_sales_save_person", {
     target: id,

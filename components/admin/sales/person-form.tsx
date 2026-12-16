@@ -8,15 +8,15 @@ import { Problem, SubmitButton } from "@/components/admin/sales/parts";
 import {
   EMPTY_PERSON,
   personInput,
-  RoleField,
-  SourceFields,
+  ProfileField,
   TextField,
-  TimezoneField,
 } from "@/components/admin/sales/person-fields";
 import { useSave } from "@/components/admin/sales/use-save";
 import { Button } from "@/components/ui/button";
 import type { Person, SalesOptions } from "@/lib/sales/types";
 import type { PersonInput } from "@/lib/sales/validate";
+
+const NEED_ONE = "Add a name or a LinkedIn link.";
 
 export function FormEnd({
   pending,
@@ -68,6 +68,7 @@ export function PersonForm({
   const [value, setValue] = useState(() =>
     person ? personInput(person) : { ...EMPTY_PERSON, ...start },
   );
+  const [missing, setMissing] = useState(false);
   const { pending, problem, save } = useSave();
   const set = (change: Partial<PersonInput>) =>
     setValue((before) => ({ ...before, ...change }));
@@ -82,6 +83,11 @@ export function PersonForm({
       className="space-y-3.5"
       onSubmit={(event) => {
         event.preventDefault();
+        if (!value.fullName.trim() && !value.linkedinUrl.trim()) {
+          setMissing(true);
+          return;
+        }
+        setMissing(false);
         save(() => savePerson(person?.id ?? null, value), {
           notice: person ? "Saved" : "Person added",
           done: onDone,
@@ -89,52 +95,37 @@ export function PersonForm({
       }}
     >
       <div className="grid gap-3.5 sm:grid-cols-2">
-        <TextField {...text("fullName")} label="Name" maxLength={160} />
-        <TextField {...text("company")} label="Company" maxLength={200} />
-        <TextField {...text("linkedinUrl")} label="LinkedIn profile" />
         <TextField
-          {...text("chatUrl")}
-          label="LinkedIn chat link"
-          placeholder="Optional"
+          {...text("fullName")}
+          label="Name"
+          maxLength={160}
+          autoFocus
         />
+        <TextField
+          {...text("linkedinUrl")}
+          label="LinkedIn profile"
+          placeholder="linkedin.com/in/name"
+        />
+        <TextField {...text("company")} label="Company" maxLength={200} />
+        <TextField {...text("jobTitle")} label="Job title" maxLength={200} />
+        <TextField {...text("email")} label="Email" type="email" />
+        <TextField {...text("phone")} label="Phone" maxLength={40} />
+        <TextField {...text("location")} label="Location" maxLength={200} />
+        <ProfileField value={value} set={set} options={options} />
       </div>
-      <RoleField id="edit-jobTitle" value={value} set={set} />
       <TextField
         {...text("background")}
         label="Background"
         maxLength={8000}
         long
       />
-      <TextField
-        {...text("reason")}
-        label="Why they are coming"
-        maxLength={4000}
-        long
-      />
-      <TextField
-        {...text("replySummary")}
-        label="What they replied"
-        maxLength={8000}
-        long
-      />
-      <TextField
-        {...text("offered")}
-        label="What we offered"
-        maxLength={4000}
-        long
-      />
-      <div className="grid gap-3.5 sm:grid-cols-2">
-        <TextField {...text("email")} label="Email" type="email" />
-        <TextField {...text("phone")} label="Phone" maxLength={40} />
-        <TextField {...text("location")} label="Location" maxLength={200} />
-        <TimezoneField value={value.timezone} set={set} />
-      </div>
-      <SourceFields value={value} set={set} options={options} />
       <FormEnd
         pending={pending}
         label={person ? "Save" : "Add person"}
         problem={
-          problem ? (
+          missing ? (
+            NEED_ONE
+          ) : problem ? (
             <>
               {problem.message}{" "}
               {problem.existingId ? (

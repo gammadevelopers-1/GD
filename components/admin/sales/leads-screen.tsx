@@ -10,7 +10,6 @@ import {
   Loader2,
   Download,
   ExternalLink,
-  UserRound,
   FileUp,
   Plus,
   Trash2,
@@ -294,36 +293,10 @@ export function LeadsScreen({
             <span className="text-[13px] text-black/55 tabular-nums">
               {total.toLocaleString("en-US")} {total === 1 ? "lead" : "leads"}
             </span>
-            {campaign.profileName ? (
-              <Pill tone="muted">
-                <UserRound className="size-3" />
-                {campaign.profileName}
-              </Pill>
-            ) : null}
             {campaign.archived ? <Pill tone="warning">Archived</Pill> : null}
           </>
         }
       >
-        <FormSelect
-          ariaLabel="Sort"
-          value={sort}
-          onValueChange={(value) => router.replace(link({ sort: value }))}
-          triggerClassName="h-9! w-auto rounded-xl border-black/10 bg-white px-3 text-[13px]! font-medium!"
-          options={Object.entries(LEAD_SORTS).map(([value, label]) => ({
-            value,
-            label,
-          }))}
-        />
-        <FormSelect
-          ariaLabel="Leads per page"
-          value={String(size)}
-          onValueChange={(value) => router.replace(link({ size: value }))}
-          triggerClassName="h-9! w-auto rounded-xl border-black/10 bg-white px-3 text-[13px]! font-medium!"
-          options={PAGE_SIZES.map((value) => ({
-            value: String(value),
-            label: `${value} per page`,
-          }))}
-        />
         <Button
           asChild
           variant="admin-secondary"
@@ -368,6 +341,30 @@ export function LeadsScreen({
         keep={keep}
         withStage
         withCampaign={false}
+        end={
+          <>
+            <FormSelect
+              ariaLabel="Sort"
+              value={sort}
+              onValueChange={(value) => router.replace(link({ sort: value }))}
+              triggerClassName="h-9! w-full gap-1.5 rounded-full border-black/10 bg-white px-3.5 text-[12.5px]! text-black/65 sm:w-auto"
+              options={Object.entries(LEAD_SORTS).map(([value, label]) => ({
+                value,
+                label,
+              }))}
+            />
+            <FormSelect
+              ariaLabel="Leads per page"
+              value={String(size)}
+              onValueChange={(value) => router.replace(link({ size: value }))}
+              triggerClassName="h-9! w-full gap-1.5 rounded-full border-black/10 bg-white px-3.5 text-[12.5px]! text-black/65 sm:w-auto"
+              options={PAGE_SIZES.map((value) => ({
+                value: String(value),
+                label: `${value} per page`,
+              }))}
+            />
+          </>
+        }
       />
 
       {picked.size ? (

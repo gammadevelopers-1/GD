@@ -176,6 +176,33 @@ export function TimezoneField({ value, set }: { value: string; set: Set }) {
   );
 }
 
+export function ProfileField({
+  value,
+  set,
+  options,
+}: {
+  value: Pick<PersonInput, "profileId">;
+  set: Set;
+  options: SalesOptions;
+}) {
+  return (
+    <Field label="Our LinkedIn profile">
+      <FormSelect
+        ariaLabel="Our LinkedIn profile"
+        value={value.profileId}
+        onValueChange={(profileId) => set({ profileId })}
+        triggerClassName="h-10! w-full rounded-xl bg-white"
+        options={[
+          { value: "", label: "Not set" },
+          ...options.profiles
+            .filter((item) => !item.archived || item.id === value.profileId)
+            .map((item) => ({ value: item.id, label: item.name })),
+        ]}
+      />
+    </Field>
+  );
+}
+
 export function SourceFields({
   value,
   set,
