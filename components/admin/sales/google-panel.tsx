@@ -61,8 +61,8 @@ export function GoogleBar({
         />
         <span className="min-w-0">
           {broken
-            ? `Google Calendar stopped working. ${google?.lastError}`
-            : "Google Calendar is not connected, so meetings get no Meet link and no invite."}
+            ? "Google Calendar stopped working."
+            : "Google Calendar is not connected."}
           {canSetUp ? null : ` Ask ${settings.host} to connect it.`}
         </span>
       </span>
@@ -131,12 +131,7 @@ export function GoogleSettings({
               <Problem className="mt-2">{google.lastError}</Problem>
             ) : null}
           </div>
-        ) : (
-          <p className="max-w-prose text-[13px] leading-6 text-black/70">
-            {settings.host} signs in once with the Gmail account whose calendar
-            takes the meetings. Meetings then show up there with a Meet link.
-          </p>
-        )}
+        ) : null}
 
         <div className="mt-5 flex flex-wrap gap-2 border-t border-black/[0.07] pt-4">
           <Button
@@ -164,7 +159,7 @@ export function GoogleSettings({
                 </>
               }
               confirmLabel="Disconnect"
-              question="New meetings will no longer reach Google Calendar and busy times will not be checked. Events already there stay."
+              question="Disconnect Google Calendar?"
               pending={pending}
               className="focus-visible:ring-gd-green/40 h-9 gap-1.5 rounded-xl px-3 text-[13px]! font-medium! text-black/55 hover:bg-red-50 hover:text-red-700 focus-visible:ring-2"
               onConfirm={() =>

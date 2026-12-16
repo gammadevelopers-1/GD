@@ -6,6 +6,7 @@ import { CalendarCheck, X } from "lucide-react";
 
 import { bookCall, leadNotes } from "@/app/(admin)/sales/actions";
 import { IdeaEditor } from "@/components/admin/projects/idea-editor";
+import { showAnswer } from "@/lib/sales/google-answer";
 import { Modal } from "@/components/admin/projects/modal";
 import { Problem, SubmitButton } from "@/components/admin/sales/parts";
 import {
@@ -172,7 +173,12 @@ function BookForm({
               minutes,
               brief: JSON.parse(JSON.stringify(brief)),
             }),
-          { notice: "Meeting booked", done: () => onBooked(start) },
+          {
+            done: (answer) => {
+              showAnswer("Meeting booked", answer);
+              onBooked(start);
+            },
+          },
         );
       }}
     >

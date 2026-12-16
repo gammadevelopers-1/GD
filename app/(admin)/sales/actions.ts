@@ -28,16 +28,13 @@ import {
   type LeadSort,
 } from "@/lib/sales/filters";
 import {
-  buildCallEmail,
-  mailHost,
-  type CallEmailKind,
-} from "@/lib/sales/email";
-import {
   dropCall,
   googleBusy,
   pushCall,
   removeGoogleLogin,
+  type PushResult,
 } from "@/lib/sales/google";
+import { tellCancelled, tellPushed } from "@/lib/sales/notify";
 import {
   cleanLink,
   cleanLinkedin,
@@ -300,21 +297,13 @@ async function checkGoogle(
     : null;
 }
 
-function tellHost(
-  kind: CallEmailKind,
-  call: Call,
-  settings: SalesSettings,
-  reason?: string,
-) {
-  after(async () => {
-    const email = buildCallEmail(kind, {
-      call,
-      origin: await bookingOrigin(),
-      timezone: settings.timezone,
-      reason,
-    });
-    await mailHost(settings.hostId, email);
-  });
+export type GoogleAnswer = { problem: string | null; refused: string | null };
+
+function answerOf(pushed: PushResult): GoogleAnswer {
+  return {
+    problem: pushed.ok ? null : pushed.problem,
+    refused: pushed.refused,
+  };
 }
 
 function readSlot(startsAt: string, minutes: number) {
@@ -333,7 +322,7 @@ export async function bookCall(input: {
   startsAt: string;
   minutes?: number;
   brief?: unknown;
-}): Promise<SalesResult<{ id: string }>> {
+}): Promise<SalesResult<{ id: string } & GoogleAnswer>> {
   if (input.personId && !isUuid(input.personId)) return GONE;
   const access = await getSalesAccess();
   if (!access.use) return wrong("You do not have access to Sales.");
@@ -357,21 +346,20 @@ export async function bookCall(input: {
   });
   if (!booked.ok) return booked;
 
-  const synced = await pushCall(
-    booked.data,
-    await bookingOrigin(),
-    settings.timezone,
+  const origin = await bookingOrigin();
+  const pushed = await pushCall(booked.data, origin, settings.timezone);
+  after(() =>
+    tellPushed(booked.data, pushed, { origin, timezone: settings.timezone }),
   );
-  tellHost("booked", { ...booked.data, ...synced }, settings);
   revalidatePath("/sales", "layout");
-  return { ok: true, data: { id: booked.data.id } };
+  return { ok: true, data: { id: booked.data.id, ...answerOf(pushed) } };
 }
 
 export async function rescheduleCall(
   id: string,
   startsAt: string,
   reason: string,
-): Promise<SalesResult> {
+): Promise<SalesResult<GoogleAnswer>> {
   if (!isUuid(id)) return GONE;
   const access = await getSalesAccess();
   if (!access.use) return wrong("You do not have access to Sales.");
@@ -404,14 +392,17 @@ export async function rescheduleCall(
     reason: reason.trim().slice(0, 500) || null,
   });
   if (!moved.ok) return moved;
-  const synced = await pushCall(
-    moved.data,
-    await bookingOrigin(),
-    settings.timezone,
+  const origin = await bookingOrigin();
+  const pushed = await pushCall(moved.data, origin, settings.timezone);
+  after(() =>
+    tellPushed(moved.data, pushed, {
+      origin,
+      timezone: settings.timezone,
+      reason: reason.trim(),
+    }),
   );
-  tellHost("moved", { ...moved.data, ...synced }, settings, reason.trim());
   revalidatePath("/sales", "layout");
-  return { ok: true, data: null };
+  return { ok: true, data: answerOf(pushed) };
 }
 
 export async function saveBrief(
@@ -459,8 +450,15 @@ export async function cancelCall(
   });
   if (!cancelled.ok) return cancelled;
   const { settings } = await getSalesOptions();
-  await dropCall(cancelled.data);
-  tellHost("cancelled", cancelled.data, settings, reason.trim());
+  const dropped = await dropCall(cancelled.data);
+  const origin = await bookingOrigin();
+  after(() =>
+    tellCancelled(cancelled.data, dropped, {
+      origin,
+      timezone: settings.timezone,
+      reason: reason.trim(),
+    }),
+  );
   revalidatePath("/sales", "layout");
   return { ok: true, data: null };
 }
@@ -484,6 +482,19 @@ export async function saveCall(
   });
 }
 
+export async function saveMeetingEmails(emails: string[]) {
+  if (
+    !Array.isArray(emails) ||
+    emails.length > 10 ||
+    emails.some((email) => typeof email !== "string" || email.length > 254)
+  )
+    return wrong("Up to 10 emails.");
+  const saved = await write("app_sales_save_notify", { emails });
+  if (!saved.ok) return saved;
+  revalidatePath("/settings");
+  return { ok: true as const, data: null };
+}
+
 export async function retrySync(id: string): Promise<SalesResult> {
   if (!isUuid(id)) return GONE;
   const access = await getSalesAccess();
@@ -493,9 +504,15 @@ export async function retrySync(id: string): Promise<SalesResult> {
     getSalesOptions(),
   ]);
   if (!page || page.meeting.status !== "booked") return GONE;
-  await pushCall(page.meeting, await bookingOrigin(), settings.timezone);
+  const origin = await bookingOrigin();
+  const pushed = await pushCall(page.meeting, origin, settings.timezone);
+  after(() =>
+    tellPushed(page.meeting, pushed, { origin, timezone: settings.timezone }),
+  );
   revalidatePath("/sales", "layout");
-  return { ok: true, data: null };
+  return pushed.ok
+    ? { ok: true, data: null }
+    : wrong(`Google Calendar said: ${pushed.problem}`);
 }
 
 export type BulkChange =

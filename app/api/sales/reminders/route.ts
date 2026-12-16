@@ -7,10 +7,10 @@ import {
   buildCallEmail,
   buildDigestEmail,
   mail,
-  mailHost,
   type Digest,
 } from "@/lib/sales/email";
 import { syncCalls } from "@/lib/sales/google";
+import { mailTeam, tellSynced } from "@/lib/sales/notify";
 import type { Call } from "@/lib/sales/types";
 import { adminRpc } from "@/lib/supabase/admin";
 
@@ -31,7 +31,7 @@ export async function POST(request: Request) {
   if (!cronAllowed(request)) return badRequest("Not authorised.", {}, 401);
 
   const origin = await bookingOrigin();
-  const google = await syncCalls(origin);
+  const google = await syncCalls(origin, tellSynced(origin));
   const result = await adminRpc("app_sales_reminders", {});
   if (!result.ok) {
     console.error("[sales] reminders", result.message);
@@ -41,13 +41,10 @@ export async function POST(request: Request) {
   const { soon, notes, digest, timezone } = result.data as Due;
   const sent = await Promise.all([
     ...soon.map((call) =>
-      mailHost(call.hostId, buildCallEmail("soon", { call, origin, timezone })),
+      mailTeam(buildCallEmail("soon", { call, origin, timezone })),
     ),
     ...notes.map((call) =>
-      mailHost(
-        call.hostId,
-        buildCallEmail("notes_due", { call, origin, timezone }),
-      ),
+      mailTeam(buildCallEmail("notes_due", { call, origin, timezone })),
     ),
     ...digest.map((person) =>
       mail(person.email, buildDigestEmail(person, origin)),

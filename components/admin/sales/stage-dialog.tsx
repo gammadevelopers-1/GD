@@ -96,7 +96,7 @@ function StageForm({
   if (stage === "meeting_done" && lead.meeting)
     return (
       <Elsewhere
-        text="Add the meeting notes and one next step. The lead moves here when the meeting is saved."
+        text="Add the meeting notes first."
         href={`/sales/meetings/${lead.meeting.id}`}
         label="Open the meeting"
         icon={NotebookPen}

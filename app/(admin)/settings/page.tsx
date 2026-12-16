@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { PageHeading } from "@/components/admin/page-heading";
 import { SettingsWorkspace } from "@/components/admin/profile/settings-panels";
 import { GoogleSettings } from "@/components/admin/sales/google-panel";
+import { MeetingEmails } from "@/components/admin/sales/meeting-emails";
 import { PanelSkeleton } from "@/components/admin/skeletons";
 import { requireViewer, type Viewer } from "@/data/auth";
 import { getMyProfile } from "@/data/profile";
@@ -64,7 +65,12 @@ async function SettingsBody({
       people={people}
       tab={tab}
       calendar={
-        sales ? <GoogleSettings options={sales} result={google} /> : null
+        sales ? (
+          <div className="space-y-4">
+            <GoogleSettings options={sales} result={google} />
+            <MeetingEmails emails={sales.settings.notifyEmails ?? []} />
+          </div>
+        ) : null
       }
     />
   );

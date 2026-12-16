@@ -19,10 +19,7 @@ import {
   saveCall,
 } from "@/app/(admin)/sales/actions";
 import { ConfirmAction, Modal } from "@/components/admin/projects/modal";
-import {
-  CancelDialog,
-  whoIsTold,
-} from "@/components/admin/sales/cancel-dialog";
+import { CancelDialog } from "@/components/admin/sales/cancel-dialog";
 import { DocBox } from "@/components/admin/sales/doc-box";
 import { FileForm, FileList } from "@/components/admin/sales/files";
 import {
@@ -169,17 +166,12 @@ export function CallScreen({
             className="h-[70dvh] min-h-[28rem]"
           />
           {open ? (
-            <CallActions
-              call={call}
-              started={started}
-              timezone={timezone}
-              told={whoIsTold(call, options.google, settings.host)}
-            />
+            <CallActions call={call} started={started} timezone={timezone} />
           ) : null}
           {call.status === "cancelled" ? (
             <Panel title="Cancelled">
               <p className="text-[13px] text-black/65">
-                {call.cancelReason ?? "No reason was given."}
+                {call.cancelReason ?? "This meeting was cancelled."}
               </p>
             </Panel>
           ) : null}
@@ -245,12 +237,10 @@ function CallActions({
   call,
   started,
   timezone,
-  told,
 }: {
   call: Call;
   started: boolean;
   timezone: string;
-  told: string | null;
 }) {
   const [cancelling, setCancelling] = useState(false);
   const { pending, save } = useSave();
@@ -280,7 +270,7 @@ function CallActions({
             </>
           }
           confirmLabel="Mark no show"
-          question={`${call.name} did not join? The lead stays at Meeting so a new time can be booked.`}
+          question={`${call.name || "The lead"} did not join?`}
           pending={pending}
           className="focus-visible:ring-gd-green/40 h-9 gap-2 rounded-xl border border-black/[0.1] bg-white px-4 text-[13px]! font-medium! text-black/65 hover:border-black/25 hover:text-black focus-visible:ring-2"
           onConfirm={() =>
@@ -306,7 +296,6 @@ function CallActions({
       <CancelDialog
         call={call}
         open={cancelling}
-        told={told}
         onClose={() => setCancelling(false)}
         onCancelled={() => {
           setCancelling(false);

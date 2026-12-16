@@ -1060,6 +1060,98 @@ check(
   "Meeting",
 );
 
+console.log("\n18. Meeting emails");
+await call(OWNER, "app_sales_save_notify", {
+  emails: [" Team@Example.com", "team@example.com", "second@example.com"],
+});
+check(
+  "list saved clean, in order, and shown in options",
+  (await call(SELLER, "app_sales_options")).settings.notifyEmails,
+  ["team@example.com", "second@example.com"],
+);
+check(
+  "a bad email is refused",
+  (await refused(OWNER, "app_sales_save_notify", {
+    emails: ["not an email"],
+  })) !== "allowed",
+  true,
+);
+check(
+  "more than 10 is refused",
+  (await refused(OWNER, "app_sales_save_notify", {
+    emails: Array.from({ length: 11 }, (_, n) => `p${n}@example.com`),
+  })) !== "allowed",
+  true,
+);
+check(
+  "only setup people change the list",
+  (await refused(MEMBER, "app_sales_save_notify", {
+    emails: ["x@example.com"],
+  })) !== "allowed",
+  true,
+);
+check(
+  "the server reads the list",
+  await call("server", "app_sales_meeting_inboxes"),
+  ["team@example.com", "second@example.com"],
+);
+check(
+  "people cannot read the list as the server does",
+  (await refused(OWNER, "app_sales_meeting_inboxes", {})) !== "allowed",
+  true,
+);
+await call(OWNER, "app_sales_save_notify", { emails: [] });
+await db.query(
+  "insert into public.app_sales_google (account_email, ciphertext, nonce, auth_tag, key_version) values ('host@example.com', 'x', 'x', 'x', 1) on conflict (id) do update set account_email = excluded.account_email",
+);
+check(
+  "empty list falls back to the connected calendar",
+  await call("server", "app_sales_meeting_inboxes"),
+  ["host@example.com"],
+);
+await db.query("delete from public.app_sales_google");
+
+const claim = (kind) =>
+  call("server", "app_sales_claim_email", { target: again.id, kind });
+const confirmed = await claim("confirmed");
+check(
+  "first confirmation says booked, once",
+  [confirmed?.kind, await claim("confirmed")],
+  ["booked", null],
+);
+await call(OWNER, "app_sales_reschedule", {
+  target: again.id,
+  ...slot(at(5, 14)),
+  reason: null,
+});
+const movedClaim = await claim("confirmed");
+check("after a move it says moved", movedClaim?.kind, "moved");
+await call("server", "app_sales_unclaim_email", {
+  target: again.id,
+  kind: "confirmed",
+  before: movedClaim.before,
+});
+check(
+  "a failed send can be claimed again",
+  (await claim("confirmed"))?.kind,
+  "moved",
+);
+check(
+  "not on Google is told once per time",
+  [(await claim("failed"))?.kind, await claim("failed")],
+  ["failed", null],
+);
+check(
+  "people cannot claim emails",
+  (await refused(OWNER, "app_sales_claim_email", {
+    target: again.id,
+    kind: "confirmed",
+  })) !== "allowed",
+  true,
+);
+await call(SELLER, "app_sales_cancel", { target: again.id, reason: null });
+check("nothing to confirm once cancelled", await claim("confirmed"), null);
+
 await db.close();
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

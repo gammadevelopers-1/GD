@@ -414,9 +414,7 @@ export function ImportScreen({
               }
             >
               <p className="mb-3 text-[12.5px] leading-5 text-black/60">
-                Ticked people get the details from this file and move to the
-                campaign picked above. Their stage, notes and calls stay. Shift
-                + click or Shift + arrow keys ticks many at once.
+                Ticked people get the details from this file.
               </p>
               <ScrollArea
                 className="rounded-xl border border-black/[0.07] bg-white"

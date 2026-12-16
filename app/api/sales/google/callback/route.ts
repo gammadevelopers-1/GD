@@ -11,6 +11,7 @@ import {
   connectBack,
 } from "@/lib/sales/connect";
 import { saveGoogleLogin, syncCalls } from "@/lib/sales/google";
+import { tellSynced } from "@/lib/sales/notify";
 
 export const dynamic = "force-dynamic";
 
@@ -46,6 +47,6 @@ export async function GET(request: Request) {
     return NextResponse.redirect(calendarUrl(origin, "failed", back));
   }
 
-  after(() => syncCalls(origin));
+  after(() => syncCalls(origin, tellSynced(origin)));
   return NextResponse.redirect(calendarUrl(origin, "connected", back));
 }

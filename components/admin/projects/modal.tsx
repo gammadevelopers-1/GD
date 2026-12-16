@@ -25,7 +25,7 @@ export function Modal({
   title: string;
   description?: string;
   onClose: () => void;
-  size?: "md" | "lg" | "xl";
+  size?: "sm" | "md" | "lg" | "xl";
   children: React.ReactNode;
 }) {
   const width =
@@ -33,7 +33,9 @@ export function Modal({
       ? "w-[min(calc(100vw-2rem),64rem)] max-w-[min(calc(100vw-2rem),64rem)] sm:max-w-[min(calc(100vw-2rem),64rem)]"
       : size === "lg"
         ? "w-[min(calc(100vw-2rem),48rem)] max-w-[min(calc(100vw-2rem),48rem)] sm:max-w-[min(calc(100vw-2rem),48rem)]"
-        : "w-[min(calc(100vw-2rem),32rem)] max-w-[min(calc(100vw-2rem),32rem)] sm:max-w-[min(calc(100vw-2rem),32rem)]";
+        : size === "sm"
+          ? "w-[min(calc(100vw-2rem),24rem)] max-w-[min(calc(100vw-2rem),24rem)] sm:max-w-[min(calc(100vw-2rem),24rem)]"
+          : "w-[min(calc(100vw-2rem),32rem)] max-w-[min(calc(100vw-2rem),32rem)] sm:max-w-[min(calc(100vw-2rem),32rem)]";
 
   return (
     <Dialog
@@ -51,7 +53,12 @@ export function Modal({
         )}
       >
         <div className="flex max-h-[85vh] flex-col">
-          <DialogHeader className="flex-row items-start justify-between gap-4 space-y-0 border-b border-black/[0.07] px-5 py-4 text-left">
+          <DialogHeader
+            className={cn(
+              "flex-row items-start justify-between gap-4 space-y-0 px-5 py-4 text-left",
+              size === "sm" ? "pb-1" : "border-b border-black/[0.07]",
+            )}
+          >
             <div className="min-w-0">
               <DialogTitle className="text-[15px] leading-normal font-semibold tracking-[-0.025em]">
                 {title}

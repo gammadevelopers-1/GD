@@ -12,17 +12,13 @@ import {
 } from "lucide-react";
 
 import { rescheduleCall } from "@/app/(admin)/sales/actions";
-import { Modal } from "@/components/admin/projects/modal";
 import { BookDialog } from "@/components/admin/sales/book-dialog";
 import { GoogleBar, GoogleGear } from "@/components/admin/sales/google-panel";
-import { Problem, SubmitButton } from "@/components/admin/sales/parts";
-import { TextField } from "@/components/admin/sales/person-fields";
+import { Problem } from "@/components/admin/sales/parts";
 import { useSave } from "@/components/admin/sales/use-save";
-import {
-  CancelDialog,
-  whoIsTold,
-} from "@/components/admin/sales/cancel-dialog";
+import { CancelDialog } from "@/components/admin/sales/cancel-dialog";
 import { WeekView } from "@/components/admin/sales/week-view";
+import { showAnswer } from "@/lib/sales/google-answer";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { FOCUS_RING } from "@/lib/admin-ui";
@@ -31,8 +27,6 @@ import {
   clockOf,
   dayKey,
   formatDateKey,
-  formatRange,
-  formatShortDay,
 } from "@/lib/booking/schedule";
 import { CONNECT_MESSAGES, type ConnectMessage } from "@/lib/sales/connect";
 import type {
@@ -106,12 +100,23 @@ export function CalendarScreen({
   }
   const [booking, setBooking] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
-  const [moveTo, setMoveTo] = useState<string | null>(null);
   const [cancelling, setCancelling] = useState<Call | null>(null);
-  const told = (call: Call) => whoIsTold(call, options.google, settings.host);
-  const [dropped, setDropped] = useState<{ call: Call; to: string } | null>(
+  const [shifting, setShifting] = useState<{ call: Call; to: string } | null>(
     null,
   );
+  const { pending: shiftPending, save: saveShift } = useSave();
+
+  const shift = (call: Call, to: string, then?: (startsAt: string) => void) => {
+    if (shiftPending || to === call.startsAt) return;
+    setShifting({ call, to });
+    saveShift(() => rescheduleCall(call.id, to, ""), {
+      loud: true,
+      done: (answer) => {
+        showAnswer("Meeting moved", answer);
+        then?.(to);
+      },
+    });
+  };
 
   const link = (change: {
     date?: string;
@@ -135,7 +140,11 @@ export function CalendarScreen({
 
   const book = (startsAt: string) => {
     if (moving) {
-      setMoveTo(startsAt);
+      shift(moving, startsAt, (to) =>
+        router.replace(link({ move: null, date: dayKey(to, timezone) }), {
+          scroll: false,
+        }),
+      );
       return;
     }
     setBooking(startsAt);
@@ -158,10 +167,9 @@ export function CalendarScreen({
     );
   };
 
-  const draft = dropped
-    ? after(dropped.to, lengthOf(dropped.call))
-    : moveTo
-      ? after(moveTo, moving ? lengthOf(moving) : settings.callMinutes)
+  const draft =
+    shiftPending && shifting
+      ? after(shifting.to, lengthOf(shifting.call))
       : open && booking
         ? after(booking, settings.callMinutes)
         : null;
@@ -252,7 +260,7 @@ export function CalendarScreen({
       {moving ? (
         <Banner
           icon={CalendarClock}
-          text={`Pick a new time for the meeting with ${moving.name || "this lead"}. Now ${formatShortDay(moving.startsAt, timezone)}, ${formatRange(moving, timezone)}.`}
+          text={`Pick a new time for ${moving.name || "this meeting"}`}
         >
           <Button
             asChild
@@ -266,7 +274,7 @@ export function CalendarScreen({
       ) : person ? (
         <Banner
           icon={CalendarPlus}
-          text={`Booking a meeting with ${person.fullName || "this lead"}. Click a time on the calendar.`}
+          text={`Pick a time for ${person.fullName || "this lead"}`}
         >
           <Button
             asChild
@@ -331,7 +339,9 @@ export function CalendarScreen({
         )}
         outside={outside}
         draft={draft}
-        movingId={moving?.id ?? null}
+        movingId={
+          shiftPending && shifting ? shifting.call.id : (moving?.id ?? null)
+        }
         onSlot={book}
         onOpenDay={(item) =>
           router.push(link({ date: item, view: "day" }), { scroll: false })
@@ -341,7 +351,7 @@ export function CalendarScreen({
             scroll: false,
           })
         }
-        onDrop={(call, to) => setDropped({ call, to })}
+        onDrop={(call, to) => shift(call, to)}
         onCancel={setCancelling}
       />
 
@@ -350,7 +360,6 @@ export function CalendarScreen({
           key={cancelling.id}
           call={cancelling}
           open
-          told={told(cancelling)}
           onClose={() => setCancelling(null)}
           onCancelled={() => setCancelling(null)}
         />
@@ -371,35 +380,6 @@ export function CalendarScreen({
           );
         }}
       />
-
-      {dropped ? (
-        <MoveDialog
-          key={`${dropped.call.id}${dropped.to}`}
-          call={dropped.call}
-          to={dropped.to}
-          timezone={timezone}
-          told={told(dropped.call)}
-          onClose={() => setDropped(null)}
-          onMoved={() => setDropped(null)}
-        />
-      ) : null}
-
-      {moving ? (
-        <MoveDialog
-          call={moving}
-          to={moveTo}
-          timezone={timezone}
-          told={told(moving)}
-          onClose={() => setMoveTo(null)}
-          onMoved={(startsAt) => {
-            setMoveTo(null);
-            router.replace(
-              link({ move: null, date: dayKey(startsAt, timezone) }),
-              { scroll: false },
-            );
-          }}
-        />
-      ) : null}
     </div>
   );
 }
@@ -421,87 +401,5 @@ function Banner({
       </span>
       {children}
     </div>
-  );
-}
-
-function MoveDialog({
-  call,
-  to,
-  timezone,
-  told,
-  onClose,
-  onMoved,
-}: {
-  call: Call;
-  to: string | null;
-  timezone: string;
-  told: string | null;
-  onClose: () => void;
-  onMoved: (startsAt: string) => void;
-}) {
-  const [reason, setReason] = useState("");
-  const { pending, problem, save } = useSave();
-  const next = to ? after(to, lengthOf(call)) : null;
-
-  return (
-    <Modal
-      open={Boolean(to)}
-      onClose={onClose}
-      title={`Move the meeting with ${call.name || "this lead"}`}
-    >
-      {next ? (
-        <form
-          className="space-y-4"
-          onSubmit={(event) => {
-            event.preventDefault();
-            save(() => rescheduleCall(call.id, next.startsAt, reason), {
-              notice: "Meeting moved",
-              done: () => onMoved(next.startsAt),
-            });
-          }}
-        >
-          <dl className="grid gap-2 text-[13px] tabular-nums">
-            <div className="flex gap-3">
-              <dt className="w-10 text-black/50">From</dt>
-              <dd className="text-black/60 line-through">
-                {formatShortDay(call.startsAt, timezone)},{" "}
-                {formatRange(call, timezone)}
-              </dd>
-            </div>
-            <div className="flex gap-3">
-              <dt className="w-10 text-black/50">To</dt>
-              <dd className="font-semibold">
-                {formatShortDay(next.startsAt, timezone)},{" "}
-                {formatRange(next, timezone)}
-              </dd>
-            </div>
-          </dl>
-          <TextField
-            id="move-reason"
-            label="Reason"
-            value={reason}
-            onChange={setReason}
-            placeholder="Optional"
-            maxLength={500}
-          />
-          {told ? <p className="text-[12.5px] text-black/55">{told}</p> : null}
-          {problem ? <Problem>{problem.message}</Problem> : null}
-          <div className="flex justify-end gap-2 pt-1">
-            <Button
-              type="button"
-              variant="admin-ghost"
-              size="admin-lg"
-              onClick={onClose}
-              className="text-[13px]! font-medium!"
-            >
-              Cancel
-            </Button>
-            <SubmitButton pending={pending} icon={CalendarClock}>
-              Move meeting
-            </SubmitButton>
-          </div>
-        </form>
-      ) : null}
-    </Modal>
   );
 }

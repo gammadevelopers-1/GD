@@ -11,14 +11,13 @@ import {
 import { site } from "@/lib/content/site";
 import { sendEmailQuietly } from "@/lib/notifications/send";
 import { docIsEmpty, docText, readDoc } from "@/lib/sales/brief";
-import { hostInbox } from "@/lib/sales/google";
 import { roleAtCompany } from "@/lib/sales/stages";
 import { shortDay } from "@/lib/sales/status";
 import type { Call, Step } from "@/lib/sales/types";
 import { adminRpc } from "@/lib/supabase/admin";
 
 export type CallEmailKind =
-  "booked" | "moved" | "cancelled" | "soon" | "notes_due";
+  "booked" | "moved" | "failed" | "cancelled" | "soon" | "notes_due";
 
 export function buildCallEmail(
   kind: CallEmailKind,
@@ -27,6 +26,7 @@ export function buildCallEmail(
     origin: string | null;
     timezone: string;
     reason?: string | null;
+    lines?: (string | null)[];
   },
 ): BuiltEmail {
   const { call, origin, timezone, reason } = input;
@@ -38,15 +38,21 @@ export function buildCallEmail(
 
   const copy = {
     booked: {
-      subject: `Meeting booked: ${name}, ${short}`,
-      eyebrow: "Meeting booked",
+      subject: `Meeting confirmed: ${name}, ${short}`,
+      eyebrow: "Meeting confirmed",
       heading: `${call.bookedBy ?? "Someone"} booked a meeting with ${name}`,
       button: "Read the context",
     },
     moved: {
-      subject: `New time: ${name}, ${short}`,
-      eyebrow: "Meeting moved",
+      subject: `New time confirmed: ${name}, ${short}`,
+      eyebrow: "New time confirmed",
       heading: `The meeting with ${name} has a new time`,
+      button: "Open the meeting",
+    },
+    failed: {
+      subject: `Not on Google Calendar: ${name}, ${short}`,
+      eyebrow: "Needs attention",
+      heading: `The meeting with ${name} is not on Google Calendar`,
       button: "Open the meeting",
     },
     cancelled: {
@@ -91,12 +97,13 @@ export function buildCallEmail(
     preheader: `${short}, ${zoneLabel(call.startsAt, timezone)}.`,
     eyebrow: copy.eyebrow,
     heading: copy.heading,
-    intro:
+    intro: [
       kind === "notes_due"
-        ? ["The meeting is over. Add your notes and one next step to close it."]
-        : reason
-          ? [`Reason: ${reason}`]
-          : [],
+        ? "The meeting is over. Add your notes and one next step to close it."
+        : null,
+      ...(input.lines ?? []),
+      reason ? `Reason: ${reason}` : null,
+    ].filter((line): line is string => Boolean(line)),
     when: {
       day: formatDay(call.startsAt, timezone),
       time: formatRange(call, timezone),
@@ -105,7 +112,10 @@ export function buildCallEmail(
     rows: context_rows,
     button: page ? { label: copy.button, href: page } : null,
     links:
-      call.meetUrl && kind !== "cancelled" && kind !== "notes_due"
+      call.meetUrl &&
+      kind !== "cancelled" &&
+      kind !== "notes_due" &&
+      kind !== "failed"
         ? [{ label: "Join Google Meet", href: call.meetUrl }]
         : [],
     quiet: null,
@@ -160,8 +170,8 @@ export function buildDigestEmail(
   });
 }
 
-export async function mail(to: string | null, email: BuiltEmail) {
-  if (!to) return false;
+export async function mail(to: string | string[] | null, email: BuiltEmail) {
+  if (!to || (Array.isArray(to) && !to.length)) return false;
   const send = () =>
     sendEmailQuietly({
       to,
@@ -172,11 +182,6 @@ export async function mail(to: string | null, email: BuiltEmail) {
     });
   const first = await send();
   return first.sent || (await send()).sent;
-}
-
-export async function mailHost(hostId: string | null, email: BuiltEmail) {
-  const inbox = await hostInbox();
-  return inbox ? mail(inbox, email) : mailPerson(hostId, email);
 }
 
 export async function mailPerson(profileId: string | null, email: BuiltEmail) {

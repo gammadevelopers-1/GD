@@ -21,6 +21,7 @@ export type SalesSettings = {
   messageGapDays: number;
   maxMessages: number;
   jobsRanAt: string | null;
+  notifyEmails: string[];
 };
 
 export type GoogleStatus = {

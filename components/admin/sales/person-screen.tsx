@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import {
   Building2,
+  CalendarDays,
   CalendarPlus,
   ExternalLink,
   Globe,
@@ -42,7 +43,7 @@ import { Pill } from "@/components/super-admin/parts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { FOCUS_RING, PANEL, TONE_SOFT } from "@/lib/admin-ui";
-import { formatShortDay, formatTime } from "@/lib/booking/schedule";
+import { dayKey, formatShortDay, formatTime } from "@/lib/booking/schedule";
 import type { SalesResult } from "@/data/sales";
 import { notesOf } from "@/lib/sales/brief";
 import {
@@ -280,7 +281,7 @@ export function PersonScreen({
                 </>
               }
               confirmLabel="Remove"
-              question={`Remove ${name}? The page, notes and files disappear from Sales. Adding the same LinkedIn profile later brings them back.`}
+              question={`Remove ${name} from Sales?`}
               pending={pending}
               className="focus-visible:ring-gd-green/40 h-8 gap-1.5 rounded-lg px-2.5 text-xs! font-medium! text-black/50 hover:bg-red-50 hover:text-red-700 focus-visible:ring-2"
               onConfirm={() =>
@@ -561,21 +562,40 @@ function NextCall({ call, timezone }: { call: Call; timezone: string }) {
             </a>
           </Button>
         ) : null}
-        <Button
-          asChild
-          variant="bare"
-          size="none"
-          className="h-8 rounded-lg px-2.5 text-xs! font-medium! text-white/80 hover:bg-white/10 hover:text-white"
-        >
+        <Button asChild variant="bare" size="none" className={DARK_LINK}>
           <Link href={`/sales/meetings/${call.id}`}>
             <NotebookPen className="size-3.5" />
             Open meeting
           </Link>
         </Button>
+        <Button asChild variant="bare" size="none" className={DARK_LINK}>
+          <Link
+            href={`/sales/calendar?date=${dayKey(call.startsAt, timezone)}`}
+          >
+            <CalendarDays className="size-3.5" />
+            Show on calendar
+          </Link>
+        </Button>
+        {call.googleLink ? (
+          <Button asChild variant="bare" size="none" className={DARK_LINK}>
+            <a href={call.googleLink} target="_blank" rel="noopener noreferrer">
+              <ExternalLink className="size-3.5" />
+              Google Calendar
+            </a>
+          </Button>
+        ) : null}
       </div>
+      {call.syncState === "failed" ? (
+        <p className="mt-3 text-[12px] leading-snug text-orange-300">
+          Not on Google Calendar
+        </p>
+      ) : null}
     </div>
   );
 }
+
+const DARK_LINK =
+  "h-8 gap-1.5 rounded-lg px-2.5 text-xs! font-medium! text-white/80 hover:bg-white/10 hover:text-white";
 
 const CALL_PILL = {
   booked: { tone: "info", label: "Booked" },

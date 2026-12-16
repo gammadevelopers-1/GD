@@ -18,7 +18,6 @@ import { adminRpc } from "@/lib/supabase/admin";
 const SEAL_ID = "sales-google-calendar";
 
 type StoredLogin = {
-  email: string | null;
   calendarId: string;
   ciphertext: string;
   nonce: string;
@@ -29,11 +28,6 @@ type StoredLogin = {
 async function storedLogin() {
   const result = await adminRpc("app_sales_google_secret", {});
   return result.ok ? (result.data as StoredLogin | null) : null;
-}
-
-export async function hostInbox() {
-  const login = await storedLogin();
-  return login?.email ?? null;
 }
 
 export async function saveGoogleLogin(input: {
@@ -165,62 +159,113 @@ async function saveSync(
   });
 }
 
+export type PushResult = {
+  ok: boolean;
+  meetUrl: string | null;
+  problem: string | null;
+  refused: string | null;
+};
+
+const NOT_CONNECTED = "Google Calendar is not connected.";
+
 export async function pushCall(
   call: Call,
   origin: string | null,
   timezone: string,
   open?: GoogleCalendar | null,
-): Promise<{ meetUrl: string | null }> {
+): Promise<PushResult> {
   const calendar = open === undefined ? await hostCalendar() : open;
-  if (!calendar) return { meetUrl: call.meetUrl };
+  if (!calendar)
+    return {
+      ok: false,
+      meetUrl: call.meetUrl,
+      problem: NOT_CONNECTED,
+      refused: null,
+    };
   const id = eventId(call);
 
   try {
     const there = await calendar.find(id);
     const guests = there?.attendees ?? [];
-    const invited = guests.some(
-      (guest) => guest.email?.toLowerCase() === call.email?.toLowerCase(),
+    const adding = Boolean(
+      call.email &&
+      !guests.some(
+        (guest) => guest.email?.toLowerCase() === call.email?.toLowerCase(),
+      ),
     );
-    if (call.email && !invited) guests.push({ email: call.email });
-    const event = {
-      ...eventFor(call, origin, timezone, guests.length > 0),
-      attendees: guests,
-    };
-    const saved = there
-      ? await calendar.change(id, { ...event, status: "confirmed" })
-      : await calendar.create({
-          ...event,
-          id,
-          conferenceData: {
-            createRequest: {
-              requestId: call.id,
-              conferenceSolutionKey: { type: "hangoutsMeet" },
+    const send = (attendees: typeof guests) => {
+      const event = {
+        ...eventFor(call, origin, timezone, attendees.length > 0),
+        attendees,
+      };
+      return there
+        ? calendar.change(id, { ...event, status: "confirmed" })
+        : calendar.create({
+            ...event,
+            id,
+            conferenceData: {
+              createRequest: {
+                requestId: call.id,
+                conferenceSolutionKey: { type: "hangoutsMeet" },
+              },
             },
-          },
-        });
+          });
+    };
+
+    let saved: GoogleEvent;
+    let refused: string | null = null;
+    try {
+      saved = await send(
+        adding ? [...guests, { email: call.email as string }] : guests,
+      );
+    } catch (error) {
+      if (!adding || !(error instanceof GoogleError) || error.status !== 400)
+        throw error;
+      saved = await send(guests);
+      refused = call.email;
+    }
     await saveSync(call, { state: "synced", event: saved });
-    return { meetUrl: saved.hangoutLink ?? call.meetUrl };
+    return {
+      ok: true,
+      meetUrl: saved.hangoutLink ?? call.meetUrl,
+      problem: null,
+      refused,
+    };
   } catch (error) {
-    await saveSync(call, { state: "failed", error: problemOf(error) });
-    return { meetUrl: call.meetUrl };
+    const problem = problemOf(error);
+    await saveSync(call, { state: "failed", error: problem });
+    return { ok: false, meetUrl: call.meetUrl, problem, refused: null };
   }
 }
 
-export async function dropCall(call: Call) {
-  if (call.syncState === "off") return;
+export async function dropCall(
+  call: Call,
+): Promise<{ ok: boolean; problem: string | null }> {
+  if (call.syncState === "off") return { ok: true, problem: null };
   const calendar = await hostCalendar();
-  if (!calendar) return;
+  if (!calendar) return { ok: false, problem: NOT_CONNECTED };
   try {
     await calendar.remove(eventId(call));
+    return { ok: true, problem: null };
   } catch (error) {
-    await noteHealth(problemOf(error));
+    const problem = problemOf(error);
+    await noteHealth(problem);
+    return { ok: false, problem };
   }
 }
+
+export type SyncChange =
+  | { kind: "pushed"; result: PushResult }
+  | { kind: "moved"; startsAt: string; endsAt: string }
+  | { kind: "deleted" };
 
 const sameTime = (a: string, b: string | undefined) =>
   Boolean(b) && new Date(a).getTime() === new Date(b as string).getTime();
 
-export async function syncCalls(origin: string | null) {
+export async function syncCalls(
+  origin: string | null,
+  tell?: (call: Call, change: SyncChange, timezone: string) => Promise<void>,
+) {
   const summary = { pushed: 0, changed: 0, problem: null as string | null };
   const calendar = await hostCalendar();
   if (!calendar) return summary;
@@ -237,7 +282,8 @@ export async function syncCalls(origin: string | null) {
       const event =
         call.syncState === "synced" ? await calendar.find(eventId(call)) : null;
       if (!event) {
-        await pushCall(call, origin, timezone, calendar);
+        const result = await pushCall(call, origin, timezone, calendar);
+        await tell?.(call, { kind: "pushed", result }, timezone);
         summary.pushed += 1;
         continue;
       }
@@ -251,11 +297,19 @@ export async function syncCalls(origin: string | null) {
           (sameTime(call.startsAt, start) && sameTime(call.endsAt, end)))
       )
         continue;
-      await adminRpc("app_sales_changed_in_google", {
+      const changed = await adminRpc("app_sales_changed_in_google", {
         target: call.id,
         slot_start: deleted ? null : start,
         slot_end: deleted ? null : end,
       });
+      if (changed.ok)
+        await tell?.(
+          call,
+          deleted || !start || !end
+            ? { kind: "deleted" }
+            : { kind: "moved", startsAt: start, endsAt: end },
+          timezone,
+        );
       summary.changed += 1;
     }
     await noteHealth(null);

@@ -406,14 +406,17 @@ function RowMenu({ row, onEdit }: { row: CampaignRow; onEdit: Edit }) {
       <Modal
         open={deleting}
         onClose={() => setDeleting(false)}
+        size="sm"
         title={`Delete ${name} forever?`}
       >
-        <p className="text-[13px] leading-6 text-black/70">
-          {row.leads
-            ? `The campaign and its ${row.leads.toLocaleString("en-US")} ${row.leads === 1 ? "lead" : "leads"} are deleted, with their meetings, notes and files. This cannot be undone.`
-            : "The campaign is deleted. This cannot be undone."}
-        </p>
-        <div className="mt-5 flex justify-end gap-2">
+        {row.leads ? (
+          <p className="mb-4 text-[13px] text-black/60">
+            {row.leads === 1
+              ? "Its 1 lead goes too."
+              : `Its ${row.leads.toLocaleString("en-US")} leads go too.`}
+          </p>
+        ) : null}
+        <div className="flex justify-end gap-2">
           <Button
             type="button"
             variant="admin-ghost"
