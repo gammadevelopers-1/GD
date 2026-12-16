@@ -28,7 +28,6 @@ import { ConfirmAction, Modal } from "@/components/admin/projects/modal";
 import { FilterBar } from "@/components/admin/sales/filter-bar";
 import { Crumbs, SalesHeading } from "@/components/admin/sales/parts";
 import {
-  OwnerCell,
   ProfileCell,
   StageCell,
   TemperatureCell,
@@ -463,21 +462,16 @@ export function LeadsScreen({
                       className={CHECK}
                     />
                   </TableHead>
-                  {[
-                    "Name",
-                    "Stage",
-                    "Temperature",
-                    "Profile",
-                    "Owner",
-                    "Added",
-                  ].map((head) => (
-                    <TableHead
-                      key={head}
-                      className="text-[12px] font-medium text-black/55"
-                    >
-                      {head}
-                    </TableHead>
-                  ))}
+                  {["Name", "Stage", "Temperature", "Profile", "Added"].map(
+                    (head) => (
+                      <TableHead
+                        key={head}
+                        className="text-[12px] font-medium text-black/55"
+                      >
+                        {head}
+                      </TableHead>
+                    ),
+                  )}
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -518,9 +512,6 @@ export function LeadsScreen({
                         options={options}
                         quick={quick}
                       />
-                    </TableCell>
-                    <TableCell className="max-w-40">
-                      <OwnerCell lead={lead} options={options} quick={quick} />
                     </TableCell>
                     <TableCell className="text-black/55 tabular-nums">
                       {shortDay(
@@ -700,7 +691,6 @@ const BULK_STAGES = [
 const CHANGES = {
   stage: "Stage",
   temperature: "Temperature",
-  owner: "Owner",
   profile: "Our LinkedIn profile",
   campaign: "Campaign",
 } as const;
@@ -725,7 +715,6 @@ function BulkForm({
       value,
       label: TEMPERATURE_LABEL[value],
     })),
-    owner: options.team.map(({ id, name }) => ({ value: id, label: name })),
     profile: options.profiles
       .filter((item) => !item.archived)
       .map(({ id, name }) => ({ value: id, label: name })),

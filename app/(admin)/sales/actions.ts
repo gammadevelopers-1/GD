@@ -109,11 +109,6 @@ export async function setTemperature(id: string, value: string) {
   return save("app_sales_set_temperature", { target: id, value });
 }
 
-export async function setLeadOwner(id: string, owner: string) {
-  if (!isUuid(id) || !isUuid(owner)) return GONE;
-  return save("app_sales_set_owner", { target: id, new_owner: owner });
-}
-
 function readStageFields(stage: string, fields: Record<string, string>) {
   if (!isStage(stage)) return wrong("That stage does not exist.");
   const value = { ...fields };

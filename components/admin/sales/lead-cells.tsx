@@ -5,7 +5,6 @@ import { Check, ChevronDown, Send } from "lucide-react";
 import {
   changeLeads,
   logMessage,
-  setLeadOwner,
   setTemperature,
 } from "@/app/(admin)/sales/actions";
 import {
@@ -72,7 +71,7 @@ function CellMenu({
       </DropdownMenuTrigger>
       <DropdownMenuContent
         align="start"
-        className="max-h-80 min-w-44 overflow-y-auto"
+        className="max-h-(--radix-dropdown-menu-content-available-height) min-w-44 overflow-y-auto"
       >
         {children}
       </DropdownMenuContent>
@@ -228,38 +227,6 @@ export function ProfileCell({
             className={cn("size-2.5 rounded-[3px]", profileTile(item.color))}
           />
           {item.name}
-        </Choice>
-      ))}
-    </CellMenu>
-  );
-}
-
-export function OwnerCell({
-  lead,
-  options,
-  quick,
-}: {
-  lead: Person;
-  options: SalesOptions;
-  quick: Quick;
-}) {
-  if (!options.team.length)
-    return <span className="text-black/65">{lead.owner}</span>;
-  return (
-    <CellMenu
-      label={`Change owner of ${named(lead)}`}
-      wide
-      trigger={<span className="text-black/65">{lead.owner}</span>}
-    >
-      {options.team.map((member) => (
-        <Choice
-          key={member.id}
-          on={member.id === lead.ownerId}
-          onSelect={() =>
-            quick(() => setLeadOwner(lead.id, member.id), "Owner changed")
-          }
-        >
-          {member.name}
         </Choice>
       ))}
     </CellMenu>

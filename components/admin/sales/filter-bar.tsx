@@ -142,12 +142,6 @@ export function FilterBar({
           name: TEMPERATURE_LABEL[value],
         }))}
       />
-      <Choice
-        label="Owner"
-        value={filters.owner}
-        onChange={(owner) => apply({ owner })}
-        options={options.team}
-      />
       <Button
         type="button"
         variant="bare"

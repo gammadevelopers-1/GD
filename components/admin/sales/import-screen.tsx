@@ -389,20 +389,6 @@ export function ImportScreen({
                   ]}
                 />
               </Field>
-              <Field label="Owner">
-                <FormSelect
-                  ariaLabel="Owner"
-                  value={defaults.ownerId}
-                  onValueChange={(ownerId) =>
-                    setDefaults((before) => ({ ...before, ownerId }))
-                  }
-                  triggerClassName="h-10! w-full rounded-xl bg-white"
-                  options={options.team.map((member) => ({
-                    value: member.id,
-                    label: member.name,
-                  }))}
-                />
-              </Field>
             </div>
           </Panel>
           {dupes.length ? (

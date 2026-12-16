@@ -18,7 +18,6 @@ import {
 import {
   removePerson,
   savePerson,
-  setLeadOwner,
   setTemperature,
 } from "@/app/(admin)/sales/actions";
 import { ConfirmAction, Modal } from "@/components/admin/projects/modal";
@@ -166,26 +165,6 @@ export function PersonScreen({
               value,
               label: TEMPERATURE_LABEL[value],
             }))}
-          />
-          <FormSelect
-            ariaLabel="Owner"
-            value={person.ownerId ?? ""}
-            disabled={pending}
-            onValueChange={(value) =>
-              value &&
-              save(() => setLeadOwner(person.id, value), {
-                notice: "Owner changed",
-                loud: true,
-              })
-            }
-            triggerClassName={PILL_SELECT}
-            options={[
-              ...(person.ownerId ? [] : [{ value: "", label: "No owner" }]),
-              ...team.map((member) => ({
-                value: member.id,
-                label: member.name,
-              })),
-            ]}
           />
           <Button asChild variant="admin-cta" size="admin" data-button-fill>
             <Link

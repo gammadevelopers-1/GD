@@ -10,7 +10,6 @@ export type LeadFilters = {
   search: string;
   profile: string | null;
   campaign: string | null;
-  owner: string | null;
   temperature: Temperature | null;
   stage: Stage | null;
   overdue: boolean;
@@ -32,7 +31,6 @@ export const NO_FILTERS: LeadFilters = {
   search: "",
   profile: null,
   campaign: null,
-  owner: null,
   temperature: null,
   stage: null,
   overdue: false,
@@ -53,7 +51,6 @@ export function readFilters(params: Params): LeadFilters {
     search: first(params.q).slice(0, 80),
     profile: uuid(params.profile),
     campaign: uuid(params.campaign),
-    owner: uuid(params.owner),
     temperature: isTemperature(temperature) ? temperature : null,
     stage: isStage(stage) ? stage : null,
     overdue: first(params.overdue) === "1",
@@ -78,13 +75,7 @@ export function readPage(params: Params) {
 export function filterParams(filters: LeadFilters) {
   const params = new URLSearchParams();
   if (filters.search) params.set("q", filters.search);
-  for (const key of [
-    "profile",
-    "campaign",
-    "owner",
-    "temperature",
-    "stage",
-  ] as const) {
+  for (const key of ["profile", "campaign", "temperature", "stage"] as const) {
     const value = filters[key];
     if (value) params.set(key, value);
   }
