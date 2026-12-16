@@ -92,7 +92,7 @@ export const getLeads = (
   skip = 0,
   take = PAGE_SIZE,
 ) =>
-  read<{ total: number; rows: Person[] }>("app_sales_leads", {
+  read<{ total: number; dormant: number; rows: Person[] }>("app_sales_leads", {
     filters: filtersForDb(filters),
     sort,
     skip,
@@ -112,8 +112,8 @@ export const getAccessRows = () => read<AccessRow[]>("app_sales_team");
 export const findPeople = (query: string) =>
   read<Person[]>("app_sales_find", { query });
 
-export const importMatches = (urls: string[]) =>
-  read<ImportMatch[]>("app_sales_import_matches", { urls });
+export const importMatches = (urls: string[], ids: string[]) =>
+  read<ImportMatch[]>("app_sales_import_matches", { urls, ids });
 
 export const getFilePath = (id: string) =>
   read<string | null>("app_sales_file_path", { target: id });

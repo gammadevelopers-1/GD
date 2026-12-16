@@ -122,6 +122,7 @@ const STAGE_TONE: Record<Stage, Tone> = {
   won: "ok",
   lost: "danger",
   nurture: "muted",
+  dormant: "muted",
 };
 
 export function StagePill({ value, label }: { value: Stage; label?: string }) {

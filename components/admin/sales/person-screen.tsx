@@ -22,6 +22,7 @@ import {
 } from "@/app/(admin)/sales/actions";
 import { ConfirmAction, Modal } from "@/components/admin/projects/modal";
 import { FileDrop, FileList } from "@/components/admin/sales/files";
+import { StarCell } from "@/components/admin/sales/lead-cells";
 import {
   Crumbs,
   Fact,
@@ -113,9 +114,16 @@ export function PersonScreen({
 
       <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
         <div className="min-w-0 flex-1">
-          <h1 className="font-display text-[1.75rem] leading-[1.05] font-semibold tracking-[-0.05em] break-words text-[#14171a] sm:text-[2rem]">
-            {name}
-          </h1>
+          <div className="flex items-start gap-1.5">
+            <h1 className="font-display min-w-0 text-[1.75rem] leading-[1.05] font-semibold tracking-[-0.05em] break-words text-[#14171a] sm:text-[2rem]">
+              {name}
+            </h1>
+            <StarCell
+              lead={person}
+              quick={(work, notice) => save(work, { notice, loud: true })}
+              className="mt-0.5 size-8 [&_svg]:size-5"
+            />
+          </div>
           {role || profile ? (
             <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-2">
               {role ? (

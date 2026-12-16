@@ -12,6 +12,7 @@ export const STAGES = [
   "won",
   "lost",
   "nurture",
+  "dormant",
 ] as const;
 
 export type Stage = (typeof STAGES)[number];
@@ -30,6 +31,7 @@ export const STAGE_LABEL: Record<Stage, string> = {
   won: "Won",
   lost: "Lost",
   nurture: "Nurture",
+  dormant: "Dormant",
 };
 
 export function isStage(value: unknown): value is Stage {

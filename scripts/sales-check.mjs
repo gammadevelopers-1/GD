@@ -370,8 +370,7 @@ for (const stage of [
   });
   check(`${stage} saved with nothing filled`, await stageOf(lead), stage);
 }
-const moved = (await call(SELLER, "app_sales_person", { target: lead }))
-  .person;
+const moved = (await call(SELLER, "app_sales_person", { target: lead })).person;
 check(
   "dates default to today",
   [moved.requestSentOn, moved.connectedOn, moved.messageNumber],
@@ -445,6 +444,7 @@ const found = await call(SELLER, "app_sales_import_matches", {
     ...people.map((item) => item.linkedinUrl),
     "https://www.linkedin.com/in/nobody-yet",
   ],
+  ids: [],
 });
 check(
   "finds who is already in Sales",
@@ -713,6 +713,173 @@ check(
   "import keeps the company links",
   [linked.rows[0]?.company_linkedin_url, linked.rows[0]?.company_website],
   ["https://www.linkedin.com/company/linked", "https://linked.example.com/"],
+);
+
+console.log("\n14. Star and Dormant");
+await call(SELLER, "app_sales_save_campaign", {
+  target: null,
+  payload: { name: "Stars", profileName: "" },
+});
+const starCampaign = (await call(SELLER, "app_sales_campaign_list")).find(
+  (item) => item.name === "Stars",
+).id;
+const starIds = [];
+for (const n of [1, 2, 3]) {
+  const id = await call(SELLER, "app_sales_save_person", {
+    target: null,
+    payload: {
+      fullName: `Star ${n}`,
+      linkedinUrl: `https://www.linkedin.com/in/star-${n}`,
+    },
+  });
+  await db.query(
+    "update public.app_sales_people set campaign_id = $1, created_at = now() - make_interval(days => $2) where id = $3",
+    [starCampaign, n, id],
+  );
+  starIds.push(id);
+}
+const starList = async (filters = {}) =>
+  call(SELLER, "app_sales_leads", {
+    filters: JSON.stringify({ campaign: starCampaign, ...filters }),
+  });
+await call(SELLER, "app_sales_set_star", { target: starIds[2], starred: true });
+check(
+  "a starred lead goes to the top",
+  (await starList()).rows.map((row) => row.fullName),
+  ["Star 3", "Star 1", "Star 2"],
+);
+check("the star shows on the lead", (await starList()).rows[0].starred, true);
+check(
+  "bulk star and unstar",
+  await call(SELLER, "app_sales_bulk", {
+    targets: `{${starIds[1]},${starIds[2]}}`,
+    change: JSON.stringify({ kind: "star", value: "on" }),
+  }),
+  { failed: 0, changed: 2, problem: null },
+);
+await call(SELLER, "app_sales_set_star", {
+  target: starIds[2],
+  starred: false,
+});
+check(
+  "starred first, then newest",
+  (await starList()).rows.map((row) => row.fullName),
+  ["Star 2", "Star 1", "Star 3"],
+);
+await call(SELLER, "app_sales_move", {
+  target: starIds[0],
+  to_stage: "dormant",
+  fields: "{}",
+});
+const shown = await starList();
+check(
+  "dormant leave the list and are counted",
+  [shown.total, shown.dormant, shown.rows.map((row) => row.fullName)],
+  [2, 1, ["Star 2", "Star 3"]],
+);
+check(
+  "the Dormant filter shows them",
+  (await starList({ stage: "dormant" })).rows.map((row) => row.fullName),
+  ["Star 1"],
+);
+check(
+  "search still finds a dormant lead",
+  (await starList({ search: "Star 1" })).rows.map((row) => row.fullName),
+  ["Star 1"],
+);
+check(
+  "bulk can move leads to Dormant",
+  await call(SELLER, "app_sales_bulk", {
+    targets: `{${starIds[2]}}`,
+    change: JSON.stringify({ kind: "stage", value: "dormant", fields: {} }),
+  }),
+  { failed: 0, changed: 1, problem: null },
+);
+
+console.log("\n15. Repeats with another LinkedIn link");
+const waalaxyId = "ACwAAAtestRepeat123";
+await call(SELLER, "app_sales_import", {
+  batch: "d0f00000-0000-4000-8000-0000000000cc",
+  file_name: "first.csv",
+  defaults: {},
+  people: JSON.stringify([
+    {
+      fullName: "Vanity Link",
+      linkedinUrl: "https://www.linkedin.com/in/vanity-link",
+      linkedinId: waalaxyId,
+    },
+  ]),
+});
+const repeat = await call(SELLER, "app_sales_import_matches", {
+  urls: [
+    `https://www.linkedin.com/in/${waalaxyId}`,
+    "https://www.linkedin.com/in/brand-new",
+  ],
+  ids: [waalaxyId, "ACwAAAbrandNew999"],
+});
+check(
+  "the same id with another link counts as already in Sales",
+  repeat.map((item) => [item.url, item.fullName]),
+  [[`https://www.linkedin.com/in/${waalaxyId}`, "Vanity Link"]],
+);
+check(
+  "importing it again does not add a second person",
+  await call(SELLER, "app_sales_import", {
+    batch: "d0f00000-0000-4000-8000-0000000000dd",
+    file_name: "second.csv",
+    defaults: {},
+    people: JSON.stringify([
+      {
+        fullName: "Vanity Link",
+        linkedinUrl: `https://www.linkedin.com/in/${waalaxyId}`,
+        linkedinId: waalaxyId,
+      },
+    ]),
+  }),
+  { added: 0, skipped: 1, updated: 0 },
+);
+check(
+  "ticked to update, it updates the person found by id",
+  await call(SELLER, "app_sales_import", {
+    batch: "d0f00000-0000-4000-8000-0000000000ee",
+    file_name: "third.csv",
+    defaults: {},
+    people: JSON.stringify([
+      {
+        fullName: "Vanity Link",
+        company: "Found By Id",
+        linkedinUrl: `https://www.linkedin.com/in/${waalaxyId}`,
+        linkedinId: waalaxyId,
+        update: true,
+      },
+    ]),
+  }),
+  { added: 0, skipped: 0, updated: 1 },
+);
+const byId = await db.query(
+  "select count(*)::int as n, max(company) as company from public.app_sales_people where linkedin_id = $1",
+  [waalaxyId],
+);
+check(
+  "still one person, with the new company",
+  [byId.rows[0].n, byId.rows[0].company],
+  [1, "Found By Id"],
+);
+const typed = await call(SELLER, "app_sales_save_person", {
+  target: null,
+  payload: {
+    fullName: "Typed",
+    linkedinUrl: "https://www.linkedin.com/in/ACwAAAtyped456",
+  },
+});
+const typedRow = await db.query(
+  "select linkedin_id from public.app_sales_people where id = $1",
+  [typed],
+);
+check(
+  "an ACwAA link fills the id by itself",
+  typedRow.rows[0].linkedin_id,
+  "ACwAAAtyped456",
 );
 
 await db.close();

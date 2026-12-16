@@ -29,6 +29,7 @@ import { FilterBar } from "@/components/admin/sales/filter-bar";
 import { Crumbs, SalesHeading } from "@/components/admin/sales/parts";
 import {
   ProfileCell,
+  StarCell,
   StageCell,
   TemperatureCell,
   type Quick,
@@ -49,7 +50,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { PANEL } from "@/lib/admin-ui";
+import { FOCUS_RING, PANEL } from "@/lib/admin-ui";
 import { dayKey } from "@/lib/booking/schedule";
 import {
   filterParams,
@@ -87,6 +88,7 @@ export function LeadsScreen({
   campaign,
   leads,
   total,
+  dormant,
   page,
   size,
   sort,
@@ -98,6 +100,7 @@ export function LeadsScreen({
   campaign: CampaignRow;
   leads: Person[];
   total: number;
+  dormant: number;
   page: number;
   size: number;
   sort: LeadSort;
@@ -293,6 +296,17 @@ export function LeadsScreen({
             <span className="text-[13px] text-black/55 tabular-nums">
               {total.toLocaleString("en-US")} {total === 1 ? "lead" : "leads"}
             </span>
+            {dormant ? (
+              <Link
+                href={link({ stage: "dormant" })}
+                className={cn(
+                  "rounded text-[13px] text-black/55 tabular-nums underline underline-offset-4 hover:text-black",
+                  FOCUS_RING,
+                )}
+              >
+                {dormant.toLocaleString("en-US")} dormant
+              </Link>
+            ) : null}
             {campaign.archived ? <Pill tone="warning">Archived</Pill> : null}
           </>
         }
@@ -462,6 +476,9 @@ export function LeadsScreen({
                       className={CHECK}
                     />
                   </TableHead>
+                  <TableHead className="w-9 px-0">
+                    <span className="sr-only">Star</span>
+                  </TableHead>
                   {["Name", "Stage", "Temperature", "Profile", "Added"].map(
                     (head) => (
                       <TableHead
@@ -491,6 +508,9 @@ export function LeadsScreen({
                         {...rowPick(index)}
                         className={CHECK}
                       />
+                    </TableCell>
+                    <TableCell className="w-9 px-0">
+                      <StarCell lead={lead} quick={quick} />
                     </TableCell>
                     <TableCell className="max-w-72 py-2.5">
                       <PersonLink lead={lead} />
@@ -545,6 +565,7 @@ export function LeadsScreen({
                     <TemperatureCell lead={lead} quick={quick} />
                   </div>
                 </div>
+                <StarCell lead={lead} quick={quick} className="-mt-1 -mr-1" />
               </li>
             ))}
           </ul>
@@ -686,10 +707,12 @@ const BULK_STAGES = [
   "replied",
   "lost",
   "nurture",
+  "dormant",
 ] as const satisfies readonly Stage[];
 
 const CHANGES = {
   stage: "Stage",
+  star: "Star",
   temperature: "Temperature",
   profile: "Our LinkedIn profile",
   campaign: "Campaign",
@@ -711,6 +734,10 @@ function BulkForm({
       value: stage,
       label: STAGE_LABEL[stage],
     })),
+    star: [
+      { value: "on", label: "Starred" },
+      { value: "off", label: "Not starred" },
+    ],
     temperature: TEMPERATURES.map((value) => ({
       value,
       label: TEMPERATURE_LABEL[value],

@@ -1,4 +1,9 @@
-import { cleanLink, cleanLinkedin } from "@/lib/sales/linkedin";
+import {
+  cleanLink,
+  cleanLinkedin,
+  cleanLinkedinId,
+  linkedinIdOf,
+} from "@/lib/sales/linkedin";
 import type { RoleKind } from "@/lib/sales/stages";
 
 export type CsvTable = { headers: string[]; rows: string[][] };
@@ -63,6 +68,7 @@ export const CSV_FIELDS = {
   firstName: "First name",
   lastName: "Last name",
   linkedinUrl: "LinkedIn profile",
+  linkedinId: "LinkedIn ID",
   company: "Company",
   companyLinkedinUrl: "Company LinkedIn",
   companyWebsite: "Company website",
@@ -75,6 +81,10 @@ export const CSV_FIELDS = {
 export type CsvField = keyof typeof CSV_FIELDS;
 
 const GUESSES: [CsvField, RegExp][] = [
+  [
+    "linkedinId",
+    /sales ?navigator ?id|linkedin ?(member ?)?id$|^(member|profile) ?id$/,
+  ],
   ["companyLinkedinUrl", /company.*linkedin/],
   ["companyWebsite", /company.*(website|domain|site)|^(website|domain)$/],
   ["firstName", /^first ?name$|^given name$/],
@@ -134,6 +144,7 @@ export function guessFields(
 export type ImportRow = {
   fullName: string;
   linkedinUrl: string;
+  linkedinId: string;
   company: string;
   jobTitle: string;
   roleKind: RoleKind | null;
@@ -167,7 +178,13 @@ export function readRows(table: CsvTable, fields: CsvField[]): ReadRow[] {
     const fullName =
       pick("fullName") ||
       [pick("firstName"), pick("lastName")].filter(Boolean).join(" ");
-    const linkedinUrl = cleanLinkedin(pick("linkedinUrl"));
+    const givenId = cleanLinkedinId(pick("linkedinId"));
+    const linkedinUrl =
+      cleanLinkedin(pick("linkedinUrl")) ??
+      (givenId.startsWith("ACw")
+        ? cleanLinkedin(`linkedin.com/in/${givenId}`)
+        : null);
+    const linkedinId = givenId || linkedinIdOf(linkedinUrl);
 
     if (!linkedinUrl)
       return {
@@ -180,9 +197,10 @@ export function readRows(table: CsvTable, fields: CsvField[]): ReadRow[] {
       };
     if (!fullName) return { ok: false, line, name: "", problem: "No name" };
     const key = linkedinUrl.toLowerCase();
-    if (seen.has(key))
+    if (seen.has(key) || (linkedinId && seen.has(linkedinId)))
       return { ok: false, line, name: fullName, problem: "Twice in this file" };
     seen.add(key);
+    if (linkedinId) seen.add(linkedinId);
 
     const email = pick("email").toLowerCase();
     const jobTitle = pick("jobTitle");
@@ -192,6 +210,7 @@ export function readRows(table: CsvTable, fields: CsvField[]): ReadRow[] {
       row: {
         fullName,
         linkedinUrl,
+        linkedinId,
         company: pick("company"),
         jobTitle,
         roleKind: roleKindOf(jobTitle),

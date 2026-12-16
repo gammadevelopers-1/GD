@@ -78,7 +78,7 @@ To try it with a real Google Calendar, add `http://localhost:3000/api/sales/goog
 
 To go live:
 
-1. Apply every `supabase/migrations/2026121*_sales*.sql` file in name order, from `202612140001_sales.sql` to `202612160006_sales_person_page.sql`.
+1. Apply every `supabase/migrations/2026121*_sales*.sql` file in name order, from `202612140001_sales.sql` to `202612160007_sales_star_dormant.sql`.
 2. The host makes the Google keys with the same Google account whose calendar is used. Open https://console.cloud.google.com/auth/overview/personal, pick Web application and add the redirect `https://<site>/api/sales/google/callback`. Then turn on the Google Calendar API in that project. An External app works too, but it must be published, in testing mode Google ends the login after 7 days.
 3. Set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `CREDENTIAL_ENCRYPTION_KEYS` on the host.
 4. The host opens Sales, Calendar, and connects Google Calendar.

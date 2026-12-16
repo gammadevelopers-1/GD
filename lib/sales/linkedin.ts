@@ -35,3 +35,12 @@ export function cleanLink(value: string | null | undefined) {
     return null;
   }
 }
+
+export function cleanLinkedinId(value: string | null | undefined) {
+  const id = value?.trim() ?? "";
+  return /^[A-Za-z0-9_-]{1,100}$/.test(id) ? id : "";
+}
+
+export function linkedinIdOf(url: string | null | undefined) {
+  return url?.match(/\/(?:in|sales\/lead)\/(ACw[A-Za-z0-9_-]+)/)?.[1] ?? "";
+}

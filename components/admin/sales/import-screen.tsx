@@ -164,7 +164,7 @@ export function ImportScreen({
       for (let at = 0; at < good.length; at += CHECK_SIZE) {
         const links = good
           .slice(at, at + CHECK_SIZE)
-          .map(({ row }) => row.linkedinUrl);
+          .map(({ row }) => ({ url: row.linkedinUrl, id: row.linkedinId }));
         for (const match of await checkImport(links))
           found.set(match.url, match);
       }

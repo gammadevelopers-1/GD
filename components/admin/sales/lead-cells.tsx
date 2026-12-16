@@ -1,10 +1,11 @@
 "use client";
 
-import { Check, ChevronDown, Send } from "lucide-react";
+import { Check, ChevronDown, Send, Star } from "lucide-react";
 
 import {
   changeLeads,
   logMessage,
+  setStar,
   setTemperature,
 } from "@/app/(admin)/sales/actions";
 import {
@@ -97,6 +98,40 @@ function Choice({
 }
 
 const named = (lead: Person) => lead.fullName || "this lead";
+
+export function StarCell({
+  lead,
+  quick,
+  className,
+}: {
+  lead: Person;
+  quick: Quick;
+  className?: string;
+}) {
+  const on = Boolean(lead.starred);
+  return (
+    <Button
+      type="button"
+      variant="admin-icon"
+      size="none"
+      aria-pressed={on}
+      aria-label={on ? `Unstar ${named(lead)}` : `Star ${named(lead)}`}
+      title={on ? "Starred, click to unstar" : "Star to keep on top"}
+      onClick={() =>
+        quick(() => setStar(lead.id, !on), on ? "Unstarred" : "Starred")
+      }
+      className={cn(
+        "size-7 shrink-0 rounded-md",
+        on
+          ? "text-amber-600 hover:text-amber-700"
+          : "text-black/25 hover:text-black/60",
+        className,
+      )}
+    >
+      <Star className={cn("size-4", on && "fill-current")} />
+    </Button>
+  );
+}
 
 const CAN_SEND: readonly Stage[] = ["connected", "messaged", "replied"];
 

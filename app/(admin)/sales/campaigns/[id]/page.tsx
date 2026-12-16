@@ -43,6 +43,7 @@ export default async function CampaignPage({
       campaign={campaign}
       leads={leads.rows}
       total={leads.total}
+      dormant={leads.dormant}
       page={page}
       size={size}
       sort={sort}

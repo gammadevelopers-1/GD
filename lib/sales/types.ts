@@ -127,6 +127,7 @@ export type Person = LeadCard & {
   companyLinkedinUrl?: string;
   companyWebsite?: string;
   callPrep?: string;
+  starred?: boolean;
   profileId: string | null;
   campaignId: string | null;
   ownerId: string | null;

@@ -38,7 +38,12 @@ import {
   pushCall,
   removeGoogleLogin,
 } from "@/lib/sales/google";
-import { cleanLink, cleanLinkedin } from "@/lib/sales/linkedin";
+import {
+  cleanLink,
+  cleanLinkedin,
+  cleanLinkedinId,
+  linkedinIdOf,
+} from "@/lib/sales/linkedin";
 import { isStage, isTemperature } from "@/lib/sales/stages";
 import type {
   Call,
@@ -102,6 +107,11 @@ async function inviteLater(before: PersonPage, email: unknown) {
 export async function removePerson(id: string) {
   if (!isUuid(id)) return GONE;
   return save("app_sales_remove_person", { target: id });
+}
+
+export async function setStar(id: string, starred: boolean) {
+  if (!isUuid(id)) return GONE;
+  return save("app_sales_set_star", { target: id, starred: starred === true });
 }
 
 export async function setTemperature(id: string, value: string) {
@@ -459,7 +469,7 @@ export async function retrySync(id: string): Promise<SalesResult> {
 
 export type BulkChange =
   | {
-      kind: "temperature" | "owner" | "profile" | "campaign";
+      kind: "temperature" | "star" | "profile" | "campaign";
       value: string;
     }
   | { kind: "stage"; value: string; fields: Record<string, string> }
@@ -474,6 +484,8 @@ export async function changeLeads(
   const targets = ids.filter(isUuid).slice(0, 1000);
   if (!targets.length) return wrong("Pick some leads first.");
   let payload: BulkChange = change;
+  if (change.kind === "star" && !["on", "off"].includes(change.value))
+    return wrong("Pick starred or not starred.");
   if (change.kind === "stage") {
     const read = readStageFields(change.value, change.fields);
     if (!read.ok) return read;
@@ -497,10 +509,16 @@ export async function leadIds(
   return rows.map((lead) => lead.id);
 }
 
-export async function checkImport(urls: string[]): Promise<ImportMatch[]> {
+export async function checkImport(
+  rows: { url: string; id: string }[],
+): Promise<ImportMatch[]> {
   const access = await getSalesAccess();
   if (!access.setup) return [];
-  return importMatches(urls.slice(0, 1000).map(String));
+  const picked = rows.slice(0, 1000);
+  return importMatches(
+    picked.map((row) => String(row.url)),
+    picked.map((row) => cleanLinkedinId(String(row.id))),
+  );
 }
 
 export async function importLeads(input: {
@@ -517,6 +535,8 @@ export async function importLeads(input: {
           {
             ...row,
             linkedinUrl,
+            linkedinId:
+              cleanLinkedinId(row.linkedinId) || linkedinIdOf(linkedinUrl),
             companyLinkedinUrl: cleanLink(row.companyLinkedinUrl) ?? "",
             companyWebsite: cleanLink(row.companyWebsite) ?? "",
             update: row.update === true,
