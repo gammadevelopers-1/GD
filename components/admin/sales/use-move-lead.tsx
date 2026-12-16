@@ -15,11 +15,7 @@ export function useMoveLead() {
 
   const move = (lead: Lead, stage: Stage) => {
     if (stage === lead.stage) return;
-    if (
-      stage === "replied" ||
-      stage === "meeting_booked" ||
-      (stage === "meeting_done" && lead.meeting)
-    )
+    if (stage === "replied" || (stage === "meeting_done" && lead.meeting))
       setAsking({ lead, stage });
     else
       save(() => moveLead(lead.id, stage), {

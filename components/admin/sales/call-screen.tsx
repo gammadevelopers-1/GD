@@ -19,18 +19,16 @@ import {
   saveCall,
 } from "@/app/(admin)/sales/actions";
 import { ConfirmAction, Modal } from "@/components/admin/projects/modal";
+import { BriefBox } from "@/components/admin/sales/brief-box";
 import { FileForm, FileList } from "@/components/admin/sales/files";
 import {
   Crumbs,
-  Fact,
   Nothing,
-  OutLink,
   Panel,
   Problem,
   SubmitButton,
 } from "@/components/admin/sales/parts";
 import { TextField } from "@/components/admin/sales/person-fields";
-import { PersonForm } from "@/components/admin/sales/person-form";
 import {
   AddStepButton,
   StepForm,
@@ -41,11 +39,13 @@ import { Field, Pill } from "@/components/super-admin/parts";
 import { Button } from "@/components/ui/button";
 import { TONE_SOFT } from "@/lib/admin-ui";
 import {
+  dayKey,
   formatRange,
   formatShortDay,
   formatTime,
   zoneCity,
 } from "@/lib/booking/schedule";
+import { briefTemplate } from "@/lib/sales/brief";
 import {
   roleAtCompany,
   TEMPERATURE_LABEL,
@@ -70,7 +70,6 @@ export function CallScreen({
   const { meeting: call, person, steps, files } = page;
   const { settings, today, team } = options;
   const { timezone } = settings;
-  const [editing, setEditing] = useState(false);
   const started = new Date(call.startsAt).getTime() <= now;
   const open = call.status === "booked";
 
@@ -88,7 +87,7 @@ export function CallScreen({
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             <h1 className="font-display text-[1.75rem] leading-[1.05] font-semibold tracking-[-0.05em] break-words text-[#14171a] sm:text-[2rem]">
-              Call with {call.name}
+              Meeting with {call.name || "a lead"}
             </h1>
             <CallPill call={call} now={now} />
           </div>
@@ -135,7 +134,7 @@ export function CallScreen({
             >
               <a href={call.meetUrl} target="_blank" rel="noreferrer">
                 <Video className="size-4" />
-                <span className="button-fill-fx__label">Join Meet</span>
+                <span className="button-fill-fx__label">Join Google Meet</span>
               </a>
             </Button>
           ) : null}
@@ -146,32 +145,16 @@ export function CallScreen({
         <SyncNotice call={call} connected={Boolean(options.google)} />
       ) : null}
 
-      <div className="mt-5 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)]">
+      <div className="mt-5 grid items-start gap-4 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
         <div className="space-y-4">
-          <Panel
-            title="Before the call"
-            action={
-              open && !started ? (
-                <Button
-                  type="button"
-                  variant="admin-ghost"
-                  size="admin-xs"
-                  onClick={() => setEditing(true)}
-                  className="text-xs! font-medium!"
-                >
-                  Edit context
-                </Button>
-              ) : (
-                <span className="inline-flex items-center gap-1.5 text-[12px] text-black/50">
-                  <Lock className="size-3" />
-                  Locked
-                </span>
-              )
-            }
-          >
-            <Context call={call} />
-          </Panel>
-          {open ? <CallActions call={call} started={started} /> : null}
+          <BriefBox
+            meetingId={call.id}
+            brief={call.brief ?? []}
+            template={briefTemplate(person)}
+          />
+          {open ? (
+            <CallActions call={call} started={started} timezone={timezone} />
+          ) : null}
           {call.status === "cancelled" ? (
             <Panel title="Cancelled">
               <p className="text-[13px] text-black/65">
@@ -193,20 +176,6 @@ export function CallScreen({
           />
         )}
       </div>
-
-      <Modal
-        open={editing}
-        onClose={() => setEditing(false)}
-        title={`Edit ${person.fullName}`}
-        size="lg"
-      >
-        <PersonForm
-          person={person}
-          options={options}
-          onDone={() => setEditing(false)}
-          onCancel={() => setEditing(false)}
-        />
-      </Modal>
     </div>
   );
 }
@@ -233,7 +202,7 @@ function SyncNotice({ call, connected }: { call: Call; connected: boolean }) {
   return (
     <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-700/25 bg-amber-500/10 px-4 py-3 text-[12.5px] leading-5 text-amber-900">
       <span>
-        This call is not in Google Calendar yet.
+        This meeting is not in Google Calendar yet.
         {call.syncError ? ` ${call.syncError}` : ""}
       </span>
       <Button
@@ -251,41 +220,15 @@ function SyncNotice({ call, connected }: { call: Call; connected: boolean }) {
   );
 }
 
-function Context({ call }: { call: Call }) {
-  const { context } = call;
-  const facts: [string, React.ReactNode][] = [
-    ["Who they are", roleAtCompany(context)],
-    ["Background", context.background],
-    ["Why they are coming", context.reason],
-    ["What they replied", context.replySummary],
-    ["What we offered", context.offered],
-    [
-      "LinkedIn",
-      <span key="linkedin" className="flex flex-wrap gap-x-3">
-        {context.linkedinUrl ? (
-          <OutLink href={context.linkedinUrl}>Profile</OutLink>
-        ) : null}
-        {context.chatUrl ? (
-          <OutLink href={context.chatUrl}>Chat</OutLink>
-        ) : null}
-      </span>,
-    ],
-    ["Booked by", call.bookedBy],
-  ];
-  return (
-    <dl className="space-y-4">
-      {facts
-        .filter(([, value]) => value)
-        .map(([label, value]) => (
-          <Fact key={label} label={label}>
-            {value}
-          </Fact>
-        ))}
-    </dl>
-  );
-}
-
-function CallActions({ call, started }: { call: Call; started: boolean }) {
+function CallActions({
+  call,
+  started,
+  timezone,
+}: {
+  call: Call;
+  started: boolean;
+  timezone: string;
+}) {
   const [cancelling, setCancelling] = useState(false);
   const [reason, setReason] = useState("");
   const { pending, problem, save } = useSave();
@@ -299,7 +242,9 @@ function CallActions({ call, started }: { call: Call; started: boolean }) {
         size="admin"
         className="text-[13px]"
       >
-        <Link href={`/sales/calendar?move=${call.id}`}>
+        <Link
+          href={`/sales/calendar?move=${call.id}&date=${dayKey(call.startsAt, timezone)}`}
+        >
           <CalendarClock className="size-3.5" />
           Reschedule
         </Link>
@@ -313,7 +258,7 @@ function CallActions({ call, started }: { call: Call; started: boolean }) {
             </>
           }
           confirmLabel="Mark no show"
-          question={`${call.name} did not join? The lead goes back to Replied so a new time can be booked.`}
+          question={`${call.name} did not join? The lead stays at Meeting so a new time can be booked.`}
           pending={pending}
           className="focus-visible:ring-gd-green/40 h-9 gap-2 rounded-xl border border-black/[0.1] bg-white px-4 text-[13px]! font-medium! text-black/65 hover:border-black/25 hover:text-black focus-visible:ring-2"
           onConfirm={() =>
@@ -332,21 +277,21 @@ function CallActions({ call, started }: { call: Call; started: boolean }) {
           className="text-[13px]! font-medium!"
         >
           <CalendarX2 className="size-3.5" />
-          Cancel call
+          Cancel meeting
         </Button>
       )}
 
       <Modal
         open={cancelling}
         onClose={() => setCancelling(false)}
-        title={`Cancel the call with ${call.name}`}
+        title={`Cancel the meeting with ${call.name || "this lead"}`}
       >
         <form
           className="space-y-3.5"
           onSubmit={(event) => {
             event.preventDefault();
             save(() => cancelCall(call.id, reason), {
-              notice: "Call cancelled",
+              notice: "Meeting cancelled",
               done: () => {
                 setCancelling(false);
                 router.push(`/sales/people/${call.personId}`);
@@ -381,7 +326,7 @@ function CallActions({ call, started }: { call: Call; started: boolean }) {
               disabled={pending}
               className="px-4 text-[13px]! font-semibold!"
             >
-              Cancel the call
+              Cancel meeting
             </Button>
           </div>
         </form>
@@ -423,7 +368,7 @@ function AfterCall({
   }, [draftKey, call.notes]);
 
   const missing = [
-    started ? "" : "the call to start",
+    started ? "" : "the meeting to start",
     notes.trim() ? "" : "notes",
     outcome ? "" : "how it went",
     steps.length ? "" : "one next step",
@@ -431,7 +376,7 @@ function AfterCall({
   const changed = notes.trim() !== call.notes || outcome !== call.outcome;
 
   return (
-    <Panel title="After the call">
+    <Panel title="After the meeting">
       <div className="space-y-5">
         <form
           id="call-form"

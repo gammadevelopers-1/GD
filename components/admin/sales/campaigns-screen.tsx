@@ -410,7 +410,7 @@ function RowMenu({ row, onEdit }: { row: CampaignRow; onEdit: Edit }) {
       >
         <p className="text-[13px] leading-6 text-black/70">
           {row.leads
-            ? `The campaign and its ${row.leads.toLocaleString("en-US")} ${row.leads === 1 ? "lead" : "leads"} are deleted, with their calls, notes and files. This cannot be undone.`
+            ? `The campaign and its ${row.leads.toLocaleString("en-US")} ${row.leads === 1 ? "lead" : "leads"} are deleted, with their meetings, notes and files. This cannot be undone.`
             : "The campaign is deleted. This cannot be undone."}
         </p>
         <div className="mt-5 flex justify-end gap-2">

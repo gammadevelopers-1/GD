@@ -1,6 +1,14 @@
 "use client";
 
-import { Check, ChevronDown, Send, Star } from "lucide-react";
+import Link from "next/link";
+import {
+  CalendarCheck,
+  CalendarPlus,
+  Check,
+  ChevronDown,
+  Send,
+  Star,
+} from "lucide-react";
 
 import {
   changeLeads,
@@ -24,6 +32,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import type { SalesResult } from "@/data/sales";
 import { FOCUS_RING } from "@/lib/admin-ui";
+import { formatShortDay, formatTime } from "@/lib/booking/schedule";
 import {
   STAGE_LABEL,
   STAGES,
@@ -212,6 +221,43 @@ export function StageCell({
         </Choice>
       ))}
     </CellMenu>
+  );
+}
+
+export function MeetingCell({
+  lead,
+  timezone,
+}: {
+  lead: Person;
+  timezone: string;
+}) {
+  if (lead.meeting)
+    return (
+      <Link
+        href={`/sales/meetings/${lead.meeting.id}`}
+        className={cn(
+          "inline-flex items-center gap-1.5 rounded-lg px-1.5 py-1 text-[12.5px] font-medium whitespace-nowrap text-black/75 tabular-nums transition-colors hover:bg-black/[0.05] hover:text-black",
+          FOCUS_RING,
+        )}
+      >
+        <CalendarCheck className="size-3.5 text-blue-700" />
+        {formatShortDay(lead.meeting.startsAt, timezone)},{" "}
+        {formatTime(lead.meeting.startsAt, timezone)}
+      </Link>
+    );
+  if (lead.stage !== "meeting_booked") return null;
+  return (
+    <Button
+      asChild
+      variant="admin-secondary"
+      size="admin-xs"
+      className="text-xs! font-semibold!"
+    >
+      <Link href={`/sales/calendar?person=${lead.id}`}>
+        <CalendarPlus className="size-3.5" />
+        Book meeting
+      </Link>
+    </Button>
   );
 }
 

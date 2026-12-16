@@ -15,7 +15,7 @@ registerHooks({
 const { cleanLinkedin } = await import("../lib/sales/linkedin.ts");
 const { guessFields, parseCsv, readRows, toCsv } =
   await import("../lib/sales/csv.ts");
-const { buildWeek, weekStart } = await import("../lib/sales/week.ts");
+const { placeDay, slotAt, weekOf } = await import("../lib/sales/week.ts");
 
 let pass = 0;
 let fail = 0;
@@ -72,31 +72,36 @@ check(
   true,
 );
 
-console.log("\n2. Calendar grid");
-const hours = {
-  timezone: "Asia/Karachi",
-  dayFrom: "18:00",
-  dayTo: "20:00",
-  workDays: [1, 2, 3, 4, 5],
-  callMinutes: 30,
-};
+console.log("\n2. Calendar week");
+check("week starts on Monday", weekOf("2026-12-20")[0], "2026-12-14");
 check(
-  "sunday opens next week",
-  weekStart(null, "2026-12-20", hours.workDays),
-  "2026-12-21",
+  "6 PM in Karachi",
+  slotAt("2026-12-22", 18 * 60, "Asia/Karachi"),
+  "2026-12-22T13:00:00.000Z",
 );
-const grid = buildWeek({
-  monday: "2026-12-21",
-  settings: hours,
-  calls: [],
-  now: new Date("2026-12-21T13:05:00Z").getTime(),
+const meetingAt = (id, from, to) => ({
+  id,
+  startsAt: `2026-12-22T${from}:00.000Z`,
+  endsAt: `2026-12-22T${to}:00.000Z`,
 });
-check(
-  "past and free",
-  grid.cells[0].map((cell) => cell.state),
-  ["past", "free", "free", "free"],
+const placed = placeDay(
+  [
+    meetingAt("a", "04:00", "05:00"),
+    meetingAt("b", "04:30", "05:00"),
+    meetingAt("c", "06:00", "06:30"),
+  ],
+  "2026-12-22",
+  "Asia/Karachi",
 );
-check("6 PM in Karachi", grid.cells[1][0].startsAt, "2026-12-22T13:00:00.000Z");
+check(
+  "meetings at the same time sit side by side",
+  placed.map((item) => [item.call.id, item.top, item.column, item.columns]),
+  [
+    ["a", 540, 0, 2],
+    ["b", 570, 1, 2],
+    ["c", 660, 0, 1],
+  ],
+);
 
 const { db } = await openPortalDb("memory://");
 const OWNER = "d0f00000-0000-4000-8000-000000000001";
@@ -397,13 +402,16 @@ check(
   "Tell me more",
 );
 check(
-  "booked only through the calendar",
-  (await refused(SELLER, "app_sales_move", {
-    target: lead,
-    to_stage: "meeting_booked",
-    fields: {},
-  })) !== "allowed",
-  true,
+  "Meeting before it is booked",
+  [
+    await refused(SELLER, "app_sales_move", {
+      target: lead,
+      to_stage: "meeting_booked",
+      fields: {},
+    }),
+    await stageOf(lead),
+  ],
+  ["allowed", "meeting_booked"],
 );
 await call(SELLER, "app_sales_move", {
   target: lead,
@@ -540,7 +548,11 @@ check(
   ["Bob"],
 );
 await call(OWNER, "app_sales_no_show", { target: bob.id });
-check("no show goes back to Replied", await stageOf(bob.personId), "replied");
+check(
+  "no show stays at Meeting to book again",
+  await stageOf(bob.personId),
+  "meeting_booked",
+);
 
 console.log("\n10. Campaigns");
 await call(SELLER, "app_sales_save_campaign", {
@@ -881,6 +893,102 @@ check(
   typedRow.rows[0].linkedin_id,
   "ACwAAAtyped456",
 );
+
+console.log("\n16. Book a meeting with context");
+const keysSorted = (value) =>
+  JSON.stringify(value, (_, item) =>
+    item && typeof item === "object" && !Array.isArray(item)
+      ? Object.fromEntries(Object.entries(item).sort())
+      : item,
+  );
+const mia = await call(SELLER, "app_sales_save_person", {
+  target: null,
+  payload: {
+    fullName: "Mia",
+    linkedinUrl: "https://www.linkedin.com/in/mia-books",
+  },
+});
+await call(SELLER, "app_sales_move", {
+  target: mia,
+  to_stage: "meeting_booked",
+  fields: {},
+});
+const brief = [
+  { type: "text", text: "**Lead:** Hot\n**Name and role:** Mia, CEO" },
+  { type: "heading", level: 3, text: "LinkedIn conversation" },
+  { type: "bullet", items: ["Wants a booking site", "Budget agreed"] },
+];
+const hour = at(5, 10);
+const miaMeeting = await call(SELLER, "app_sales_book", {
+  target: mia,
+  person: { fullName: "Mia", email: "mia@example.com" },
+  slot_start: hour.toISOString(),
+  slot_end: new Date(hour.getTime() + 60 * 60_000).toISOString(),
+  brief,
+});
+check(
+  "booked for an hour with the context",
+  [
+    (new Date(miaMeeting.endsAt) - new Date(miaMeeting.startsAt)) / 60_000,
+    keysSorted(miaMeeting.brief),
+    await stageOf(mia),
+  ],
+  [60, keysSorted(brief), "meeting_booked"],
+);
+check(
+  "timeline says meeting",
+  (await call(OWNER, "app_sales_person", { target: mia })).events.some(
+    (event) => event.title.startsWith("Meeting booked for"),
+  ),
+  true,
+);
+const edited = [{ type: "text", text: "Ask about their fleet size" }];
+await call(OWNER, "app_sales_save_brief", {
+  target: miaMeeting.id,
+  brief: edited,
+});
+check(
+  "context saved from the meeting page",
+  keysSorted(
+    (await call(OWNER, "app_sales_meeting", { target: miaMeeting.id })).meeting
+      .brief,
+  ),
+  keysSorted(edited),
+);
+check(
+  "context must be a list",
+  (await refused(OWNER, "app_sales_save_brief", {
+    target: miaMeeting.id,
+    brief: { type: "text" },
+  })) !== "allowed",
+  true,
+);
+check(
+  "longer than 8 hours refused",
+  (await refused(SELLER, "app_sales_book", {
+    target: null,
+    person: { fullName: "Long" },
+    slot_start: at(6, 1).toISOString(),
+    slot_end: new Date(at(6, 1).getTime() + 9 * 3_600_000).toISOString(),
+  })) !== "allowed",
+  true,
+);
+await call(SELLER, "app_sales_cancel", { target: miaMeeting.id });
+check(
+  "cancelled, still at Meeting to book again",
+  [
+    (await call(OWNER, "app_sales_meeting", { target: miaMeeting.id })).meeting
+      .status,
+    await stageOf(mia),
+  ],
+  ["cancelled", "meeting_booked"],
+);
+const again = await call(SELLER, "app_sales_book", {
+  target: mia,
+  person: { fullName: "Mia" },
+  ...slot(at(5, 12)),
+});
+check("booked again after cancelling", again.status, "booked");
 
 await db.close();
 console.log(`\n${pass} passed, ${fail} failed`);

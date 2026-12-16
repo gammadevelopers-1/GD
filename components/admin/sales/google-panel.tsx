@@ -59,7 +59,7 @@ export function GooglePanel({
             </>
           ) : (
             <p>
-              {settings.host} signs in once with Gmail. Calls then show up in
+              {settings.host} signs in once with Gmail. Meetings then show up in
               that calendar with a Meet link.
             </p>
           )}
@@ -74,7 +74,7 @@ export function GooglePanel({
                 </>
               }
               confirmLabel="Disconnect"
-              question="New calls will no longer reach Google Calendar and busy times will not be checked. Events already there stay."
+              question="New meetings will no longer reach Google Calendar and busy times will not be checked. Events already there stay."
               pending={pending}
               className="focus-visible:ring-gd-green/40 h-10 gap-2 rounded-xl border border-black/[0.1] bg-white px-4 text-[13px]! font-medium! text-black/65 hover:border-black/25 hover:text-black focus-visible:ring-2"
               onConfirm={() =>

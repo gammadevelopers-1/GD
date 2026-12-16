@@ -25,7 +25,7 @@ export const STAGE_LABEL: Record<Stage, string> = {
   connected: "Connected",
   messaged: "Messaged",
   replied: "Replied",
-  meeting_booked: "Meeting booked",
+  meeting_booked: "Meeting",
   meeting_done: "Meeting done",
   proposal_sent: "Proposal sent",
   won: "Won",

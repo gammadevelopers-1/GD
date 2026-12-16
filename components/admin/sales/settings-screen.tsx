@@ -156,9 +156,9 @@ function Reminders({ options, now }: { options: SalesOptions; now: number }) {
           </p>
         )}
         <div className="grid gap-3.5 sm:grid-cols-2">
-          <Field label="Remind about a call">
+          <Field label="Remind about a meeting">
             <FormSelect
-              ariaLabel="Remind about a call"
+              ariaLabel="Remind about a meeting"
               value={String(value.remindMinutes)}
               onValueChange={(next) => set({ remindMinutes: Number(next) })}
               triggerClassName={SELECT}

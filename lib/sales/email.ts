@@ -10,6 +10,7 @@ import {
 } from "@/lib/booking/schedule";
 import { site } from "@/lib/content/site";
 import { sendEmailQuietly } from "@/lib/notifications/send";
+import { briefIsEmpty, briefText } from "@/lib/sales/brief";
 import { roleAtCompany } from "@/lib/sales/stages";
 import { shortDay } from "@/lib/sales/status";
 import type { Call, Step } from "@/lib/sales/types";
@@ -36,33 +37,33 @@ export function buildCallEmail(
 
   const copy = {
     booked: {
-      subject: `Call booked: ${name}, ${short}`,
-      eyebrow: "Call booked",
-      heading: `${call.bookedBy ?? "Someone"} booked a call with ${name}`,
+      subject: `Meeting booked: ${name}, ${short}`,
+      eyebrow: "Meeting booked",
+      heading: `${call.bookedBy ?? "Someone"} booked a meeting with ${name}`,
       button: "Read the context",
     },
     moved: {
       subject: `New time: ${name}, ${short}`,
-      eyebrow: "Call moved",
-      heading: `The call with ${name} has a new time`,
-      button: "Open the call",
+      eyebrow: "Meeting moved",
+      heading: `The meeting with ${name} has a new time`,
+      button: "Open the meeting",
     },
     cancelled: {
       subject: `Cancelled: ${name}, ${short}`,
-      eyebrow: "Call cancelled",
-      heading: `The call with ${name} is cancelled`,
-      button: "Open the call",
+      eyebrow: "Meeting cancelled",
+      heading: `The meeting with ${name} is cancelled`,
+      button: "Open the meeting",
     },
     soon: {
       subject: `${name} at ${at}`,
       eyebrow: "Coming up",
-      heading: `Your call with ${name} is at ${at}`,
+      heading: `Your meeting with ${name} is at ${at}`,
       button: "Read the context",
     },
     notes_due: {
-      subject: `Add notes: call with ${name}`,
+      subject: `Add notes: meeting with ${name}`,
       eyebrow: "Notes due",
-      heading: `How did the call with ${name} go?`,
+      heading: `How did the meeting with ${name} go?`,
       button: "Add notes",
     },
   }[kind];
@@ -70,17 +71,19 @@ export function buildCallEmail(
   const context_rows =
     kind === "cancelled" || kind === "notes_due"
       ? []
-      : [
-          { label: "Who", value: roleAtCompany(context) },
-          { label: "Why they are coming", value: context.reason },
-          { label: "Background", value: context.background },
-          { label: "What they replied", value: context.replySummary },
-          {
-            label: "LinkedIn",
-            value: context.linkedinUrl,
-            href: context.linkedinUrl,
-          },
-        ].filter((row) => row.value);
+      : !briefIsEmpty(call.brief)
+        ? [{ label: "Context", value: briefText(call.brief ?? []) }]
+        : [
+            { label: "Who", value: roleAtCompany(context) },
+            { label: "Why they are coming", value: context.reason },
+            { label: "Background", value: context.background },
+            { label: "What they replied", value: context.replySummary },
+            {
+              label: "LinkedIn",
+              value: context.linkedinUrl,
+              href: context.linkedinUrl,
+            },
+          ].filter((row) => row.value);
 
   return finish(copy.subject, {
     origin,
@@ -89,7 +92,7 @@ export function buildCallEmail(
     heading: copy.heading,
     intro:
       kind === "notes_due"
-        ? ["The call is over. Add your notes and one next step to close it."]
+        ? ["The meeting is over. Add your notes and one next step to close it."]
         : reason
           ? [`Reason: ${reason}`]
           : [],

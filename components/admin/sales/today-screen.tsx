@@ -100,7 +100,7 @@ export function TodayScreen({
         <Button asChild variant="admin-cta" size="admin-lg" data-button-fill>
           <Link href="/sales/calendar">
             <CalendarPlus className="size-4" />
-            <span className="button-fill-fx__label">Book a call</span>
+            <span className="button-fill-fx__label">Book meeting</span>
           </Link>
         </Button>
       </SalesHeading>
@@ -108,7 +108,7 @@ export function TodayScreen({
       {data.notesDue.length ? (
         <section className="mb-4 rounded-[20px] border border-red-700/25 bg-red-600/[0.06] p-4 sm:p-5">
           <h2 className="text-[14px] font-semibold tracking-[-0.02em] text-red-800">
-            Calls waiting for notes
+            Meetings waiting for notes
           </h2>
           <ul className="mt-2 divide-y divide-red-700/15">
             {data.notesDue.map((call) => (
@@ -139,7 +139,7 @@ export function TodayScreen({
 
       <div className="grid items-start gap-4 lg:grid-cols-2">
         <div className="space-y-4">
-          <Panel title="Calls">
+          <Panel title="Meetings">
             {calls.length ? (
               <div className="space-y-4">
                 {days.map((day) => (
@@ -186,7 +186,7 @@ export function TodayScreen({
                 ))}
               </div>
             ) : (
-              <Nothing>No calls in the next 7 days.</Nothing>
+              <Nothing>No meetings in the next 7 days.</Nothing>
             )}
           </Panel>
           <Messages

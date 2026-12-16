@@ -9,6 +9,7 @@ import {
   type GoogleCalendar,
   type GoogleEvent,
 } from "@/lib/google/calendar";
+import { briefText } from "@/lib/sales/brief";
 import { roleAtCompany } from "@/lib/sales/stages";
 import type { Call } from "@/lib/sales/types";
 import { site } from "@/lib/content/site";
@@ -101,6 +102,7 @@ function eventFor(
   const person = origin ? `${origin}/sales/people/${call.personId}` : null;
   const inside = [
     roleAtCompany(call.context),
+    briefText(call.brief ?? []),
     page && `Context and notes: ${page}`,
     person && `Person page: ${person}`,
     call.context.linkedinUrl && `LinkedIn: ${call.context.linkedinUrl}`,
@@ -108,9 +110,9 @@ function eventFor(
   return {
     summary: shared
       ? `${call.name} and ${site.name}`
-      : `Call with ${call.name}${call.company ? `, ${call.company}` : ""}`,
+      : `Meeting with ${call.name}${call.company ? `, ${call.company}` : ""}`,
     description: shared
-      ? `Call with ${site.name}.`
+      ? `Meeting with ${site.name}.`
       : inside.filter(Boolean).join("\n\n"),
     start: { dateTime: call.startsAt, timeZone: timezone },
     end: { dateTime: call.endsAt, timeZone: timezone },

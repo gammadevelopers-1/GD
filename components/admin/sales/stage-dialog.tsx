@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { ArrowRight, CalendarPlus, NotebookPen } from "lucide-react";
+import { ArrowRight, NotebookPen } from "lucide-react";
 
 import { moveLead } from "@/app/(admin)/sales/actions";
 import { Modal } from "@/components/admin/projects/modal";
@@ -93,21 +93,12 @@ function StageForm({
   const [reply, setReply] = useState(lead.replySummary ?? "");
   const { pending, problem, save } = useSave();
 
-  if (stage === "meeting_booked")
-    return (
-      <Elsewhere
-        text="Pick the agreed time on the calendar and fill the context. The lead moves here when the call is booked."
-        href={`/sales/calendar?person=${lead.id}`}
-        label="Open the calendar"
-        icon={CalendarPlus}
-      />
-    );
   if (stage === "meeting_done" && lead.meeting)
     return (
       <Elsewhere
-        text="Add the meeting notes and one next step. The lead moves here when the call is saved."
+        text="Add the meeting notes and one next step. The lead moves here when the meeting is saved."
         href={`/sales/meetings/${lead.meeting.id}`}
-        label="Open the call"
+        label="Open the meeting"
         icon={NotebookPen}
       />
     );
@@ -159,7 +150,7 @@ function Elsewhere({
   text: string;
   href: string;
   label: string;
-  icon: typeof CalendarPlus;
+  icon: typeof NotebookPen;
 }) {
   return (
     <div className="space-y-5">

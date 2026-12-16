@@ -1,123 +1,129 @@
 import {
   addDays,
+  clockOf,
+  dayKey,
   isDateKey,
   mondayOf,
-  weekdayOf,
   zonedToUtc,
   type Interval,
 } from "@/lib/booking/schedule";
-import type { Call, SalesSettings } from "@/lib/sales/types";
+import type { Call } from "@/lib/sales/types";
 
-const MINUTE = 60_000;
+export const DAY_MINUTES = 1440;
 
-export type WeekCell = {
-  startsAt: string;
-  state: "free" | "call" | "past" | "short";
-  call: Call | null;
-  first: boolean;
-};
-
-export type WeekGrid = {
-  days: string[];
-  clocks: string[];
-  cells: WeekCell[][];
-};
-
-type Hours = Pick<
-  SalesSettings,
-  "timezone" | "dayFrom" | "dayTo" | "workDays" | "callMinutes"
->;
-
-const toMinutes = (clock: string) => {
+export function minutesOf(clock: string) {
   const [hour, minute] = clock.split(":").map(Number);
   return hour * 60 + minute;
-};
-
-export function weekStart(value: unknown, today: string, workDays: number[]) {
-  if (isDateKey(value)) return mondayOf(value);
-  const monday = mondayOf(today);
-  const left = weekDays(monday, workDays).some((day) => day >= today);
-  return left ? monday : addDays(monday, 7);
 }
 
-export function weekDays(monday: string, workDays: number[]) {
-  return Array.from({ length: 7 }, (_, index) => addDays(monday, index)).filter(
-    (day) => workDays.includes(weekdayOf(day)),
-  );
+export function clockAt(minutes: number) {
+  const wrapped = ((minutes % DAY_MINUTES) + DAY_MINUTES) % DAY_MINUTES;
+  return `${String(Math.floor(wrapped / 60)).padStart(2, "0")}:${String(wrapped % 60).padStart(2, "0")}`;
 }
+
+export function hourLabel(hour: number) {
+  const twelve = hour % 12 || 12;
+  return `${twelve} ${hour < 12 ? "AM" : "PM"}`;
+}
+
+export function clockLabel(clock: string) {
+  const minutes = minutesOf(clock);
+  const hour = Math.floor(minutes / 60);
+  const twelve = hour % 12 || 12;
+  return `${twelve}:${String(minutes % 60).padStart(2, "0")} ${hour < 12 ? "AM" : "PM"}`;
+}
+
+export const pickDay = (value: unknown, today: string) =>
+  isDateKey(value) ? value : today;
+
+export const weekOf = (day: string) =>
+  Array.from({ length: 7 }, (_, index) => addDays(mondayOf(day), index));
 
 export function weekRange(monday: string, timezone: string) {
   return {
-    from: zonedToUtc(monday, "00:00", timezone).toISOString(),
+    from: zonedToUtc(addDays(monday, -1), "00:00", timezone).toISOString(),
     to: zonedToUtc(addDays(monday, 8), "00:00", timezone).toISOString(),
   };
 }
 
-export function buildWeek({
-  monday,
-  settings,
-  calls,
-  now,
-  moving,
-}: {
-  monday: string;
-  settings: Hours;
-  calls: Call[];
-  now: number;
-  moving?: Interval & { id: string };
-}): WeekGrid {
-  const step = Math.min(settings.callMinutes, 30);
-  const opens = toMinutes(settings.dayFrom);
-  const ends = toMinutes(settings.dayTo);
-  const closes = ends > opens ? ends : ends + 1440;
-  const offsets: number[] = [];
-  for (let at = opens; at + step <= closes; at += step) offsets.push(at);
+export const slotAt = (day: string, minutes: number, timezone: string) =>
+  zonedToUtc(day, clockAt(minutes), timezone).toISOString();
 
-  const days = weekDays(monday, settings.workDays);
-  const others = calls.filter((call) => call.id !== moving?.id);
-  const hits = (from: number, to: number) => (item: Interval) =>
-    new Date(item.startsAt).getTime() < to &&
-    new Date(item.endsAt).getTime() > from;
+export type Placed = {
+  call: Call;
+  top: number;
+  end: number;
+  column: number;
+  columns: number;
+};
 
-  const at = (day: string, minutes: number) => {
-    const wrapped = minutes % 1440;
-    const clock = `${String(Math.floor(wrapped / 60)).padStart(2, "0")}:${String(wrapped % 60).padStart(2, "0")}`;
-    const date = minutes >= 1440 ? addDays(day, 1) : day;
-    return zonedToUtc(date, clock, settings.timezone).getTime();
-  };
+export function spanOn(item: Interval, day: string, timezone: string) {
+  const first = dayKey(item.startsAt, timezone);
+  const last = dayKey(new Date(item.endsAt).getTime() - 1, timezone);
+  if (first > day || last < day) return null;
+  const top = first < day ? 0 : minutesOf(clockOf(item.startsAt, timezone));
+  const end =
+    last > day
+      ? DAY_MINUTES
+      : minutesOf(clockOf(item.endsAt, timezone)) || DAY_MINUTES;
+  return { top, end: Math.max(end, top + 15) };
+}
 
-  return {
-    days,
-    clocks: offsets.map(
-      (minutes) =>
-        `${String(Math.floor((minutes % 1440) / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`,
-    ),
-    cells: days.map((day) => {
-      const shut = at(day, closes);
-      return offsets.map((minutes, index): WeekCell => {
-        const start = at(day, minutes);
-        const end = start + step * MINUTE;
-        const startsAt = new Date(start).toISOString();
-        const call = others.find(hits(start, end)) ?? null;
-        if (call) {
-          const before = index ? at(day, offsets[index - 1]) : null;
-          return {
-            startsAt,
-            state: "call",
-            call,
-            first:
-              before === null || !hits(before, before + step * MINUTE)(call),
-          };
-        }
-        const last = start + settings.callMinutes * MINUTE;
-        const state =
-          start <= now
-            ? "past"
-            : last > shut || others.some(hits(start, last))
-              ? "short"
-              : "free";
-        return { startsAt, state, call: null, first: false };
+export function freeOf(busy: Interval[], taken: Interval[]) {
+  const left: Interval[] = [];
+  for (const block of busy) {
+    let pieces = [
+      [new Date(block.startsAt).getTime(), new Date(block.endsAt).getTime()],
+    ];
+    for (const item of taken) {
+      const from = new Date(item.startsAt).getTime();
+      const to = new Date(item.endsAt).getTime();
+      pieces = pieces.flatMap(([start, end]) =>
+        to <= start || from >= end
+          ? [[start, end]]
+          : [
+              [start, from],
+              [to, end],
+            ].filter(([a, b]) => b - a >= 5 * 60_000),
+      );
+    }
+    for (const [start, end] of pieces)
+      left.push({
+        startsAt: new Date(start).toISOString(),
+        endsAt: new Date(end).toISOString(),
       });
-    }),
+  }
+  return left;
+}
+
+export function placeDay(calls: Call[], day: string, timezone: string) {
+  const items: Placed[] = [];
+  for (const call of calls) {
+    const span = spanOn(call, day, timezone);
+    if (span) items.push({ call, ...span, column: 0, columns: 1 });
+  }
+  items.sort((a, b) => a.top - b.top || b.end - a.end);
+
+  let group: Placed[] = [];
+  let groupEnd = -1;
+  const lanes: number[] = [];
+  const close = () => {
+    const columns = Math.max(1, lanes.length);
+    for (const item of group) item.columns = columns;
+    group = [];
+    lanes.length = 0;
   };
+  for (const item of items) {
+    if (group.length && item.top >= groupEnd) close();
+    let lane = lanes.findIndex((end) => end <= item.top);
+    if (lane < 0) {
+      lane = lanes.length;
+      lanes.push(item.end);
+    } else lanes[lane] = item.end;
+    item.column = lane;
+    group.push(item);
+    groupEnd = group.length === 1 ? item.end : Math.max(groupEnd, item.end);
+  }
+  if (group.length) close();
+  return items;
 }

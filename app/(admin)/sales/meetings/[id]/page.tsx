@@ -5,7 +5,7 @@ import { CallScreen } from "@/components/admin/sales/call-screen";
 import { getCall, getSalesOptions, requireSales } from "@/data/sales";
 import { isUuid } from "@/lib/projects/validation";
 
-export const metadata: Metadata = { title: "Call" };
+export const metadata: Metadata = { title: "Meeting" };
 
 export default async function CallPage({
   params,

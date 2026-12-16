@@ -1,0 +1,323 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+import { CalendarCheck, X } from "lucide-react";
+
+import { bookCall } from "@/app/(admin)/sales/actions";
+import { RichEditor } from "@/components/admin/projects/rich-editor";
+import { Modal } from "@/components/admin/projects/modal";
+import { Problem, SubmitButton } from "@/components/admin/sales/parts";
+import {
+  EMPTY_PERSON,
+  personInput,
+  TextField,
+} from "@/components/admin/sales/person-fields";
+import { PersonPicker } from "@/components/admin/sales/person-picker";
+import { useSave } from "@/components/admin/sales/use-save";
+import { FormDatePicker } from "@/components/common/form-date-picker";
+import { FormSelect } from "@/components/common/form-select";
+import { Field } from "@/components/super-admin/parts";
+import { Button } from "@/components/ui/button";
+import {
+  clockOf,
+  dayKey,
+  formatRange,
+  formatShortDay,
+  formatTime,
+  zonedToUtc,
+  zoneCity,
+} from "@/lib/booking/schedule";
+import { briefTemplate, type Brief } from "@/lib/sales/brief";
+import { roleAtCompany } from "@/lib/sales/stages";
+import type { Person, SalesSettings } from "@/lib/sales/types";
+import type { PersonInput } from "@/lib/sales/validate";
+import { clockAt, clockLabel } from "@/lib/sales/week";
+
+const LENGTHS = [15, 30, 45, 60, 90, 120];
+
+const lengthLabel = (minutes: number) =>
+  minutes < 60
+    ? `${minutes} min`
+    : minutes === 60
+      ? "1 hour"
+      : `${minutes / 60} hours`;
+
+const CLOCKS = Array.from({ length: 96 }, (_, index) => clockAt(index * 15));
+
+export function BookDialog({
+  open,
+  startsAt,
+  person,
+  settings,
+  onClose,
+  onBooked,
+}: {
+  open: boolean;
+  startsAt: string | null;
+  person: Person | null;
+  settings: SalesSettings;
+  onClose: () => void;
+  onBooked: (startsAt: string) => void;
+}) {
+  return (
+    <Modal open={open} onClose={onClose} title="Book a meeting" size="lg">
+      {open ? (
+        <BookForm
+          startsAt={startsAt}
+          person={person}
+          settings={settings}
+          onClose={onClose}
+          onBooked={onBooked}
+        />
+      ) : null}
+    </Modal>
+  );
+}
+
+function templateFor(lead: Person | PersonInput, profile?: string | null) {
+  return briefTemplate({
+    ...lead,
+    roleKind: lead.roleKind || null,
+    temperature: "temperature" in lead ? lead.temperature : null,
+    profile: "profile" in lead ? lead.profile : profile,
+  });
+}
+
+function BookForm({
+  startsAt,
+  person,
+  settings,
+  onClose,
+  onBooked,
+}: {
+  startsAt: string | null;
+  person: Person | null;
+  settings: SalesSettings;
+  onClose: () => void;
+  onBooked: (startsAt: string) => void;
+}) {
+  const { timezone } = settings;
+  const first = startsAt ?? new Date().toISOString();
+  const [lead, setLead] = useState<Person | null>(person);
+  const [adding, setAdding] = useState(false);
+  const [value, setValue] = useState<PersonInput>(
+    person ? personInput(person) : EMPTY_PERSON,
+  );
+  const [date, setDate] = useState(dayKey(first, timezone));
+  const [clock, setClock] = useState(clockOf(first, timezone));
+  const [minutes, setMinutes] = useState(settings.callMinutes);
+  const [brief, setBrief] = useState<Brief>(() =>
+    person ? templateFor(person) : [],
+  );
+  const [editor, setEditor] = useState(0);
+  const [touched, setTouched] = useState(false);
+  const { pending, problem, setProblem, save } = useSave();
+
+  const set = (change: Partial<PersonInput>) =>
+    setValue((before) => ({ ...before, ...change }));
+  const refill = (next: Brief) => {
+    if (touched) return;
+    setBrief(next);
+    setEditor((count) => count + 1);
+  };
+  const chosen = Boolean(lead) || adding;
+  const start = zonedToUtc(date, clock, timezone).toISOString();
+  const slot = {
+    startsAt: start,
+    endsAt: new Date(
+      new Date(start).getTime() + minutes * 60_000,
+    ).toISOString(),
+  };
+  const theirs = value.timezone;
+  const lengths = LENGTHS.includes(settings.callMinutes)
+    ? LENGTHS
+    : [...LENGTHS, settings.callMinutes].sort((a, b) => a - b);
+
+  return (
+    <form
+      className="space-y-4"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!chosen) return;
+        save(
+          () =>
+            bookCall({
+              personId: lead?.id ?? null,
+              person: value,
+              startsAt: start,
+              minutes,
+              brief,
+            }),
+          { notice: "Meeting booked", done: () => onBooked(start) },
+        );
+      }}
+    >
+      <Field label="Lead">
+        {lead ? (
+          <div className="flex min-h-11 items-center justify-between gap-3 rounded-xl border border-black/[0.09] bg-white px-3 py-2">
+            <span className="min-w-0">
+              <span className="block truncate text-[13.5px] font-semibold">
+                {lead.fullName || lead.linkedinUrl || "No name"}
+              </span>
+              {roleAtCompany(lead) ? (
+                <span className="block truncate text-[12px] text-black/55">
+                  {roleAtCompany(lead)}
+                </span>
+              ) : null}
+            </span>
+            <Button
+              type="button"
+              variant="admin-ghost"
+              size="admin-xs"
+              onClick={() => {
+                setLead(null);
+                setValue(EMPTY_PERSON);
+                setProblem(null);
+                refill([]);
+              }}
+              className="text-xs! font-medium!"
+            >
+              <X className="size-3.5" />
+              Change
+            </Button>
+          </div>
+        ) : adding ? null : (
+          <PersonPicker
+            label={null}
+            onPick={(found) => {
+              setLead(found);
+              setValue(personInput(found));
+              setProblem(null);
+              refill(templateFor(found));
+            }}
+            onAdd={(fullName) => {
+              setAdding(true);
+              const next = { ...EMPTY_PERSON, fullName };
+              setValue(next);
+              refill(templateFor(next));
+            }}
+          />
+        )}
+      </Field>
+
+      {adding ? (
+        <div className="grid gap-3 sm:grid-cols-2">
+          <TextField
+            id="book-name"
+            label="Name"
+            value={value.fullName}
+            onChange={(fullName) => set({ fullName })}
+            maxLength={160}
+            autoFocus={!value.fullName}
+          />
+          <TextField
+            id="book-linkedin"
+            label="LinkedIn profile"
+            value={value.linkedinUrl}
+            onChange={(linkedinUrl) => set({ linkedinUrl })}
+            placeholder="linkedin.com/in/name"
+            inputMode="url"
+          />
+        </div>
+      ) : null}
+
+      <div className="grid gap-3 sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)]">
+        <Field label="Date">
+          <FormDatePicker
+            name="book-date"
+            value={date}
+            onValueChange={(next) => next && setDate(next)}
+            ariaLabel="Date"
+            triggerClassName="h-10! w-full rounded-xl bg-white"
+          />
+        </Field>
+        <Field label="Start">
+          <FormSelect
+            ariaLabel="Start"
+            value={clock}
+            onValueChange={(next) => next && setClock(next)}
+            triggerClassName="h-10! w-full rounded-xl bg-white tabular-nums"
+            options={(CLOCKS.includes(clock) ? CLOCKS : [clock, ...CLOCKS]).map(
+              (item) => ({ value: item, label: clockLabel(item) }),
+            )}
+          />
+        </Field>
+        <Field label="Length">
+          <FormSelect
+            ariaLabel="Length"
+            value={String(minutes)}
+            onValueChange={(next) => next && setMinutes(Number(next))}
+            triggerClassName="h-10! w-full rounded-xl bg-white"
+            options={lengths.map((item) => ({
+              value: String(item),
+              label: lengthLabel(item),
+            }))}
+          />
+        </Field>
+      </div>
+      <p className="-mt-1.5 text-[12.5px] text-black/60 tabular-nums">
+        {formatShortDay(start, timezone)}, {formatRange(slot, timezone)}{" "}
+        {zoneCity(timezone)} time
+        {theirs && theirs !== timezone
+          ? `, ${formatTime(start, theirs)} for them in ${zoneCity(theirs)}`
+          : ""}
+      </p>
+
+      {chosen ? (
+        <TextField
+          id="book-email"
+          label="Their email for the Google invite"
+          value={value.email}
+          onChange={(email) => set({ email })}
+          placeholder="name@company.com"
+          type="email"
+        />
+      ) : null}
+
+      <Field label="Context">
+        <RichEditor
+          key={editor}
+          initialBlocks={brief}
+          onChange={(blocks) => {
+            setBrief(blocks);
+            setTouched(true);
+          }}
+          placeholder="Who they are, what was said on LinkedIn and what to talk about"
+        />
+      </Field>
+
+      {problem ? (
+        <Problem>
+          {problem.message}
+          {problem.existingId ? (
+            <>
+              {" "}
+              <Link
+                href={`/sales/calendar?person=${problem.existingId}&date=${date}`}
+                className="font-semibold underline underline-offset-4"
+              >
+                Book with that lead
+              </Link>
+            </>
+          ) : null}
+        </Problem>
+      ) : null}
+
+      <div className="flex justify-end gap-2 pt-1">
+        <Button
+          type="button"
+          variant="admin-ghost"
+          size="admin-lg"
+          onClick={onClose}
+          className="text-[13px]! font-medium!"
+        >
+          Cancel
+        </Button>
+        <SubmitButton pending={pending} disabled={!chosen} icon={CalendarCheck}>
+          Book meeting
+        </SubmitButton>
+      </div>
+    </form>
+  );
+}

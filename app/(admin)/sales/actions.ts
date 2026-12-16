@@ -19,6 +19,7 @@ import {
 import { isClock, isDateKey, isTimezone } from "@/lib/booking/schedule";
 import { bookingOrigin } from "@/lib/booking/notify";
 import { isUuid } from "@/lib/projects/validation";
+import { readBrief } from "@/lib/sales/brief";
 import type { ImportRow } from "@/lib/sales/csv";
 import {
   filterParams,
@@ -323,6 +324,7 @@ function tellHost(
 function readSlot(startsAt: string, minutes: number) {
   const start = new Date(startsAt);
   if (Number.isNaN(start.getTime())) return null;
+  if (!Number.isInteger(minutes) || minutes < 5 || minutes > 480) return null;
   return {
     startsAt: start.toISOString(),
     endsAt: new Date(start.getTime() + minutes * 60_000).toISOString(),
@@ -333,18 +335,22 @@ export async function bookCall(input: {
   personId: string | null;
   person: Partial<PersonInput>;
   startsAt: string;
+  minutes?: number;
+  brief?: unknown;
 }): Promise<SalesResult<{ id: string }>> {
   if (input.personId && !isUuid(input.personId)) return GONE;
   const access = await getSalesAccess();
   if (!access.use) return wrong("You do not have access to Sales.");
   const read = readPerson(input.person);
   if (!read.ok) return read;
+  const brief = readBrief(input.brief ?? []);
+  if (!brief) return wrong("The context is too long to save.");
 
   const [viewer, { settings }] = await Promise.all([
     getViewer(),
     getSalesOptions(),
   ]);
-  const slot = readSlot(input.startsAt, settings.callMinutes);
+  const slot = readSlot(input.startsAt, input.minutes ?? settings.callMinutes);
   if (!slot) return wrong("Pick a time on the calendar.");
   const clash = await checkGoogle(slot.startsAt, slot.endsAt, settings);
   if (clash) return wrong(clash);
@@ -354,6 +360,7 @@ export async function bookCall(input: {
     person: read.value,
     slot_start: slot.startsAt,
     slot_end: slot.endsAt,
+    brief,
   });
   if (!booked.ok) return booked;
 
@@ -381,7 +388,14 @@ export async function rescheduleCall(
     getSalesOptions(),
   ]);
   if (!page) return GONE;
-  const slot = readSlot(startsAt, settings.callMinutes);
+  const slot = readSlot(
+    startsAt,
+    Math.round(
+      (new Date(page.meeting.endsAt).getTime() -
+        new Date(page.meeting.startsAt).getTime()) /
+        60_000,
+    ),
+  );
   if (!slot) return wrong("Pick a time on the calendar.");
   const clash = await checkGoogle(
     slot.startsAt,
@@ -412,6 +426,16 @@ export async function rescheduleCall(
   );
   revalidatePath("/sales", "layout");
   return { ok: true, data: null };
+}
+
+export async function saveBrief(
+  id: string,
+  input: unknown,
+): Promise<SalesResult> {
+  if (!isUuid(id)) return GONE;
+  const brief = readBrief(input);
+  if (!brief) return wrong("The context is too long to save.");
+  return save("app_sales_save_brief", { target: id, brief });
 }
 
 export async function cancelCall(
@@ -556,7 +580,7 @@ export async function saveSettings(
   input: Omit<SalesSettings, "host" | "jobsRanAt">,
 ) {
   if (!input.hostId || !isUuid(input.hostId))
-    return wrong("Pick who takes the calls.");
+    return wrong("Pick who takes the meetings.");
   if (!isTimezone(input.timezone)) return wrong("Pick a time zone.");
   if (![input.dayFrom, input.dayTo, input.digestTime].every(isClock))
     return wrong("Check the times.");

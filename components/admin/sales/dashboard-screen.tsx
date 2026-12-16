@@ -103,7 +103,7 @@ export function DashboardScreen({
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <KpiCard
-          label="Calls held"
+          label="Meetings held"
           value={count(meetings.held)}
           icon={CalendarCheck}
           note={
@@ -131,7 +131,7 @@ export function DashboardScreen({
           tone={data.overdueSteps ? "danger" : "neutral"}
           note={
             meetings.notesDue
-              ? `${count(meetings.notesDue)} ${meetings.notesDue === 1 ? "call" : "calls"} waiting for notes`
+              ? `${count(meetings.notesDue)} ${meetings.notesDue === 1 ? "meeting" : "meetings"} waiting for notes`
               : undefined
           }
         />
@@ -142,7 +142,7 @@ export function DashboardScreen({
       </Panel>
 
       <div className="mt-4 grid items-start gap-4 lg:grid-cols-2">
-        <Panel title="Calls each week">
+        <Panel title="Meetings each week">
           <Weeks weeks={data.weeks} />
         </Panel>
         <Panel title="Won">
@@ -264,7 +264,7 @@ function Funnel({ rows }: { rows: SalesDashboard["funnel"] }) {
 
 function Weeks({ weeks }: { weeks: SalesDashboard["weeks"] }) {
   const most = Math.max(...weeks.map((week) => week.held + week.noShow));
-  if (!most) return <Nothing>No finished calls in the last 8 weeks.</Nothing>;
+  if (!most) return <Nothing>No finished meetings in the last 8 weeks.</Nothing>;
   const top = Math.max(4, Math.ceil(most / 2) * 2);
 
   return (

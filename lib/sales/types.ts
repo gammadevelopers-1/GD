@@ -1,4 +1,5 @@
 import type { Interval } from "@/lib/booking/schedule";
+import type { Block } from "@/lib/projects/blocks";
 import type { RoleKind, Stage, Temperature } from "@/lib/sales/stages";
 
 export type SalesAccess = {
@@ -160,6 +161,7 @@ export type Call = Interval & {
   host: string | null;
   bookedBy: string | null;
   context: CallContext;
+  brief?: Block[];
   notes: string;
   outcome: Temperature | null;
   savedAt: string | null;

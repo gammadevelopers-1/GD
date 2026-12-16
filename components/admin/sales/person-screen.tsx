@@ -184,7 +184,7 @@ export function PersonScreen({
             >
               <CalendarPlus className="size-4" />
               <span className="button-fill-fx__label">
-                {next ? "Open the call" : "Book a call"}
+                {next ? "Open meeting" : "Book meeting"}
               </span>
             </Link>
           </Button>
@@ -272,7 +272,7 @@ export function PersonScreen({
           />
           <NoteBox
             id="note-prep"
-            label="Before the call"
+            label="Before the meeting"
             placeholder="Points from chats before the meeting"
             value={person.callPrep ?? ""}
             onSave={(callPrep) => keep({ callPrep })}
@@ -286,12 +286,12 @@ export function PersonScreen({
         </div>
 
         <div className="space-y-4">
-          <Panel title="Calls">
+          <Panel title="Meetings">
             <div className="space-y-3">
               {next ? (
                 <NextCall call={next} timezone={timezone} />
               ) : (
-                <Nothing>No call booked.</Nothing>
+                <Nothing>No meeting booked.</Nothing>
               )}
               {others.map((call) => (
                 <CallRow
@@ -600,7 +600,7 @@ function Details({
 function NextCall({ call, timezone }: { call: Call; timezone: string }) {
   return (
     <div className="bg-gd-panel-dark rounded-xl p-4 text-white">
-      <p className="text-[11.5px] text-white/60">Next call</p>
+      <p className="text-[11.5px] text-white/60">Next meeting</p>
       <p className="font-display mt-1 text-[1.35rem] leading-tight font-semibold tracking-[-0.03em] tabular-nums">
         {formatShortDay(call.startsAt, timezone)},{" "}
         {formatTime(call.startsAt, timezone)}
@@ -630,7 +630,7 @@ function NextCall({ call, timezone }: { call: Call; timezone: string }) {
         >
           <Link href={`/sales/meetings/${call.id}`}>
             <NotebookPen className="size-3.5" />
-            Open the call
+            Open meeting
           </Link>
         </Button>
       </div>

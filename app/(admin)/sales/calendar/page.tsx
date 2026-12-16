@@ -8,9 +8,11 @@ import {
   getSalesOptions,
   requireSales,
 } from "@/data/sales";
+import { isDateKey, mondayOf } from "@/lib/booking/schedule";
 import { isUuid } from "@/lib/projects/validation";
 import { CONNECT_MESSAGES, type ConnectMessage } from "@/lib/sales/connect";
-import { weekRange, weekStart } from "@/lib/sales/week";
+import { googleBusy } from "@/lib/sales/google";
+import { weekRange } from "@/lib/sales/week";
 
 export const metadata: Metadata = { title: "Sales calendar" };
 
@@ -23,34 +25,38 @@ export default async function SalesCalendarPage({
   const params = await searchParams;
   const options = await getSalesOptions();
   const { settings, today } = options;
-  const monday = weekStart(params.week, today, settings.workDays);
-  const range = weekRange(monday, settings.timezone);
+  const day = isDateKey(params.date)
+    ? params.date
+    : isDateKey(params.week)
+      ? params.week
+      : today;
+  const range = weekRange(mondayOf(day), settings.timezone);
 
-  const [calendar, person, move] = await Promise.all([
+  const [calendar, person, move, google] = await Promise.all([
     getCalendarWeek(range.from, range.to),
     isUuid(params.person ?? "") ? getPerson(params.person as string) : null,
     isUuid(params.move ?? "") ? getCall(params.move as string) : null,
+    googleBusy(range.from, range.to),
   ]);
 
-  const slot = new Date(params.slot ?? "");
   const now = new Date();
-  const google =
+  const result =
     params.google && params.google in CONNECT_MESSAGES
       ? (params.google as ConnectMessage)
       : null;
 
   return (
     <CalendarScreen
-      monday={monday}
+      key={`${params.person ?? ""}${params.move ?? ""}`}
+      day={day}
+      view={params.view === "day" ? "day" : "week"}
       now={now.getTime()}
       options={options}
       calendar={calendar}
-      googleResult={google}
+      googleResult={result}
+      busy={google.connected && google.ok ? google.busy : []}
       person={person?.person ?? null}
       moving={move?.meeting.status === "booked" ? move.meeting : null}
-      slot={
-        Number.isNaN(slot.getTime()) || slot <= now ? null : slot.toISOString()
-      }
       canSetUp={access.setup}
     />
   );

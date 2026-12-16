@@ -72,10 +72,14 @@ function Divider() {
 export function RichEditor({
   initialBlocks,
   onChange,
+  onBlur,
+  placeholder = "Write anything — context, a decision, what you tried…",
   ref,
 }: {
   initialBlocks: Block[];
   onChange: (blocks: Block[]) => void;
+  onBlur?: () => void;
+  placeholder?: string;
   ref?: Ref<RichEditorHandle>;
 }) {
   const [, setTick] = useState(0);
@@ -95,6 +99,7 @@ export function RichEditor({
     immediatelyRender: false,
     onUpdate: ({ editor }) => onChange(docToBlocks(editor.getJSON())),
     onTransaction: () => setTick((tick) => tick + 1),
+    onBlur: () => onBlur?.(),
   });
 
   useImperativeHandle(
@@ -193,7 +198,7 @@ export function RichEditor({
       <div className="board-editor relative px-3.5 py-3">
         {editor.isEmpty ? (
           <p className="pointer-events-none absolute top-3 left-3.5 text-[13px] text-black/25">
-            Write anything — context, a decision, what you tried…
+            {placeholder}
           </p>
         ) : null}
         <EditorContent editor={editor} />
