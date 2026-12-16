@@ -18,6 +18,7 @@ import { adminRpc } from "@/lib/supabase/admin";
 const SEAL_ID = "sales-google-calendar";
 
 type StoredLogin = {
+  email: string | null;
   calendarId: string;
   ciphertext: string;
   nonce: string;
@@ -28,6 +29,11 @@ type StoredLogin = {
 async function storedLogin() {
   const result = await adminRpc("app_sales_google_secret", {});
   return result.ok ? (result.data as StoredLogin | null) : null;
+}
+
+export async function hostInbox() {
+  const login = await storedLogin();
+  return login?.email ?? null;
 }
 
 export async function saveGoogleLogin(input: {

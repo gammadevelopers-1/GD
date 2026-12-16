@@ -11,6 +11,7 @@ import {
 import { site } from "@/lib/content/site";
 import { sendEmailQuietly } from "@/lib/notifications/send";
 import { docIsEmpty, docText, readDoc } from "@/lib/sales/brief";
+import { hostInbox } from "@/lib/sales/google";
 import { roleAtCompany } from "@/lib/sales/stages";
 import { shortDay } from "@/lib/sales/status";
 import type { Call, Step } from "@/lib/sales/types";
@@ -171,6 +172,11 @@ export async function mail(to: string | null, email: BuiltEmail) {
     });
   const first = await send();
   return first.sent || (await send()).sent;
+}
+
+export async function mailHost(hostId: string | null, email: BuiltEmail) {
+  const inbox = await hostInbox();
+  return inbox ? mail(inbox, email) : mailPerson(hostId, email);
 }
 
 export async function mailPerson(profileId: string | null, email: BuiltEmail) {

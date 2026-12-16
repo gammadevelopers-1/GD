@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { CalendarClock, ExternalLink, Video } from "lucide-react";
+import { CalendarClock, CalendarX2, ExternalLink, Video } from "lucide-react";
 
 import { Pill } from "@/components/super-admin/parts";
 import { Button } from "@/components/ui/button";
@@ -60,6 +60,7 @@ export function WeekView({
   onOpenDay,
   onMove,
   onDrop,
+  onCancel,
 }: {
   className?: string;
   days: string[];
@@ -74,6 +75,7 @@ export function WeekView({
   onOpenDay: (day: string) => void;
   onMove: (call: Call) => void;
   onDrop: (call: Call, startsAt: string) => void;
+  onCancel: (call: Call) => void;
 }) {
   const { timezone } = settings;
   const grid = useRef<HTMLDivElement>(null);
@@ -100,7 +102,7 @@ export function WeekView({
         Math.min(
           96,
           Math.max(
-            34,
+            52,
             Math.floor(
               (box.clientHeight - (head.current?.offsetHeight ?? 0)) /
                 (span / 60),
@@ -373,6 +375,7 @@ export function WeekView({
                       moving={place.entry.id === movingId}
                       lifted={drag?.call.id === place.entry.id}
                       onMove={onMove}
+                      onCancel={onCancel}
                       onGrab={startDrag}
                       takeDrag={() => {
                         const was = justDragged.current;
@@ -493,7 +496,8 @@ function GoogleBlock({
     </span>
   );
   const look = cn(
-    "absolute z-[6] flex flex-col items-start justify-start overflow-hidden rounded-md border px-2 py-1 text-left text-[11.5px] leading-tight transition-colors",
+    "absolute z-[6] flex flex-col items-start overflow-hidden rounded-md border px-2 text-left text-[11.5px] leading-tight transition-colors",
+    tall ? "justify-start py-1" : "justify-center py-0",
     event.free
       ? "border-dashed border-black/20 bg-white/80 text-black/55"
       : "border-white bg-black/[0.075] text-black/75",
@@ -529,6 +533,7 @@ function EventBlock({
   moving,
   lifted,
   onMove,
+  onCancel,
   onGrab,
   takeDrag,
 }: {
@@ -540,6 +545,7 @@ function EventBlock({
   moving: boolean;
   lifted: boolean;
   onMove: (call: Call) => void;
+  onCancel: (call: Call) => void;
   onGrab: (call: Call, event: React.PointerEvent) => void;
   takeDrag: () => boolean;
 }) {
@@ -562,7 +568,8 @@ function EventBlock({
             if (takeDrag()) event.preventDefault();
           }}
           className={cn(
-            "absolute z-10 flex-col items-start justify-start overflow-hidden rounded-md border border-white px-2 py-1 text-left text-[11.5px]! leading-tight transition-colors",
+            "absolute z-10 flex-col items-start overflow-hidden rounded-md border border-white px-2 text-left text-[11.5px]! leading-tight transition-colors",
+            tall ? "justify-start py-1" : "justify-center py-0",
             FOCUS_RING,
             EVENT[call.status],
             movable && "cursor-grab",
@@ -648,6 +655,18 @@ function EventBlock({
             >
               <CalendarClock className="size-3.5" />
               Reschedule
+            </Button>
+          ) : null}
+          {call.status === "booked" && !over ? (
+            <Button
+              type="button"
+              variant="admin-danger"
+              size="admin-sm"
+              onClick={() => onCancel(call)}
+              className="text-[12.5px]!"
+            >
+              <CalendarX2 className="size-3.5" />
+              Cancel meeting
             </Button>
           ) : null}
         </div>

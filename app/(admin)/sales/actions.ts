@@ -4,7 +4,6 @@ import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 
-import { getViewer } from "@/data/auth";
 import {
   findPeople,
   getCall,
@@ -30,7 +29,7 @@ import {
 } from "@/lib/sales/filters";
 import {
   buildCallEmail,
-  mailPerson,
+  mailHost,
   type CallEmailKind,
 } from "@/lib/sales/email";
 import {
@@ -305,20 +304,16 @@ function tellHost(
   kind: CallEmailKind,
   call: Call,
   settings: SalesSettings,
-  viewerId: string | undefined,
   reason?: string,
 ) {
   after(async () => {
-    if (!settings.hostId || settings.hostId === viewerId) return;
-    await mailPerson(
-      settings.hostId,
-      buildCallEmail(kind, {
-        call,
-        origin: await bookingOrigin(),
-        timezone: settings.timezone,
-        reason,
-      }),
-    );
+    const email = buildCallEmail(kind, {
+      call,
+      origin: await bookingOrigin(),
+      timezone: settings.timezone,
+      reason,
+    });
+    await mailHost(settings.hostId, email);
   });
 }
 
@@ -347,10 +342,7 @@ export async function bookCall(input: {
   const brief = checkDoc(input.brief ?? { type: "doc", content: [] });
   if (typeof brief === "string") return wrong(brief);
 
-  const [viewer, { settings }] = await Promise.all([
-    getViewer(),
-    getSalesOptions(),
-  ]);
+  const { settings } = await getSalesOptions();
   const slot = readSlot(input.startsAt, input.minutes ?? settings.callMinutes);
   if (!slot) return wrong("Pick a time on the calendar.");
   const clash = await checkGoogle(slot.startsAt, slot.endsAt, settings);
@@ -370,7 +362,7 @@ export async function bookCall(input: {
     await bookingOrigin(),
     settings.timezone,
   );
-  tellHost("booked", { ...booked.data, ...synced }, settings, viewer?.id);
+  tellHost("booked", { ...booked.data, ...synced }, settings);
   revalidatePath("/sales", "layout");
   return { ok: true, data: { id: booked.data.id } };
 }
@@ -383,8 +375,7 @@ export async function rescheduleCall(
   if (!isUuid(id)) return GONE;
   const access = await getSalesAccess();
   if (!access.use) return wrong("You do not have access to Sales.");
-  const [viewer, page, { settings }] = await Promise.all([
-    getViewer(),
+  const [page, { settings }] = await Promise.all([
     getCall(id),
     getSalesOptions(),
   ]);
@@ -418,13 +409,7 @@ export async function rescheduleCall(
     await bookingOrigin(),
     settings.timezone,
   );
-  tellHost(
-    "moved",
-    { ...moved.data, ...synced },
-    settings,
-    viewer?.id,
-    reason.trim(),
-  );
+  tellHost("moved", { ...moved.data, ...synced }, settings, reason.trim());
   revalidatePath("/sales", "layout");
   return { ok: true, data: null };
 }
@@ -473,12 +458,9 @@ export async function cancelCall(
     reason: reason.trim().slice(0, 500) || null,
   });
   if (!cancelled.ok) return cancelled;
-  const [viewer, { settings }] = await Promise.all([
-    getViewer(),
-    getSalesOptions(),
-  ]);
+  const { settings } = await getSalesOptions();
   await dropCall(cancelled.data);
-  tellHost("cancelled", cancelled.data, settings, viewer?.id, reason.trim());
+  tellHost("cancelled", cancelled.data, settings, reason.trim());
   revalidatePath("/sales", "layout");
   return { ok: true, data: null };
 }

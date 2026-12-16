@@ -18,6 +18,10 @@ import { GoogleBar, GoogleGear } from "@/components/admin/sales/google-panel";
 import { Problem, SubmitButton } from "@/components/admin/sales/parts";
 import { TextField } from "@/components/admin/sales/person-fields";
 import { useSave } from "@/components/admin/sales/use-save";
+import {
+  CancelDialog,
+  whoIsTold,
+} from "@/components/admin/sales/cancel-dialog";
 import { WeekView } from "@/components/admin/sales/week-view";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -103,6 +107,8 @@ export function CalendarScreen({
   const [booking, setBooking] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const [moveTo, setMoveTo] = useState<string | null>(null);
+  const [cancelling, setCancelling] = useState<Call | null>(null);
+  const told = (call: Call) => whoIsTold(call, options.google, settings.host);
   const [dropped, setDropped] = useState<{ call: Call; to: string } | null>(
     null,
   );
@@ -320,7 +326,9 @@ export function CalendarScreen({
         selected={view === "day" ? day : picked}
         now={now}
         settings={settings}
-        meetings={calendar.meetings}
+        meetings={calendar.meetings.filter(
+          (call) => call.status !== "cancelled",
+        )}
         outside={outside}
         draft={draft}
         movingId={moving?.id ?? null}
@@ -334,7 +342,19 @@ export function CalendarScreen({
           })
         }
         onDrop={(call, to) => setDropped({ call, to })}
+        onCancel={setCancelling}
       />
+
+      {cancelling ? (
+        <CancelDialog
+          key={cancelling.id}
+          call={cancelling}
+          open
+          told={told(cancelling)}
+          onClose={() => setCancelling(null)}
+          onCancelled={() => setCancelling(null)}
+        />
+      ) : null}
 
       <BookDialog
         open={open}
@@ -358,6 +378,7 @@ export function CalendarScreen({
           call={dropped.call}
           to={dropped.to}
           timezone={timezone}
+          told={told(dropped.call)}
           onClose={() => setDropped(null)}
           onMoved={() => setDropped(null)}
         />
@@ -368,6 +389,7 @@ export function CalendarScreen({
           call={moving}
           to={moveTo}
           timezone={timezone}
+          told={told(moving)}
           onClose={() => setMoveTo(null)}
           onMoved={(startsAt) => {
             setMoveTo(null);
@@ -406,12 +428,14 @@ function MoveDialog({
   call,
   to,
   timezone,
+  told,
   onClose,
   onMoved,
 }: {
   call: Call;
   to: string | null;
   timezone: string;
+  told: string | null;
   onClose: () => void;
   onMoved: (startsAt: string) => void;
 }) {
@@ -460,6 +484,7 @@ function MoveDialog({
             placeholder="Optional"
             maxLength={500}
           />
+          {told ? <p className="text-[12.5px] text-black/55">{told}</p> : null}
           {problem ? <Problem>{problem.message}</Problem> : null}
           <div className="flex justify-end gap-2 pt-1">
             <Button

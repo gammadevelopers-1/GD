@@ -13,13 +13,16 @@ import {
 } from "lucide-react";
 
 import {
-  cancelCall,
   markNoShow,
   retrySync,
   saveBrief,
   saveCall,
 } from "@/app/(admin)/sales/actions";
 import { ConfirmAction, Modal } from "@/components/admin/projects/modal";
+import {
+  CancelDialog,
+  whoIsTold,
+} from "@/components/admin/sales/cancel-dialog";
 import { DocBox } from "@/components/admin/sales/doc-box";
 import { FileForm, FileList } from "@/components/admin/sales/files";
 import {
@@ -166,7 +169,12 @@ export function CallScreen({
             className="h-[70dvh] min-h-[28rem]"
           />
           {open ? (
-            <CallActions call={call} started={started} timezone={timezone} />
+            <CallActions
+              call={call}
+              started={started}
+              timezone={timezone}
+              told={whoIsTold(call, options.google, settings.host)}
+            />
           ) : null}
           {call.status === "cancelled" ? (
             <Panel title="Cancelled">
@@ -237,14 +245,15 @@ function CallActions({
   call,
   started,
   timezone,
+  told,
 }: {
   call: Call;
   started: boolean;
   timezone: string;
+  told: string | null;
 }) {
   const [cancelling, setCancelling] = useState(false);
-  const [reason, setReason] = useState("");
-  const { pending, problem, save } = useSave();
+  const { pending, save } = useSave();
   const router = useRouter();
 
   return (
@@ -294,56 +303,16 @@ function CallActions({
         </Button>
       )}
 
-      <Modal
+      <CancelDialog
+        call={call}
         open={cancelling}
+        told={told}
         onClose={() => setCancelling(false)}
-        title={`Cancel the meeting with ${call.name || "this lead"}`}
-      >
-        <form
-          className="space-y-3.5"
-          onSubmit={(event) => {
-            event.preventDefault();
-            save(() => cancelCall(call.id, reason), {
-              notice: "Meeting cancelled",
-              done: () => {
-                setCancelling(false);
-                router.push(`/sales/people/${call.personId}`);
-              },
-            });
-          }}
-        >
-          <TextField
-            id="cancel-reason"
-            label="Reason"
-            value={reason}
-            onChange={setReason}
-            placeholder="Optional"
-            maxLength={500}
-            autoFocus
-          />
-          {problem ? <Problem>{problem.message}</Problem> : null}
-          <div className="flex justify-end gap-2 pt-1">
-            <Button
-              type="button"
-              variant="admin-ghost"
-              size="admin-lg"
-              onClick={() => setCancelling(false)}
-              className="text-[13px]! font-medium!"
-            >
-              Keep it
-            </Button>
-            <Button
-              type="submit"
-              variant="admin-danger"
-              size="admin-lg"
-              disabled={pending}
-              className="px-4 text-[13px]! font-semibold!"
-            >
-              Cancel meeting
-            </Button>
-          </div>
-        </form>
-      </Modal>
+        onCancelled={() => {
+          setCancelling(false);
+          router.push(`/sales/people/${call.personId}`);
+        }}
+      />
     </div>
   );
 }

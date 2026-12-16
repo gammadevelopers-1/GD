@@ -7,7 +7,7 @@ import {
   buildCallEmail,
   buildDigestEmail,
   mail,
-  mailPerson,
+  mailHost,
   type Digest,
 } from "@/lib/sales/email";
 import { syncCalls } from "@/lib/sales/google";
@@ -41,13 +41,10 @@ export async function POST(request: Request) {
   const { soon, notes, digest, timezone } = result.data as Due;
   const sent = await Promise.all([
     ...soon.map((call) =>
-      mailPerson(
-        call.hostId,
-        buildCallEmail("soon", { call, origin, timezone }),
-      ),
+      mailHost(call.hostId, buildCallEmail("soon", { call, origin, timezone })),
     ),
     ...notes.map((call) =>
-      mailPerson(
+      mailHost(
         call.hostId,
         buildCallEmail("notes_due", { call, origin, timezone }),
       ),
