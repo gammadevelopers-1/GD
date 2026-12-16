@@ -1152,6 +1152,41 @@ check(
 await call(SELLER, "app_sales_cancel", { target: again.id, reason: null });
 check("nothing to confirm once cancelled", await claim("confirmed"), null);
 
+console.log("\n19. Cancelling puts the stage back");
+const rita = await call(SELLER, "app_sales_save_person", {
+  target: null,
+  payload: { fullName: "Rita", linkedinUrl: "" },
+});
+await call(SELLER, "app_sales_move", {
+  target: rita,
+  to_stage: "replied",
+  fields: {},
+});
+const ritaMeeting = await call(SELLER, "app_sales_book", {
+  target: rita,
+  person: { fullName: "Rita" },
+  ...slot(at(5, 15)),
+});
+check("booking moves to Meeting", await stageOf(rita), "meeting_booked");
+await call(SELLER, "app_sales_cancel", { target: ritaMeeting.id });
+check("cancel puts Replied back", await stageOf(rita), "replied");
+const sam = await call(SELLER, "app_sales_save_person", {
+  target: null,
+  payload: { fullName: "Sam", linkedinUrl: "" },
+});
+const samMeeting = await call(SELLER, "app_sales_book", {
+  target: sam,
+  person: { fullName: "Sam" },
+  ...slot(at(5, 16)),
+});
+await call("server", "app_sales_changed_in_google", {
+  target: samMeeting.id,
+  slot_start: null,
+  slot_end: null,
+});
+check("deleted in Google puts Sourced back", await stageOf(sam), "sourced");
+check("already at Meeting before booking stays there", await stageOf(mia), "meeting_booked");
+
 await db.close();
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
