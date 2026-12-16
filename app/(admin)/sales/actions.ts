@@ -76,13 +76,10 @@ export async function savePerson(
   if (id && !isUuid(id)) return GONE;
   const read = readPerson(input);
   if (!read.ok) return read;
-  if (
-    (!id || ("fullName" in read.value && "linkedinUrl" in read.value)) &&
-    !read.value.fullName &&
-    !read.value.linkedinUrl
-  )
-    return wrong("Add a name or a LinkedIn link.");
   const before = id ? await getPerson(id) : null;
+  const after = { ...before?.person, ...read.value };
+  if ((!id || before) && !after.fullName && !after.linkedinUrl)
+    return wrong("Add a name or a LinkedIn link.");
   const saved = await save<string>("app_sales_save_person", {
     target: id,
     payload: read.value,
@@ -521,7 +518,15 @@ export async function importLeads(input: {
   const people = input.rows.slice(0, 1000).flatMap((row) => {
     const linkedinUrl = cleanLinkedin(row.linkedinUrl);
     return linkedinUrl && row.fullName.trim()
-      ? [{ ...row, linkedinUrl, update: row.update === true }]
+      ? [
+          {
+            ...row,
+            linkedinUrl,
+            companyLinkedinUrl: cleanLink(row.companyLinkedinUrl) ?? "",
+            companyWebsite: cleanLink(row.companyWebsite) ?? "",
+            update: row.update === true,
+          },
+        ]
       : [];
   });
   return save("app_sales_import", {

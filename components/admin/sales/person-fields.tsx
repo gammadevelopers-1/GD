@@ -26,6 +26,9 @@ export const EMPTY_PERSON: PersonInput = {
   reason: "",
   replySummary: "",
   offered: "",
+  companyLinkedinUrl: "",
+  companyWebsite: "",
+  callPrep: "",
   profileId: "",
   campaignId: "",
 };
@@ -46,6 +49,9 @@ export function personInput(person: Person): PersonInput {
     reason: person.reason,
     replySummary: person.replySummary,
     offered: person.offered,
+    companyLinkedinUrl: person.companyLinkedinUrl ?? "",
+    companyWebsite: person.companyWebsite ?? "",
+    callPrep: person.callPrep ?? "",
     profileId: person.profileId ?? "",
     campaignId: person.campaignId ?? "",
   };

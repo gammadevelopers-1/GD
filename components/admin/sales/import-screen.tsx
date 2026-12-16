@@ -146,7 +146,7 @@ export function ImportScreen({
         `This file has ${number(table.rows.length)} rows. Split it into files of up to ${number(MAX_ROWS)}.`,
       );
     batch.current = crypto.randomUUID();
-    setFields(guessFields(table.headers));
+    setFields(guessFields(table.headers, table.rows.slice(0, 200)));
     setFile({ name: picked.name, table });
   }
 

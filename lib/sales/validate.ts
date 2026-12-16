@@ -17,6 +17,9 @@ export type PersonInput = {
   reason: string;
   replySummary: string;
   offered: string;
+  companyLinkedinUrl: string;
+  companyWebsite: string;
+  callPrep: string;
   profileId: string;
   campaignId: string;
 };
@@ -33,6 +36,7 @@ const LIMITS: Partial<Record<keyof PersonInput, number>> = {
   reason: 4000,
   replySummary: 8000,
   offered: 4000,
+  callPrep: 8000,
 };
 
 export function readPerson(
@@ -60,6 +64,13 @@ export function readPerson(
           "That LinkedIn link does not look right. Use one like linkedin.com/in/name.",
       };
     value.linkedinUrl = url;
+  }
+  for (const key of ["companyLinkedinUrl", "companyWebsite"] as const) {
+    if (!value[key]) continue;
+    const url = cleanLink(value[key]);
+    if (!url || url.length > 500)
+      return { ok: false, message: "That link does not look right." };
+    value[key] = url;
   }
   if (value.chatUrl) {
     const url = cleanLink(value.chatUrl);

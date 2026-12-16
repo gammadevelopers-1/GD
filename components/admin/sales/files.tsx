@@ -25,26 +25,15 @@ const DIRECTIONS = [
   { value: "sent", label: "We sent it" },
 ] as const;
 
-export function FileForm({
-  personId,
-  meetingId,
-  first = "received",
-  onDone,
-}: {
+type Target = {
   personId: string;
   meetingId: string | null;
-  first?: "received" | "sent";
-  onDone?: () => void;
-}) {
-  const [direction, setDirection] = useState<"received" | "sent">(first);
-  const [name, setName] = useState("");
-  const [url, setUrl] = useState("");
-  const [over, setOver] = useState(false);
+  direction: "received" | "sent";
+};
+
+function useUploader(target: Target, onDone?: () => void) {
   const [uploading, setUploading] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
-  const input = useRef<HTMLInputElement>(null);
-  const { pending, problem, save } = useSave();
-  const target = { personId, meetingId, direction };
 
   async function upload(files: File[]) {
     setFailed(null);
@@ -52,7 +41,7 @@ export function FileForm({
     for (const file of files) {
       setUploading(file.name);
       try {
-        const start = await startUpload(personId, {
+        const start = await startUpload(target.personId, {
           name: file.name,
           size: file.size,
         });
@@ -85,6 +74,113 @@ export function FileForm({
     }
   }
 
+  return { upload, uploading, failed };
+}
+
+function DropZone({
+  uploading,
+  onFiles,
+  label,
+  className,
+}: {
+  uploading: string | null;
+  onFiles: (files: File[]) => void;
+  label: string;
+  className?: string;
+}) {
+  const [over, setOver] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  return (
+    <>
+      <input
+        ref={input}
+        type="file"
+        multiple
+        className="sr-only"
+        tabIndex={-1}
+        aria-hidden
+        onChange={(event) => {
+          const files = [...(event.target.files ?? [])];
+          event.target.value = "";
+          if (files.length) onFiles(files);
+        }}
+      />
+      <Button
+        type="button"
+        variant="admin-dashed"
+        size="none"
+        disabled={Boolean(uploading)}
+        onClick={() => input.current?.click()}
+        onDragOver={(event) => {
+          event.preventDefault();
+          setOver(true);
+        }}
+        onDragLeave={() => setOver(false)}
+        onDrop={(event) => {
+          event.preventDefault();
+          setOver(false);
+          const files = [...event.dataTransfer.files];
+          if (files.length) onFiles(files);
+        }}
+        className={cn(
+          "py-5 text-xs! font-semibold!",
+          over && "border-brand/60 bg-brand/[0.06]",
+          className,
+        )}
+      >
+        {uploading ? (
+          <>
+            <Loader2 className="size-4 animate-spin" />
+            <span className="truncate">Uploading {uploading}</span>
+          </>
+        ) : (
+          <>
+            <Upload className="size-4" />
+            {label}
+          </>
+        )}
+      </Button>
+    </>
+  );
+}
+
+export function FileDrop({ personId }: { personId: string }) {
+  const { upload, uploading, failed } = useUploader({
+    personId,
+    meetingId: null,
+    direction: "received",
+  });
+  return (
+    <div className="space-y-2">
+      <DropZone
+        uploading={uploading}
+        onFiles={(files) => void upload(files)}
+        label="Drop files here or click to add"
+        className="py-4"
+      />
+      {failed ? <Problem>{failed}</Problem> : null}
+    </div>
+  );
+}
+
+export function FileForm({
+  personId,
+  meetingId,
+  first = "received",
+  onDone,
+}: {
+  personId: string;
+  meetingId: string | null;
+  first?: "received" | "sent";
+  onDone?: () => void;
+}) {
+  const [direction, setDirection] = useState<"received" | "sent">(first);
+  const [name, setName] = useState("");
+  const [url, setUrl] = useState("");
+  const { pending, problem, save } = useSave();
+  const target = { personId, meetingId, direction };
+  const { upload, uploading, failed } = useUploader(target, onDone);
+
   return (
     <div className="space-y-3.5">
       <div
@@ -113,53 +209,11 @@ export function FileForm({
         ))}
       </div>
 
-      <input
-        ref={input}
-        type="file"
-        multiple
-        className="sr-only"
-        tabIndex={-1}
-        aria-hidden
-        onChange={(event) => {
-          const files = [...(event.target.files ?? [])];
-          event.target.value = "";
-          if (files.length) void upload(files);
-        }}
+      <DropZone
+        uploading={uploading}
+        onFiles={(files) => void upload(files)}
+        label="Drop files here or browse, up to 25 MB"
       />
-      <Button
-        type="button"
-        variant="admin-dashed"
-        size="none"
-        disabled={Boolean(uploading)}
-        onClick={() => input.current?.click()}
-        onDragOver={(event) => {
-          event.preventDefault();
-          setOver(true);
-        }}
-        onDragLeave={() => setOver(false)}
-        onDrop={(event) => {
-          event.preventDefault();
-          setOver(false);
-          const files = [...event.dataTransfer.files];
-          if (files.length) void upload(files);
-        }}
-        className={cn(
-          "py-5 text-xs! font-semibold!",
-          over && "border-brand/60 bg-brand/[0.06]",
-        )}
-      >
-        {uploading ? (
-          <>
-            <Loader2 className="size-4 animate-spin" />
-            <span className="truncate">Uploading {uploading}</span>
-          </>
-        ) : (
-          <>
-            <Upload className="size-4" />
-            Drop files here or browse, up to 25 MB
-          </>
-        )}
-      </Button>
       {failed ? <Problem>{failed}</Problem> : null}
 
       <form

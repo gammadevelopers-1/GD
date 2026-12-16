@@ -1,4 +1,4 @@
-import { cleanLinkedin } from "@/lib/sales/linkedin";
+import { cleanLink, cleanLinkedin } from "@/lib/sales/linkedin";
 import type { RoleKind } from "@/lib/sales/stages";
 
 export type CsvTable = { headers: string[]; rows: string[][] };
@@ -64,6 +64,8 @@ export const CSV_FIELDS = {
   lastName: "Last name",
   linkedinUrl: "LinkedIn profile",
   company: "Company",
+  companyLinkedinUrl: "Company LinkedIn",
+  companyWebsite: "Company website",
   jobTitle: "Job title",
   email: "Email",
   phone: "Phone",
@@ -73,35 +75,60 @@ export const CSV_FIELDS = {
 export type CsvField = keyof typeof CSV_FIELDS;
 
 const GUESSES: [CsvField, RegExp][] = [
+  ["companyLinkedinUrl", /company.*linkedin/],
+  ["companyWebsite", /company.*(website|domain|site)|^(website|domain)$/],
   ["firstName", /^first ?name$|^given name$/],
   ["lastName", /^last ?name$|^surname$|^family name$/],
   ["skip", /company.*(url|link|website|id|size)|^website$|image|photo|avatar/],
   [
     "linkedinUrl",
-    /linkedin|profile ?(url|link)|person.*url|^(url|link|profile)$/,
+    /^(?!.*(e ?mail|conversation|chat|message|picture|photo|image|date)).*(linkedin.*(url|link|profile)|profile ?(url|link)|person.*url)|^(url|link|profile|linkedin)$/,
   ],
   ["company", /company|organi[sz]ation|employer|^business$/],
   ["jobTitle", /title|position|^role$|occupation|designation/],
-  ["email", /e-?mail/],
-  ["phone", /phone|mobile|whatsapp/],
+  ["email", /^(?!.*(sent|repl|date|status|open|click)).*e-?mail/],
+  ["phone", /^(?!.*(date|status)).*(phone|mobile|whatsapp)/],
   ["location", /location|city|country|region|geo/],
   ["fullName", /^(full ?)?name$|^(lead|contact|prospect|person)( name)?$/],
   ["background", /headline|summary|about|bio|note|industry|description/],
 ];
 
-export function guessFields(headers: string[]): CsvField[] {
-  const used = new Set<CsvField>();
-  return headers.map((header) => {
+const LOOKS: Partial<Record<CsvField, (value: string) => boolean>> = {
+  email: (value) => value.includes("@"),
+  linkedinUrl: (value) => /linkedin\.com\//i.test(value),
+  companyLinkedinUrl: (value) => /linkedin\.com\//i.test(value),
+  companyWebsite: (value) => value.includes("."),
+};
+
+export function guessFields(
+  headers: string[],
+  rows: string[][] = [],
+): CsvField[] {
+  const guesses = headers.map((header) => {
     const name = header
       .toLowerCase()
       .replace(/[_\-.]+/g, " ")
       .trim();
-    const field = GUESSES.find(([, test]) => test.test(name))?.[0] ?? "skip";
-    if (field === "skip" || field === "background") return field;
-    if (used.has(field)) return "skip";
-    used.add(field);
-    return field;
+    return GUESSES.find(([, test]) => test.test(name))?.[0] ?? "skip";
   });
+  const filled = (index: number) => {
+    const fits = LOOKS[guesses[index]] ?? ((value: string) => value !== "");
+    return rows.reduce(
+      (count, row) => count + (fits(row[index]?.trim() ?? "") ? 1 : 0),
+      0,
+    );
+  };
+  const best = new Map<CsvField, number>();
+  guesses.forEach((field, index) => {
+    if (field === "skip" || field === "background") return;
+    const at = best.get(field);
+    if (at === undefined || filled(index) > filled(at)) best.set(field, index);
+  });
+  return guesses.map((field, index) =>
+    field === "skip" || field === "background" || best.get(field) === index
+      ? field
+      : "skip",
+  );
 }
 
 export type ImportRow = {
@@ -114,6 +141,8 @@ export type ImportRow = {
   phone: string;
   location: string;
   background: string;
+  companyLinkedinUrl: string;
+  companyWebsite: string;
   update?: boolean;
 };
 
@@ -169,6 +198,8 @@ export function readRows(table: CsvTable, fields: CsvField[]): ReadRow[] {
         email: EMAIL.test(email) ? email : "",
         phone: pick("phone"),
         location: pick("location"),
+        companyLinkedinUrl: cleanLink(pick("companyLinkedinUrl")) ?? "",
+        companyWebsite: cleanLink(pick("companyWebsite")) ?? "",
         background: cells
           .map((cell, i) =>
             fields[i] === "background" && cell

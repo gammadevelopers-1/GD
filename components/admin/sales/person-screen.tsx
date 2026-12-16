@@ -4,51 +4,47 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import {
+  Building2,
   CalendarPlus,
   ExternalLink,
-  ListPlus,
-  MessageSquarePlus,
+  Globe,
   NotebookPen,
-  Paperclip,
   Pencil,
   Trash2,
+  UserRound,
   Video,
 } from "lucide-react";
 
 import {
-  addNote,
-  logMessage,
   removePerson,
+  savePerson,
   setLeadOwner,
   setTemperature,
 } from "@/app/(admin)/sales/actions";
 import { ConfirmAction, Modal } from "@/components/admin/projects/modal";
-import { FileForm, FileList } from "@/components/admin/sales/files";
+import { FileDrop, FileList } from "@/components/admin/sales/files";
 import {
   Crumbs,
   Fact,
   Nothing,
-  OutLink,
   Panel,
+  Problem,
+  ProfileBadge,
 } from "@/components/admin/sales/parts";
-import { TextField } from "@/components/admin/sales/person-fields";
-import { FormEnd, PersonForm } from "@/components/admin/sales/person-form";
-import { DateField } from "@/components/admin/sales/stage-dialog";
-import {
-  AddStepButton,
-  StepForm,
-  StepList,
-} from "@/components/admin/sales/steps";
+import { PersonForm } from "@/components/admin/sales/person-form";
+import { StepList } from "@/components/admin/sales/steps";
 import { Timeline } from "@/components/admin/sales/timeline";
 import { useMoveLead } from "@/components/admin/sales/use-move-lead";
 import { useSave } from "@/components/admin/sales/use-save";
 import { FormSelect } from "@/components/common/form-select";
 import { Pill } from "@/components/super-admin/parts";
 import { Button } from "@/components/ui/button";
-import { TONE_SOFT } from "@/lib/admin-ui";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { FOCUS_RING, PANEL, TONE_SOFT } from "@/lib/admin-ui";
 import { formatShortDay, formatTime } from "@/lib/booking/schedule";
+import type { SalesResult } from "@/data/sales";
 import {
-  roleAtCompany,
   roleText,
   STAGE_LABEL,
   STAGES,
@@ -59,23 +55,22 @@ import {
 } from "@/lib/sales/stages";
 import { money, shortDay } from "@/lib/sales/status";
 import type { Call, Person, PersonPage, SalesOptions } from "@/lib/sales/types";
+import type { PersonInput } from "@/lib/sales/validate";
 import { cn } from "@/lib/utils";
 
-type Open = "note" | "step" | "file" | "message" | "edit" | null;
-
 const PILL_SELECT =
-  "h-8! w-auto gap-1.5 rounded-full border-black/10 bg-white px-3 text-[12.5px]! font-medium!";
+  "h-9! w-auto gap-1.5 rounded-full border-black/10 bg-white px-3.5 text-[12.5px]! font-medium!";
+
+type Keep = (change: Partial<PersonInput>) => Promise<SalesResult<string>>;
 
 export function PersonScreen({
   page,
   options,
-  viewerId,
   now,
   canRemove,
 }: {
   page: PersonPage;
   options: SalesOptions;
-  viewerId: string;
   now: number;
   canRemove: boolean;
 }) {
@@ -83,11 +78,11 @@ export function PersonScreen({
   const { settings, today, team } = options;
   const { timezone } = settings;
   const router = useRouter();
-  const [open, setOpen] = useState<Open>(null);
+  const [editing, setEditing] = useState(false);
   const { move, moving, dialog } = useMoveLead();
   const { pending: saving, save } = useSave();
   const pending = saving || moving;
-  const close = () => setOpen(null);
+  const keep: Keep = (change) => savePerson(person.id, change);
 
   const next = meetings
     .filter(
@@ -96,13 +91,14 @@ export function PersonScreen({
     )
     .at(-1);
   const others = meetings.filter((call) => call !== next);
-  const lastCall = meetings.find((call) => call.status === "done");
+  const profile = options.profiles.find((item) => item.id === person.profileId);
+  const role = [roleText(person), person.company].filter(Boolean).join(", ");
+  const name = person.fullName || "No name";
 
   return (
     <div className="mx-auto max-w-[1400px]">
       <Crumbs
         items={[
-          { label: "Sales", href: "/sales" },
           { label: "Campaigns", href: "/sales/campaigns" },
           ...(person.campaignId
             ? [
@@ -112,36 +108,27 @@ export function PersonScreen({
                 },
               ]
             : []),
-          { label: person.fullName || "No name" },
+          { label: name },
         ]}
       />
 
-      <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
-        <div className="min-w-0">
+      <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
+        <div className="min-w-0 flex-1">
           <h1 className="font-display text-[1.75rem] leading-[1.05] font-semibold tracking-[-0.05em] break-words text-[#14171a] sm:text-[2rem]">
-            {person.fullName || "No name"}
+            {name}
           </h1>
-          <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-black/60">
-            {roleAtCompany(person) ? (
-              <>
-                <span>{roleAtCompany(person)}</span>
-                <span>·</span>
-              </>
-            ) : null}
-            {person.linkedinUrl ? (
-              <OutLink href={person.linkedinUrl}>LinkedIn profile</OutLink>
-            ) : (
-              <span>No LinkedIn link</span>
-            )}
-            {person.chatUrl ? (
-              <>
-                <span>·</span>
-                <OutLink href={person.chatUrl}>LinkedIn chat</OutLink>
-              </>
-            ) : null}
-            <span>·</span>
-            <span>Host: {settings.host}</span>
-          </p>
+          {role || profile ? (
+            <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-2">
+              {role ? (
+                <span className="max-w-3xl text-[13px] leading-5 text-black/60">
+                  {role}
+                </span>
+              ) : null}
+              {profile ? (
+                <ProfileBadge name={profile.name} color={profile.color} />
+              ) : null}
+            </div>
+          ) : null}
         </div>
 
         <div
@@ -158,7 +145,7 @@ export function PersonScreen({
             triggerClassName={PILL_SELECT}
             options={STAGES.map((stage) => ({
               value: stage,
-              label: `Stage: ${STAGE_LABEL[stage]}`,
+              label: STAGE_LABEL[stage],
             }))}
           />
           <FormSelect
@@ -196,119 +183,69 @@ export function PersonScreen({
               ...(person.ownerId ? [] : [{ value: "", label: "No owner" }]),
               ...team.map((member) => ({
                 value: member.id,
-                label: `Owner: ${member.name}`,
+                label: member.name,
               })),
             ]}
           />
-        </div>
-      </div>
-
-      <div className="mt-5 mb-5 flex flex-wrap gap-2">
-        {next ? (
           <Button asChild variant="admin-cta" size="admin" data-button-fill>
-            <Link href={`/sales/meetings/${next.id}`}>
-              <CalendarPlus className="size-4" />
-              <span className="button-fill-fx__label">Open the call</span>
-            </Link>
-          </Button>
-        ) : (
-          <Button asChild variant="admin-cta" size="admin" data-button-fill>
-            <Link href={`/sales/calendar?person=${person.id}`}>
-              <CalendarPlus className="size-4" />
-              <span className="button-fill-fx__label">Book a call</span>
-            </Link>
-          </Button>
-        )}
-        {(
-          [
-            ["note", "Add note", NotebookPen],
-            ["step", "Add next step", ListPlus],
-            ["file", "Upload file", Paperclip],
-            ["message", "Log message", MessageSquarePlus],
-          ] as const
-        ).map(([key, label, Icon]) => (
-          <Button
-            key={key}
-            type="button"
-            variant="admin-secondary"
-            size="admin"
-            onClick={() => setOpen(key)}
-            className="px-3.5 text-[13px]! font-medium!"
-          >
-            <Icon className="size-3.5" />
-            {label}
-          </Button>
-        ))}
-      </div>
-
-      <div className="grid items-start gap-4 lg:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)_minmax(0,1fr)]">
-        <Panel
-          title="Who and why"
-          action={
-            <Button
-              type="button"
-              variant="admin-ghost"
-              size="admin-xs"
-              onClick={() => setOpen("edit")}
-              className="text-xs! font-medium!"
+            <Link
+              href={
+                next
+                  ? `/sales/meetings/${next.id}`
+                  : `/sales/calendar?person=${person.id}`
+              }
             >
-              <Pencil className="size-3.5" />
-              Edit
-            </Button>
-          }
-        >
-          {person.missing ? (
-            <p className="mb-4 rounded-xl border border-amber-700/25 bg-amber-500/10 px-3 py-2 text-[12.5px] leading-5 text-amber-900">
-              Needed before a call can be booked: {person.missing}.
-            </p>
-          ) : null}
-          <WhoAndWhy person={person} />
-        </Panel>
-
-        <div className="space-y-4">
-          <Panel title="Calls and notes">
-            <div className="space-y-3">
-              {next ? (
-                <CallRow call={next} timezone={timezone} now={now} next />
-              ) : null}
-              {others.map((call) => (
-                <CallRow
-                  key={call.id}
-                  call={call}
-                  timezone={timezone}
-                  now={now}
-                />
-              ))}
-              {meetings.length ? null : <Nothing>No calls yet.</Nothing>}
-            </div>
-          </Panel>
-          <Panel title="Timeline">
-            <Timeline events={events} timezone={timezone} />
-          </Panel>
+              <CalendarPlus className="size-4" />
+              <span className="button-fill-fx__label">
+                {next ? "Open the call" : "Book a call"}
+              </span>
+            </Link>
+          </Button>
         </div>
+      </header>
 
-        <div className="space-y-4 lg:col-span-2 xl:col-span-1">
+      <div className="mt-6 mb-4 grid gap-3 sm:grid-cols-3">
+        <LinkBox
+          id="link-person"
+          label="LinkedIn profile"
+          icon={UserRound}
+          value={person.linkedinUrl}
+          onSave={(linkedinUrl) => keep({ linkedinUrl })}
+        />
+        <LinkBox
+          id="link-company"
+          label="Company LinkedIn"
+          icon={Building2}
+          value={person.companyLinkedinUrl ?? ""}
+          onSave={(companyLinkedinUrl) => keep({ companyLinkedinUrl })}
+        />
+        <LinkBox
+          id="link-website"
+          label="Company website"
+          icon={Globe}
+          value={person.companyWebsite ?? ""}
+          onSave={(companyWebsite) => keep({ companyWebsite })}
+        />
+      </div>
+
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.2fr)_minmax(0,1fr)]">
+        <div className="space-y-4">
           <Panel
-            title="Next steps"
-            action={<AddStepButton onClick={() => setOpen("step")} />}
-          >
-            <StepList
-              steps={steps}
-              today={today}
-              team={team}
-              empty="No next steps yet."
-            />
-          </Panel>
-          <Panel
-            title="Files"
+            title="Details"
             action={
-              <AddStepButton
-                onClick={() => setOpen("file")}
-                label="Upload or link"
-              />
+              <Button
+                type="button"
+                variant="admin-ghost"
+                size="admin-xs"
+                onClick={() => setEditing(true)}
+                className="text-xs! font-medium!"
+              >
+                <Pencil className="size-3.5" />
+                Edit
+              </Button>
             }
           >
-            <FileList files={files} />
+            <Details person={person} options={options} />
           </Panel>
           {canRemove ? (
             <ConfirmAction
@@ -319,7 +256,7 @@ export function PersonScreen({
                 </>
               }
               confirmLabel="Remove"
-              question={`Remove ${person.fullName}? The page, notes and files disappear from Sales. Adding the same LinkedIn profile later brings them back.`}
+              question={`Remove ${name}? The page, notes and files disappear from Sales. Adding the same LinkedIn profile later brings them back.`}
               pending={pending}
               className="focus-visible:ring-gd-green/40 h-8 gap-1.5 rounded-lg px-2.5 text-xs! font-medium! text-black/50 hover:bg-red-50 hover:text-red-700 focus-visible:ring-2"
               onConfirm={() =>
@@ -337,99 +274,380 @@ export function PersonScreen({
             />
           ) : null}
         </div>
+
+        <div className="space-y-4">
+          <NoteBox
+            id="note-summary"
+            label="Conversation summary"
+            placeholder="What was said on LinkedIn, with dates"
+            value={person.replySummary}
+            onSave={(replySummary) => keep({ replySummary })}
+          />
+          <NoteBox
+            id="note-prep"
+            label="Before the call"
+            placeholder="Points from chats before the meeting"
+            value={person.callPrep ?? ""}
+            onSave={(callPrep) => keep({ callPrep })}
+          />
+          <Panel title="Files">
+            <div className="space-y-3.5">
+              <FileDrop personId={person.id} />
+              {files.length ? <FileList files={files} /> : null}
+            </div>
+          </Panel>
+        </div>
+
+        <div className="space-y-4">
+          <Panel title="Calls">
+            <div className="space-y-3">
+              {next ? (
+                <NextCall call={next} timezone={timezone} />
+              ) : (
+                <Nothing>No call booked.</Nothing>
+              )}
+              {others.map((call) => (
+                <CallRow
+                  key={call.id}
+                  call={call}
+                  timezone={timezone}
+                  now={now}
+                />
+              ))}
+            </div>
+          </Panel>
+          {steps.length ? (
+            <Panel title="Next steps">
+              <StepList steps={steps} today={today} team={team} empty="" />
+            </Panel>
+          ) : null}
+          <Panel title="Timeline">
+            <Timeline events={events} timezone={timezone} />
+          </Panel>
+        </div>
       </div>
 
       {dialog}
-      <Modal open={open === "note"} onClose={close} title="Add note">
-        <NoteForm personId={person.id} onDone={close} />
-      </Modal>
-      <Modal open={open === "step"} onClose={close} title="Add next step">
-        <StepForm
-          personId={person.id}
-          meetingId={lastCall?.id ?? null}
-          team={team}
-          today={today}
-          defaultWho={viewerId}
-          onDone={close}
-        />
-      </Modal>
-      <Modal open={open === "file"} onClose={close} title="Add files" size="lg">
-        <FileForm
-          personId={person.id}
-          meetingId={null}
-          first={lastCall ? "sent" : "received"}
-          onDone={close}
-        />
-      </Modal>
-      <Modal open={open === "message"} onClose={close} title="Log message">
-        <MessageForm person={person} today={today} onDone={close} />
-      </Modal>
       <Modal
-        open={open === "edit"}
-        onClose={close}
-        title={`Edit ${person.fullName}`}
+        open={editing}
+        onClose={() => setEditing(false)}
+        title={`Edit ${name}`}
         size="lg"
       >
         <PersonForm
           person={person}
           options={options}
-          onDone={close}
-          onCancel={close}
+          onDone={() => setEditing(false)}
+          onCancel={() => setEditing(false)}
         />
       </Modal>
     </div>
   );
 }
 
-function WhoAndWhy({ person }: { person: Person }) {
+const shortLink = (url: string) =>
+  url
+    .replace(/^https?:\/\/(www\.)?/i, "")
+    .replace(/\/+$/, "")
+    .replace(/^linkedin\.com\//i, "");
+
+function LinkBox({
+  id,
+  label,
+  icon: Icon,
+  value,
+  onSave,
+}: {
+  id: string;
+  label: string;
+  icon: typeof Globe;
+  value: string;
+  onSave: (value: string) => Promise<SalesResult<string>>;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(value);
+  const { pending, problem, save } = useSave();
+
+  const commit = () => {
+    if (draft.trim() === value) {
+      setEditing(false);
+      return;
+    }
+    save(() => onSave(draft.trim()), {
+      notice: draft.trim() ? `${label} saved` : `${label} removed`,
+      done: () => setEditing(false),
+    });
+  };
+
+  const tile = (
+    <span
+      aria-hidden
+      className={cn(
+        "grid size-9 shrink-0 place-items-center rounded-xl",
+        value && !editing
+          ? "bg-gd-panel-dark text-white"
+          : "bg-black/[0.05] text-black/45",
+      )}
+    >
+      <Icon className="size-4" />
+    </span>
+  );
+
+  if (value && !editing)
+    return (
+      <div
+        className={cn(
+          PANEL,
+          "group relative flex min-w-0 items-center gap-3 p-3 transition-colors duration-150 hover:border-black/20",
+        )}
+      >
+        {tile}
+        <div className="min-w-0 flex-1">
+          <p className="text-[11.5px] text-black/50">{label}</p>
+          <a
+            href={value}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={cn(
+              "block truncate rounded text-[13px] font-semibold group-hover:underline group-hover:underline-offset-4 after:absolute after:inset-0",
+              FOCUS_RING,
+            )}
+          >
+            {shortLink(value)}
+          </a>
+        </div>
+        <ExternalLink className="size-3.5 shrink-0 text-black/40" />
+        <Button
+          type="button"
+          variant="admin-icon"
+          size="none"
+          aria-label={`Change ${label}`}
+          onClick={() => {
+            setDraft(value);
+            setEditing(true);
+          }}
+          className="relative z-10 size-7 shrink-0 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
+        >
+          <Pencil className="size-3.5" />
+        </Button>
+      </div>
+    );
+
+  return (
+    <form
+      className={cn(
+        PANEL,
+        "flex min-w-0 items-center gap-3 p-3",
+        pending && "opacity-70",
+      )}
+      onSubmit={(event) => {
+        event.preventDefault();
+        commit();
+      }}
+    >
+      {tile}
+      <div className="min-w-0 flex-1">
+        <label htmlFor={id} className="text-[11.5px] text-black/50">
+          {label}
+        </label>
+        <Input
+          id={id}
+          variant="admin-sm"
+          value={draft}
+          autoFocus={editing}
+          onChange={(event) => setDraft(event.target.value)}
+          onBlur={commit}
+          onKeyDown={(event) => {
+            if (event.key === "Escape") {
+              setDraft(value);
+              setEditing(false);
+            }
+          }}
+          placeholder="Paste the link"
+          inputMode="url"
+          className="mt-0.5 h-8 text-[13px]"
+        />
+        {problem ? (
+          <Problem className="mt-1.5">{problem.message}</Problem>
+        ) : null}
+      </div>
+    </form>
+  );
+}
+
+function NoteBox({
+  id,
+  label,
+  placeholder,
+  value,
+  onSave,
+}: {
+  id: string;
+  label: string;
+  placeholder: string;
+  value: string;
+  onSave: (value: string) => Promise<SalesResult<string>>;
+}) {
+  const [draft, setDraft] = useState(value);
+  const [seen, setSeen] = useState(value);
+  const [saved, setSaved] = useState(false);
+  const { pending, problem, save } = useSave();
+
+  if (value !== seen) {
+    setSeen(value);
+    setDraft(value);
+  }
+
+  const changed = draft.trim() !== value.trim();
+  const commit = () => {
+    if (!changed) return;
+    save(() => onSave(draft), { done: () => setSaved(true) });
+  };
+
+  return (
+    <section className={cn(PANEL, "min-w-0 p-4 sm:p-5")}>
+      <div className="mb-2.5 flex min-h-7 items-center justify-between gap-3">
+        <label
+          htmlFor={id}
+          className="text-[14px] font-semibold tracking-[-0.02em]"
+        >
+          {label}
+        </label>
+        <span aria-live="polite" className="text-[11.5px] text-black/45">
+          {pending ? "Saving" : saved && !changed ? "Saved" : ""}
+        </span>
+      </div>
+      <Textarea
+        id={id}
+        variant="admin"
+        value={draft}
+        onChange={(event) => {
+          setDraft(event.target.value);
+          setSaved(false);
+        }}
+        onBlur={commit}
+        onKeyDown={(event) => {
+          if ((event.metaKey || event.ctrlKey) && event.key === "Enter")
+            commit();
+        }}
+        placeholder={placeholder}
+        maxLength={8000}
+        className="min-h-32 text-[13px] leading-[1.6]"
+      />
+      {problem ? <Problem className="mt-2">{problem.message}</Problem> : null}
+    </section>
+  );
+}
+
+function Details({
+  person,
+  options,
+}: {
+  person: Person;
+  options: SalesOptions;
+}) {
+  const profile = options.profiles.find((item) => item.id === person.profileId);
   const won =
     person.stage === "won" && person.wonValue
       ? `${person.wonService}, ${money(person.wonValue, person.wonCurrency)}`
       : null;
   const facts: [string, React.ReactNode][] = [
-    ["Role", roleText(person)],
+    ["Job title", roleText(person)],
     ["Company", person.company],
+    ["Location", person.location],
     [
-      "LinkedIn profile",
-      person.linkedinUrl ? (
-        <OutLink key="linkedin" href={person.linkedinUrl}>
-          {person.linkedinUrl.replace(/^https:\/\/(www\.)?/, "")}
-        </OutLink>
+      "Email",
+      person.email ? (
+        <a
+          key="email"
+          href={`mailto:${person.email}`}
+          className={cn(
+            "rounded underline-offset-4 hover:underline",
+            FOCUS_RING,
+          )}
+        >
+          {person.email}
+        </a>
+      ) : null,
+    ],
+    ["Phone", person.phone],
+    [
+      "Our LinkedIn profile",
+      profile ? (
+        <ProfileBadge key="profile" name={profile.name} color={profile.color} />
+      ) : null,
+    ],
+    [
+      "Campaign",
+      person.campaignId ? (
+        <Link
+          key="campaign"
+          href={`/sales/campaigns/${person.campaignId}`}
+          className={cn(
+            "rounded underline-offset-4 hover:underline",
+            FOCUS_RING,
+          )}
+        >
+          {person.campaign || "Untitled campaign"}
+        </Link>
       ) : null,
     ],
     ["Background", person.background],
-    ["Why they are coming", person.reason],
-    ["What they replied", person.replySummary],
-    ["What we offered", person.offered],
-    ["Email", person.email],
-    ["Phone", person.phone],
-    ["Location", person.location],
-    [
-      "Found through",
-      [person.profile, person.campaign].filter(Boolean).join(", "),
-    ],
-    [
-      "Proposal",
-      person.proposalUrl ? (
-        <OutLink key="proposal" href={person.proposalUrl}>
-          Open the proposal
-        </OutLink>
-      ) : null,
-    ],
     ["Won", won],
     ["Lost because", person.lostReason],
     ["Revisit on", person.revisitOn ? shortDay(person.revisitOn) : null],
   ];
+  const shown = facts.filter(([, value]) => value);
+  if (!shown.length) return <Nothing>No details yet.</Nothing>;
   return (
     <dl className="space-y-4">
-      {facts
-        .filter(([, value]) => value)
-        .map(([label, value]) => (
-          <Fact key={label} label={label}>
-            {value}
-          </Fact>
-        ))}
+      {shown.map(([label, value]) => (
+        <Fact key={label} label={label}>
+          {value}
+        </Fact>
+      ))}
     </dl>
+  );
+}
+
+function NextCall({ call, timezone }: { call: Call; timezone: string }) {
+  return (
+    <div className="bg-gd-panel-dark rounded-xl p-4 text-white">
+      <p className="text-[11.5px] text-white/60">Next call</p>
+      <p className="font-display mt-1 text-[1.35rem] leading-tight font-semibold tracking-[-0.03em] tabular-nums">
+        {formatShortDay(call.startsAt, timezone)},{" "}
+        {formatTime(call.startsAt, timezone)}
+      </p>
+      {call.host ? (
+        <p className="mt-1 text-[12px] text-white/60">With {call.host}</p>
+      ) : null}
+      <div className="mt-3.5 flex flex-wrap gap-2">
+        {call.meetUrl ? (
+          <Button
+            asChild
+            variant="admin-secondary"
+            size="admin-sm"
+            className="text-xs! font-semibold!"
+          >
+            <a href={call.meetUrl} target="_blank" rel="noopener noreferrer">
+              <Video className="size-3.5" />
+              Join Google Meet
+            </a>
+          </Button>
+        ) : null}
+        <Button
+          asChild
+          variant="bare"
+          size="none"
+          className="h-8 rounded-lg px-2.5 text-xs! font-medium! text-white/80 hover:bg-white/10 hover:text-white"
+        >
+          <Link href={`/sales/meetings/${call.id}`}>
+            <NotebookPen className="size-3.5" />
+            Open the call
+          </Link>
+        </Button>
+      </div>
+    </div>
   );
 }
 
@@ -444,12 +662,10 @@ function CallRow({
   call,
   timezone,
   now,
-  next,
 }: {
   call: Call;
   timezone: string;
   now: number;
-  next?: boolean;
 }) {
   const due =
     call.status === "booked" && new Date(call.endsAt).getTime() <= now;
@@ -459,7 +675,10 @@ function CallRow({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Link
           href={`/sales/meetings/${call.id}`}
-          className="focus-visible:ring-gd-green/40 rounded text-[13px] font-semibold tabular-nums underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:outline-none"
+          className={cn(
+            "rounded text-[13px] font-semibold tabular-nums underline-offset-4 hover:underline",
+            FOCUS_RING,
+          )}
         >
           {formatShortDay(call.startsAt, timezone)},{" "}
           {formatTime(call.startsAt, timezone)}
@@ -473,22 +692,10 @@ function CallRow({
           {due ? (
             <Pill tone="danger">Notes due</Pill>
           ) : (
-            <Pill tone={pill.tone}>{next ? "Next call" : pill.label}</Pill>
+            <Pill tone={pill.tone}>{pill.label}</Pill>
           )}
         </span>
       </div>
-      {next && call.meetUrl ? (
-        <a
-          href={call.meetUrl}
-          target="_blank"
-          rel="noreferrer"
-          className="text-gd-green-deep mt-2 inline-flex items-center gap-1.5 text-[12.5px] font-medium underline-offset-4 hover:underline"
-        >
-          <Video className="size-3.5" />
-          Google Meet link
-          <ExternalLink className="size-3" />
-        </a>
-      ) : null}
       {call.notes ? (
         <p className="mt-2 line-clamp-5 text-[13px] leading-[1.6] break-words whitespace-pre-wrap text-black/70">
           {call.notes}
@@ -505,120 +712,5 @@ function CallRow({
         </p>
       ) : null}
     </div>
-  );
-}
-
-function NoteForm({
-  personId,
-  onDone,
-}: {
-  personId: string;
-  onDone: () => void;
-}) {
-  const [body, setBody] = useState("");
-  const { pending, problem, save } = useSave();
-  return (
-    <form
-      className="space-y-3.5"
-      onSubmit={(event) => {
-        event.preventDefault();
-        save(() => addNote(personId, body), {
-          notice: "Note added",
-          done: onDone,
-        });
-      }}
-    >
-      <TextField
-        id="note-body"
-        label="Note"
-        value={body}
-        onChange={setBody}
-        maxLength={8000}
-        autoFocus
-        long
-      />
-      <FormEnd
-        pending={pending}
-        disabled={!body.trim()}
-        label="Add note"
-        problem={problem?.message}
-        onCancel={onDone}
-      />
-    </form>
-  );
-}
-
-function MessageForm({
-  person,
-  today,
-  onDone,
-}: {
-  person: Person;
-  today: string;
-  onDone: () => void;
-}) {
-  const [direction, setDirection] = useState<"sent" | "received">("sent");
-  const [body, setBody] = useState("");
-  const [date, setDate] = useState(today);
-  const { pending, problem, save } = useSave();
-  return (
-    <form
-      className="space-y-3.5"
-      onSubmit={(event) => {
-        event.preventDefault();
-        save(() => logMessage(person.id, { direction, body, date }), {
-          notice: direction === "sent" ? "Message logged" : "Reply logged",
-          done: onDone,
-        });
-      }}
-    >
-      <div
-        role="radiogroup"
-        aria-label="Direction"
-        className="grid grid-cols-2 gap-1.5"
-      >
-        {(
-          [
-            ["sent", "We sent it"],
-            ["received", "They replied"],
-          ] as const
-        ).map(([value, label]) => (
-          <Button
-            key={value}
-            type="button"
-            role="radio"
-            aria-checked={direction === value}
-            variant="bare"
-            size="none"
-            onClick={() => setDirection(value)}
-            className={cn(
-              "focus-visible:ring-gd-green/40 h-9 rounded-xl border text-[13px]! transition duration-150 focus-visible:ring-2",
-              direction === value
-                ? "border-gd-panel-dark bg-gd-panel-dark font-semibold! text-white"
-                : "border-black/[0.09] bg-white text-black/65 hover:border-black/25 hover:text-black",
-            )}
-          >
-            {label}
-          </Button>
-        ))}
-      </div>
-      <TextField
-        id="message-body"
-        label={direction === "sent" ? "Message" : "What they replied"}
-        value={body}
-        onChange={setBody}
-        placeholder={direction === "sent" ? "Optional" : undefined}
-        maxLength={8000}
-        long
-      />
-      <DateField label="Date" value={date} onChange={setDate} />
-      <FormEnd
-        pending={pending}
-        disabled={direction === "received" && !body.trim()}
-        label={direction === "sent" ? "Log message" : "Log reply"}
-        problem={problem?.message}
-        onCancel={onDone}
-      />
-    </form>
   );
 }

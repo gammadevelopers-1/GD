@@ -12,10 +12,7 @@ export default async function PersonPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  const [{ viewer, access }, { id }] = await Promise.all([
-    requireSales(),
-    params,
-  ]);
+  const [{ access }, { id }] = await Promise.all([requireSales(), params]);
   if (!isUuid(id)) notFound();
   const [page, options] = await Promise.all([getPerson(id), getSalesOptions()]);
   if (!page) notFound();
@@ -24,7 +21,6 @@ export default async function PersonPage({
     <PersonScreen
       page={page}
       options={options}
-      viewerId={viewer.id}
       now={new Date().getTime()}
       canRemove={access.setup}
     />

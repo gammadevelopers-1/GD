@@ -658,6 +658,63 @@ check(
   [0, 0],
 );
 
+console.log("\n13. Person page boxes");
+const boxed = await call(SELLER, "app_sales_save_person", {
+  target: null,
+  payload: {
+    fullName: "Boxes",
+    linkedinUrl: "https://www.linkedin.com/in/boxes",
+    companyLinkedinUrl: "https://www.linkedin.com/company/boxes",
+    companyWebsite: "https://boxes.example.com/",
+  },
+});
+await call(SELLER, "app_sales_save_person", {
+  target: boxed,
+  payload: { callPrep: "Wants a demo on Monday" },
+});
+await call(SELLER, "app_sales_save_person", {
+  target: boxed,
+  payload: { replySummary: "Said yes to a call" },
+});
+const boxPage = await call(SELLER, "app_sales_person", { target: boxed });
+const boxes = boxPage.person;
+check(
+  "quick saves share one timeline line",
+  boxPage.events.filter((event) => event.kind === "context").length,
+  1,
+);
+check(
+  "company links and notes before the call are kept",
+  [boxes.companyLinkedinUrl, boxes.companyWebsite, boxes.callPrep],
+  [
+    "https://www.linkedin.com/company/boxes",
+    "https://boxes.example.com/",
+    "Wants a demo on Monday",
+  ],
+);
+await call(SELLER, "app_sales_import", {
+  batch: "d0f00000-0000-4000-8000-0000000000bb",
+  file_name: "links.csv",
+  defaults: { profileId: "", campaignId: "", ownerId: SELLER },
+  people: [
+    {
+      fullName: "Linked",
+      linkedinUrl: "https://www.linkedin.com/in/linked-import",
+      companyLinkedinUrl: "https://www.linkedin.com/company/linked",
+      companyWebsite: "https://linked.example.com/",
+    },
+  ],
+});
+const linked = await db.query(
+  "select company_linkedin_url, company_website from public.app_sales_people where linkedin_url = $1",
+  ["https://www.linkedin.com/in/linked-import"],
+);
+check(
+  "import keeps the company links",
+  [linked.rows[0]?.company_linkedin_url, linked.rows[0]?.company_website],
+  ["https://www.linkedin.com/company/linked", "https://linked.example.com/"],
+);
+
 await db.close();
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
