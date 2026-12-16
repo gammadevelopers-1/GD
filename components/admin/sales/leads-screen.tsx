@@ -2,7 +2,13 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState, useTransition } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+  useTransition,
+} from "react";
 import {
   ChevronLeft,
   ChevronRight,
@@ -27,9 +33,10 @@ import { CsvDrop, holdFile } from "@/components/admin/sales/csv-drop";
 import { ConfirmAction, Modal } from "@/components/admin/projects/modal";
 import { FilterBar } from "@/components/admin/sales/filter-bar";
 import { Crumbs, SalesHeading } from "@/components/admin/sales/parts";
+import { useRangePick } from "@/components/admin/sales/use-range-pick";
 import {
   ProfileCell,
-  StarCell,
+  StarButton,
   StageCell,
   TemperatureCell,
   type Quick,
@@ -121,6 +128,68 @@ export function LeadsScreen({
   const { save: saveOne } = useSave();
   const { move, dialog } = useMoveLead();
   const quick: Quick = (work, notice) => saveOne(work, { notice, loud: true });
+
+  const starredNow = () =>
+    new Set(leads.filter((lead) => lead.starred).map((lead) => lead.id));
+  const [stars, setStars] = useState<ReadonlySet<string>>(starredNow);
+  const [starsFrom, setStarsFrom] = useState(leads);
+  if (starsFrom !== leads) {
+    setStarsFrom(leads);
+    setStars(starredNow());
+  }
+  const waiting = useRef(new Map<string, boolean>());
+  const saveStars = () => {
+    const changes = [...waiting.current];
+    waiting.current.clear();
+    for (const on of [true, false]) {
+      const ids = changes.filter(([, value]) => value === on).map(([id]) => id);
+      if (!ids.length) continue;
+      const word = on ? "Starred" : "Unstarred";
+      saveOne(
+        () => changeLeads(ids, { kind: "star", value: on ? "on" : "off" }),
+        {
+          notice: ids.length === 1 ? word : `${word} ${ids.length} leads`,
+          loud: true,
+        },
+      );
+    }
+  };
+  const starPick = useRangePick(
+    leads.map((lead) => lead.id),
+    stars,
+    (next) => {
+      for (const lead of leads)
+        if (next.has(lead.id) !== stars.has(lead.id))
+          waiting.current.set(lead.id, next.has(lead.id));
+      setStars(next);
+    },
+  );
+  const flushStars = useEffectEvent(() => {
+    if (waiting.current.size) saveStars();
+  });
+  useEffect(() => {
+    const up = (event: KeyboardEvent) => {
+      if (event.key === "Shift") flushStars();
+    };
+    const away = () => flushStars();
+    window.addEventListener("keyup", up);
+    window.addEventListener("blur", away);
+    return () => {
+      window.removeEventListener("keyup", up);
+      window.removeEventListener("blur", away);
+    };
+  }, []);
+  const starProps = (index: number, keyboard: boolean) => {
+    const { ref, onMouseDown, onClick } = starPick.box(index);
+    return {
+      ref: keyboard ? ref : undefined,
+      onMouseDown,
+      onClick: (event: React.MouseEvent) => {
+        onClick(event);
+        if (!event.shiftKey) saveStars();
+      },
+    };
+  };
 
   const path = `/sales/campaigns/${campaign.id}`;
   const scoped = { ...filters, campaign: campaign.id };
@@ -456,7 +525,10 @@ export function LeadsScreen({
       {leads.length ? (
         <>
           <div
-            onKeyDown={onKeys}
+            onKeyDown={(event) => {
+              onKeys(event);
+              starPick.onKeyDown(event);
+            }}
             className={cn(PANEL, "hidden overflow-hidden md:block")}
           >
             <Table className="text-[13px]">
@@ -510,7 +582,11 @@ export function LeadsScreen({
                       />
                     </TableCell>
                     <TableCell className="w-9 px-0">
-                      <StarCell lead={lead} quick={quick} />
+                      <StarButton
+                        on={stars.has(lead.id)}
+                        name={lead.fullName || "this lead"}
+                        {...starProps(index, true)}
+                      />
                     </TableCell>
                     <TableCell className="max-w-72 py-2.5">
                       <PersonLink lead={lead} />
@@ -565,7 +641,12 @@ export function LeadsScreen({
                     <TemperatureCell lead={lead} quick={quick} />
                   </div>
                 </div>
-                <StarCell lead={lead} quick={quick} className="-mt-1 -mr-1" />
+                <StarButton
+                  on={stars.has(lead.id)}
+                  name={lead.fullName || "this lead"}
+                  className="-mt-1 -mr-1"
+                  {...starProps(index, false)}
+                />
               </li>
             ))}
           </ul>

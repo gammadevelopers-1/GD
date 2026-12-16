@@ -99,6 +99,38 @@ function Choice({
 
 const named = (lead: Person) => lead.fullName || "this lead";
 
+export function StarButton({
+  on,
+  name,
+  className,
+  ...props
+}: {
+  on: boolean;
+  name: string;
+  className?: string;
+} & Omit<React.ComponentProps<"button">, "children">) {
+  return (
+    <Button
+      type="button"
+      variant="admin-icon"
+      size="none"
+      aria-pressed={on}
+      aria-label={on ? `Unstar ${name}` : `Star ${name}`}
+      title={on ? "Starred, click to unstar" : "Star to keep on top"}
+      className={cn(
+        "size-7 shrink-0 rounded-md",
+        on
+          ? "text-amber-600 hover:text-amber-700"
+          : "text-black/25 hover:text-black/60",
+        className,
+      )}
+      {...props}
+    >
+      <Star className={cn("size-4", on && "fill-current")} />
+    </Button>
+  );
+}
+
 export function StarCell({
   lead,
   quick,
@@ -110,26 +142,14 @@ export function StarCell({
 }) {
   const on = Boolean(lead.starred);
   return (
-    <Button
-      type="button"
-      variant="admin-icon"
-      size="none"
-      aria-pressed={on}
-      aria-label={on ? `Unstar ${named(lead)}` : `Star ${named(lead)}`}
-      title={on ? "Starred, click to unstar" : "Star to keep on top"}
+    <StarButton
+      on={on}
+      name={named(lead)}
+      className={className}
       onClick={() =>
         quick(() => setStar(lead.id, !on), on ? "Unstarred" : "Starred")
       }
-      className={cn(
-        "size-7 shrink-0 rounded-md",
-        on
-          ? "text-amber-600 hover:text-amber-700"
-          : "text-black/25 hover:text-black/60",
-        className,
-      )}
-    >
-      <Star className={cn("size-4", on && "fill-current")} />
-    </Button>
+    />
   );
 }
 
