@@ -19,7 +19,7 @@ import {
 import { isClock, isDateKey, isTimezone } from "@/lib/booking/schedule";
 import { bookingOrigin } from "@/lib/booking/notify";
 import { isUuid } from "@/lib/projects/validation";
-import { readBrief } from "@/lib/sales/brief";
+import { checkDoc } from "@/lib/sales/brief";
 import type { ImportRow } from "@/lib/sales/csv";
 import {
   filterParams,
@@ -50,6 +50,7 @@ import type {
   Call,
   ImportMatch,
   PersonPage,
+  SalesFile,
   SalesSettings,
 } from "@/lib/sales/types";
 import { readPerson, type PersonInput } from "@/lib/sales/validate";
@@ -343,8 +344,8 @@ export async function bookCall(input: {
   if (!access.use) return wrong("You do not have access to Sales.");
   const read = readPerson(input.person);
   if (!read.ok) return read;
-  const brief = readBrief(input.brief ?? []);
-  if (!brief) return wrong("The context is too long to save.");
+  const brief = checkDoc(input.brief ?? { type: "doc", content: [] });
+  if (typeof brief === "string") return wrong(brief);
 
   const [viewer, { settings }] = await Promise.all([
     getViewer(),
@@ -433,9 +434,33 @@ export async function saveBrief(
   input: unknown,
 ): Promise<SalesResult> {
   if (!isUuid(id)) return GONE;
-  const brief = readBrief(input);
-  if (!brief) return wrong("The context is too long to save.");
-  return save("app_sales_save_brief", { target: id, brief });
+  const brief = checkDoc(input);
+  if (typeof brief === "string") return wrong(brief);
+  const saved = await write("app_sales_save_brief", { target: id, brief });
+  return saved.ok ? { ok: true, data: null } : saved;
+}
+
+export async function saveNotes(
+  id: string,
+  input: unknown,
+): Promise<SalesResult> {
+  if (!isUuid(id)) return GONE;
+  const notes = checkDoc(input);
+  if (typeof notes === "string") return wrong(notes);
+  const saved = await write("app_sales_save_notes", { target: id, notes });
+  return saved.ok ? { ok: true, data: null } : saved;
+}
+
+export async function leadNotes(
+  id: string,
+): Promise<SalesResult<{ notes: unknown; files: SalesFile[] }>> {
+  if (!isUuid(id)) return GONE;
+  const found = await write<{ notes: unknown; files: SalesFile[] } | null>(
+    "app_sales_notes",
+    { target: id },
+  );
+  if (!found.ok) return found;
+  return found.data ? { ok: true, data: found.data } : GONE;
 }
 
 export async function cancelCall(

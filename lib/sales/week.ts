@@ -7,7 +7,6 @@ import {
   zonedToUtc,
   type Interval,
 } from "@/lib/booking/schedule";
-import type { Call } from "@/lib/sales/types";
 
 export const DAY_MINUTES = 1440;
 
@@ -49,8 +48,8 @@ export function weekRange(monday: string, timezone: string) {
 export const slotAt = (day: string, minutes: number, timezone: string) =>
   zonedToUtc(day, clockAt(minutes), timezone).toISOString();
 
-export type Placed = {
-  call: Call;
+export type Placed<T extends Interval = Interval> = {
+  entry: T;
   top: number;
   end: number;
   column: number;
@@ -96,15 +95,19 @@ export function freeOf(busy: Interval[], taken: Interval[]) {
   return left;
 }
 
-export function placeDay(calls: Call[], day: string, timezone: string) {
-  const items: Placed[] = [];
-  for (const call of calls) {
-    const span = spanOn(call, day, timezone);
-    if (span) items.push({ call, ...span, column: 0, columns: 1 });
+export function placeDay<T extends Interval>(
+  entries: T[],
+  day: string,
+  timezone: string,
+) {
+  const items: Placed<T>[] = [];
+  for (const entry of entries) {
+    const span = spanOn(entry, day, timezone);
+    if (span) items.push({ entry, ...span, column: 0, columns: 1 });
   }
   items.sort((a, b) => a.top - b.top || b.end - a.end);
 
-  let group: Placed[] = [];
+  let group: Placed<T>[] = [];
   let groupEnd = -1;
   const lanes: number[] = [];
   const close = () => {

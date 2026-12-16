@@ -110,12 +110,22 @@ function safeHref(value: unknown): string | null {
   return href;
 }
 
-function storagePath(value: unknown): string | null {
+type ParseOptions = {
+  attachmentPath?: (path: string) => boolean;
+  secrets?: boolean;
+};
+
+const ideaPath = (path: string) => path.includes("/ideas/");
+
+function storagePath(
+  value: unknown,
+  allowed: (path: string) => boolean,
+): string | null {
   if (typeof value !== "string" || !value) return null;
   if (value.includes("..") || value.startsWith("/") || value.length > 400) {
     return null;
   }
-  if (!value.includes("/ideas/")) return null;
+  if (!allowed(value)) return null;
   return value;
 }
 
@@ -145,8 +155,11 @@ function cleanMarks(raw: unknown) {
   return marks.length ? marks : undefined;
 }
 
-function cleanAttachment(attrs: Record<string, unknown> | undefined) {
-  const path = storagePath(attrs?.path);
+function cleanAttachment(
+  attrs: Record<string, unknown> | undefined,
+  allowed: (path: string) => boolean,
+) {
+  const path = storagePath(attrs?.path, allowed);
   if (!path) return null;
   const size = Number(attrs?.size);
   return {
@@ -160,7 +173,11 @@ function cleanAttachment(attrs: Record<string, unknown> | undefined) {
   };
 }
 
-export function parseIdeaDoc(raw: unknown): IdeaDoc {
+export function parseIdeaDoc(
+  raw: unknown,
+  options: ParseOptions = {},
+): IdeaDoc {
+  const allowed = options.attachmentPath ?? ideaPath;
   let input = raw;
   if (typeof input === "string") {
     try {
@@ -196,13 +213,14 @@ export function parseIdeaDoc(raw: unknown): IdeaDoc {
       if (chars > IDEA_MAX_CHARS) {
         throw new IdeaDocError("This board has grown too large to save.");
       }
-      if (looksLikeSecret(text)) secrets.push(text);
+      if (options.secrets !== false && looksLikeSecret(text))
+        secrets.push(text);
       const marks = cleanMarks(value.marks);
       return marks ? { type: "text", text, marks } : { type: "text", text };
     }
 
     if (value.type === "attachment") {
-      const attrs = cleanAttachment(value.attrs);
+      const attrs = cleanAttachment(value.attrs, allowed);
       return attrs ? { type: "attachment", attrs } : null;
     }
 

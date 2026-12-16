@@ -12,8 +12,19 @@ export const CONNECT_MESSAGES = {
 
 export type ConnectMessage = keyof typeof CONNECT_MESSAGES;
 
-export function calendarUrl(origin: string, result: ConnectMessage) {
-  return `${origin}/sales/calendar?google=${result}`;
+export type ConnectBack = "calendar" | "settings";
+
+export const connectBack = (value: string | null | undefined): ConnectBack =>
+  value === "settings" ? "settings" : "calendar";
+
+export function calendarUrl(
+  origin: string,
+  result: ConnectMessage,
+  back: ConnectBack = "calendar",
+) {
+  return back === "settings"
+    ? `${origin}/settings?tab=google&google=${result}`
+    : `${origin}/sales/calendar?google=${result}`;
 }
 
 export const SETTINGS_TABS = ["reminders", "access"] as const;

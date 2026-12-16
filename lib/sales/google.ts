@@ -9,7 +9,7 @@ import {
   type GoogleCalendar,
   type GoogleEvent,
 } from "@/lib/google/calendar";
-import { briefText } from "@/lib/sales/brief";
+import { docText, readDoc } from "@/lib/sales/brief";
 import { roleAtCompany } from "@/lib/sales/stages";
 import type { Call } from "@/lib/sales/types";
 import { site } from "@/lib/content/site";
@@ -90,7 +90,24 @@ export async function googleBusy(from: string, to: string) {
   }
 }
 
-const eventId = (call: Pick<Call, "id">) => call.id.replaceAll("-", "");
+export async function googleEvents(from: string, to: string) {
+  const calendar = await hostCalendar();
+  if (!calendar) return { connected: false as const, events: [], busy: [] };
+  try {
+    const events = await calendar.list(from, to);
+    await noteHealth(null);
+    return { connected: true as const, events, busy: [] };
+  } catch {
+    const google = await googleBusy(from, to);
+    return {
+      connected: true as const,
+      events: [],
+      busy: google.connected && google.ok ? google.busy : [],
+    };
+  }
+}
+
+export const eventId = (call: Pick<Call, "id">) => call.id.replaceAll("-", "");
 
 function eventFor(
   call: Call,
@@ -102,7 +119,7 @@ function eventFor(
   const person = origin ? `${origin}/sales/people/${call.personId}` : null;
   const inside = [
     roleAtCompany(call.context),
-    briefText(call.brief ?? []),
+    docText(readDoc(call.brief)),
     page && `Context and notes: ${page}`,
     person && `Person page: ${person}`,
     call.context.linkedinUrl && `LinkedIn: ${call.context.linkedinUrl}`,

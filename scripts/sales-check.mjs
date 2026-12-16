@@ -95,7 +95,7 @@ const placed = placeDay(
 );
 check(
   "meetings at the same time sit side by side",
-  placed.map((item) => [item.call.id, item.top, item.column, item.columns]),
+  placed.map((item) => [item.entry.id, item.top, item.column, item.columns]),
   [
     ["a", 540, 0, 2],
     ["b", 570, 1, 2],
@@ -692,7 +692,12 @@ const boxPage = await call(SELLER, "app_sales_person", { target: boxed });
 const boxes = boxPage.person;
 check(
   "quick saves share one timeline line",
-  boxPage.events.filter((event) => event.kind === "context").length,
+  (
+    await db.query(
+      "select count(*)::int as lines from public.app_sales_events where person_id = $1 and kind = 'context'",
+      [boxed],
+    )
+  ).rows[0].lines,
   1,
 );
 check(
@@ -913,11 +918,23 @@ await call(SELLER, "app_sales_move", {
   to_stage: "meeting_booked",
   fields: {},
 });
-const brief = [
-  { type: "text", text: "**Lead:** Hot\n**Name and role:** Mia, CEO" },
-  { type: "heading", level: 3, text: "LinkedIn conversation" },
-  { type: "bullet", items: ["Wants a booking site", "Budget agreed"] },
-];
+const brief = {
+  type: "doc",
+  content: [
+    {
+      type: "paragraph",
+      content: [
+        { type: "text", text: "Lead: ", marks: [{ type: "bold" }] },
+        { type: "text", text: "Hot" },
+      ],
+    },
+    {
+      type: "heading",
+      attrs: { level: 3 },
+      content: [{ type: "text", text: "LinkedIn conversation" }],
+    },
+  ],
+};
 const hour = at(5, 10);
 const miaMeeting = await call(SELLER, "app_sales_book", {
   target: mia,
@@ -937,12 +954,23 @@ check(
 );
 check(
   "timeline says meeting",
-  (await call(OWNER, "app_sales_person", { target: mia })).events.some(
-    (event) => event.title.startsWith("Meeting booked for"),
-  ),
-  true,
+  (
+    await db.query(
+      "select count(*)::int as found from public.app_sales_events where person_id = $1 and title like 'Meeting booked for%'",
+      [mia],
+    )
+  ).rows[0].found,
+  1,
 );
-const edited = [{ type: "text", text: "Ask about their fleet size" }];
+const edited = {
+  type: "doc",
+  content: [
+    {
+      type: "paragraph",
+      content: [{ type: "text", text: "Ask about their fleet size" }],
+    },
+  ],
+};
 await call(OWNER, "app_sales_save_brief", {
   target: miaMeeting.id,
   brief: edited,
@@ -956,10 +984,10 @@ check(
   keysSorted(edited),
 );
 check(
-  "context must be a list",
+  "context must be a document",
   (await refused(OWNER, "app_sales_save_brief", {
     target: miaMeeting.id,
-    brief: { type: "text" },
+    brief: [{ type: "text", text: "old shape" }],
   })) !== "allowed",
   true,
 );
@@ -989,6 +1017,48 @@ const again = await call(SELLER, "app_sales_book", {
   ...slot(at(5, 12)),
 });
 check("booked again after cancelling", again.status, "booked");
+
+console.log("\n17. Notes on a lead");
+const fresh = await call(SELLER, "app_sales_person", { target: mia });
+check(
+  "new notes start empty, no timeline sent",
+  [keysSorted(fresh.notes), "events" in fresh],
+  [keysSorted({ type: "doc", content: [] }), false],
+);
+await call(SELLER, "app_sales_save_notes", { target: mia, notes: edited });
+check(
+  "notes saved and read back on both pages",
+  [
+    keysSorted((await call(OWNER, "app_sales_person", { target: mia })).notes),
+    keysSorted(
+      (await call(OWNER, "app_sales_meeting", { target: again.id })).notes,
+    ),
+    keysSorted((await call(OWNER, "app_sales_notes", { target: mia })).notes),
+  ],
+  [keysSorted(edited), keysSorted(edited), keysSorted(edited)],
+);
+check(
+  "notes must be a document",
+  (await refused(SELLER, "app_sales_save_notes", {
+    target: mia,
+    notes: [],
+  })) !== "allowed",
+  true,
+);
+check(
+  "people without Sales cannot read notes",
+  (await refused(MEMBER, "app_sales_notes", { target: mia })) !== "allowed",
+  true,
+);
+check(
+  "stage words say Meeting",
+  (
+    await db.query(
+      "select private.sales_stage_label('meeting_booked') as label",
+    )
+  ).rows[0].label,
+  "Meeting",
+);
 
 await db.close();
 console.log(`\n${pass} passed, ${fail} failed`);

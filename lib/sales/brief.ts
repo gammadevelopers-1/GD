@@ -1,118 +1,252 @@
 import type { Block } from "@/lib/projects/blocks";
 import {
+  EMPTY_DOC,
+  IdeaDocError,
+  parseIdeaDoc,
+  type IdeaDoc,
+  type IdeaNode,
+} from "@/lib/projects/idea-doc";
+import { isUuid } from "@/lib/projects/validation";
+import {
   roleText,
   TEMPERATURE_LABEL,
   type RoleKind,
   type Temperature,
 } from "@/lib/sales/stages";
+import type { SalesFile } from "@/lib/sales/types";
 
-export type Brief = Block[];
+export type Doc = IdeaDoc;
 
-const MAX_BLOCKS = 150;
-const TEXT_MAX = 8000;
-const HEADING_MAX = 200;
-const ITEMS_MAX = 60;
-const ITEM_MAX = 2000;
+const DOC_MAX = 300_000;
 
-const clean = (value: unknown, max: number) =>
-  typeof value === "string" && value.length <= max
-    ? value.replace(/\r\n/g, "\n").trimEnd()
-    : null;
-
-export function readBrief(raw: unknown): Brief | null {
-  if (!Array.isArray(raw) || raw.length > MAX_BLOCKS) return null;
-  const blocks: Brief = [];
-  for (const item of raw) {
-    if (!item || typeof item !== "object") return null;
-    const block = item as Record<string, unknown>;
-    if (block.type === "divider") {
-      blocks.push({ type: "divider" });
-    } else if (block.type === "heading") {
-      const text = clean(block.text, HEADING_MAX);
-      if (text === null) return null;
-      blocks.push({ type: "heading", level: block.level === 2 ? 2 : 3, text });
-    } else if (block.type === "text") {
-      const text = clean(block.text, TEXT_MAX);
-      if (text === null) return null;
-      blocks.push({ type: "text", text });
-    } else if (block.type === "bullet") {
-      if (!Array.isArray(block.items) || block.items.length > ITEMS_MAX)
-        return null;
-      const items = block.items.map((entry) => clean(entry, ITEM_MAX));
-      if (items.some((entry) => entry === null)) return null;
-      blocks.push({ type: "bullet", items: items as string[] });
-    } else return null;
-  }
-  return blocks;
+export function isSalesPath(path: string) {
+  const [person, name, ...rest] = path.split("/");
+  return (
+    !rest.length &&
+    isUuid(person ?? "") &&
+    Boolean(name) &&
+    !path.includes("..") &&
+    path.length <= 400
+  );
 }
 
-const plain = (text: string) =>
-  text.replace(/\*\*([^*]+)\*\*/g, "$1").replace(/[*`]([^*`]+)[*`]/g, "$1");
+const READ = { attachmentPath: isSalesPath, secrets: false } as const;
 
-export function briefText(brief: Brief) {
-  return brief
-    .map((block) => {
-      if (block.type === "heading") return plain(block.text).toUpperCase();
-      if (block.type === "text") return plain(block.text);
+const text = (value: string, marks?: IdeaNode["marks"]): IdeaNode =>
+  marks ? { type: "text", text: value, marks } : { type: "text", text: value };
+
+function inline(value: string): IdeaNode[] {
+  return value
+    .split(/(\*\*[^*]+\*\*)/)
+    .filter(Boolean)
+    .map((part) =>
+      part.length > 4 && part.startsWith("**") && part.endsWith("**")
+        ? text(part.slice(2, -2), [{ type: "bold" }])
+        : text(part),
+    );
+}
+
+function lines(value: string): IdeaNode[] {
+  const out: IdeaNode[] = [];
+  value.split("\n").forEach((line, index) => {
+    if (index) out.push({ type: "hardBreak" });
+    out.push(...inline(line));
+  });
+  return out;
+}
+
+const paragraph = (content: IdeaNode[]): IdeaNode =>
+  content.length ? { type: "paragraph", content } : { type: "paragraph" };
+
+const heading = (value: string): IdeaNode => ({
+  type: "heading",
+  attrs: { level: 3 },
+  content: [text(value)],
+});
+
+const paragraphs = (value: string) =>
+  value
+    .replace(/\r\n/g, "\n")
+    .trim()
+    .split(/\n{2,}/)
+    .map((chunk) => paragraph(lines(chunk)));
+
+function fromBlocks(blocks: Block[]): Doc {
+  return {
+    type: "doc",
+    content: blocks.flatMap((block): IdeaNode[] => {
+      if (block.type === "heading") return [heading(block.text)];
+      if (block.type === "text")
+        return block.text.trim() ? paragraphs(block.text) : [];
       if (block.type === "bullet")
-        return block.items.map((item) => `- ${plain(item)}`).join("\n");
-      if (block.type === "divider") return "---";
-      return "";
-    })
+        return [
+          {
+            type: "bulletList",
+            content: block.items.map((item) => ({
+              type: "listItem",
+              content: [paragraph(inline(item))],
+            })),
+          },
+        ];
+      if (block.type === "divider") return [{ type: "horizontalRule" }];
+      return [];
+    }),
+  };
+}
+
+export function readDoc(raw: unknown): Doc {
+  if (Array.isArray(raw)) return fromBlocks(raw as Block[]);
+  try {
+    return parseIdeaDoc(raw, READ);
+  } catch {
+    return EMPTY_DOC;
+  }
+}
+
+export function checkDoc(raw: unknown): Doc | string {
+  try {
+    const doc = parseIdeaDoc(raw, READ);
+    if (JSON.stringify(doc).length > DOC_MAX)
+      return "This is too long to save. Put the long parts in a file.";
+    return doc;
+  } catch (error) {
+    return error instanceof IdeaDocError
+      ? "This is too long to save. Put the long parts in a file."
+      : "This could not be saved.";
+  }
+}
+
+function inner(node: IdeaNode): string {
+  if (node.type === "text") return node.text ?? "";
+  if (node.type === "hardBreak") return "\n";
+  if (node.type === "attachment")
+    return `[File: ${String(node.attrs?.name ?? "file")}]`;
+  return (node.content ?? []).map(inner).join("");
+}
+
+function block(node: IdeaNode, depth = 0): string {
+  if (node.type === "heading") return inner(node).toUpperCase();
+  if (node.type === "horizontalRule") return "---";
+  if (node.type === "blockquote")
+    return (node.content ?? [])
+      .map((child) => `> ${block(child, depth)}`)
+      .join("\n");
+  if (
+    node.type === "bulletList" ||
+    node.type === "orderedList" ||
+    node.type === "taskList"
+  )
+    return (node.content ?? [])
+      .map((item, index) => {
+        const mark =
+          node.type === "orderedList"
+            ? `${index + 1}.`
+            : node.type === "taskList"
+              ? item.attrs?.checked
+                ? "[x]"
+                : "[ ]"
+              : "-";
+        const [first = "", ...rest] = (item.content ?? []).map((child) =>
+          block(child, depth + 1),
+        );
+        return [`${"  ".repeat(depth)}${mark} ${first}`, ...rest].join("\n");
+      })
+      .join("\n");
+  return inner(node);
+}
+
+export const docText = (doc: Doc) =>
+  doc.content
+    .map((node) => block(node))
     .filter((part) => part.trim())
     .join("\n\n");
+
+export const docIsEmpty = (doc: Doc | null | undefined) =>
+  !doc || !docText(doc).trim();
+
+export function seedNotes(
+  person: { replySummary: string; callPrep?: string },
+  files: SalesFile[] = [],
+): Doc {
+  const content: IdeaNode[] = [];
+  if (person.replySummary.trim())
+    content.push(
+      heading("LinkedIn conversation"),
+      ...paragraphs(person.replySummary),
+    );
+  if (person.callPrep?.trim())
+    content.push(heading("Before the meeting"), ...paragraphs(person.callPrep));
+  for (const file of files) {
+    if (file.meetingId) continue;
+    if (file.path && isSalesPath(file.path))
+      content.push({
+        type: "attachment",
+        attrs: {
+          path: file.path,
+          name: file.name,
+          mime: file.mimeType ?? "",
+          size: file.sizeBytes ?? 0,
+        },
+      });
+    else if (file.url)
+      content.push(
+        paragraph([
+          text(file.name || file.url, [
+            { type: "link", attrs: { href: file.url } },
+          ]),
+        ]),
+      );
+  }
+  return { type: "doc", content };
 }
 
-export const briefIsEmpty = (brief: Brief | null | undefined) =>
-  !brief?.some((block) =>
-    block.type === "divider"
-      ? false
-      : block.type === "bullet"
-        ? block.items.some((item) => item.trim())
-        : "text" in block && block.text.trim(),
-  );
+export function notesOf(
+  raw: unknown,
+  person: { replySummary: string; callPrep?: string },
+  files: SalesFile[] = [],
+): Doc {
+  const doc = readDoc(raw);
+  return doc.content.length ? doc : seedNotes(person, files);
+}
 
-export function briefTemplate(person: {
-  fullName: string;
-  jobTitle: string;
-  roleKind: RoleKind | null;
-  company: string;
-  companyWebsite?: string;
-  companyLinkedinUrl?: string;
-  linkedinUrl: string;
-  location: string;
-  temperature?: Temperature | null;
-  profile?: string | null;
-  replySummary: string;
-  callPrep?: string;
-}): Brief {
+export function briefTemplate(
+  person: {
+    fullName: string;
+    jobTitle: string;
+    roleKind: RoleKind | null;
+    company: string;
+    companyWebsite?: string;
+    companyLinkedinUrl?: string;
+    linkedinUrl: string;
+    location: string;
+    temperature?: Temperature | null;
+    profile?: string | null;
+  },
+  notes: Doc,
+): Doc {
   const role = roleText(person);
-  const lines: [string, string | null | undefined][] = [
+  const facts: [string, string | null | undefined, boolean?][] = [
     ["Lead", person.temperature ? TEMPERATURE_LABEL[person.temperature] : ""],
     ["Name and role", [person.fullName, role].filter(Boolean).join(", ")],
     ["Location", person.location],
-    [
-      "Company",
-      [person.company, person.companyWebsite].filter(Boolean).join(", "),
-    ],
-    ["LinkedIn", person.linkedinUrl],
-    ["Company LinkedIn", person.companyLinkedinUrl],
+    ["Company", person.company],
+    ["Website", person.companyWebsite, true],
+    ["LinkedIn", person.linkedinUrl, true],
+    ["Company LinkedIn", person.companyLinkedinUrl, true],
     ["Booked on", person.profile],
   ];
-  const brief: Brief = [
-    {
-      type: "text",
-      text: lines
-        .map(([label, value]) => `**${label}:** ${value?.trim() ?? ""}`)
-        .join("\n"),
-    },
-    { type: "heading", level: 3, text: "LinkedIn conversation" },
-    { type: "text", text: person.replySummary.trim() },
-  ];
-  if (person.callPrep?.trim())
-    brief.push(
-      { type: "heading", level: 3, text: "Before the meeting" },
-      { type: "text", text: person.callPrep.trim() },
-    );
-  return brief;
+  const line: IdeaNode[] = [];
+  for (const [label, value, link] of facts) {
+    const clean = value?.trim() ?? "";
+    if (!clean && link) continue;
+    if (line.length) line.push({ type: "hardBreak" });
+    line.push(text(`${label}: `, [{ type: "bold" }]));
+    if (clean)
+      line.push(
+        link && /^https?:\/\//i.test(clean)
+          ? text(clean, [{ type: "link", attrs: { href: clean } }])
+          : text(clean),
+      );
+  }
+  return { type: "doc", content: [paragraph(line), ...notes.content] };
 }

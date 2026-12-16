@@ -1,6 +1,7 @@
 import "server-only";
 
 import type { Interval } from "@/lib/booking/schedule";
+import type { GoogleItem } from "@/lib/sales/types";
 
 const LOCAL = process.env.GOOGLE_API_BASE_URL?.trim().replace(/\/$/, "");
 const AUTH = LOCAL
@@ -26,6 +27,17 @@ export class GoogleError extends Error {
     super(message);
   }
 }
+
+type GoogleListed = {
+  id: string;
+  status?: string;
+  summary?: string;
+  visibility?: string;
+  transparency?: string;
+  htmlLink?: string;
+  start?: { dateTime?: string; date?: string };
+  end?: { dateTime?: string; date?: string };
+};
 
 export type GoogleEvent = {
   id: string;
@@ -200,6 +212,38 @@ export function openCalendar(refreshToken: string, calendarId: string) {
         startsAt: new Date(slot.start).toISOString(),
         endsAt: new Date(slot.end).toISOString(),
       }));
+    },
+    async list(from: string, to: string): Promise<GoogleItem[]> {
+      const query = new URLSearchParams({
+        timeMin: from,
+        timeMax: to,
+        singleEvents: "true",
+        orderBy: "startTime",
+        maxResults: "250",
+      });
+      const data = await call<{ items?: GoogleListed[] }>(
+        "GET",
+        `${events}?${query}`,
+      );
+      return (data.items ?? []).flatMap((item) => {
+        const startsAt = item.start?.dateTime ?? item.start?.date;
+        const endsAt = item.end?.dateTime ?? item.end?.date;
+        if (item.status === "cancelled" || !startsAt || !endsAt) return [];
+        const allDay = !item.start?.dateTime;
+        const hidden =
+          item.visibility === "private" || item.visibility === "confidential";
+        return [
+          {
+            id: item.id,
+            title: (!hidden && item.summary?.trim()) || "Busy",
+            startsAt: allDay ? startsAt : new Date(startsAt).toISOString(),
+            endsAt: allDay ? endsAt : new Date(endsAt).toISOString(),
+            allDay,
+            free: item.transparency === "transparent",
+            link: item.htmlLink ?? null,
+          },
+        ];
+      });
     },
     async find(id: string) {
       try {

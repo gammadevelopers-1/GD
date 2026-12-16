@@ -10,6 +10,7 @@ import {
   Globe,
   NotebookPen,
   Pencil,
+  Plus,
   Trash2,
   UserRound,
   Video,
@@ -17,11 +18,12 @@ import {
 
 import {
   removePerson,
+  saveNotes,
   savePerson,
   setTemperature,
 } from "@/app/(admin)/sales/actions";
 import { ConfirmAction, Modal } from "@/components/admin/projects/modal";
-import { FileDrop, FileList } from "@/components/admin/sales/files";
+import { DocBox } from "@/components/admin/sales/doc-box";
 import { StarCell } from "@/components/admin/sales/lead-cells";
 import {
   Crumbs,
@@ -33,17 +35,16 @@ import {
 } from "@/components/admin/sales/parts";
 import { PersonForm } from "@/components/admin/sales/person-form";
 import { StepList } from "@/components/admin/sales/steps";
-import { Timeline } from "@/components/admin/sales/timeline";
 import { useMoveLead } from "@/components/admin/sales/use-move-lead";
 import { useSave } from "@/components/admin/sales/use-save";
 import { FormSelect } from "@/components/common/form-select";
 import { Pill } from "@/components/super-admin/parts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import { FOCUS_RING, PANEL, TONE_SOFT } from "@/lib/admin-ui";
 import { formatShortDay, formatTime } from "@/lib/booking/schedule";
 import type { SalesResult } from "@/data/sales";
+import { notesOf } from "@/lib/sales/brief";
 import {
   roleText,
   STAGE_LABEL,
@@ -74,7 +75,7 @@ export function PersonScreen({
   now: number;
   canRemove: boolean;
 }) {
-  const { person, meetings, steps, files, events } = page;
+  const { person, meetings, steps, files, notes } = page;
   const { settings, today, team } = options;
   const { timezone } = settings;
   const router = useRouter();
@@ -191,32 +192,61 @@ export function PersonScreen({
         </div>
       </header>
 
-      <div className="mt-6 mb-4 grid gap-3 sm:grid-cols-3">
-        <LinkBox
-          id="link-person"
-          label="LinkedIn profile"
-          icon={UserRound}
-          value={person.linkedinUrl}
-          onSave={(linkedinUrl) => keep({ linkedinUrl })}
+      <div className="mt-6 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_22rem]">
+        <DocBox
+          title="Notes"
+          initial={notesOf(notes, person, files)}
+          personId={person.id}
+          placeholder="What was said on LinkedIn, what they need and what to talk about. Drop files here too."
+          onSave={(doc) => saveNotes(person.id, doc)}
+          className="h-[72dvh] min-h-[30rem] lg:h-[calc(100dvh-13.5rem)]"
         />
-        <LinkBox
-          id="link-company"
-          label="Company LinkedIn"
-          icon={Building2}
-          value={person.companyLinkedinUrl ?? ""}
-          onSave={(companyLinkedinUrl) => keep({ companyLinkedinUrl })}
-        />
-        <LinkBox
-          id="link-website"
-          label="Company website"
-          icon={Globe}
-          value={person.companyWebsite ?? ""}
-          onSave={(companyWebsite) => keep({ companyWebsite })}
-        />
-      </div>
 
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.2fr)_minmax(0,1fr)]">
-        <div className="space-y-4">
+        <aside className="min-w-0 space-y-4">
+          <Panel title="Meetings">
+            <div className="space-y-3">
+              {next ? (
+                <NextCall call={next} timezone={timezone} />
+              ) : (
+                <Nothing>No meeting booked.</Nothing>
+              )}
+              {others.map((call) => (
+                <CallRow
+                  key={call.id}
+                  call={call}
+                  timezone={timezone}
+                  now={now}
+                />
+              ))}
+            </div>
+          </Panel>
+
+          <section className={cn(PANEL, "min-w-0 px-4 py-1.5 sm:px-5")}>
+            <div className="divide-y divide-black/[0.06]">
+              <LinkBox
+                id="link-person"
+                label="LinkedIn profile"
+                icon={UserRound}
+                value={person.linkedinUrl}
+                onSave={(linkedinUrl) => keep({ linkedinUrl })}
+              />
+              <LinkBox
+                id="link-company"
+                label="Company LinkedIn"
+                icon={Building2}
+                value={person.companyLinkedinUrl ?? ""}
+                onSave={(companyLinkedinUrl) => keep({ companyLinkedinUrl })}
+              />
+              <LinkBox
+                id="link-website"
+                label="Company website"
+                icon={Globe}
+                value={person.companyWebsite ?? ""}
+                onSave={(companyWebsite) => keep({ companyWebsite })}
+              />
+            </div>
+          </section>
+
           <Panel
             title="Details"
             action={
@@ -234,6 +264,13 @@ export function PersonScreen({
           >
             <Details person={person} options={options} />
           </Panel>
+
+          {steps.length ? (
+            <Panel title="Next steps">
+              <StepList steps={steps} today={today} team={team} empty="" />
+            </Panel>
+          ) : null}
+
           {canRemove ? (
             <ConfirmAction
               label={
@@ -260,58 +297,7 @@ export function PersonScreen({
               }
             />
           ) : null}
-        </div>
-
-        <div className="space-y-4">
-          <NoteBox
-            id="note-summary"
-            label="Conversation summary"
-            placeholder="What was said on LinkedIn, with dates"
-            value={person.replySummary}
-            onSave={(replySummary) => keep({ replySummary })}
-          />
-          <NoteBox
-            id="note-prep"
-            label="Before the meeting"
-            placeholder="Points from chats before the meeting"
-            value={person.callPrep ?? ""}
-            onSave={(callPrep) => keep({ callPrep })}
-          />
-          <Panel title="Files">
-            <div className="space-y-3.5">
-              <FileDrop personId={person.id} />
-              {files.length ? <FileList files={files} /> : null}
-            </div>
-          </Panel>
-        </div>
-
-        <div className="space-y-4">
-          <Panel title="Meetings">
-            <div className="space-y-3">
-              {next ? (
-                <NextCall call={next} timezone={timezone} />
-              ) : (
-                <Nothing>No meeting booked.</Nothing>
-              )}
-              {others.map((call) => (
-                <CallRow
-                  key={call.id}
-                  call={call}
-                  timezone={timezone}
-                  now={now}
-                />
-              ))}
-            </div>
-          </Panel>
-          {steps.length ? (
-            <Panel title="Next steps">
-              <StepList steps={steps} today={today} team={team} empty="" />
-            </Panel>
-          ) : null}
-          <Panel title="Timeline">
-            <Timeline events={events} timezone={timezone} />
-          </Panel>
-        </div>
+        </aside>
       </div>
 
       {dialog}
@@ -370,7 +356,7 @@ function LinkBox({
     <span
       aria-hidden
       className={cn(
-        "grid size-9 shrink-0 place-items-center rounded-xl",
+        "grid size-8 shrink-0 place-items-center rounded-lg",
         value && !editing
           ? "bg-gd-panel-dark text-white"
           : "bg-black/[0.05] text-black/45",
@@ -382,12 +368,7 @@ function LinkBox({
 
   if (value && !editing)
     return (
-      <div
-        className={cn(
-          PANEL,
-          "group relative flex min-w-0 items-center gap-3 p-3 transition-colors duration-150 hover:border-black/20",
-        )}
-      >
+      <div className="group relative flex min-w-0 items-center gap-3 py-2.5">
         {tile}
         <div className="min-w-0 flex-1">
           <p className="text-[11.5px] text-black/50">{label}</p>
@@ -420,11 +401,33 @@ function LinkBox({
       </div>
     );
 
+  if (!value && !editing)
+    return (
+      <div className="flex min-w-0 items-center gap-3 py-2.5">
+        {tile}
+        <span className="min-w-0 flex-1 truncate text-[12.5px] text-black/55">
+          {label}
+        </span>
+        <Button
+          type="button"
+          variant="admin-ghost"
+          size="admin-xs"
+          onClick={() => {
+            setDraft("");
+            setEditing(true);
+          }}
+          className="text-xs! font-medium!"
+        >
+          <Plus className="size-3.5" />
+          Add
+        </Button>
+      </div>
+    );
+
   return (
     <form
       className={cn(
-        PANEL,
-        "flex min-w-0 items-center gap-3 p-3",
+        "flex min-w-0 items-center gap-3 py-2.5",
         pending && "opacity-70",
       )}
       onSubmit={(event) => {
@@ -452,77 +455,13 @@ function LinkBox({
           }}
           placeholder="Paste the link"
           inputMode="url"
-          className="mt-0.5 h-8 text-[13px]"
+          className="mt-0.5 h-8 text-[13px] md:text-[13px]"
         />
         {problem ? (
           <Problem className="mt-1.5">{problem.message}</Problem>
         ) : null}
       </div>
     </form>
-  );
-}
-
-function NoteBox({
-  id,
-  label,
-  placeholder,
-  value,
-  onSave,
-}: {
-  id: string;
-  label: string;
-  placeholder: string;
-  value: string;
-  onSave: (value: string) => Promise<SalesResult<string>>;
-}) {
-  const [draft, setDraft] = useState(value);
-  const [seen, setSeen] = useState(value);
-  const [saved, setSaved] = useState(false);
-  const { pending, problem, save } = useSave();
-
-  if (value !== seen) {
-    setSeen(value);
-    setDraft(value);
-  }
-
-  const changed = draft.trim() !== value.trim();
-  const commit = () => {
-    if (!changed) return;
-    save(() => onSave(draft), { done: () => setSaved(true) });
-  };
-
-  return (
-    <section className={cn(PANEL, "min-w-0 p-4 sm:p-5")}>
-      <div className="mb-2.5 flex min-h-7 items-center justify-between gap-3">
-        <label
-          htmlFor={id}
-          className="text-[14px] font-semibold tracking-[-0.02em]"
-        >
-          {label}
-        </label>
-        <span aria-live="polite" className="text-[11.5px] text-black/45">
-          {pending ? "Saving" : saved && !changed ? "Saved" : ""}
-        </span>
-      </div>
-      <Textarea
-        id={id}
-        variant="admin"
-        value={draft}
-        onChange={(event) => {
-          setDraft(event.target.value);
-          setSaved(false);
-        }}
-        onBlur={commit}
-        onKeyDown={(event) => {
-          if ((event.metaKey || event.ctrlKey) && event.key === "Enter")
-            commit();
-        }}
-        placeholder={placeholder}
-        maxLength={8000}
-        className="min-h-32 text-[13px] leading-[1.6]"
-      />
-      {problem ? <Problem className="mt-2">{problem.message}</Problem> : null}
-    </section>
   );
 }
 

@@ -2,37 +2,71 @@ import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { PageHeading } from "@/components/admin/page-heading";
 import { SettingsWorkspace } from "@/components/admin/profile/settings-panels";
+import { GoogleSettings } from "@/components/admin/sales/google-panel";
 import { PanelSkeleton } from "@/components/admin/skeletons";
 import { requireViewer, type Viewer } from "@/data/auth";
 import { getMyProfile } from "@/data/profile";
 import { getAllSessions, getMySessions } from "@/data/sessions";
+import { getSalesAccess, getSalesOptions } from "@/data/sales";
+import { CONNECT_MESSAGES, type ConnectMessage } from "@/lib/sales/connect";
 
 export const metadata = { title: "Settings · Internal platform" };
 
-export default async function SettingsPage() {
+export default async function SettingsPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | undefined>>;
+}) {
   const viewer = await requireViewer();
+  const params = await searchParams;
 
   return (
     <div className="mx-auto max-w-[1000px]">
       <PageHeading title="Settings" />
       <Suspense fallback={<SettingsSkeleton />}>
-        <SettingsBody viewer={viewer} />
+        <SettingsBody
+          viewer={viewer}
+          tab={params.tab}
+          google={
+            params.google && params.google in CONNECT_MESSAGES
+              ? (params.google as ConnectMessage)
+              : null
+          }
+        />
       </Suspense>
     </div>
   );
 }
 
-async function SettingsBody({ viewer }: { viewer: Viewer }) {
+async function SettingsBody({
+  viewer,
+  tab,
+  google,
+}: {
+  viewer: Viewer;
+  tab?: string;
+  google: ConnectMessage | null;
+}) {
   const isOwner = viewer.role === "owner";
-  const [profile, sessions, people] = await Promise.all([
+  const [profile, sessions, people, access] = await Promise.all([
     getMyProfile(viewer),
     getMySessions(),
     isOwner ? getAllSessions() : null,
+    getSalesAccess(),
   ]);
   if (!profile) notFound();
+  const sales = access.setup ? await getSalesOptions().catch(() => null) : null;
 
   return (
-    <SettingsWorkspace profile={profile} sessions={sessions} people={people} />
+    <SettingsWorkspace
+      profile={profile}
+      sessions={sessions}
+      people={people}
+      tab={tab}
+      calendar={
+        sales ? <GoogleSettings options={sales} result={google} /> : null
+      }
+    />
   );
 }
 

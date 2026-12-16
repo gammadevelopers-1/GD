@@ -23,21 +23,21 @@ import {
   zoneOffset,
   type Interval,
 } from "@/lib/booking/schedule";
-import type { Call, SalesSettings } from "@/lib/sales/types";
+import type { Call, GoogleItem, SalesSettings } from "@/lib/sales/types";
 import {
   DAY_MINUTES,
-  freeOf,
   hourLabel,
   minutesOf,
   placeDay,
   slotAt,
-  spanOn,
+  type Placed,
 } from "@/lib/sales/week";
 import { cn } from "@/lib/utils";
 
-const HOUR = 52;
 const STEP = 30;
-const px = (minutes: number) => (minutes / 60) * HOUR;
+const scaled = (hour: number) => (minutes: number) => (minutes / 60) * hour;
+
+type Entry = Interval & { id: string; call?: Call; event?: GoogleItem };
 
 const EVENT = {
   booked: "bg-blue-600 text-white hover:bg-blue-700",
@@ -47,37 +47,72 @@ const EVENT = {
 } as const;
 
 export function WeekView({
+  className,
   days,
   selected,
-  today,
   now,
   settings,
   meetings,
-  busy,
-  host,
+  outside,
   draft,
   movingId,
   onSlot,
   onOpenDay,
   onMove,
+  onDrop,
 }: {
+  className?: string;
   days: string[];
   selected: string;
-  today: string;
   now: number;
   settings: Pick<SalesSettings, "timezone" | "workDays" | "dayFrom" | "dayTo">;
   meetings: Call[];
-  busy: Interval[];
-  host: string;
+  outside: GoogleItem[];
   draft: Interval | null;
   movingId: string | null;
   onSlot: (startsAt: string) => void;
   onOpenDay: (day: string) => void;
   onMove: (call: Call) => void;
+  onDrop: (call: Call, startsAt: string) => void;
 }) {
   const { timezone } = settings;
+  const grid = useRef<HTMLDivElement>(null);
+  const justDragged = useRef(false);
+  const [drag, setDrag] = useState<{
+    call: Call;
+    day: string;
+    minutes: number;
+  } | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
+  const head = useRef<HTMLDivElement>(null);
   const [clock, setClock] = useState(now);
+  const [hour, setHour] = useState(52);
+  const px = scaled(hour);
+  const from = minutesOf(settings.dayFrom);
+  const to = minutesOf(settings.dayTo);
+  const span = (to > from ? to - from : DAY_MINUTES - from + to) + 60;
+
+  useEffect(() => {
+    const box = scroller.current;
+    if (!box) return;
+    const fit = () =>
+      setHour(
+        Math.min(
+          96,
+          Math.max(
+            34,
+            Math.floor(
+              (box.clientHeight - (head.current?.offsetHeight ?? 0)) /
+                (span / 60),
+            ),
+          ),
+        ),
+      );
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, [span]);
 
   useEffect(() => {
     const timer = window.setInterval(() => setClock(Date.now()), 60_000);
@@ -87,16 +122,11 @@ export function WeekView({
   useEffect(() => {
     const box = scroller.current;
     if (!box) return;
-    const start = minutesOf(settings.dayFrom);
-    const current = minutesOf(clockOf(Date.now(), timezone));
-    const showNow = days.includes(today) && current > start + 240;
-    box.scrollTop = px(Math.max(0, (showNow ? current - 120 : start) - 30));
-  }, [days, today, settings.dayFrom, timezone]);
+    box.scrollTop = Math.max(0, ((from - 30) / 60) * hour);
+  }, [days, from, hour]);
 
   const nowDay = dayKey(clock, timezone);
   const nowMinutes = minutesOf(clockOf(clock, timezone));
-  const from = minutesOf(settings.dayFrom);
-  const to = minutesOf(settings.dayTo);
   const offHours: [number, number][] =
     to > from
       ? [
@@ -105,61 +135,148 @@ export function WeekView({
         ]
       : [[to, from]];
   const hidden = (day: string) => day !== selected && "hidden md:flex";
-  const elsewhere = freeOf(
-    busy,
-    meetings.filter((call) => call.status !== "cancelled"),
-  );
+  const startDrag = (call: Call, event: React.PointerEvent) => {
+    const box = grid.current;
+    if (!box || event.button !== 0 || event.pointerType !== "mouse") return;
+    const length =
+      (new Date(call.endsAt).getTime() - new Date(call.startsAt).getTime()) /
+      60_000;
+    const grab =
+      ((event.clientY - box.getBoundingClientRect().top) / hour) * 60 -
+      minutesOf(clockOf(call.startsAt, timezone));
+    const fromX = event.clientX;
+    const fromY = event.clientY;
+    let moved = false;
+    let last: { day: string; minutes: number } | null = null;
+
+    const spot = (x: number, y: number) => {
+      const columns = [
+        ...box.querySelectorAll<HTMLElement>("[data-day]"),
+      ].filter((column) => column.getBoundingClientRect().width > 0);
+      if (!columns.length) return null;
+      const column =
+        columns.find((item) => {
+          const rect = item.getBoundingClientRect();
+          return x >= rect.left && x < rect.right;
+        }) ??
+        (x < columns[0].getBoundingClientRect().left
+          ? columns[0]
+          : columns[columns.length - 1]);
+      const raw = ((y - box.getBoundingClientRect().top) / hour) * 60 - grab;
+      const minutes = Math.min(
+        DAY_MINUTES - length,
+        Math.max(0, Math.round(raw / 15) * 15),
+      );
+      return { day: column.dataset.day ?? "", minutes };
+    };
+    const move = (next: PointerEvent) => {
+      if (!moved && Math.hypot(next.clientX - fromX, next.clientY - fromY) < 5)
+        return;
+      moved = true;
+      last = spot(next.clientX, next.clientY);
+      if (last) setDrag({ call, ...last });
+    };
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      if (!moved) return;
+      justDragged.current = true;
+      window.setTimeout(() => {
+        justDragged.current = false;
+      }, 0);
+      setDrag(null);
+      if (!last?.day) return;
+      const at = slotAt(last.day, last.minutes, timezone);
+      if (new Date(at).getTime() !== new Date(call.startsAt).getTime())
+        onDrop(call, at);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  };
+
+  const entries: Entry[] = [
+    ...meetings.map((call) => ({
+      id: call.id,
+      startsAt: call.startsAt,
+      endsAt: call.endsAt,
+      call,
+    })),
+    ...outside
+      .filter((event) => !event.allDay)
+      .map((event) => ({
+        id: event.id,
+        startsAt: event.startsAt,
+        endsAt: event.endsAt,
+        event,
+      })),
+  ];
+  const allDay = outside.filter((event) => event.allDay);
 
   return (
-    <div className={cn(PANEL, "overflow-hidden bg-white")}>
-      <div className="flex [scrollbar-gutter:stable] overflow-hidden border-b border-black/[0.08]">
-        <div className="flex w-14 shrink-0 items-end justify-end pr-2 pb-2 text-[10px] text-black/45 tabular-nums">
-          {zoneOffset(new Date(clock), timezone)}
+    <div
+      className={cn(PANEL, "flex flex-col overflow-hidden bg-white", className)}
+    >
+      <div ref={scroller} className="relative min-h-0 flex-1 overflow-y-auto">
+        <div
+          ref={head}
+          className="sticky top-0 z-40 flex border-b border-black/[0.08] bg-white"
+        >
+          <div className="flex w-14 shrink-0 items-end justify-end pr-2 pb-2 text-[10px] text-black/45 tabular-nums">
+            {zoneOffset(new Date(clock), timezone)}
+          </div>
+          {days.map((day) => {
+            const isToday = day === nowDay;
+            return (
+              <div
+                key={day}
+                className={cn(
+                  "min-w-0 flex-1 flex-col items-center gap-1 border-l border-black/[0.07] pt-2.5 pb-2",
+                  hidden(day) || "flex",
+                )}
+              >
+                <span
+                  className={cn(
+                    "font-mono text-[10px] tracking-[0.14em] uppercase",
+                    isToday ? "text-gd-green-deep" : "text-black/50",
+                  )}
+                >
+                  {formatDateKey(day, { weekday: "short" })}
+                </span>
+                <Button
+                  type="button"
+                  variant="bare"
+                  size="none"
+                  onClick={() => onOpenDay(day)}
+                  aria-label={`Open ${formatDateKey(day)}`}
+                  className={cn(
+                    "font-display grid size-10 place-items-center rounded-full text-[1.35rem]! font-medium! tracking-[-0.03em] tabular-nums transition-colors",
+                    FOCUS_RING,
+                    isToday
+                      ? "bg-gd-green-deep hover:bg-gd-green-ink text-white"
+                      : "text-black/80 hover:bg-black/[0.06]",
+                  )}
+                >
+                  {Number(day.slice(8))}
+                </Button>
+                <AllDay
+                  events={allDay.filter(
+                    (event) => event.startsAt <= day && event.endsAt > day,
+                  )}
+                />
+              </div>
+            );
+          })}
         </div>
-        {days.map((day) => {
-          const isToday = day === nowDay;
-          return (
-            <div
-              key={day}
-              className={cn(
-                "min-w-0 flex-1 flex-col items-center gap-1 border-l border-black/[0.07] pt-2.5 pb-2",
-                hidden(day) || "flex",
-              )}
-            >
-              <span
-                className={cn(
-                  "font-mono text-[10px] tracking-[0.14em] uppercase",
-                  isToday ? "text-gd-green-deep" : "text-black/50",
-                )}
-              >
-                {formatDateKey(day, { weekday: "short" })}
-              </span>
-              <Button
-                type="button"
-                variant="bare"
-                size="none"
-                onClick={() => onOpenDay(day)}
-                aria-label={`Open ${formatDateKey(day)}`}
-                className={cn(
-                  "font-display grid size-10 place-items-center rounded-full text-[1.35rem]! font-medium! tracking-[-0.03em] tabular-nums transition-colors",
-                  FOCUS_RING,
-                  isToday
-                    ? "bg-gd-green-deep hover:bg-gd-green-ink text-white"
-                    : "text-black/80 hover:bg-black/[0.06]",
-                )}
-              >
-                {Number(day.slice(8))}
-              </Button>
-            </div>
-          );
-        })}
-      </div>
 
-      <div
-        ref={scroller}
-        className="relative h-[max(28rem,calc(100dvh-15rem))] [scrollbar-gutter:stable] overflow-y-auto"
-      >
-        <div className="relative flex" style={{ height: px(DAY_MINUTES) }}>
+        <div
+          ref={grid}
+          className={cn(
+            "relative flex",
+            drag &&
+              "cursor-grabbing select-none [&_button]:pointer-events-none",
+          )}
+          style={{ height: px(DAY_MINUTES) }}
+        >
           <div className="relative w-14 shrink-0" aria-hidden>
             {Array.from({ length: 23 }, (_, index) => index + 1).map((hour) => (
               <span
@@ -187,14 +304,16 @@ export function WeekView({
 
           {days.map((day) => {
             const workday = settings.workDays.includes(weekdayOf(day));
-            const placed = placeDay(meetings, day, timezone);
+            const placed = placeDay(entries, day, timezone);
             const past =
               day < nowDay ? DAY_MINUTES : day === nowDay ? nowMinutes : 0;
             const draftHere =
               draft && dayKey(draft.startsAt, timezone) === day ? draft : null;
+            const dragHere = drag?.day === day ? drag : null;
             return (
               <div
                 key={day}
+                data-day={day}
                 className={cn(
                   "relative min-w-0 flex-1 border-l border-black/[0.07]",
                   hidden(day) || "block",
@@ -242,34 +361,59 @@ export function WeekView({
                     );
                   })}
 
-                {elsewhere.map((block) => {
-                  const span = spanOn(block, day, timezone);
-                  if (!span) return null;
-                  return (
-                    <div
-                      key={block.startsAt}
-                      title={`${host} is busy in Google Calendar`}
-                      className="absolute inset-x-1 z-[5] overflow-hidden rounded-md border border-black/[0.08] bg-white bg-[repeating-linear-gradient(135deg,rgba(0,0,0,0.045)_0_6px,transparent_6px_12px)] px-2 py-1 text-[11px] leading-tight font-medium text-black/50"
-                      style={{
-                        top: px(span.top) + 1,
-                        height: Math.max(18, px(span.end - span.top) - 2),
+                {placed.map((place) =>
+                  place.entry.call ? (
+                    <EventBlock
+                      key={place.entry.id}
+                      call={place.entry.call}
+                      place={place}
+                      timezone={timezone}
+                      now={clock}
+                      hour={hour}
+                      moving={place.entry.id === movingId}
+                      lifted={drag?.call.id === place.entry.id}
+                      onMove={onMove}
+                      onGrab={startDrag}
+                      takeDrag={() => {
+                        const was = justDragged.current;
+                        justDragged.current = false;
+                        return was;
                       }}
-                    >
-                      Busy
-                    </div>
-                  );
-                })}
+                    />
+                  ) : place.entry.event ? (
+                    <GoogleBlock
+                      key={place.entry.id}
+                      event={place.entry.event}
+                      place={place}
+                      timezone={timezone}
+                      hour={hour}
+                    />
+                  ) : null,
+                )}
 
-                {placed.map((item) => (
-                  <EventBlock
-                    key={item.call.id}
-                    item={item}
-                    timezone={timezone}
-                    now={clock}
-                    moving={item.call.id === movingId}
-                    onMove={onMove}
-                  />
-                ))}
+                {dragHere ? (
+                  <div
+                    aria-hidden
+                    className="pointer-events-none absolute inset-x-1 z-20 truncate rounded-md border-2 border-dashed border-blue-600 bg-blue-600/[0.12] px-2 py-0.5 text-[11.5px] leading-tight font-semibold whitespace-nowrap text-blue-900"
+                    style={{
+                      top: px(dragHere.minutes),
+                      height: Math.max(
+                        22,
+                        px(
+                          (new Date(dragHere.call.endsAt).getTime() -
+                            new Date(dragHere.call.startsAt).getTime()) /
+                            60_000,
+                        ),
+                      ),
+                    }}
+                  >
+                    {dragHere.call.name || "No name"},{" "}
+                    {formatTime(
+                      slotAt(day, dragHere.minutes, timezone),
+                      timezone,
+                    )}
+                  </div>
+                ) : null}
 
                 {draftHere ? (
                   <div
@@ -310,24 +454,99 @@ export function WeekView({
   );
 }
 
+const placeStyle = (place: Placed, hour: number) => {
+  const px = scaled(hour);
+  const width = 100 / place.columns;
+  return {
+    top: px(place.top) + 1,
+    height: Math.max(20, px(place.end - place.top) - 2),
+    left: `calc(${place.column * width}% + 2px)`,
+    width: `calc(${width}% - 6px)`,
+  };
+};
+
+function GoogleBlock({
+  event,
+  place,
+  timezone,
+  hour,
+}: {
+  event: GoogleItem;
+  place: Placed;
+  timezone: string;
+  hour: number;
+}) {
+  const tall = scaled(hour)(place.end - place.top) >= 40;
+  const body = tall ? (
+    <>
+      <span className="w-full truncate font-semibold">{event.title}</span>
+      <span className="w-full truncate tabular-nums opacity-80">
+        {formatRange(event, timezone)}
+      </span>
+    </>
+  ) : (
+    <span className="w-full truncate">
+      <span className="font-semibold">{event.title}</span>,{" "}
+      <span className="tabular-nums">
+        {formatTime(event.startsAt, timezone)}
+      </span>
+    </span>
+  );
+  const look = cn(
+    "absolute z-[6] flex flex-col items-start justify-start overflow-hidden rounded-md border px-2 py-1 text-left text-[11.5px] leading-tight transition-colors",
+    event.free
+      ? "border-dashed border-black/20 bg-white/80 text-black/55"
+      : "border-white bg-black/[0.075] text-black/75",
+  );
+  return event.link ? (
+    <a
+      href={event.link}
+      target="_blank"
+      rel="noreferrer"
+      title={`${event.title}, open in Google Calendar`}
+      className={cn(look, "hover:brightness-95", FOCUS_RING)}
+      style={placeStyle(place, hour)}
+    >
+      {body}
+    </a>
+  ) : (
+    <div
+      title="Busy in Google Calendar"
+      className={look}
+      style={placeStyle(place, hour)}
+    >
+      {body}
+    </div>
+  );
+}
+
 function EventBlock({
-  item,
+  call,
+  place,
   timezone,
   now,
+  hour,
   moving,
+  lifted,
   onMove,
+  onGrab,
+  takeDrag,
 }: {
-  item: ReturnType<typeof placeDay>[number];
+  call: Call;
+  place: Placed;
   timezone: string;
   now: number;
+  hour: number;
   moving: boolean;
+  lifted: boolean;
   onMove: (call: Call) => void;
+  onGrab: (call: Call, event: React.PointerEvent) => void;
+  takeDrag: () => boolean;
 }) {
-  const { call } = item;
-  const height = px(item.end - item.top);
-  const tall = height >= 40;
+  const px = scaled(hour);
+  const tall = px(place.end - place.top) >= 40;
   const over = new Date(call.endsAt).getTime() <= now;
-  const width = 100 / item.columns;
+  const movable = call.status === "booked" && !over;
   const name = call.name || "No name";
 
   return (
@@ -337,20 +556,22 @@ function EventBlock({
           type="button"
           variant="bare"
           size="none"
+          title={movable ? "Drag to move" : undefined}
+          onPointerDown={movable ? (event) => onGrab(call, event) : undefined}
+          onClick={(event) => {
+            if (takeDrag()) event.preventDefault();
+          }}
           className={cn(
             "absolute z-10 flex-col items-start justify-start overflow-hidden rounded-md border border-white px-2 py-1 text-left text-[11.5px]! leading-tight transition-colors",
             FOCUS_RING,
             EVENT[call.status],
+            movable && "cursor-grab",
             call.status === "booked" && over && "opacity-60",
+            lifted && "opacity-40",
             moving &&
               "border-2 border-dashed border-blue-700 bg-white text-blue-900 opacity-100 hover:bg-white",
           )}
-          style={{
-            top: px(item.top) + 1,
-            height: Math.max(20, height - 2),
-            left: `calc(${item.column * width}% + 2px)`,
-            width: `calc(${width}% - 6px)`,
-          }}
+          style={placeStyle(place, hour)}
         >
           {tall ? (
             <>
@@ -432,6 +653,34 @@ function EventBlock({
         </div>
       </PopoverContent>
     </Popover>
+  );
+}
+
+function AllDay({ events }: { events: GoogleItem[] }) {
+  if (!events.length) return null;
+  return (
+    <div className="mt-0.5 flex w-full flex-col gap-0.5 px-1">
+      {events.slice(0, 2).map((event) => (
+        <a
+          key={event.id}
+          href={event.link ?? undefined}
+          target="_blank"
+          rel="noreferrer"
+          title={event.title}
+          className={cn(
+            "truncate rounded bg-black/[0.075] px-1.5 py-px text-[10.5px] font-medium text-black/70 hover:bg-black/[0.11]",
+            FOCUS_RING,
+          )}
+        >
+          {event.title}
+        </a>
+      ))}
+      {events.length > 2 ? (
+        <span className="px-1.5 text-[10px] text-black/50">
+          {events.length - 2} more
+        </span>
+      ) : null}
+    </div>
   );
 }
 

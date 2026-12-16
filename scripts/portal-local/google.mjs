@@ -38,7 +38,7 @@ function exampleEvents() {
   );
 }
 
-export function fakeGoogle(file) {
+export function fakeGoogle(file, port = 54329) {
   let events = existsSync(file)
     ? JSON.parse(readFileSync(file, "utf8"))
     : exampleEvents();
@@ -74,8 +74,7 @@ export function fakeGoogle(file) {
     if (path === "" || path === "/") {
       const rows = events
         .filter(
-          (event) =>
-            event.status !== "cancelled" && at(event.end) > new Date(),
+          (event) => event.status !== "cancelled" && at(event.end) > new Date(),
         )
         .sort((a, b) => at(a.start) - at(b.start))
         .map(
@@ -110,6 +109,24 @@ export function fakeGoogle(file) {
     if (!route) return { status: 404, json: { error: { message: "No" } } };
     const found = events.find((event) => event.id === route[1]);
 
+    if (method === "GET" && !route[1]) {
+      const from = new Date(query.get("timeMin") ?? 0);
+      const to = new Date(query.get("timeMax") ?? 8.64e15);
+      const items = events
+        .filter(
+          (event) =>
+            event.status !== "cancelled" &&
+            at(event.start) < to &&
+            at(event.end) > from,
+        )
+        .sort((a, b) => at(a.start) - at(b.start))
+        .map((event) => ({
+          htmlLink: `http://localhost:${port}/google`,
+          ...event,
+        }));
+      return { json: { items } };
+    }
+
     if (method === "POST") {
       if (events.some((event) => event.id === body.id))
         return { status: 409, json: { error: { message: "Already exists" } } };
@@ -117,7 +134,7 @@ export function fakeGoogle(file) {
         ...body,
         id: body.id ?? randomUUID().replaceAll("-", ""),
         status: "confirmed",
-        htmlLink: `http://localhost:54329/google`,
+        htmlLink: `http://localhost:${port}/google`,
         hangoutLink: `https://meet.google.com/local-${randomUUID().slice(0, 8)}`,
       };
       events.push(event);

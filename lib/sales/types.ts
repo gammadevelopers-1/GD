@@ -1,5 +1,4 @@
 import type { Interval } from "@/lib/booking/schedule";
-import type { Block } from "@/lib/projects/blocks";
 import type { RoleKind, Stage, Temperature } from "@/lib/sales/stages";
 
 export type SalesAccess = {
@@ -161,7 +160,7 @@ export type Call = Interval & {
   host: string | null;
   bookedBy: string | null;
   context: CallContext;
-  brief?: Block[];
+  brief?: unknown;
   notes: string;
   outcome: Temperature | null;
   savedAt: string | null;
@@ -198,30 +197,10 @@ export type SalesFile = {
   direction: "received" | "sent";
   name: string;
   url: string | null;
+  path?: string | null;
   sizeBytes: number | null;
   mimeType: string | null;
   addedBy: string | null;
-  createdAt: string;
-};
-
-export type TimelineEvent = {
-  id: number;
-  kind:
-    | "added"
-    | "note"
-    | "message_sent"
-    | "message_received"
-    | "stage"
-    | "temperature"
-    | "context"
-    | "owner"
-    | "meeting"
-    | "step"
-    | "file";
-  title: string;
-  body: string | null;
-  meetingId: string | null;
-  actor: string | null;
   createdAt: string;
 };
 
@@ -230,12 +209,13 @@ export type PersonPage = {
   meetings: Call[];
   steps: Step[];
   files: SalesFile[];
-  events: TimelineEvent[];
+  notes: unknown;
 };
 
 export type CallPage = {
   meeting: Call;
   person: Person;
+  notes: unknown;
   steps: Step[];
   files: SalesFile[];
 };
@@ -295,4 +275,14 @@ export type AccessRow = {
   use: boolean;
   setup: boolean;
   review: boolean;
+};
+
+export type GoogleItem = {
+  id: string;
+  title: string;
+  startsAt: string;
+  endsAt: string;
+  allDay: boolean;
+  free: boolean;
+  link: string | null;
 };

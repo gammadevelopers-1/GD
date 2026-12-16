@@ -264,7 +264,8 @@ function Funnel({ rows }: { rows: SalesDashboard["funnel"] }) {
 
 function Weeks({ weeks }: { weeks: SalesDashboard["weeks"] }) {
   const most = Math.max(...weeks.map((week) => week.held + week.noShow));
-  if (!most) return <Nothing>No finished meetings in the last 8 weeks.</Nothing>;
+  if (!most)
+    return <Nothing>No finished meetings in the last 8 weeks.</Nothing>;
   const top = Math.max(4, Math.ceil(most / 2) * 2);
 
   return (

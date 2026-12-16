@@ -15,14 +15,18 @@ import { Button } from "@/components/ui/button";
 const cache = new Map<string, string>();
 const waiting = new Map<string, Promise<string | null>>();
 
-async function signedUrl(path: string): Promise<string | null> {
-  const cached = cache.get(path);
+async function signedUrl(
+  path: string,
+  endpoint: string,
+): Promise<string | null> {
+  const key = `${endpoint}|${path}`;
+  const cached = cache.get(key);
   if (cached) return cached;
 
-  const inflight = waiting.get(path);
+  const inflight = waiting.get(key);
   if (inflight) return inflight;
 
-  const request = fetch("/api/projects/attachment", {
+  const request = fetch(endpoint, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ paths: [path] }),
@@ -30,24 +34,34 @@ async function signedUrl(path: string): Promise<string | null> {
     .then((response) => (response.ok ? response.json() : { urls: {} }))
     .then((body: { urls?: Record<string, string> }) => {
       const url = body.urls?.[path] ?? null;
-      if (url) cache.set(path, url);
+      if (url) cache.set(key, url);
       return url;
     })
     .catch(() => null)
-    .finally(() => waiting.delete(path));
+    .finally(() => waiting.delete(key));
 
-  waiting.set(path, request);
+  waiting.set(key, request);
   return request;
 }
 
-function AttachmentView({ node, deleteNode, editor }: NodeViewProps) {
+function AttachmentView({
+  node,
+  deleteNode,
+  editor,
+  extension,
+}: NodeViewProps) {
+  const endpoint = String(
+    extension.options.endpoint ?? "/api/projects/attachment",
+  );
   const path = String(node.attrs.path ?? "");
   const name = String(node.attrs.name ?? "Attachment");
   const mime = String(node.attrs.mime ?? "");
   const size = Number(node.attrs.size ?? 0);
   const kind = mediaKind(mime);
 
-  const [url, setUrl] = useState<string | null>(() => cache.get(path) ?? null);
+  const [url, setUrl] = useState<string | null>(
+    () => cache.get(`${endpoint}|${path}`) ?? null,
+  );
   const [failed, setFailed] = useState(false);
   const [visible, setVisible] = useState(false);
   const holder = useRef<HTMLDivElement>(null);
@@ -68,7 +82,7 @@ function AttachmentView({ node, deleteNode, editor }: NodeViewProps) {
   useEffect(() => {
     if (!visible || url || failed) return;
     let live = true;
-    signedUrl(path).then((next) => {
+    signedUrl(path, endpoint).then((next) => {
       if (!live) return;
       if (next) setUrl(next);
       else setFailed(true);
@@ -76,7 +90,7 @@ function AttachmentView({ node, deleteNode, editor }: NodeViewProps) {
     return () => {
       live = false;
     };
-  }, [visible, url, failed, path]);
+  }, [visible, url, failed, path, endpoint]);
 
   const editable = editor.isEditable;
 
@@ -208,8 +222,12 @@ function FileBar({
   );
 }
 
-export const Attachment = Node.create({
+export const Attachment = Node.create<{ endpoint: string }>({
   name: "attachment",
+
+  addOptions() {
+    return { endpoint: "/api/projects/attachment" };
+  },
   group: "block",
   atom: true,
   draggable: true,

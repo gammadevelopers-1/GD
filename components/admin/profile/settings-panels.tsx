@@ -11,6 +11,7 @@ import {
 import {
   Bell,
   BellOff,
+  CalendarCheck,
   Check,
   ChevronRight,
   ChevronsDownUp,
@@ -131,13 +132,28 @@ export function SettingsWorkspace({
   profile,
   sessions,
   people,
+  tab,
+  calendar,
 }: {
   profile: MyProfile;
   sessions: MySession[];
   people: PersonSessions[] | null;
+  tab?: string;
+  calendar?: React.ReactNode;
 }) {
+  const tabs = [
+    ...SECTIONS,
+    ...(calendar
+      ? [{ value: "google", label: "Google Calendar", icon: CalendarCheck }]
+      : []),
+  ];
+  const first =
+    tabs.some((section) => section.value === tab) ||
+    (tab === "people" && people)
+      ? (tab as string)
+      : "account";
   return (
-    <Tabs orientation="vertical" defaultValue="account" className="gap-6">
+    <Tabs orientation="vertical" defaultValue={first} className="gap-6">
       <div className="shrink-0 sm:w-52">
         <span className="mb-1.5 block px-3 font-mono text-[9px] tracking-[0.16em] text-black/35 uppercase">
           Settings
@@ -146,11 +162,11 @@ export function SettingsWorkspace({
           variant="line"
           className="h-fit w-full flex-col items-stretch gap-1 bg-transparent p-0"
         >
-          {SECTIONS.map((section) => (
+          {tabs.map((section) => (
             <TabsTrigger
               key={section.value}
               value={section.value}
-              className="data-[state=active]:bg-brand/10 data-[state=active]:text-gd-green-deep h-auto w-full justify-start gap-2.5 rounded-lg px-3 py-2 text-[13px] font-medium text-black/55 transition-colors duration-150 after:hidden hover:bg-black/[0.04] hover:text-black data-[state=active]:font-semibold"
+              className="data-[state=active]:bg-brand/10 data-[state=active]:text-gd-green-deep data-[state=active]:hover:bg-brand/10 data-[state=active]:hover:text-gd-green-deep h-auto w-full justify-start gap-2.5 rounded-lg px-3 py-2 text-[13px] font-medium text-black/55 transition-colors duration-150 after:hidden hover:bg-black/[0.04] hover:text-black data-[state=active]:font-semibold"
             >
               <section.icon className="size-3.75" />
               {section.label}
@@ -161,7 +177,7 @@ export function SettingsWorkspace({
             <span className="mt-2.5 block border-t border-black/[0.08] pt-2.5">
               <TabsTrigger
                 value="people"
-                className="data-[state=active]:bg-brand/10 data-[state=active]:text-gd-green-deep h-auto w-full justify-start gap-2.5 rounded-lg px-3 py-2 text-[13px] font-medium text-black/55 transition-colors duration-150 after:hidden hover:bg-black/[0.04] hover:text-black data-[state=active]:font-semibold"
+                className="data-[state=active]:bg-brand/10 data-[state=active]:text-gd-green-deep data-[state=active]:hover:bg-brand/10 data-[state=active]:hover:text-gd-green-deep h-auto w-full justify-start gap-2.5 rounded-lg px-3 py-2 text-[13px] font-medium text-black/55 transition-colors duration-150 after:hidden hover:bg-black/[0.04] hover:text-black data-[state=active]:font-semibold"
               >
                 <UsersRound className="size-3.75" />
                 User sessions
@@ -187,6 +203,11 @@ export function SettingsWorkspace({
         <TabsContent value="sessions" className="max-w-[680px]">
           <SessionsPanel sessions={sessions} />
         </TabsContent>
+        {calendar ? (
+          <TabsContent value="google" className="max-w-[680px]">
+            {calendar}
+          </TabsContent>
+        ) : null}
         {people ? (
           <TabsContent value="people">
             <UserSessionsPanel people={people} />

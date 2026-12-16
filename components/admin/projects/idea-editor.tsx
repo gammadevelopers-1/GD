@@ -283,7 +283,7 @@ function Toolbar({
               .run();
         }}
         triggerSize="sm"
-        triggerClassName="h-8 w-[118px] shrink-0 rounded-lg border-black/[0.09] bg-white px-2.5 text-xs text-black/70 shadow-sm transition hover:border-black/20"
+        triggerClassName="h-8 w-[128px] shrink-0 rounded-lg border-black/[0.09] bg-white px-2.5 text-[12.5px]! text-black/70 shadow-sm transition hover:border-black/20"
         options={BLOCKS.map((block) => ({
           value: String(block.level),
           label: block.label,
@@ -483,6 +483,8 @@ export function IdeaEditor({
   attaching,
   contentClassName,
   ai,
+  attachEndpoint,
+  onFiles,
   ref,
 }: {
   initialDoc: IdeaDoc;
@@ -493,8 +495,14 @@ export function IdeaEditor({
   attaching?: boolean;
   contentClassName?: string;
   ai?: IdeaAiConfig;
+  attachEndpoint?: string;
+  onFiles?: (files: File[]) => void;
   ref?: Ref<IdeaEditorHandle>;
 }) {
+  const takeFiles = useRef(onFiles);
+  useEffect(() => {
+    takeFiles.current = onFiles;
+  }, [onFiles]);
   const [, setTick] = useState(0);
   const [asking, setAsking] = useState<{
     document: string;
@@ -530,12 +538,27 @@ export function IdeaEditor({
           "Start writing — plans, decisions, research, anything.",
       }),
       CharacterCount,
-      Attachment,
+      attachEndpoint
+        ? Attachment.configure({ endpoint: attachEndpoint })
+        : Attachment,
     ],
     content: initialDoc.content.length ? initialDoc : undefined,
     immediatelyRender: false,
     editorProps: {
       attributes: { class: "idea-prose", spellcheck: "true" },
+      handleDrop(_view, event) {
+        const files = [...(event.dataTransfer?.files ?? [])];
+        if (!files.length || !takeFiles.current) return false;
+        event.preventDefault();
+        takeFiles.current(files);
+        return true;
+      },
+      handlePaste(_view, event) {
+        const files = [...(event.clipboardData?.files ?? [])];
+        if (!files.length || !takeFiles.current) return false;
+        takeFiles.current(files);
+        return true;
+      },
       handleClick(view, _pos, event) {
         const anchor = (event.target as HTMLElement)?.closest("a");
         const href = anchor?.getAttribute("href");

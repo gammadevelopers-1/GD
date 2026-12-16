@@ -16,10 +16,11 @@ import {
   cancelCall,
   markNoShow,
   retrySync,
+  saveBrief,
   saveCall,
 } from "@/app/(admin)/sales/actions";
 import { ConfirmAction, Modal } from "@/components/admin/projects/modal";
-import { BriefBox } from "@/components/admin/sales/brief-box";
+import { DocBox } from "@/components/admin/sales/doc-box";
 import { FileForm, FileList } from "@/components/admin/sales/files";
 import {
   Crumbs,
@@ -45,7 +46,7 @@ import {
   formatTime,
   zoneCity,
 } from "@/lib/booking/schedule";
-import { briefTemplate } from "@/lib/sales/brief";
+import { briefTemplate, docIsEmpty, notesOf, readDoc } from "@/lib/sales/brief";
 import {
   roleAtCompany,
   TEMPERATURE_LABEL,
@@ -67,7 +68,9 @@ export function CallScreen({
   viewerId: string;
   now: number;
 }) {
-  const { meeting: call, person, steps, files } = page;
+  const { meeting: call, person, steps, files, notes } = page;
+  const brief = readDoc(call.brief);
+  const profile = options.profiles.find((item) => item.id === person.profileId);
   const { settings, today, team } = options;
   const { timezone } = settings;
   const started = new Date(call.startsAt).getTime() <= now;
@@ -147,10 +150,20 @@ export function CallScreen({
 
       <div className="mt-5 grid items-start gap-4 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
         <div className="space-y-4">
-          <BriefBox
-            meetingId={call.id}
-            brief={call.brief ?? []}
-            template={briefTemplate(person)}
+          <DocBox
+            title="Context"
+            initial={
+              docIsEmpty(brief)
+                ? briefTemplate(
+                    { ...person, profile: profile?.name ?? null },
+                    notesOf(notes, person, files),
+                  )
+                : brief
+            }
+            personId={person.id}
+            placeholder="Who they are, what was said on LinkedIn and what to talk about"
+            onSave={(doc) => saveBrief(call.id, doc)}
+            className="h-[70dvh] min-h-[28rem]"
           />
           {open ? (
             <CallActions call={call} started={started} timezone={timezone} />

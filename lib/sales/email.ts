@@ -10,7 +10,7 @@ import {
 } from "@/lib/booking/schedule";
 import { site } from "@/lib/content/site";
 import { sendEmailQuietly } from "@/lib/notifications/send";
-import { briefIsEmpty, briefText } from "@/lib/sales/brief";
+import { docIsEmpty, docText, readDoc } from "@/lib/sales/brief";
 import { roleAtCompany } from "@/lib/sales/stages";
 import { shortDay } from "@/lib/sales/status";
 import type { Call, Step } from "@/lib/sales/types";
@@ -71,8 +71,8 @@ export function buildCallEmail(
   const context_rows =
     kind === "cancelled" || kind === "notes_due"
       ? []
-      : !briefIsEmpty(call.brief)
-        ? [{ label: "Context", value: briefText(call.brief ?? []) }]
+      : !docIsEmpty(readDoc(call.brief))
+        ? [{ label: "Context", value: docText(readDoc(call.brief)) }]
         : [
             { label: "Who", value: roleAtCompany(context) },
             { label: "Why they are coming", value: context.reason },

@@ -42,7 +42,7 @@ export function startGateway({ port, restPort, folder }) {
   const outbox = `${folder}/outbox`;
   const files = `${folder}/files`;
   mkdirSync(outbox, { recursive: true });
-  const google = fakeGoogle(`${folder}/google.json`);
+  const google = fakeGoogle(`${folder}/google.json`, port);
   const rest = `http://127.0.0.1:${restPort}`;
 
   async function dev(fn, args, token = signJwt({ role: "service_role" })) {

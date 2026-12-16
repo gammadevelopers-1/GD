@@ -14,16 +14,14 @@ import {
 import { rescheduleCall } from "@/app/(admin)/sales/actions";
 import { Modal } from "@/components/admin/projects/modal";
 import { BookDialog } from "@/components/admin/sales/book-dialog";
-import { GooglePanel } from "@/components/admin/sales/google-panel";
-import { Crumbs, Problem, SubmitButton } from "@/components/admin/sales/parts";
+import { GoogleBar, GoogleGear } from "@/components/admin/sales/google-panel";
+import { Problem, SubmitButton } from "@/components/admin/sales/parts";
 import { TextField } from "@/components/admin/sales/person-fields";
 import { useSave } from "@/components/admin/sales/use-save";
 import { WeekView } from "@/components/admin/sales/week-view";
-import { Pill } from "@/components/super-admin/parts";
 import { Button } from "@/components/ui/button";
-import { Calendar } from "@/components/ui/calendar";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { FOCUS_RING, PANEL } from "@/lib/admin-ui";
+import { FOCUS_RING } from "@/lib/admin-ui";
 import {
   addDays,
   clockOf,
@@ -31,12 +29,12 @@ import {
   formatDateKey,
   formatRange,
   formatShortDay,
-  type Interval,
 } from "@/lib/booking/schedule";
-import type { ConnectMessage } from "@/lib/sales/connect";
+import { CONNECT_MESSAGES, type ConnectMessage } from "@/lib/sales/connect";
 import type {
   CalendarWeek,
   Call,
+  GoogleItem,
   Person,
   SalesOptions,
 } from "@/lib/sales/types";
@@ -44,14 +42,6 @@ import { minutesOf, slotAt, weekOf } from "@/lib/sales/week";
 import { cn } from "@/lib/utils";
 
 type View = "week" | "day";
-
-const toDate = (key: string) => {
-  const [year, month, day] = key.split("-").map(Number);
-  return new Date(year, month - 1, day);
-};
-
-const toKey = (date: Date) =>
-  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 
 function rangeTitle(days: string[]) {
   const first = days[0];
@@ -83,7 +73,7 @@ export function CalendarScreen({
   options,
   calendar,
   googleResult,
-  busy,
+  outside,
   person,
   moving,
   canSetUp,
@@ -94,12 +84,12 @@ export function CalendarScreen({
   options: SalesOptions;
   calendar: CalendarWeek;
   googleResult: ConnectMessage | null;
-  busy: Interval[];
+  outside: GoogleItem[];
   person: Person | null;
   moving: Call | null;
   canSetUp: boolean;
 }) {
-  const { settings, today, google } = options;
+  const { settings, today } = options;
   const { timezone } = settings;
   const router = useRouter();
   const week = weekOf(day);
@@ -113,12 +103,9 @@ export function CalendarScreen({
   const [booking, setBooking] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const [moveTo, setMoveTo] = useState<string | null>(null);
-  const [month, setMonth] = useState(() => toDate(day));
-  const [seenMonth, setSeenMonth] = useState(day.slice(0, 7));
-  if (seenMonth !== day.slice(0, 7)) {
-    setSeenMonth(day.slice(0, 7));
-    setMonth(toDate(day));
-  }
+  const [dropped, setDropped] = useState<{ call: Call; to: string } | null>(
+    null,
+  );
 
   const link = (change: {
     date?: string;
@@ -165,33 +152,17 @@ export function CalendarScreen({
     );
   };
 
-  const draft = moveTo
-    ? after(moveTo, moving ? lengthOf(moving) : settings.callMinutes)
-    : open && booking
-      ? after(booking, settings.callMinutes)
-      : null;
-
-  const needsGoogle =
-    canSetUp && (!google || Boolean(google.lastError) || Boolean(googleResult));
+  const draft = dropped
+    ? after(dropped.to, lengthOf(dropped.call))
+    : moveTo
+      ? after(moveTo, moving ? lengthOf(moving) : settings.callMinutes)
+      : open && booking
+        ? after(booking, settings.callMinutes)
+        : null;
 
   return (
-    <div className="mx-auto max-w-[1500px]">
-      <Crumbs
-        items={[{ label: "Sales", href: "/sales" }, { label: "Calendar" }]}
-      />
-
-      <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-3">
-        <Button
-          type="button"
-          variant="admin-cta"
-          size="admin"
-          data-button-fill
-          onClick={bookNext}
-          className="lg:hidden"
-        >
-          <CalendarPlus className="size-4" />
-          <span className="button-fill-fx__label">Book meeting</span>
-        </Button>
+    <div className="mx-auto -mb-8 flex h-[calc(100dvh-5rem)] min-h-[32rem] max-w-[1500px] flex-col sm:-mb-10 lg:h-[calc(100dvh-5.25rem)]">
+      <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2.5">
         <Button
           asChild
           variant="admin-secondary"
@@ -231,14 +202,8 @@ export function CalendarScreen({
               })
             : rangeTitle(days)}
         </h1>
-        <div className="ml-auto flex items-center gap-3">
-          {google && !google.lastError ? (
-            <Pill tone="ok">Synced with Google Calendar</Pill>
-          ) : google ? (
-            <Pill tone="danger">Google Calendar needs attention</Pill>
-          ) : (
-            <Pill tone="warning">Google Calendar not connected</Pill>
-          )}
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          {canSetUp ? <GoogleGear options={options} /> : null}
           <Tabs
             value={view}
             onValueChange={(next) =>
@@ -253,19 +218,30 @@ export function CalendarScreen({
                 <TabsTrigger
                   key={item}
                   value={item}
-                  className="data-[state=active]:bg-gd-panel-dark rounded-lg px-3.5 text-[13px] font-medium text-black/55 data-[state=active]:text-white data-[state=active]:shadow-none"
+                  className="data-[state=active]:bg-gd-panel-dark rounded-lg px-3.5 text-[13px] font-medium text-black/55 hover:text-black data-[state=active]:text-white data-[state=active]:shadow-none data-[state=active]:hover:text-white"
                 >
                   {item === "day" ? "Day" : "Week"}
                 </TabsTrigger>
               ))}
             </TabsList>
           </Tabs>
+          <Button
+            type="button"
+            variant="admin-cta"
+            size="admin"
+            data-button-fill
+            onClick={bookNext}
+          >
+            <CalendarPlus className="size-4" />
+            <span className="button-fill-fx__label">Book meeting</span>
+          </Button>
         </div>
       </div>
 
-      {needsGoogle ? (
-        <GooglePanel options={options} result={googleResult} />
+      {googleResult && googleResult !== "connected" ? (
+        <Problem className="mb-3">{CONNECT_MESSAGES[googleResult]}</Problem>
       ) : null}
+      <GoogleBar options={options} canSetUp={canSetUp} />
 
       {moving ? (
         <Banner
@@ -300,110 +276,65 @@ export function CalendarScreen({
         </Banner>
       ) : null}
 
-      <div className="grid items-start gap-5 lg:grid-cols-[15.5rem_minmax(0,1fr)]">
-        <aside className="hidden space-y-4 lg:block">
+      <div
+        role="tablist"
+        aria-label="Day"
+        className="mb-2 grid grid-cols-7 gap-1 md:hidden"
+      >
+        {week.map((item) => (
           <Button
+            key={item}
             type="button"
-            variant="admin-cta"
-            size="admin-lg"
-            data-button-fill
-            onClick={bookNext}
-            className="w-full"
+            role="tab"
+            aria-selected={item === picked}
+            variant="bare"
+            size="none"
+            onClick={() =>
+              view === "day"
+                ? router.push(link({ date: item }), { scroll: false })
+                : setPicked(item)
+            }
+            className={cn(
+              "h-12 flex-col gap-0.5 rounded-xl",
+              FOCUS_RING,
+              item === picked
+                ? "bg-gd-panel-dark text-white"
+                : item === today
+                  ? "text-gd-green-deep"
+                  : "text-black/60",
+            )}
           >
-            <CalendarPlus className="size-4" />
-            <span className="button-fill-fx__label">Book meeting</span>
+            <span className="text-[11px] font-normal">
+              {formatDateKey(item, { weekday: "short" })}
+            </span>
+            <span className="text-[14px] font-semibold tabular-nums">
+              {Number(item.slice(8))}
+            </span>
           </Button>
-          <div className={cn(PANEL, "bg-white p-1.5")}>
-            <Calendar
-              mode="single"
-              required
-              selected={toDate(picked)}
-              onSelect={(date: Date | undefined) => {
-                if (!date) return;
-                router.push(link({ date: toKey(date) }), { scroll: false });
-              }}
-              month={month}
-              onMonthChange={setMonth}
-              weekStartsOn={1}
-              today={toDate(today)}
-              className="w-full bg-transparent [--cell-size:--spacing(8)]"
-            />
-          </div>
-          {google ? (
-            <p className="px-1 text-[12px] leading-5 break-words text-black/55">
-              Meetings go to {google.email} with a Google Meet link, and the
-              lead gets the invite by email.
-            </p>
-          ) : null}
-        </aside>
-
-        <div className="min-w-0">
-          <div
-            role="tablist"
-            aria-label="Day"
-            className="mb-2 grid grid-cols-7 gap-1 md:hidden"
-          >
-            {week.map((item) => (
-              <Button
-                key={item}
-                type="button"
-                role="tab"
-                aria-selected={item === picked}
-                variant="bare"
-                size="none"
-                onClick={() =>
-                  view === "day"
-                    ? router.push(link({ date: item }), { scroll: false })
-                    : setPicked(item)
-                }
-                className={cn(
-                  "h-12 flex-col gap-0.5 rounded-xl",
-                  FOCUS_RING,
-                  item === picked
-                    ? "bg-gd-panel-dark text-white"
-                    : item === today
-                      ? "text-gd-green-deep"
-                      : "text-black/60",
-                )}
-              >
-                <span className="text-[11px] font-normal">
-                  {formatDateKey(item, { weekday: "short" })}
-                </span>
-                <span className="text-[14px] font-semibold tabular-nums">
-                  {Number(item.slice(8))}
-                </span>
-              </Button>
-            ))}
-          </div>
-          <WeekView
-            days={days}
-            selected={view === "day" ? day : picked}
-            today={today}
-            now={now}
-            settings={settings}
-            meetings={calendar.meetings}
-            busy={busy}
-            host={settings.host}
-            draft={draft}
-            movingId={moving?.id ?? null}
-            onSlot={book}
-            onOpenDay={(item) =>
-              router.push(link({ date: item, view: "day" }), { scroll: false })
-            }
-            onMove={(call) =>
-              router.push(link({ move: call.id, person: null }), {
-                scroll: false,
-              })
-            }
-          />
-        </div>
+        ))}
       </div>
 
-      {canSetUp && !needsGoogle ? (
-        <div className="mt-6">
-          <GooglePanel options={options} result={null} />
-        </div>
-      ) : null}
+      <WeekView
+        className="min-h-0 flex-1"
+        days={days}
+        selected={view === "day" ? day : picked}
+        now={now}
+        settings={settings}
+        meetings={calendar.meetings}
+        outside={outside}
+        draft={draft}
+        movingId={moving?.id ?? null}
+        onSlot={book}
+        onOpenDay={(item) =>
+          router.push(link({ date: item, view: "day" }), { scroll: false })
+        }
+        onMove={(call) =>
+          router.push(link({ move: call.id, person: null }), {
+            scroll: false,
+          })
+        }
+        onDrop={(call, to) => setDropped({ call, to })}
+      />
 
       <BookDialog
         open={open}
@@ -420,6 +351,17 @@ export function CalendarScreen({
           );
         }}
       />
+
+      {dropped ? (
+        <MoveDialog
+          key={`${dropped.call.id}${dropped.to}`}
+          call={dropped.call}
+          to={dropped.to}
+          timezone={timezone}
+          onClose={() => setDropped(null)}
+          onMoved={() => setDropped(null)}
+        />
+      ) : null}
 
       {moving ? (
         <MoveDialog
@@ -450,7 +392,7 @@ function Banner({
   children: React.ReactNode;
 }) {
   return (
-    <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-blue-700/20 bg-blue-600/[0.06] px-4 py-2.5 text-[13px] text-blue-950">
+    <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-blue-700/20 bg-blue-600/[0.06] px-4 py-2.5 text-[13px] text-blue-950">
       <span className="flex items-center gap-2.5">
         <Icon className="size-4 shrink-0 text-blue-700" />
         {text}

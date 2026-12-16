@@ -552,21 +552,16 @@ export function LeadsScreen({
                   <TableHead className="w-9 px-0">
                     <span className="sr-only">Star</span>
                   </TableHead>
-                  {[
-                    "Name",
-                    "Stage",
-                    "Meeting",
-                    "Temperature",
-                    "Profile",
-                    "Added",
-                  ].map((head) => (
-                    <TableHead
-                      key={head}
-                      className="text-[12px] font-medium text-black/55"
-                    >
-                      {head}
-                    </TableHead>
-                  ))}
+                  {["Name", "Stage", "Temperature", "Profile", "Added"].map(
+                    (head) => (
+                      <TableHead
+                        key={head}
+                        className="text-[12px] font-medium text-black/55"
+                      >
+                        {head}
+                      </TableHead>
+                    ),
+                  )}
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -598,18 +593,18 @@ export function LeadsScreen({
                       <PersonLink lead={lead} />
                     </TableCell>
                     <TableCell>
-                      <StageCell
-                        lead={lead}
-                        today={options.today}
-                        quick={quick}
-                        onMove={move}
-                      />
-                    </TableCell>
-                    <TableCell>
-                      <MeetingCell
-                        lead={lead}
-                        timezone={options.settings.timezone}
-                      />
+                      <div className="flex items-center gap-1.5">
+                        <StageCell
+                          lead={lead}
+                          today={options.today}
+                          quick={quick}
+                          onMove={move}
+                        />
+                        <MeetingCell
+                          lead={lead}
+                          timezone={options.settings.timezone}
+                        />
+                      </div>
                     </TableCell>
                     <TableCell>
                       <TemperatureCell lead={lead} quick={quick} />

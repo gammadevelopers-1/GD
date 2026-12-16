@@ -144,25 +144,6 @@ function DropZone({
   );
 }
 
-export function FileDrop({ personId }: { personId: string }) {
-  const { upload, uploading, failed } = useUploader({
-    personId,
-    meetingId: null,
-    direction: "received",
-  });
-  return (
-    <div className="space-y-2">
-      <DropZone
-        uploading={uploading}
-        onFiles={(files) => void upload(files)}
-        label="Drop files here or click to add"
-        className="py-4"
-      />
-      {failed ? <Problem>{failed}</Problem> : null}
-    </div>
-  );
-}
-
 export function FileForm({
   personId,
   meetingId,

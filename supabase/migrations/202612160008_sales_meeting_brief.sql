@@ -264,13 +264,3 @@ begin
   return private.sales_meeting_json(private.sales_drop(target, 'cancelled', 'Meeting cancelled', reason));
 end;
 $$;
-
-create or replace function private.sales_stage_label(stage text)
-returns text
-language sql
-immutable
-set search_path = ''
-as $$
-  select case stage when 'meeting_booked' then 'Meeting'
-    else upper(left(stage, 1)) || replace(substr(stage, 2), '_', ' ') end;
-$$;

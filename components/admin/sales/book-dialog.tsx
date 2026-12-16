@@ -1,11 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import { CalendarCheck, X } from "lucide-react";
 
-import { bookCall } from "@/app/(admin)/sales/actions";
-import { RichEditor } from "@/components/admin/projects/rich-editor";
+import { bookCall, leadNotes } from "@/app/(admin)/sales/actions";
+import { IdeaEditor } from "@/components/admin/projects/idea-editor";
 import { Modal } from "@/components/admin/projects/modal";
 import { Problem, SubmitButton } from "@/components/admin/sales/parts";
 import {
@@ -28,7 +28,8 @@ import {
   zonedToUtc,
   zoneCity,
 } from "@/lib/booking/schedule";
-import { briefTemplate, type Brief } from "@/lib/sales/brief";
+import { EMPTY_DOC } from "@/lib/projects/idea-doc";
+import { briefTemplate, notesOf, type Doc } from "@/lib/sales/brief";
 import { roleAtCompany } from "@/lib/sales/stages";
 import type { Person, SalesSettings } from "@/lib/sales/types";
 import type { PersonInput } from "@/lib/sales/validate";
@@ -75,13 +76,16 @@ export function BookDialog({
   );
 }
 
-function templateFor(lead: Person | PersonInput, profile?: string | null) {
-  return briefTemplate({
-    ...lead,
-    roleKind: lead.roleKind || null,
-    temperature: "temperature" in lead ? lead.temperature : null,
-    profile: "profile" in lead ? lead.profile : profile,
-  });
+function templateFor(lead: Person | PersonInput, notes: Doc = EMPTY_DOC) {
+  return briefTemplate(
+    {
+      ...lead,
+      roleKind: lead.roleKind || null,
+      temperature: "temperature" in lead ? lead.temperature : null,
+      profile: "profile" in lead ? lead.profile : null,
+    },
+    notes,
+  );
 }
 
 function BookForm({
@@ -107,8 +111,8 @@ function BookForm({
   const [date, setDate] = useState(dayKey(first, timezone));
   const [clock, setClock] = useState(clockOf(first, timezone));
   const [minutes, setMinutes] = useState(settings.callMinutes);
-  const [brief, setBrief] = useState<Brief>(() =>
-    person ? templateFor(person) : [],
+  const [brief, setBrief] = useState<unknown>(() =>
+    person ? templateFor(person) : EMPTY_DOC,
   );
   const [editor, setEditor] = useState(0);
   const [touched, setTouched] = useState(false);
@@ -116,11 +120,30 @@ function BookForm({
 
   const set = (change: Partial<PersonInput>) =>
     setValue((before) => ({ ...before, ...change }));
-  const refill = (next: Brief) => {
+  const refill = (next: Doc) => {
     if (touched) return;
     setBrief(next);
     setEditor((count) => count + 1);
   };
+  const leadId = lead?.id ?? null;
+
+  const loadNotes = useEffectEvent((id: string) => {
+    let live = true;
+    leadNotes(id).then((found) => {
+      if (!live || touched || !found.ok || !lead) return;
+      const notes = notesOf(found.data.notes, lead, found.data.files);
+      if (!notes.content.length) return;
+      setBrief(templateFor(lead, notes));
+      setEditor((count) => count + 1);
+    });
+    return () => {
+      live = false;
+    };
+  });
+
+  useEffect(() => {
+    if (leadId) return loadNotes(leadId);
+  }, [leadId]);
   const chosen = Boolean(lead) || adding;
   const start = zonedToUtc(date, clock, timezone).toISOString();
   const slot = {
@@ -147,7 +170,7 @@ function BookForm({
               person: value,
               startsAt: start,
               minutes,
-              brief,
+              brief: JSON.parse(JSON.stringify(brief)),
             }),
           { notice: "Meeting booked", done: () => onBooked(start) },
         );
@@ -174,7 +197,7 @@ function BookForm({
                 setLead(null);
                 setValue(EMPTY_PERSON);
                 setProblem(null);
-                refill([]);
+                refill(EMPTY_DOC);
               }}
               className="text-xs! font-medium!"
             >
@@ -276,15 +299,18 @@ function BookForm({
       ) : null}
 
       <Field label="Context">
-        <RichEditor
-          key={editor}
-          initialBlocks={brief}
-          onChange={(blocks) => {
-            setBrief(blocks);
-            setTouched(true);
-          }}
-          placeholder="Who they are, what was said on LinkedIn and what to talk about"
-        />
+        <div className="flex h-80 flex-col overflow-hidden rounded-xl border border-black/[0.09] bg-white">
+          <IdeaEditor
+            key={editor}
+            initialDoc={brief as Doc}
+            editable
+            onChange={(doc) => {
+              setBrief(doc);
+              setTouched(true);
+            }}
+            placeholder="Who they are, what was said on LinkedIn and what to talk about"
+          />
+        </div>
       </Field>
 
       {problem ? (
