@@ -1,7 +1,6 @@
 "use client";
 
-import Link from "next/link";
-import { ArrowUpRight, Check, ChevronDown, Reply, Send } from "lucide-react";
+import { Check, ChevronDown, Send } from "lucide-react";
 
 import {
   changeLeads,
@@ -19,7 +18,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import type { SalesResult } from "@/data/sales";
-import { FOCUS_RING, TONE_INK } from "@/lib/admin-ui";
+import { FOCUS_RING } from "@/lib/admin-ui";
 import {
   STAGE_LABEL,
   STAGES,
@@ -27,7 +26,6 @@ import {
   TEMPERATURES,
   type Stage,
 } from "@/lib/sales/stages";
-import { leadStatus } from "@/lib/sales/status";
 import type { Person, SalesOptions } from "@/lib/sales/types";
 import { cn } from "@/lib/utils";
 
@@ -96,12 +94,55 @@ function Choice({
 
 const named = (lead: Person) => lead.fullName || "this lead";
 
-export function StageCell({ lead, onMove }: { lead: Person; onMove: Move }) {
+const CAN_SEND: readonly Stage[] = ["connected", "messaged", "replied"];
+
+export function StageCell({
+  lead,
+  today,
+  quick,
+  onMove,
+}: {
+  lead: Person;
+  today: string;
+  quick: Quick;
+  onMove: Move;
+}) {
+  const next = lead.messageNumber + 1;
   return (
     <CellMenu
       label={`Change stage of ${named(lead)}`}
-      trigger={<StagePill value={lead.stage} />}
+      trigger={
+        <StagePill
+          value={lead.stage}
+          label={
+            lead.stage === "messaged" && lead.messageNumber > 0
+              ? `Msg ${lead.messageNumber} sent`
+              : undefined
+          }
+        />
+      }
     >
+      {CAN_SEND.includes(lead.stage) ? (
+        <>
+          <DropdownMenuItem
+            onSelect={() =>
+              quick(
+                () =>
+                  logMessage(lead.id, {
+                    direction: "sent",
+                    body: "",
+                    date: today,
+                  }),
+                `Message ${next} logged`,
+              )
+            }
+          >
+            <Send />
+            Message {next} sent today
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
+        </>
+      ) : null}
       {STAGES.map((stage) => (
         <Choice
           key={stage}
@@ -141,93 +182,6 @@ export function TemperatureCell({
           {TEMPERATURE_LABEL[value]}
         </Choice>
       ))}
-    </CellMenu>
-  );
-}
-
-const CAN_SEND: readonly Stage[] = ["connected", "messaged", "replied"];
-const CAN_REPLY: readonly Stage[] = ["request_sent", "connected", "messaged"];
-
-export function StatusCell({
-  lead,
-  today,
-  now,
-  quick,
-  onMove,
-}: {
-  lead: Person;
-  today: string;
-  now: number;
-  quick: Quick;
-  onMove: Move;
-}) {
-  const status = leadStatus(lead, today, now);
-  const next = lead.messageNumber + 1;
-  const send = CAN_SEND.includes(lead.stage);
-  const reply = CAN_REPLY.includes(lead.stage);
-  return (
-    <CellMenu
-      label={`Update ${named(lead)}`}
-      wide
-      trigger={
-        status ? (
-          <span
-            className={cn(
-              "text-[12px] whitespace-nowrap tabular-nums",
-              TONE_INK[status.tone],
-              status.overdue && "font-semibold",
-            )}
-          >
-            {status.label}
-          </span>
-        ) : null
-      }
-    >
-      {lead.stage === "sourced" ? (
-        <DropdownMenuItem onSelect={() => onMove(lead, "request_sent")}>
-          <Send />
-          Request sent
-        </DropdownMenuItem>
-      ) : null}
-      {lead.stage === "request_sent" ? (
-        <DropdownMenuItem onSelect={() => onMove(lead, "connected")}>
-          <Check />
-          They accepted
-        </DropdownMenuItem>
-      ) : null}
-      {send ? (
-        <DropdownMenuItem
-          onSelect={() =>
-            quick(
-              () =>
-                logMessage(lead.id, {
-                  direction: "sent",
-                  body: "",
-                  date: today,
-                }),
-              `Message ${next} logged`,
-            )
-          }
-        >
-          <Send />
-          Message {next} sent today
-        </DropdownMenuItem>
-      ) : null}
-      {reply ? (
-        <DropdownMenuItem onSelect={() => onMove(lead, "replied")}>
-          <Reply />
-          They replied
-        </DropdownMenuItem>
-      ) : null}
-      {send || reply || lead.stage === "sourced" ? (
-        <DropdownMenuSeparator />
-      ) : null}
-      <DropdownMenuItem asChild>
-        <Link href={`/sales/people/${lead.id}`}>
-          <ArrowUpRight />
-          Open lead
-        </Link>
-      </DropdownMenuItem>
     </CellMenu>
   );
 }

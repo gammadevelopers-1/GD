@@ -9,6 +9,7 @@ import {
   Contact,
   Loader2,
   Download,
+  ExternalLink,
   UserRound,
   FileUp,
   Plus,
@@ -30,7 +31,6 @@ import {
   OwnerCell,
   ProfileCell,
   StageCell,
-  StatusCell,
   TemperatureCell,
   type Quick,
 } from "@/components/admin/sales/lead-cells";
@@ -71,6 +71,7 @@ import {
   type Stage,
 } from "@/lib/sales/stages";
 import { shortDay } from "@/lib/sales/status";
+import { cleanLinkedin } from "@/lib/sales/linkedin";
 import type { CampaignRow, Person, SalesOptions } from "@/lib/sales/types";
 import { cn } from "@/lib/utils";
 
@@ -96,7 +97,6 @@ export function LeadsScreen({
   sort,
   filters,
   options,
-  now,
   canRemove,
   canImport,
 }: {
@@ -108,7 +108,6 @@ export function LeadsScreen({
   sort: LeadSort;
   filters: LeadFilters;
   options: SalesOptions;
-  now: number;
   canRemove: boolean;
   canImport: boolean;
 }) {
@@ -474,7 +473,6 @@ export function LeadsScreen({
                     "Name",
                     "Stage",
                     "Temperature",
-                    "Status",
                     "Profile",
                     "Owner",
                     "Added",
@@ -510,19 +508,15 @@ export function LeadsScreen({
                       <PersonLink lead={lead} />
                     </TableCell>
                     <TableCell>
-                      <StageCell lead={lead} onMove={move} />
-                    </TableCell>
-                    <TableCell>
-                      <TemperatureCell lead={lead} quick={quick} />
-                    </TableCell>
-                    <TableCell>
-                      <StatusCell
+                      <StageCell
                         lead={lead}
                         today={options.today}
-                        now={now}
                         quick={quick}
                         onMove={move}
                       />
+                    </TableCell>
+                    <TableCell>
+                      <TemperatureCell lead={lead} quick={quick} />
                     </TableCell>
                     <TableCell className="max-w-44">
                       <ProfileCell
@@ -557,15 +551,13 @@ export function LeadsScreen({
                 <div className="min-w-0 flex-1">
                   <PersonLink lead={lead} />
                   <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 pl-1.5">
-                    <StageCell lead={lead} onMove={move} />
-                    <TemperatureCell lead={lead} quick={quick} />
-                    <StatusCell
+                    <StageCell
                       lead={lead}
                       today={options.today}
-                      now={now}
                       quick={quick}
                       onMove={move}
                     />
+                    <TemperatureCell lead={lead} quick={quick} />
                   </div>
                 </div>
               </li>
@@ -657,14 +649,35 @@ export function LeadsScreen({
 }
 
 function PersonLink({ lead }: { lead: Person }) {
+  const profile = cleanLinkedin(lead.linkedinUrl);
   return (
     <>
-      <Link
-        href={`/sales/people/${lead.id}`}
-        className="focus-visible:ring-gd-green/40 block truncate rounded text-[13px] font-semibold underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:outline-none"
-      >
-        {lead.fullName || "No name"}
-      </Link>
+      <span className="flex min-w-0 items-center gap-1">
+        <Link
+          href={`/sales/people/${lead.id}`}
+          className="focus-visible:ring-gd-green/40 truncate rounded text-[13px] font-semibold underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:outline-none"
+        >
+          {lead.fullName || "No name"}
+        </Link>
+        {profile ? (
+          <Button
+            asChild
+            variant="admin-icon"
+            size="none"
+            className="size-6 shrink-0 rounded-md text-black/45 hover:text-black"
+          >
+            <a
+              href={profile}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={`Open ${lead.fullName || "this lead"} on LinkedIn`}
+              title="Open LinkedIn profile"
+            >
+              <ExternalLink className="size-3.5" />
+            </a>
+          </Button>
+        ) : null}
+      </span>
       <span className="block truncate text-[12px] text-black/55">
         {[lead.jobTitle, lead.company].filter(Boolean).join(", ")}
       </span>

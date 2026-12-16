@@ -124,8 +124,8 @@ const STAGE_TONE: Record<Stage, Tone> = {
   nurture: "muted",
 };
 
-export function StagePill({ value }: { value: Stage }) {
-  return <Pill tone={STAGE_TONE[value]}>{STAGE_LABEL[value]}</Pill>;
+export function StagePill({ value, label }: { value: Stage; label?: string }) {
+  return <Pill tone={STAGE_TONE[value]}>{label ?? STAGE_LABEL[value]}</Pill>;
 }
 
 export function Problem({

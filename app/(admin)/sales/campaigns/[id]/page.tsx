@@ -48,7 +48,6 @@ export default async function CampaignPage({
       sort={sort}
       filters={filters}
       options={options}
-      now={new Date().getTime()}
       canRemove={access.setup}
       canImport={access.setup}
     />
