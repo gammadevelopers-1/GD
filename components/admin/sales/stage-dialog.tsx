@@ -10,11 +10,9 @@ import { Problem, SubmitButton } from "@/components/admin/sales/parts";
 import { TextField } from "@/components/admin/sales/person-fields";
 import { useSave } from "@/components/admin/sales/use-save";
 import { FormDatePicker } from "@/components/common/form-date-picker";
-import { FormSelect } from "@/components/common/form-select";
 import { Field } from "@/components/super-admin/parts";
 import { Button } from "@/components/ui/button";
-import { addDays } from "@/lib/booking/schedule";
-import { CURRENCIES, STAGE_LABEL, type Stage } from "@/lib/sales/stages";
+import { STAGE_LABEL, type Stage } from "@/lib/sales/stages";
 import type { LeadCard } from "@/lib/sales/types";
 
 export type Lead = Pick<
@@ -56,174 +54,13 @@ export function DateField({
   );
 }
 
-export function firstStageFields(
-  stage: Stage,
-  today: string,
-  lead?: Lead,
-): Record<string, string> {
-  switch (stage) {
-    case "request_sent":
-      return { date: lead?.requestSentOn ?? today };
-    case "connected":
-      return { date: lead?.connectedOn ?? today };
-    case "messaged":
-      return { messageNumber: String(lead?.messageNumber || 1), date: today };
-    case "replied":
-      return { replySummary: lead?.replySummary ?? "" };
-    case "proposal_sent":
-      return { proposalUrl: lead?.proposalUrl ?? "" };
-    case "won":
-      return {
-        service: lead?.wonService ?? "",
-        value: lead?.wonValue ? String(lead.wonValue) : "",
-        currency: lead?.wonCurrency ?? "USD",
-      };
-    case "lost":
-      return { reason: "" };
-    case "nurture":
-      return { date: addDays(today, 30) };
-    default:
-      return {};
-  }
-}
-
-export function StageFields({
-  stage,
-  value,
-  set,
-}: {
-  stage: Stage;
-  value: Record<string, string>;
-  set: (change: Record<string, string>) => void;
-}) {
-  switch (stage) {
-    case "request_sent":
-      return (
-        <DateField
-          label="Date sent"
-          value={value.date}
-          onChange={(date) => set({ date })}
-        />
-      );
-    case "connected":
-      return (
-        <DateField
-          label="Date accepted"
-          value={value.date}
-          onChange={(date) => set({ date })}
-        />
-      );
-    case "messaged":
-      return (
-        <div className="grid grid-cols-2 gap-3">
-          <TextField
-            id="stage-number"
-            label="Message number"
-            value={value.messageNumber}
-            onChange={(messageNumber) => set({ messageNumber })}
-            inputMode="numeric"
-          />
-          <DateField
-            label="Sent on"
-            value={value.date}
-            onChange={(date) => set({ date })}
-          />
-        </div>
-      );
-    case "replied":
-      return (
-        <TextField
-          id="stage-reply"
-          label="What they replied"
-          value={value.replySummary}
-          onChange={(replySummary) => set({ replySummary })}
-          maxLength={8000}
-          autoFocus
-          long
-        />
-      );
-    case "proposal_sent":
-      return (
-        <TextField
-          id="stage-proposal"
-          label="Proposal link"
-          value={value.proposalUrl}
-          onChange={(proposalUrl) => set({ proposalUrl })}
-          placeholder="https://"
-          inputMode="url"
-          autoFocus
-        />
-      );
-    case "won":
-      return (
-        <div className="space-y-3.5">
-          <TextField
-            id="stage-service"
-            label="Service"
-            value={value.service}
-            onChange={(service) => set({ service })}
-            placeholder="What they are buying"
-            maxLength={200}
-            autoFocus
-          />
-          <div className="grid grid-cols-[minmax(0,1fr)_7rem] gap-3">
-            <TextField
-              id="stage-value"
-              label="Value"
-              value={value.value}
-              onChange={(amount) => set({ value: amount })}
-              inputMode="decimal"
-            />
-            <Field label="Currency">
-              <FormSelect
-                ariaLabel="Currency"
-                value={value.currency}
-                onValueChange={(currency) => set({ currency })}
-                triggerClassName="h-10! w-full rounded-xl bg-white"
-                options={CURRENCIES.map((code) => ({
-                  value: code,
-                  label: code,
-                }))}
-              />
-            </Field>
-          </div>
-        </div>
-      );
-    case "lost":
-      return (
-        <TextField
-          id="stage-lost"
-          label="Reason"
-          value={value.reason}
-          onChange={(reason) => set({ reason })}
-          placeholder="Why it did not go ahead"
-          maxLength={1000}
-          autoFocus
-          long
-        />
-      );
-    case "nurture":
-      return (
-        <DateField
-          label="Revisit on"
-          value={value.date}
-          onChange={(date) => set({ date })}
-        />
-      );
-    default:
-      return null;
-  }
-}
-
 export function StageDialog({
   lead,
   stage,
-  today,
   onClose,
 }: {
   lead: Lead | null;
   stage: Stage | null;
-  today: string;
   onClose: () => void;
 }) {
   return (
@@ -237,7 +74,6 @@ export function StageDialog({
           key={`${lead.id}-${stage}`}
           lead={lead}
           stage={stage}
-          today={today}
           onClose={onClose}
         />
       ) : null}
@@ -248,17 +84,13 @@ export function StageDialog({
 function StageForm({
   lead,
   stage,
-  today,
   onClose,
 }: {
   lead: Lead;
   stage: Stage;
-  today: string;
   onClose: () => void;
 }) {
-  const [value, setValue] = useState(() =>
-    firstStageFields(stage, today, lead),
-  );
+  const [reply, setReply] = useState(lead.replySummary ?? "");
   const { pending, problem, save } = useSave();
 
   if (stage === "meeting_booked")
@@ -285,16 +117,21 @@ function StageForm({
       className="space-y-4"
       onSubmit={(event) => {
         event.preventDefault();
-        save(() => moveLead(lead.id, stage, value), {
+        save(() => moveLead(lead.id, stage, { replySummary: reply }), {
           notice: `Moved to ${STAGE_LABEL[stage]}`,
           done: onClose,
         });
       }}
     >
-      <StageFields
-        stage={stage}
-        value={value}
-        set={(change) => setValue((before) => ({ ...before, ...change }))}
+      <TextField
+        id="stage-reply"
+        label="What they replied"
+        value={reply}
+        onChange={setReply}
+        placeholder="Optional"
+        maxLength={8000}
+        autoFocus
+        long
       />
       {problem ? <Problem>{problem.message}</Problem> : null}
       <div className="flex justify-end gap-2 pt-1">

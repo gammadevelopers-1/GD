@@ -39,7 +39,7 @@ export function PipelineScreen({
   now: number;
   canImport: boolean;
 }) {
-  const { move, moving, dialog } = useMoveLead(options.today);
+  const { move, moving, dialog } = useMoveLead();
   const [dragged, setDragged] = useState<LeadCard | null>(null);
   const [over, setOver] = useState<Stage | null>(null);
 

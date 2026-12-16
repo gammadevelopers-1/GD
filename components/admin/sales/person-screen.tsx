@@ -84,7 +84,7 @@ export function PersonScreen({
   const { timezone } = settings;
   const router = useRouter();
   const [open, setOpen] = useState<Open>(null);
-  const { move, moving, dialog } = useMoveLead(today);
+  const { move, moving, dialog } = useMoveLead();
   const { pending: saving, save } = useSave();
   const pending = saving || moving;
   const close = () => setOpen(null);

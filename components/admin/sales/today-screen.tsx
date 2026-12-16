@@ -332,7 +332,6 @@ function Messages({
       <StageDialog
         lead={replied}
         stage={replied ? "replied" : null}
-        today={today}
         onClose={() => setReplied(null)}
       />
     </Panel>

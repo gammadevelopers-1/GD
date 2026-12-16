@@ -37,10 +37,6 @@ import {
 import { useMoveLead } from "@/components/admin/sales/use-move-lead";
 import { Pill } from "@/components/super-admin/parts";
 import { FormEnd, PersonForm } from "@/components/admin/sales/person-form";
-import {
-  firstStageFields,
-  StageFields,
-} from "@/components/admin/sales/stage-dialog";
 import { useSave } from "@/components/admin/sales/use-save";
 import { FormSelect } from "@/components/common/form-select";
 import { Field } from "@/components/super-admin/parts";
@@ -121,7 +117,7 @@ export function LeadsScreen({
   const [changing, setChanging] = useState(false);
   const { pending, save } = useSave();
   const { save: saveOne } = useSave();
-  const { move, dialog } = useMoveLead(options.today);
+  const { move, dialog } = useMoveLead();
   const quick: Quick = (work, notice) => saveOne(work, { notice, loud: true });
 
   const path = `/sales/campaigns/${campaign.id}`;
@@ -736,21 +732,16 @@ function BulkForm({
   );
   const [kind, setKind] = useState<keyof typeof CHANGES>("stage");
   const [value, setValue] = useState<string>("request_sent");
-  const [fields, setFields] = useState(() =>
-    firstStageFields("request_sent", options.today),
-  );
-  const pick = (next: string, what = kind) => {
-    setValue(next);
-    if (what === "stage")
-      setFields(firstStageFields(next as Stage, options.today));
-  };
+  const pick = (next: string) => setValue(next);
 
   return (
     <form
       className="space-y-3.5"
       onSubmit={(event) => {
         event.preventDefault();
-        onSave(kind === "stage" ? { kind, value, fields } : { kind, value });
+        onSave(
+          kind === "stage" ? { kind, value, fields: {} } : { kind, value },
+        );
       }}
     >
       <div className="grid gap-3.5 sm:grid-cols-2">
@@ -761,7 +752,7 @@ function BulkForm({
             onValueChange={(next) => {
               const what = next as keyof typeof CHANGES;
               setKind(what);
-              pick(choices[what][0].value, what);
+              pick(choices[what][0].value);
             }}
             triggerClassName="h-10! w-full rounded-xl bg-white"
             options={kinds.map((item) => ({
@@ -780,13 +771,6 @@ function BulkForm({
           />
         </Field>
       </div>
-      {kind === "stage" ? (
-        <StageFields
-          stage={value as Stage}
-          value={fields}
-          set={(change) => setFields((before) => ({ ...before, ...change }))}
-        />
-      ) : null}
       <FormEnd
         pending={pending}
         label="Change"

@@ -305,15 +305,6 @@ check(
   })) !== "allowed",
   true,
 );
-check(
-  "proposal before notes",
-  (await refused(OWNER, "app_sales_move", {
-    target: jane,
-    to_stage: "proposal_sent",
-    fields: { proposalUrl: "https://example.com" },
-  })) !== "allowed",
-  true,
-);
 await call(OWNER, "app_sales_save_step", {
   target: null,
   person_id: jane,
@@ -354,7 +345,7 @@ check(
   "Doe and Sons",
 );
 
-console.log("\n7. Stages ask for what they need");
+console.log("\n7. Stages never ask for anything");
 const lead = await call(SELLER, "app_sales_save_person", {
   target: null,
   payload: {
@@ -362,30 +353,50 @@ const lead = await call(SELLER, "app_sales_save_person", {
     linkedinUrl: "https://www.linkedin.com/in/lead-1",
   },
 });
-for (const [stage, empty, filled] of [
-  ["request_sent", {}, { date: await day(-9) }],
-  ["connected", {}, { date: await day(-8) }],
-  ["messaged", {}, { messageNumber: "1", date: await day(-7) }],
-  ["replied", {}, { replySummary: "Tell me more" }],
-  ["lost", {}, { reason: "No budget" }],
-  ["nurture", { date: await day(0) }, { date: await day(1) }],
+for (const stage of [
+  "request_sent",
+  "connected",
+  "messaged",
+  "replied",
+  "lost",
+  "proposal_sent",
+  "won",
+  "nurture",
 ]) {
-  check(
-    `${stage} needs its field`,
-    (await refused(SELLER, "app_sales_move", {
-      target: lead,
-      to_stage: stage,
-      fields: empty,
-    })) !== "allowed",
-    true,
-  );
   await call(SELLER, "app_sales_move", {
     target: lead,
     to_stage: stage,
-    fields: filled,
+    fields: {},
   });
-  check(`${stage} saved`, await stageOf(lead), stage);
+  check(`${stage} saved with nothing filled`, await stageOf(lead), stage);
 }
+const moved = (await call(SELLER, "app_sales_person", { target: lead }))
+  .person;
+check(
+  "dates default to today",
+  [moved.requestSentOn, moved.connectedOn, moved.messageNumber],
+  [await day(0), await day(0), 1],
+);
+check(
+  "a revisit date must be after today",
+  (await refused(SELLER, "app_sales_move", {
+    target: lead,
+    to_stage: "nurture",
+    fields: { date: await day(0) },
+  })) !== "allowed",
+  true,
+);
+await call(SELLER, "app_sales_move", {
+  target: lead,
+  to_stage: "replied",
+  fields: { replySummary: "Tell me more" },
+});
+check(
+  "the reply is kept when given",
+  (await call(SELLER, "app_sales_person", { target: lead })).person
+    .replySummary,
+  "Tell me more",
+);
 check(
   "booked only through the calendar",
   (await refused(SELLER, "app_sales_move", {
@@ -395,15 +406,11 @@ check(
   })) !== "allowed",
   true,
 );
-check(
-  "won needs a finished call",
-  (await refused(SELLER, "app_sales_move", {
-    target: lead,
-    to_stage: "won",
-    fields: { service: "x", value: "5" },
-  })) !== "allowed",
-  true,
-);
+await call(SELLER, "app_sales_move", {
+  target: lead,
+  to_stage: "nurture",
+  fields: { date: await day(1) },
+});
 await db.query(
   "update public.app_sales_people set revisit_on = private.sales_today() where id = $1",
   [lead],
