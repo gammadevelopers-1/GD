@@ -57,6 +57,12 @@ import {
 import { type IdeaDraftBlock, draftToNodes } from "@/lib/projects/idea-draft";
 import { pastedContent } from "@/lib/projects/paste-text";
 import { docText } from "@/lib/projects/copy-text";
+import {
+  finishFormat,
+  startFormat,
+  type FormatJob,
+  type FormatOutcome,
+} from "@/lib/projects/format-doc";
 import type { JSONContent } from "@tiptap/core";
 import { FormSelect } from "@/components/common/form-select";
 import { TEXT_COLORS, HIGHLIGHT_COLORS } from "@/lib/projects/idea-doc";
@@ -75,6 +81,10 @@ export type IdeaEditorHandle = {
   appendContent: (nodes: unknown[]) => void;
   getDoc: () => IdeaDoc | null;
   copyText: () => Promise<boolean>;
+  startFormat: () => FormatJob | null;
+  finishFormat: (job: FormatJob, html: string) => FormatOutcome;
+  hasSelection: () => boolean;
+  undo: () => void;
   focus: () => void;
 };
 
@@ -646,6 +656,18 @@ export function IdeaEditor({
             return false;
           }
         }
+      },
+      startFormat() {
+        return editor ? startFormat(editor) : null;
+      },
+      finishFormat(job, html) {
+        return editor ? finishFormat(editor, job, html) : "changed";
+      },
+      hasSelection() {
+        return editor ? !editor.state.selection.empty : false;
+      },
+      undo() {
+        editor?.chain().focus().undo().run();
       },
       focus() {
         editor?.chain().focus().run();

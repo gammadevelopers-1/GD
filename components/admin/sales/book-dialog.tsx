@@ -1,11 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useEffectEvent, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { CalendarCheck, X } from "lucide-react";
 
 import { bookCall, leadNotes } from "@/app/(admin)/sales/actions";
-import { IdeaEditor } from "@/components/admin/projects/idea-editor";
+import {
+  IdeaEditor,
+  type IdeaEditorHandle,
+} from "@/components/admin/projects/idea-editor";
+import { FormatButton } from "@/components/admin/sales/format-button";
 import { showAnswer } from "@/lib/sales/google-answer";
 import { Modal } from "@/components/admin/projects/modal";
 import { Problem, SubmitButton } from "@/components/admin/sales/parts";
@@ -37,6 +41,7 @@ import { roleAtCompany } from "@/lib/sales/stages";
 import type { Campaign, Person, SalesSettings } from "@/lib/sales/types";
 import type { PersonInput } from "@/lib/sales/validate";
 import { clockAt, clockLabel } from "@/lib/sales/week";
+import { cn } from "@/lib/utils";
 
 const LENGTHS = [15, 30, 45, 60, 90, 120];
 
@@ -123,6 +128,8 @@ function BookForm({
     person ? templateFor(person) : EMPTY_DOC,
   );
   const [editor, setEditor] = useState(0);
+  const box = useRef<IdeaEditorHandle>(null);
+  const [formatting, setFormatting] = useState(false);
   const [touched, setTouched] = useState(false);
   const { pending, problem, setProblem, save } = useSave();
 
@@ -320,9 +327,20 @@ function BookForm({
         />
       ) : null}
 
-      <Field label="Context">
-        <div className="flex h-80 flex-col overflow-hidden rounded-xl border border-black/[0.09] bg-white">
+      <div className="min-w-0">
+        <div className="mb-1.5 flex items-center justify-between gap-3">
+          <span className="text-[12px] font-medium text-black/65">Context</span>
+          <FormatButton editor={box} onBusy={setFormatting} />
+        </div>
+        <div
+          aria-busy={formatting}
+          className={cn(
+            "flex h-80 flex-col overflow-hidden rounded-xl border border-black/[0.09] bg-white transition-opacity duration-200",
+            formatting && "pointer-events-none opacity-55 select-none",
+          )}
+        >
           <IdeaEditor
+            ref={box}
             key={editor}
             initialDoc={brief as Doc}
             editable
@@ -333,7 +351,7 @@ function BookForm({
             placeholder="Who they are, what was said on LinkedIn and what to talk about"
           />
         </div>
-      </Field>
+      </div>
 
       {problem ? (
         <Problem>
