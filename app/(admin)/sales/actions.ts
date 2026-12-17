@@ -504,6 +504,19 @@ export async function shareBrief(
   return result;
 }
 
+export async function shareNotes(
+  id: string,
+  on: boolean,
+): Promise<SalesResult<string | null>> {
+  if (!isUuid(id)) return GONE;
+  const result = await write<string | null>("app_sales_share_notes", {
+    target: id,
+    turn_on: on === true,
+  });
+  if (result.ok) revalidatePath(`/sales/people/${id}`);
+  return result;
+}
+
 export async function finishMeeting(id: string) {
   if (!isUuid(id)) return GONE;
   return save("app_sales_finish_meeting", { target: id });

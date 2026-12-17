@@ -111,7 +111,11 @@ export function CallScreen({
         </div>
 
         <div className="flex flex-wrap gap-2">
-          <ShareBrief meetingId={call.id} token={call.shareToken ?? null} />
+          <ShareBrief
+            kind="meeting"
+            target={call.id}
+            token={call.shareToken ?? null}
+          />
           <Button
             asChild
             variant="admin-secondary"

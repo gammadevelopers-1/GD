@@ -133,14 +133,12 @@ export function PersonScreen({
           )}
         >
           <StageControls person={person} />
-          {next ? (
-            <ShareBrief
-              key={next.id}
-              meetingId={next.id}
-              token={next.shareToken ?? null}
-              size="admin"
-            />
-          ) : null}
+          <ShareBrief
+            kind="lead"
+            target={person.id}
+            token={person.shareToken ?? null}
+            size="admin"
+          />
           <Button asChild variant="admin-cta" size="admin" data-button-fill>
             <Link
               href={

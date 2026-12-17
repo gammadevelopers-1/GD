@@ -4,7 +4,7 @@ import { useState, useSyncExternalStore } from "react";
 import { Copy, Link2, Link2Off, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
-import { shareBrief } from "@/app/(admin)/sales/actions";
+import { shareBrief, shareNotes } from "@/app/(admin)/sales/actions";
 import { useSave } from "@/components/admin/sales/use-save";
 import { Problem } from "@/components/admin/sales/parts";
 import { Button } from "@/components/ui/button";
@@ -14,29 +14,35 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { briefPath } from "@/lib/sales/share";
+import { briefPath, notesPath } from "@/lib/sales/share";
 
-const linkFor = (token: string) =>
-  `${window.location.origin}${briefPath(token)}`;
+const KINDS = {
+  meeting: { share: shareBrief, path: briefPath },
+  lead: { share: shareNotes, path: notesPath },
+};
 
 const still = () => () => {};
 
-async function copy(token: string) {
-  try {
-    await navigator.clipboard.writeText(linkFor(token));
-    toast.success("Link copied");
-  } catch {}
-}
-
 export function ShareBrief({
-  meetingId,
+  kind,
+  target,
   token: saved,
   size = "admin-lg",
 }: {
-  meetingId: string;
+  kind: keyof typeof KINDS;
+  target: string;
   token: string | null;
   size?: "admin" | "admin-lg";
 }) {
+  const { share, path } = KINDS[kind];
+  const copy = async (token: string) => {
+    try {
+      await navigator.clipboard.writeText(
+        `${window.location.origin}${path(token)}`,
+      );
+      toast.success("Link copied");
+    } catch {}
+  };
   const [token, setToken] = useState(saved);
   const [open, setOpen] = useState(false);
   const { pending, problem, save } = useSave();
@@ -56,7 +62,7 @@ export function ShareBrief({
           void copy(token);
           return;
         }
-        save(() => shareBrief(meetingId, true), {
+        save(() => share(target, true), {
           done: (made) => {
             if (!made) return;
             setToken(made);
@@ -81,7 +87,7 @@ export function ShareBrief({
               <Input
                 variant="admin-sm"
                 readOnly
-                value={`${origin}${briefPath(token)}`}
+                value={`${origin}${path(token)}`}
                 aria-label="Share link"
                 onFocus={(event) => event.currentTarget.select()}
                 className="min-w-0 flex-1 text-[12.5px]"
@@ -101,7 +107,7 @@ export function ShareBrief({
               size="admin-xs"
               disabled={pending}
               onClick={() =>
-                save(() => shareBrief(meetingId, false), {
+                save(() => share(target, false), {
                   notice: "Link turned off",
                   done: () => {
                     setToken(null);

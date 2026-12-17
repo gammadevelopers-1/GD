@@ -1627,6 +1627,123 @@ const reshared = await call(SELLER, "app_sales_share_brief", {
 });
 check("sharing again makes a new link", reshared !== shareToken, true);
 
+console.log("\n25. Share link for a lead's notes");
+const shareLead = rafi.personId;
+await call(SELLER, "app_sales_save_notes", {
+  target: shareLead,
+  notes: {
+    type: "doc",
+    content: [
+      {
+        type: "paragraph",
+        content: [{ type: "text", text: "Wants a driver app" }],
+      },
+    ],
+  },
+});
+check(
+  "someone outside sales cannot share a lead",
+  /sales/i.test(
+    await refused(MEMBER, "app_sales_share_notes", {
+      target: shareLead,
+      turn_on: true,
+    }),
+  ),
+  true,
+);
+const notesToken = await call(SELLER, "app_sales_share_notes", {
+  target: shareLead,
+  turn_on: true,
+});
+check(
+  "the lead link code is long and random",
+  /^[0-9a-f]{64}$/.test(notesToken),
+  true,
+);
+check("the lead link is not the meeting link", notesToken !== reshared, true);
+check(
+  "asking again gives the same lead link",
+  await call(OWNER, "app_sales_share_notes", {
+    target: shareLead,
+    turn_on: true,
+  }),
+  notesToken,
+);
+check(
+  "the lead page knows the link",
+  (await call(SELLER, "app_sales_person", { target: shareLead })).person
+    .shareToken,
+  notesToken,
+);
+const sharedLead = await call("server", "app_sales_shared_notes", {
+  token: notesToken,
+});
+check(
+  "the shared page gets the lead, the notes and the next meeting",
+  [
+    sharedLead.name,
+    sharedLead.notes?.content?.[0]?.content?.[0]?.text,
+    typeof sharedLead.meeting?.startsAt,
+    typeof sharedLead.timezone,
+  ],
+  ["Rafi New", "Wants a driver app", "string", "string"],
+);
+check(
+  "the shared lead page gets no private fields",
+  ["email", "phone", "chatUrl", "shareToken", "background", "ownerId"].filter(
+    (key) => key in sharedLead,
+  ),
+  [],
+);
+check(
+  "a meeting code does not open a lead",
+  await call("server", "app_sales_shared_notes", { token: reshared }),
+  null,
+);
+check(
+  "visitors cannot read a shared lead straight from the database",
+  /permission denied/.test(
+    await refused(null, "app_sales_shared_notes", { token: notesToken }),
+  ),
+  true,
+);
+check(
+  "signed in people cannot read it that way either",
+  /permission denied/.test(
+    await refused(SELLER, "app_sales_shared_notes", { token: notesToken }),
+  ),
+  true,
+);
+check(
+  "turning the lead link off",
+  await call(SELLER, "app_sales_share_notes", {
+    target: shareLead,
+    turn_on: false,
+  }),
+  null,
+);
+check(
+  "the old lead link stops working",
+  await call("server", "app_sales_shared_notes", { token: notesToken }),
+  null,
+);
+const leadAgain = await call(SELLER, "app_sales_share_notes", {
+  target: shareLead,
+  turn_on: true,
+});
+check(
+  "sharing the lead again makes a new link",
+  leadAgain !== notesToken,
+  true,
+);
+await call(SELLER, "app_sales_cancel", { target: rafi.id });
+await call(OWNER, "app_sales_remove_person", { target: shareLead });
+check(
+  "a removed lead's link stops working",
+  await call("server", "app_sales_shared_notes", { token: leadAgain }),
+  null,
+);
+
 await db.close();
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

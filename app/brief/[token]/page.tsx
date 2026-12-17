@@ -1,20 +1,28 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CalendarClock, Globe, UserRound, Video } from "lucide-react";
 
-import { BrandLogo } from "@/components/common/brand-logo";
-import { DocView } from "@/components/portal/doc-view";
+import {
+  HIDDEN,
+  SharedFacts,
+  SharedPage,
+  SharedTitle,
+} from "@/components/admin/sales/shared-page";
 import { Button } from "@/components/ui/button";
 import { getSharedBrief } from "@/data/sales-share";
-import { PANEL, TONE_SOFT } from "@/lib/admin-ui";
-import { docIsEmpty, readDoc } from "@/lib/sales/brief";
-import { briefDescription, briefFacts, briefPath } from "@/lib/sales/share";
+import { TONE_SOFT } from "@/lib/admin-ui";
+import { readDoc } from "@/lib/sales/brief";
+import {
+  briefDescription,
+  briefFacts,
+  briefPath,
+  countFiles,
+} from "@/lib/sales/share";
 import { cn } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
-const HIDDEN = { index: false, follow: false } as const;
+const ICON = "mt-0.5 size-4 shrink-0 text-black/40";
 
 export async function generateMetadata({
   params,
@@ -48,17 +56,6 @@ export async function generateMetadata({
   };
 }
 
-function countFiles(node: { type?: string; content?: unknown[] }): number {
-  const own = node.type === "attachment" ? 1 : 0;
-  return (
-    own +
-    (node.content ?? []).reduce<number>(
-      (sum, child) => sum + countFiles(child as typeof node),
-      0,
-    )
-  );
-}
-
 export default async function SharedBriefPage({
   params,
 }: PageProps<"/brief/[token]">) {
@@ -68,7 +65,6 @@ export default async function SharedBriefPage({
 
   const facts = briefFacts(brief);
   const doc = readDoc(brief.brief);
-  const files = countFiles(doc);
   const ended = new Date(brief.endsAt).getTime() <= new Date().getTime();
   const canJoin = brief.status === "booked" && !ended && brief.meetUrl;
   const pill =
@@ -83,98 +79,71 @@ export default async function SharedBriefPage({
             : null;
 
   return (
-    <main className="bg-gd-light-background min-h-dvh px-4 pt-5 pb-12 sm:px-6 sm:pt-8">
-      <div className="mx-auto max-w-[760px]">
-        <header className="flex items-center justify-between gap-3">
-          <Link href="/" aria-label="Gamma Developers" className="shrink-0">
-            <BrandLogo tone="dark" className="h-[18px] w-auto" priority />
-          </Link>
-          <Button
-            asChild
-            variant="admin-secondary"
-            size="admin-sm"
-            className="text-[12.5px]"
-          >
-            <Link href={`/sales/meetings/${brief.id}`}>Open in portal</Link>
-          </Button>
-        </header>
-
-        <section className="mt-9 sm:mt-12">
-          <p className="font-mono text-[10px] tracking-[0.16em] text-black/40 uppercase">
-            Before the meeting
-          </p>
-          <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
-            <h1 className="font-display text-gd-light-headline text-[1.85rem] leading-[1.05] font-semibold tracking-[-0.05em] break-words sm:text-[2.5rem]">
-              {facts.title}
-            </h1>
-            {pill ? (
-              <span
-                className={cn(
-                  "rounded-full border px-2 py-0.5 text-[11.5px] font-semibold",
-                  pill.tone,
-                )}
-              >
-                {pill.label}
-              </span>
-            ) : null}
-          </div>
-          {facts.role ? (
-            <p className="mt-2 text-[15px] text-black/60">{facts.role}</p>
-          ) : null}
-
-          <ul className="mt-5 space-y-2 text-[14px] text-black/75 tabular-nums">
-            <li className="flex items-start gap-2.5">
-              <CalendarClock className="mt-0.5 size-4 shrink-0 text-black/40" />
-              <span>
+    <SharedPage
+      portalHref={`/sales/meetings/${brief.id}`}
+      eyebrow="Before the meeting"
+      doc={doc}
+      files={countFiles(doc)}
+    >
+      <SharedTitle
+        title={facts.title}
+        role={facts.role}
+        pill={
+          pill ? (
+            <span
+              className={cn(
+                "rounded-full border px-2 py-0.5 text-[11.5px] font-semibold",
+                pill.tone,
+              )}
+            >
+              {pill.label}
+            </span>
+          ) : null
+        }
+      />
+      <SharedFacts
+        items={[
+          {
+            icon: <CalendarClock className={ICON} />,
+            content: (
+              <>
                 <span className="font-semibold text-black/85">{facts.day}</span>
                 , {facts.time} time
-              </span>
-            </li>
-            {facts.theirs ? (
-              <li className="flex items-start gap-2.5">
-                <Globe className="mt-0.5 size-4 shrink-0 text-black/40" />
-                <span>{facts.theirs} for them</span>
-              </li>
-            ) : null}
-            {facts.host ? (
-              <li className="flex items-start gap-2.5">
-                <UserRound className="mt-0.5 size-4 shrink-0 text-black/40" />
-                <span>Host: {facts.host}</span>
-              </li>
-            ) : null}
-          </ul>
-
-          {canJoin ? (
-            <Button
-              asChild
-              variant="admin-cta"
-              size="admin-lg"
-              data-button-fill
-              className="mt-6"
-            >
-              <a href={brief.meetUrl!} target="_blank" rel="noreferrer">
-                <Video className="size-4" />
-                Join Google Meet
-              </a>
-            </Button>
-          ) : null}
-        </section>
-
-        <article
-          className={cn(PANEL, "mt-7 bg-white px-5 py-6 sm:px-9 sm:py-8")}
+              </>
+            ),
+          },
+          ...(facts.theirs
+            ? [
+                {
+                  icon: <Globe className={ICON} />,
+                  content: `${facts.theirs} for them`,
+                },
+              ]
+            : []),
+          ...(facts.host
+            ? [
+                {
+                  icon: <UserRound className={ICON} />,
+                  content: `Host: ${facts.host}`,
+                },
+              ]
+            : []),
+        ]}
+      />
+      {canJoin ? (
+        <Button
+          asChild
+          variant="admin-cta"
+          size="admin-lg"
+          data-button-fill
+          className="mt-6"
         >
-          {docIsEmpty(doc) ? (
-            <p className="text-[14px] text-black/50">Nothing written yet.</p>
-          ) : (
-            <DocView doc={doc} />
-          )}
-          {files ? (
-            <p className="mt-6 border-t border-black/[0.07] pt-4 text-[13px] text-black/55">
-              {files === 1 ? "1 file is" : `${files} files are`} in the portal.
-            </p>
-          ) : null}
-        </article>
-      </div>
-    </main>
+          <a href={brief.meetUrl!} target="_blank" rel="noreferrer">
+            <Video className="size-4" />
+            Join Google Meet
+          </a>
+        </Button>
+      ) : null}
+    </SharedPage>
   );
 }

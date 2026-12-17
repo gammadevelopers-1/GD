@@ -137,6 +137,7 @@ export type Person = LeadCard & {
   wonOn: string | null;
   lostOn: string | null;
   missing: string | null;
+  shareToken?: string | null;
 };
 
 export type CallContext = {
@@ -225,6 +226,21 @@ export type SharedBrief = Interval & {
   roleKind: RoleKind | null;
   jobTitle: string;
   leadTimezone: string | null;
+  timezone: string;
+};
+
+export type SharedNotes = {
+  id: string;
+  name: string;
+  company: string;
+  roleKind: RoleKind | null;
+  jobTitle: string;
+  location: string;
+  notes: unknown;
+  replySummary: string;
+  callPrep: string;
+  fileCount: number;
+  meeting: (Interval & { host: string | null }) | null;
   timezone: string;
 };
 

@@ -5,9 +5,25 @@ import {
   zoneCity,
 } from "@/lib/booking/schedule";
 import { roleAtCompany } from "@/lib/sales/stages";
-import type { SharedBrief } from "@/lib/sales/types";
+import { notesOf, readDoc } from "@/lib/sales/brief";
+import type { SharedBrief, SharedNotes } from "@/lib/sales/types";
 
 export const briefPath = (token: string) => `/brief/${token}`;
+
+export const notesPath = (token: string) => `/notes/${token}`;
+
+type Node = { type?: string; content?: unknown[] };
+
+export function countFiles(node: Node): number {
+  const own = node.type === "attachment" ? 1 : 0;
+  return (
+    own +
+    (node.content ?? []).reduce<number>(
+      (sum, child) => sum + countFiles(child as Node),
+      0,
+    )
+  );
+}
 
 export function briefFacts(brief: SharedBrief) {
   const zone = brief.timezone;
@@ -34,4 +50,43 @@ export function briefDescription(brief: SharedBrief) {
   ]
     .filter(Boolean)
     .join(" ");
+}
+
+export function notesFacts(lead: SharedNotes) {
+  const zone = lead.timezone;
+  const meeting = lead.meeting;
+  return {
+    title: lead.name || "A lead",
+    role: roleAtCompany(lead),
+    location: lead.location,
+    meeting: meeting
+      ? {
+          day: formatShortDay(meeting.startsAt, zone),
+          time: `${formatRange(meeting, zone)} ${zoneCity(zone)}`,
+          host: meeting.host,
+        }
+      : null,
+  };
+}
+
+export function notesDescription(lead: SharedNotes) {
+  const facts = notesFacts(lead);
+  return [
+    facts.role ? `${facts.role}.` : "",
+    facts.location ? `${facts.location}.` : "",
+    facts.meeting
+      ? `Meeting ${facts.meeting.day}, ${facts.meeting.time} time.`
+      : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
+export function sharedNotesDoc(lead: SharedNotes) {
+  const saved = readDoc(lead.notes);
+  const doc = notesOf(lead.notes, lead);
+  return {
+    doc,
+    files: saved.content.length ? countFiles(doc) : lead.fileCount,
+  };
 }
