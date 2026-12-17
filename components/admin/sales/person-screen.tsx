@@ -35,6 +35,7 @@ import {
 } from "@/components/admin/sales/parts";
 import { PersonForm } from "@/components/admin/sales/person-form";
 import { StatusPill } from "@/components/admin/sales/week-view";
+import { ShareBrief } from "@/components/admin/sales/share-brief";
 import { StageControls } from "@/components/admin/sales/stage-controls";
 import { ActionItems } from "@/components/admin/sales/steps";
 import { useSave } from "@/components/admin/sales/use-save";
@@ -132,6 +133,14 @@ export function PersonScreen({
           )}
         >
           <StageControls person={person} />
+          {next ? (
+            <ShareBrief
+              key={next.id}
+              meetingId={next.id}
+              token={next.shareToken ?? null}
+              size="admin"
+            />
+          ) : null}
           <Button asChild variant="admin-cta" size="admin" data-button-fill>
             <Link
               href={

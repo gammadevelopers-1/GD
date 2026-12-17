@@ -31,9 +31,11 @@ async function copy(token: string) {
 export function ShareBrief({
   meetingId,
   token: saved,
+  size = "admin-lg",
 }: {
   meetingId: string;
   token: string | null;
+  size?: "admin" | "admin-lg";
 }) {
   const [token, setToken] = useState(saved);
   const [open, setOpen] = useState(false);
@@ -64,11 +66,7 @@ export function ShareBrief({
       }}
     >
       <PopoverTrigger asChild>
-        <Button
-          variant="admin-secondary"
-          size="admin-lg"
-          className="text-[13px]!"
-        >
+        <Button variant="admin-secondary" size={size} className="text-[13px]!">
           <Link2 className="size-4" />
           Share
         </Button>

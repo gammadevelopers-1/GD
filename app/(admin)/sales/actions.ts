@@ -18,7 +18,13 @@ import {
 import { isClock, isDateKey, isTimezone } from "@/lib/booking/schedule";
 import { bookingOrigin } from "@/lib/booking/notify";
 import { isUuid } from "@/lib/projects/validation";
-import { checkDoc } from "@/lib/sales/brief";
+import {
+  briefTemplate,
+  checkDoc,
+  docIsEmpty,
+  notesOf,
+  readDoc,
+} from "@/lib/sales/brief";
 import type { ImportRow } from "@/lib/sales/csv";
 import {
   filterParams,
@@ -464,11 +470,32 @@ export async function markNoShow(id: string) {
   return save("app_sales_no_show", { target: id });
 }
 
+async function keepStartingBrief(id: string): Promise<SalesResult | null> {
+  const [page, { profiles }] = await Promise.all([
+    getCall(id),
+    getSalesOptions(),
+  ]);
+  if (!page || !docIsEmpty(readDoc(page.meeting.brief))) return null;
+  const { person, notes, files } = page;
+  const profile = profiles.find((item) => item.id === person.profileId);
+  return write("app_sales_save_brief", {
+    target: id,
+    brief: briefTemplate(
+      { ...person, profile: profile?.name ?? null },
+      notesOf(notes, person, files),
+    ),
+  });
+}
+
 export async function shareBrief(
   id: string,
   on: boolean,
 ): Promise<SalesResult<string | null>> {
   if (!isUuid(id)) return GONE;
+  if (on === true) {
+    const kept = await keepStartingBrief(id);
+    if (kept && !kept.ok) return kept;
+  }
   const result = await write<string | null>("app_sales_share_brief", {
     target: id,
     turn_on: on === true,
