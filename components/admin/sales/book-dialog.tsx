@@ -10,7 +10,9 @@ import { showAnswer } from "@/lib/sales/google-answer";
 import { Modal } from "@/components/admin/projects/modal";
 import { Problem, SubmitButton } from "@/components/admin/sales/parts";
 import {
+  CampaignField,
   EMPTY_PERSON,
+  newestCampaign,
   personInput,
   TextField,
 } from "@/components/admin/sales/person-fields";
@@ -32,7 +34,7 @@ import {
 import { EMPTY_DOC } from "@/lib/projects/idea-doc";
 import { briefTemplate, notesOf, type Doc } from "@/lib/sales/brief";
 import { roleAtCompany } from "@/lib/sales/stages";
-import type { Person, SalesSettings } from "@/lib/sales/types";
+import type { Campaign, Person, SalesSettings } from "@/lib/sales/types";
 import type { PersonInput } from "@/lib/sales/validate";
 import { clockAt, clockLabel } from "@/lib/sales/week";
 
@@ -52,6 +54,7 @@ export function BookDialog({
   startsAt,
   person,
   settings,
+  campaigns,
   onClose,
   onBooked,
 }: {
@@ -59,6 +62,7 @@ export function BookDialog({
   startsAt: string | null;
   person: Person | null;
   settings: SalesSettings;
+  campaigns: Campaign[];
   onClose: () => void;
   onBooked: (startsAt: string) => void;
 }) {
@@ -69,6 +73,7 @@ export function BookDialog({
           startsAt={startsAt}
           person={person}
           settings={settings}
+          campaigns={campaigns}
           onClose={onClose}
           onBooked={onBooked}
         />
@@ -93,12 +98,14 @@ function BookForm({
   startsAt,
   person,
   settings,
+  campaigns,
   onClose,
   onBooked,
 }: {
   startsAt: string | null;
   person: Person | null;
   settings: SalesSettings;
+  campaigns: Campaign[];
   onClose: () => void;
   onBooked: (startsAt: string) => void;
 }) {
@@ -222,7 +229,11 @@ function BookForm({
             }}
             onAdd={(fullName) => {
               setAdding(true);
-              const next = { ...EMPTY_PERSON, fullName };
+              const next = {
+                ...EMPTY_PERSON,
+                fullName,
+                campaignId: newestCampaign(campaigns),
+              };
               setValue(next);
               refill(templateFor(next));
             }}
@@ -248,6 +259,11 @@ function BookForm({
             placeholder="linkedin.com/in/name"
             inputMode="url"
           />
+          <CampaignField value={value} set={set} campaigns={campaigns} />
+        </div>
+      ) : lead && !lead.campaignId ? (
+        <div className="grid gap-3 sm:grid-cols-2">
+          <CampaignField value={value} set={set} campaigns={campaigns} />
         </div>
       ) : null}
 

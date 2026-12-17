@@ -370,6 +370,7 @@ export function CalendarScreen({
         startsAt={booking}
         person={person}
         settings={settings}
+        campaigns={options.campaigns}
         onClose={() => setOpen(false)}
         onBooked={(startsAt) => {
           setOpen(false);

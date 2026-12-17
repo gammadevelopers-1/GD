@@ -1508,6 +1508,39 @@ check(
   ["Ola Archived"],
 );
 
+console.log("\n23. A booked lead keeps a campaign");
+await call(SELLER, "app_sales_save_campaign", {
+  target: null,
+  payload: { name: "Walk ins" },
+});
+const walkIns = (await call(SELLER, "app_sales_campaign_list")).find(
+  (item) => item.name === "Walk ins",
+).id;
+const rafi = await call(SELLER, "app_sales_book", {
+  target: null,
+  person: { fullName: "Rafi New", linkedinUrl: "", campaignId: walkIns },
+  ...slot(at(8, 15)),
+});
+check(
+  "a new person booked from the calendar lands in the picked campaign",
+  (
+    await call(SELLER, "app_sales_leads", {
+      filters: JSON.stringify({ campaign: walkIns }),
+    })
+  ).rows.map((row) => row.fullName),
+  ["Rafi New"],
+);
+await call(SELLER, "app_sales_save_person", {
+  target: rafi.personId,
+  payload: { campaignId: starCampaign },
+});
+check(
+  "editing the lead moves it to another campaign",
+  (await call(SELLER, "app_sales_person", { target: rafi.personId })).person
+    .campaignId,
+  starCampaign,
+);
+
 await db.close();
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

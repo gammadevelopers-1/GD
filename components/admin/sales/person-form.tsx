@@ -6,6 +6,7 @@ import { useState } from "react";
 import { savePerson } from "@/app/(admin)/sales/actions";
 import { Problem, SubmitButton } from "@/components/admin/sales/parts";
 import {
+  CampaignField,
   EMPTY_PERSON,
   personInput,
   ProfileField,
@@ -112,6 +113,13 @@ export function PersonForm({
         <TextField {...text("phone")} label="Phone" maxLength={40} />
         <TextField {...text("location")} label="Location" maxLength={200} />
         <ProfileField value={value} set={set} options={options} />
+        {person ? (
+          <CampaignField
+            value={value}
+            set={set}
+            campaigns={options.campaigns}
+          />
+        ) : null}
       </div>
       <TextField
         {...text("background")}

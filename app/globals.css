@@ -1102,7 +1102,7 @@ body:has(.admin-shell)
   position: absolute;
   top: var(--button-fill-y, 50%);
   left: var(--button-fill-x, 50%);
-  z-index: 0;
+  z-index: -1;
   width: max(240%, 16rem);
   aspect-ratio: 1;
   border-radius: 999px;
@@ -1117,7 +1117,7 @@ body:has(.admin-shell)
 .button-fill-fx:not(.button-fill-fx--soft)::after {
   position: absolute;
   inset: -1px;
-  z-index: 0;
+  z-index: -1;
   border-radius: inherit;
   box-shadow: inset 0 0 0 2px var(--button-fill-color);
   content: "";

@@ -44,7 +44,7 @@ begin
       'fullName', first_names[1 + n % 20] || ' ' || last_names[1 + (n * 7) % 10],
       'linkedinUrl', 'https://www.linkedin.com/in/demo-prospect-' || n,
       'company', companies[1 + (n * 5) % 12], 'jobTitle', titles[1 + n % 5], 'roleKind', kinds[1 + n % 5],
-      'profileId', profiles[1 + n % 4], 'campaignId', case when n % 4 < 2 then campaigns[1 + n % 4] end,
+      'profileId', profiles[1 + n % 4], 'campaignId', campaigns[1 + n % 2],
       'background', 'Runs a team of ' || (5 + n) || '. Found through LinkedIn search.'
     ));
     if stage <> 'sourced' then
@@ -79,7 +79,7 @@ begin
       'reason', 'They lose bookings because nobody answers messages after 6 PM.',
       'replySummary', 'Yes, this is a real problem for us. Can we talk this week?',
       'offered', 'A free look at their booking flow and a short plan.',
-      'profileId', profiles[1 + n % 4]
+      'profileId', profiles[1 + n % 4], 'campaignId', campaigns[1 + n % 2]
     ), slot, slot + interval '30 minutes') ->> 'id')::uuid;
 
     if n = 7 then

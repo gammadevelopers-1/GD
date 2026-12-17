@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { ROLE_KIND_LABEL, ROLE_KINDS } from "@/lib/sales/stages";
-import type { Person, SalesOptions } from "@/lib/sales/types";
+import type { Campaign, Person, SalesOptions } from "@/lib/sales/types";
 import type { PersonInput } from "@/lib/sales/validate";
 import { cn } from "@/lib/utils";
 
@@ -178,6 +178,38 @@ export function TimezoneField({ value, set }: { value: string; set: Set }) {
           Set time zone
         </Button>
       )}
+    </Field>
+  );
+}
+
+export const newestCampaign = (campaigns: Campaign[]) =>
+  campaigns.filter((item) => !item.archived).at(-1)?.id ?? "";
+
+export function CampaignField({
+  value,
+  set,
+  campaigns,
+}: {
+  value: Pick<PersonInput, "campaignId">;
+  set: Set;
+  campaigns: Campaign[];
+}) {
+  const shown = campaigns.filter(
+    (item) => !item.archived || item.id === value.campaignId,
+  );
+  if (!shown.length) return null;
+  return (
+    <Field label="Campaign">
+      <FormSelect
+        ariaLabel="Campaign"
+        value={value.campaignId}
+        onValueChange={(campaignId) => set({ campaignId })}
+        triggerClassName="h-10! w-full rounded-xl bg-white"
+        options={[
+          ...(value.campaignId ? [] : [{ value: "", label: "No campaign" }]),
+          ...shown.map((item) => ({ value: item.id, label: item.name })),
+        ]}
+      />
     </Field>
   );
 }

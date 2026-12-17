@@ -92,7 +92,7 @@ export function StepForm({
                 value: member.id,
                 label: member.name,
               })),
-              { value: THEIRS, label: "Them" },
+              { value: THEIRS, label: `${step.name || "The lead"} (lead)` },
             ]}
           />
         </Field>
@@ -144,7 +144,12 @@ function StepMeta({
 }) {
   const done = Boolean(step.doneAt);
   const late = !done && step.dueOn !== null && step.dueOn < today;
-  const who = step.side === "theirs" ? "Them" : step.owner;
+  const who =
+    step.side !== "theirs"
+      ? step.owner
+      : showPerson
+        ? "Their side"
+        : `${step.name || "The lead"} (lead)`;
   if (!showPerson && !who && !step.dueOn) return null;
   return (
     <p className="mt-0.5 flex flex-wrap gap-x-1.5 text-[12px] text-black/55">
