@@ -16,6 +16,7 @@ import { cn } from "@/lib/utils";
 
 export function DocBox({
   title,
+  heading,
   initial,
   personId,
   meetingId = null,
@@ -24,6 +25,7 @@ export function DocBox({
   className,
 }: {
   title: string;
+  heading?: React.ReactNode;
   initial: Doc;
   personId: string;
   meetingId?: string | null;
@@ -132,9 +134,11 @@ export function DocBox({
       )}
     >
       <div className="flex min-h-12 items-center justify-between gap-3 border-b border-black/[0.07] px-4 sm:px-5">
-        <h2 className="text-[14px] font-semibold tracking-[-0.02em]">
-          {title}
-        </h2>
+        {heading ?? (
+          <h2 className="text-[14px] font-semibold tracking-[-0.02em]">
+            {title}
+          </h2>
+        )}
         <span
           aria-live="polite"
           className="truncate text-[11.5px] text-black/45"

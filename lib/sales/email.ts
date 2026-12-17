@@ -68,10 +68,10 @@ export function buildCallEmail(
       button: "Read the context",
     },
     notes_due: {
-      subject: `Add notes: meeting with ${name}`,
-      eyebrow: "Notes due",
-      heading: `How did the meeting with ${name} go?`,
-      button: "Add notes",
+      subject: `Was the meeting with ${name} held?`,
+      eyebrow: "Meeting ended",
+      heading: `Was the meeting with ${name} held?`,
+      button: "Open meeting",
     },
   }[kind];
 
@@ -99,7 +99,7 @@ export function buildCallEmail(
     heading: copy.heading,
     intro: [
       kind === "notes_due"
-        ? "The meeting is over. Add your notes and one next step to close it."
+        ? "Mark it done or no show, paste the transcript and add the action items."
         : null,
       ...(input.lines ?? []),
       reason ? `Reason: ${reason}` : null,
@@ -139,7 +139,7 @@ export function buildDigestEmail(
 ): BuiltEmail {
   const parts = [
     digest.steps.length
-      ? count(digest.steps.length, "follow-up", "follow-ups")
+      ? count(digest.steps.length, "action item", "action items")
       : "",
     digest.late ? `${digest.late} overdue` : "",
     digest.messages ? count(digest.messages, "message", "messages") : "",
@@ -151,7 +151,7 @@ export function buildDigestEmail(
       .slice(0, 3)
       .map((step) => `${step.name}: ${step.title}`)
       .join(". "),
-    eyebrow: "Follow-ups",
+    eyebrow: "Action items",
     heading: `${firstName(digest.name)}, ${parts.join(", ")}`,
     intro: digest.messages
       ? [
@@ -160,7 +160,7 @@ export function buildDigestEmail(
       : [],
     when: null,
     rows: digest.steps.slice(0, 40).map((step) => ({
-      label: `${step.late ? "Overdue" : "Today"}, ${shortDay(step.dueOn)}, ${step.side === "theirs" ? "promised by them" : (step.owner ?? "no owner")}`,
+      label: `${step.late ? "Overdue" : "Today"}${step.dueOn ? `, ${shortDay(step.dueOn)}` : ""}, ${step.side === "theirs" ? "promised by them" : (step.owner ?? "no owner")}`,
       value: `${step.name}: ${step.title}`,
       href: origin ? `${origin}/sales/people/${step.personId}` : undefined,
     })),

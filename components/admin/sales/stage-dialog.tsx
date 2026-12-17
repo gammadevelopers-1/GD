@@ -1,8 +1,6 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
-import { ArrowRight, NotebookPen } from "lucide-react";
 
 import { moveLead } from "@/app/(admin)/sales/actions";
 import { Modal } from "@/components/admin/projects/modal";
@@ -93,16 +91,6 @@ function StageForm({
   const [reply, setReply] = useState(lead.replySummary ?? "");
   const { pending, problem, save } = useSave();
 
-  if (stage === "meeting_done" && lead.meeting)
-    return (
-      <Elsewhere
-        text="Add the meeting notes first."
-        href={`/sales/meetings/${lead.meeting.id}`}
-        label="Open the meeting"
-        icon={NotebookPen}
-      />
-    );
-
   return (
     <form
       className="space-y-4"
@@ -138,32 +126,5 @@ function StageForm({
         <SubmitButton pending={pending}>Move</SubmitButton>
       </div>
     </form>
-  );
-}
-
-function Elsewhere({
-  text,
-  href,
-  label,
-  icon: Icon,
-}: {
-  text: string;
-  href: string;
-  label: string;
-  icon: typeof NotebookPen;
-}) {
-  return (
-    <div className="space-y-5">
-      <p className="text-[13px] leading-6 text-black/65">{text}</p>
-      <div className="flex justify-end">
-        <Button asChild variant="admin-cta" size="admin-lg" data-button-fill>
-          <Link href={href}>
-            <Icon className="size-4" />
-            <span className="button-fill-fx__label">{label}</span>
-            <ArrowRight className="size-4" />
-          </Link>
-        </Button>
-      </div>
-    </div>
   );
 }

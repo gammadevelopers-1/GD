@@ -186,7 +186,7 @@ export type Step = {
   side: "ours" | "theirs";
   ownerId: string | null;
   owner: string | null;
-  dueOn: string;
+  dueOn: string | null;
   doneAt: string | null;
   name: string;
   company: string;
@@ -217,6 +217,7 @@ export type CallPage = {
   meeting: Call;
   person: Person;
   notes: unknown;
+  transcript: unknown;
   steps: Step[];
   files: SalesFile[];
 };

@@ -12,7 +12,7 @@ export default async function CallPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  const [{ viewer }, { id }] = await Promise.all([requireSales(), params]);
+  const [, { id }] = await Promise.all([requireSales(), params]);
   if (!isUuid(id)) notFound();
   const [page, options] = await Promise.all([getCall(id), getSalesOptions()]);
   if (!page) notFound();
@@ -21,7 +21,6 @@ export default async function CallPage({
     <CallScreen
       page={page}
       options={options}
-      viewerId={viewer.id}
       now={new Date().getTime()}
     />
   );

@@ -287,28 +287,114 @@ check(
   true,
 );
 
-console.log("\n6. No notes, no close");
+console.log("\n6. After the meeting");
+const doc = (text) => ({
+  type: "doc",
+  content: [
+    { type: "paragraph", content: text ? [{ type: "text", text }] : [] },
+  ],
+});
 check(
-  "before the call",
-  (await refused(OWNER, "app_sales_save_meeting", {
+  "cannot mark done before it starts",
+  (await refused(OWNER, "app_sales_finish_meeting", {
     target: booked.id,
-    notes: "x",
-    outcome: "hot",
   })) !== "allowed",
   true,
+);
+check(
+  "a transcript before it starts does not finish it",
+  (
+    await call(OWNER, "app_sales_save_transcript", {
+      target: booked.id,
+      transcript: doc("Prep"),
+    })
+  ).finished,
+  false,
 );
 await db.query(
   "update public.app_sales_meetings set starts_at = now() - interval '1 hour', ends_at = now() - interval '30 minutes' where id = $1",
   [booked.id],
 );
 check(
-  "without a next step",
-  (await refused(OWNER, "app_sales_save_meeting", {
-    target: booked.id,
-    notes: "Good",
-    outcome: "hot",
+  "a blank transcript does not finish it",
+  (
+    await call(OWNER, "app_sales_save_transcript", {
+      target: booked.id,
+      transcript: doc("   "),
+    })
+  ).finished,
+  false,
+);
+check(
+  "an action item needs words",
+  (await refused(OWNER, "app_sales_save_step", {
+    target: null,
+    person_id: jane,
+    meeting_id: booked.id,
+    title: " ",
+    side: null,
+    owner_id: null,
+    due_on: null,
   })) !== "allowed",
   true,
+);
+await call(OWNER, "app_sales_save_step", {
+  target: null,
+  person_id: jane,
+  meeting_id: booked.id,
+  title: "Send plan",
+  side: null,
+  owner_id: null,
+  due_on: null,
+});
+const items = (await call(OWNER, "app_sales_meeting", { target: booked.id }))
+  .steps;
+check(
+  "only words needed, it goes to whoever added it",
+  [items.length, items[0].ownerId, items[0].dueOn, items[0].side],
+  [1, OWNER, null, "ours"],
+);
+check(
+  "still booked until someone marks it",
+  (await call(OWNER, "app_sales_meeting", { target: booked.id })).meeting
+    .status,
+  "booked",
+);
+check(
+  "pasting the transcript marks it done",
+  (
+    await call(OWNER, "app_sales_save_transcript", {
+      target: booked.id,
+      transcript: doc("Good call, wants a plan"),
+    })
+  ).finished,
+  true,
+);
+const after = await call(OWNER, "app_sales_meeting", { target: booked.id });
+check(
+  "done, stage moves on, transcript kept",
+  [
+    after.meeting.status,
+    await stageOf(jane),
+    after.transcript.content[0].content[0].text,
+  ],
+  ["done", "meeting_done", "Good call, wants a plan"],
+);
+check(
+  "saving again does not finish twice",
+  (
+    await call(OWNER, "app_sales_save_transcript", {
+      target: booked.id,
+      transcript: doc("Good call, wants a plan by Friday"),
+    })
+  ).finished,
+  false,
+);
+await call(OWNER, "app_sales_remove_step", { target: items[0].id });
+check(
+  "a finished meeting can lose its last action item",
+  (await call(OWNER, "app_sales_meeting", { target: booked.id })).steps.length,
+  0,
 );
 await call(OWNER, "app_sales_save_step", {
   target: null,
@@ -319,26 +405,6 @@ await call(OWNER, "app_sales_save_step", {
   owner_id: OWNER,
   due_on: await day(1),
 });
-check(
-  "without notes",
-  (await refused(OWNER, "app_sales_save_meeting", {
-    target: booked.id,
-    notes: " ",
-    outcome: "hot",
-  })) !== "allowed",
-  true,
-);
-await call(OWNER, "app_sales_save_meeting", {
-  target: booked.id,
-  notes: "Good",
-  outcome: "hot",
-});
-const after = await call(OWNER, "app_sales_person", { target: jane });
-check(
-  "saved",
-  [after.person.stage, after.person.temperature],
-  ["meeting_done", "hot"],
-);
 await call(SELLER, "app_sales_save_person", {
   target: jane,
   payload: { company: "New name" },
@@ -1185,7 +1251,262 @@ await call("server", "app_sales_changed_in_google", {
   slot_end: null,
 });
 check("deleted in Google puts Sourced back", await stageOf(sam), "sourced");
-check("already at Meeting before booking stays there", await stageOf(mia), "meeting_booked");
+check(
+  "already at Meeting before booking stays there",
+  await stageOf(mia),
+  "meeting_booked",
+);
+
+console.log("\n20. Marking meetings done");
+check(
+  "a cancelled meeting cannot be marked done",
+  (await refused(SELLER, "app_sales_finish_meeting", {
+    target: ritaMeeting.id,
+  })) !== "allowed",
+  true,
+);
+check(
+  "a cancelled meeting takes no transcript",
+  (await refused(SELLER, "app_sales_save_transcript", {
+    target: ritaMeeting.id,
+    transcript: doc("x"),
+  })) !== "allowed",
+  true,
+);
+check(
+  "no sales access, no transcript",
+  (await refused(MEMBER, "app_sales_save_transcript", {
+    target: bob.id,
+    transcript: doc("x"),
+  })) !== "allowed",
+  true,
+);
+await call(SELLER, "app_sales_finish_meeting", { target: bob.id });
+check(
+  "no show, then they joined after all",
+  [
+    (await call(SELLER, "app_sales_meeting", { target: bob.id })).meeting
+      .status,
+    await stageOf(bob.personId),
+  ],
+  ["done", "meeting_done"],
+);
+const kai = await call(SELLER, "app_sales_save_person", {
+  target: null,
+  payload: { fullName: "Kai", linkedinUrl: "" },
+});
+const kaiMeeting = await call(SELLER, "app_sales_book", {
+  target: kai,
+  person: { fullName: "Kai" },
+  ...slot(at(6, 15)),
+});
+await db.query(
+  "update public.app_sales_meetings set starts_at = now() - interval '2 hours', ends_at = now() - interval '1 hour' where id = $1",
+  [kaiMeeting.id],
+);
+await call(SELLER, "app_sales_move", {
+  target: kai,
+  to_stage: "proposal_sent",
+  fields: {},
+});
+check(
+  "moving past the meeting marks it done",
+  (await call(SELLER, "app_sales_meeting", { target: kaiMeeting.id })).meeting
+    .status,
+  "done",
+);
+const lou = await call(SELLER, "app_sales_save_person", {
+  target: null,
+  payload: { fullName: "Lou", linkedinUrl: "" },
+});
+const louMeeting = await call(SELLER, "app_sales_book", {
+  target: lou,
+  person: { fullName: "Lou" },
+  ...slot(at(6, 16)),
+});
+await call(SELLER, "app_sales_move", {
+  target: lou,
+  to_stage: "won",
+  fields: {},
+});
+check(
+  "a meeting still to come stays booked",
+  (await call(SELLER, "app_sales_meeting", { target: louMeeting.id })).meeting
+    .status,
+  "booked",
+);
+await call(OWNER, "app_sales_save_step", {
+  target: null,
+  person_id: kai,
+  meeting_id: kaiMeeting.id,
+  title: "x".repeat(300),
+  side: "ours",
+  owner_id: SELLER,
+  due_on: null,
+});
+await call(OWNER, "app_sales_save_step", {
+  target: null,
+  person_id: kai,
+  meeting_id: kaiMeeting.id,
+  title: "Send the contract back",
+  side: "theirs",
+  owner_id: SELLER,
+  due_on: await day(2),
+});
+const kaiSteps = (
+  await call(SELLER, "app_sales_meeting", { target: kaiMeeting.id })
+).steps;
+const long = kaiSteps.find((item) => item.title.length === 300);
+const theirs = kaiSteps.find((item) => item.side === "theirs");
+check("theirs has no owner", theirs.ownerId, null);
+check(
+  "the person picked is told",
+  Number(
+    (
+      await db.query(
+        "select count(*) as n from public.app_notifications where profile_id = $1 and title = $2",
+        [SELLER, "x".repeat(160)],
+      )
+    ).rows[0].n,
+  ),
+  1,
+);
+await call(SELLER, "app_sales_tick_step", { target: long.id, done: true });
+check(
+  "a long action item can be ticked",
+  (
+    await call(SELLER, "app_sales_meeting", { target: kaiMeeting.id })
+  ).steps.find((item) => item.id === long.id).doneAt !== null,
+  true,
+);
+await call(SELLER, "app_sales_tick_step", { target: long.id, done: false });
+const todaySteps = (await call(SELLER, "app_sales_today", { only_mine: false }))
+  .steps;
+check(
+  "Today shows action items with no date",
+  todaySteps.some((item) => item.id === long.id),
+  true,
+);
+check(
+  "an edit can clear the date",
+  await (async () => {
+    await call(SELLER, "app_sales_save_step", {
+      target: theirs.id,
+      person_id: kai,
+      meeting_id: kaiMeeting.id,
+      title: theirs.title,
+      side: "theirs",
+      owner_id: null,
+      due_on: null,
+    });
+    return (
+      await call(SELLER, "app_sales_meeting", { target: kaiMeeting.id })
+    ).steps.find((item) => item.id === theirs.id).dueOn;
+  })(),
+  null,
+);
+
+console.log("\n21. Bell");
+const bell = async (user) =>
+  (
+    await db.query(
+      "select title from public.app_notifications where profile_id = $1 order by created_at desc, id",
+      [user],
+    )
+  ).rows.map((row) => row.title);
+const nia = await call(SELLER, "app_sales_save_person", {
+  target: null,
+  payload: { fullName: "Nia", linkedinUrl: "" },
+});
+const niaMeeting = await call(SELLER, "app_sales_book", {
+  target: nia,
+  person: { fullName: "Nia" },
+  ...slot(at(7, 15)),
+});
+check(
+  "a booking reaches the rest of the team",
+  (await bell(OWNER)).includes("Meeting booked with Nia"),
+  true,
+);
+check(
+  "not the person who booked it",
+  (await bell(SELLER)).includes("Meeting booked with Nia"),
+  false,
+);
+check(
+  "no sales access, no sales news",
+  (await bell(MEMBER)).includes("Meeting booked with Nia"),
+  false,
+);
+await call(OWNER, "app_sales_cancel", { target: niaMeeting.id });
+check(
+  "a cancel by someone else reaches the booker",
+  (await bell(SELLER)).includes("Meeting with Nia cancelled"),
+  true,
+);
+check(
+  "not the one who cancelled",
+  (await bell(OWNER)).includes("Meeting with Nia cancelled"),
+  false,
+);
+
+console.log("\n22. Archived campaigns stay out of the way");
+await call(SELLER, "app_sales_save_campaign", {
+  target: null,
+  payload: { name: "Old test" },
+});
+const oldCampaign = (await call(SELLER, "app_sales_campaign_list")).find(
+  (item) => item.name === "Old test",
+).id;
+const ola = await call(SELLER, "app_sales_save_person", {
+  target: null,
+  payload: { fullName: "Ola Archived", linkedinUrl: "" },
+});
+await db.query(
+  "update public.app_sales_people set campaign_id = $1, next_message_on = private.sales_today() where id = $2",
+  [oldCampaign, ola],
+);
+const onBoard = async () =>
+  JSON.stringify(await call(SELLER, "app_sales_board")).includes(
+    "Ola Archived",
+  );
+const onToday = async () =>
+  JSON.stringify(
+    await call(SELLER, "app_sales_today", { only_mine: false }),
+  ).includes("Ola Archived");
+check(
+  "shown while the campaign is open",
+  [await onBoard(), await onToday()],
+  [true, true],
+);
+await call(SELLER, "app_sales_archive_setup", {
+  what: "campaign",
+  target: oldCampaign,
+  archived: true,
+});
+check(
+  "gone from Pipeline and Today once archived",
+  [await onBoard(), await onToday()],
+  [false, false],
+);
+check(
+  "still on its own campaign page",
+  (
+    await call(SELLER, "app_sales_leads", {
+      filters: JSON.stringify({ campaign: oldCampaign }),
+    })
+  ).rows.map((row) => row.fullName),
+  ["Ola Archived"],
+);
+check(
+  "search still finds it",
+  (
+    await call(SELLER, "app_sales_leads", {
+      filters: JSON.stringify({ search: "Ola Arch" }),
+    })
+  ).rows.map((row) => row.fullName),
+  ["Ola Archived"],
+);
 
 await db.close();
 console.log(`\n${pass} passed, ${fail} failed`);

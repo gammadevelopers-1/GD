@@ -10,7 +10,7 @@ import { INPUT_DARK } from "@/lib/admin-ui";
 
 const initialState: LoginState = {};
 
-export function LoginForm({ next = "/dashboard" }: { next?: string }) {
+export function LoginForm({ next = "" }: { next?: string }) {
   const [state, action, pending] = useActionState(login, initialState);
 
   return (

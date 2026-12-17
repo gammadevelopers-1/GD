@@ -21,7 +21,6 @@ import {
   removePerson,
   saveNotes,
   savePerson,
-  setTemperature,
 } from "@/app/(admin)/sales/actions";
 import { ConfirmAction, Modal } from "@/components/admin/projects/modal";
 import { DocBox } from "@/components/admin/sales/doc-box";
@@ -35,33 +34,21 @@ import {
   ProfileBadge,
 } from "@/components/admin/sales/parts";
 import { PersonForm } from "@/components/admin/sales/person-form";
-import { StepList } from "@/components/admin/sales/steps";
-import { useMoveLead } from "@/components/admin/sales/use-move-lead";
+import { StatusPill } from "@/components/admin/sales/week-view";
+import { StageControls } from "@/components/admin/sales/stage-controls";
+import { ActionItems } from "@/components/admin/sales/steps";
 import { useSave } from "@/components/admin/sales/use-save";
-import { FormSelect } from "@/components/common/form-select";
-import { Pill } from "@/components/super-admin/parts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { FOCUS_RING, PANEL, TONE_SOFT } from "@/lib/admin-ui";
+import { FOCUS_RING, PANEL } from "@/lib/admin-ui";
 import { dayKey, formatShortDay, formatTime } from "@/lib/booking/schedule";
 import type { SalesResult } from "@/data/sales";
 import { notesOf } from "@/lib/sales/brief";
-import {
-  roleText,
-  STAGE_LABEL,
-  STAGES,
-  TEMPERATURE_LABEL,
-  TEMPERATURE_TONE,
-  TEMPERATURES,
-  type Stage,
-} from "@/lib/sales/stages";
+import { roleText } from "@/lib/sales/stages";
 import { money, shortDay } from "@/lib/sales/status";
 import type { Call, Person, PersonPage, SalesOptions } from "@/lib/sales/types";
 import type { PersonInput } from "@/lib/sales/validate";
 import { cn } from "@/lib/utils";
-
-const PILL_SELECT =
-  "h-9! w-auto gap-1.5 rounded-full border-black/10 bg-white px-3.5 text-[12.5px]! font-medium!";
 
 type Keep = (change: Partial<PersonInput>) => Promise<SalesResult<string>>;
 
@@ -81,9 +68,7 @@ export function PersonScreen({
   const { timezone } = settings;
   const router = useRouter();
   const [editing, setEditing] = useState(false);
-  const { move, moving, dialog } = useMoveLead();
-  const { pending: saving, save } = useSave();
-  const pending = saving || moving;
+  const { pending, save } = useSave();
   const keep: Keep = (change) => savePerson(person.id, change);
 
   const next = meetings
@@ -146,36 +131,7 @@ export function PersonScreen({
             pending && "opacity-60",
           )}
         >
-          <FormSelect
-            ariaLabel="Stage"
-            value={person.stage}
-            disabled={pending}
-            onValueChange={(value) => move(person, value as Stage)}
-            triggerClassName={PILL_SELECT}
-            options={STAGES.map((stage) => ({
-              value: stage,
-              label: STAGE_LABEL[stage],
-            }))}
-          />
-          <FormSelect
-            ariaLabel="Temperature"
-            value={person.temperature}
-            disabled={pending}
-            onValueChange={(value) =>
-              save(() => setTemperature(person.id, value), {
-                notice: `Marked ${value}`,
-                loud: true,
-              })
-            }
-            triggerClassName={cn(
-              PILL_SELECT,
-              TONE_SOFT[TEMPERATURE_TONE[person.temperature]],
-            )}
-            options={TEMPERATURES.map((value) => ({
-              value,
-              label: TEMPERATURE_LABEL[value],
-            }))}
-          />
+          <StageControls person={person} />
           <Button asChild variant="admin-cta" size="admin" data-button-fill>
             <Link
               href={
@@ -267,9 +223,14 @@ export function PersonScreen({
           </Panel>
 
           {steps.length ? (
-            <Panel title="Next steps">
-              <StepList steps={steps} today={today} team={team} empty="" />
-            </Panel>
+            <ActionItems
+              steps={steps}
+              personId={person.id}
+              meetingId={null}
+              team={team}
+              today={today}
+              adding={false}
+            />
           ) : null}
 
           {canRemove ? (
@@ -301,7 +262,6 @@ export function PersonScreen({
         </aside>
       </div>
 
-      {dialog}
       <Modal
         open={editing}
         onClose={() => setEditing(false)}
@@ -597,13 +557,6 @@ function NextCall({ call, timezone }: { call: Call; timezone: string }) {
 const DARK_LINK =
   "h-8 gap-1.5 rounded-lg px-2.5 text-xs! font-medium! text-white/80 hover:bg-white/10 hover:text-white";
 
-const CALL_PILL = {
-  booked: { tone: "info", label: "Booked" },
-  done: { tone: "ok", label: "Finished" },
-  no_show: { tone: "warning", label: "No show" },
-  cancelled: { tone: "muted", label: "Cancelled" },
-} as const;
-
 function CallRow({
   call,
   timezone,
@@ -613,9 +566,6 @@ function CallRow({
   timezone: string;
   now: number;
 }) {
-  const due =
-    call.status === "booked" && new Date(call.endsAt).getTime() <= now;
-  const pill = CALL_PILL[call.status];
   return (
     <div className="rounded-xl border border-black/[0.07] bg-white p-3.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -629,29 +579,8 @@ function CallRow({
           {formatShortDay(call.startsAt, timezone)},{" "}
           {formatTime(call.startsAt, timezone)}
         </Link>
-        <span className="flex items-center gap-1.5">
-          {call.outcome ? (
-            <Pill tone={TEMPERATURE_TONE[call.outcome]}>
-              {TEMPERATURE_LABEL[call.outcome]}
-            </Pill>
-          ) : null}
-          {due ? (
-            <Pill tone="danger">Notes due</Pill>
-          ) : (
-            <Pill tone={pill.tone}>{pill.label}</Pill>
-          )}
-        </span>
+        <StatusPill call={call} now={now} />
       </div>
-      {call.notes ? (
-        <p className="mt-2 line-clamp-5 text-[13px] leading-[1.6] break-words whitespace-pre-wrap text-black/70">
-          {call.notes}
-        </p>
-      ) : null}
-      {call.savedBy ? (
-        <p className="mt-1.5 text-[11.5px] text-black/45">
-          Notes by {call.savedBy}
-        </p>
-      ) : null}
       {call.cancelReason ? (
         <p className="mt-1.5 text-[12.5px] text-black/55">
           {call.cancelReason}

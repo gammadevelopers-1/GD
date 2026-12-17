@@ -71,32 +71,41 @@ export function useDesktopNotifications(latestAt: string | null) {
   const delivered = useRef(new Set<string>());
 
   useEffect(() => {
-    if (permission !== "granted") return;
-
     let live = true;
+    let busy = false;
 
     const check = async () => {
-      const fresh = await notificationsSince(cursor.current);
-      if (!live || !fresh.length) return;
+      if (busy || (document.hidden && permission !== "granted")) return;
+      busy = true;
+      try {
+        const fresh = await notificationsSince(cursor.current);
+        if (!live || !fresh.length) return;
 
-      cursor.current = fresh[0].createdAt;
-      let shown = false;
-
-      for (const item of [...fresh].reverse()) {
-        if (delivered.current.has(item.id)) continue;
-        delivered.current.add(item.id);
-        if (showPush(item.title, item.body ?? undefined, item.href)) {
-          shown = true;
+        cursor.current = fresh[0].createdAt;
+        if (permission === "granted") {
+          for (const item of [...fresh].reverse()) {
+            if (delivered.current.has(item.id)) continue;
+            delivered.current.add(item.id);
+            showPush(item.title, item.body ?? undefined, item.href);
+          }
         }
+        router.refresh();
+      } catch {
+        return;
+      } finally {
+        busy = false;
       }
-
-      if (shown) router.refresh();
     };
 
+    const wake = () => {
+      if (!document.hidden) check();
+    };
     const timer = window.setInterval(check, POLL_MS);
+    document.addEventListener("visibilitychange", wake);
     return () => {
       live = false;
       window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", wake);
     };
   }, [permission, router]);
 }

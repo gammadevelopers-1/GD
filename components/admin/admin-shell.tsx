@@ -40,6 +40,8 @@ import {
 import { TooltipProvider } from "@/components/ui/tooltip";
 import type { AppRole, Viewer } from "@/data/auth";
 import type { SalesAccess } from "@/lib/sales/types";
+import { SALES_HOME } from "@/lib/sales/stages";
+import { cn } from "@/lib/utils";
 
 type NavLinkItem = {
   label: string;
@@ -50,7 +52,7 @@ type NavLinkItem = {
   also?: string;
 };
 
-type NavItem = NavLinkItem & { roles: AppRole[] };
+type NavItem = NavLinkItem & { roles: AppRole[]; hidden?: boolean };
 
 const salesNav: (NavLinkItem & { need: "use" | "setup" | "review" })[] = [
   {
@@ -81,36 +83,42 @@ const workspaceNav: NavItem[] = [
     label: "Overview",
     href: "/dashboard",
     icon: CircleGauge,
+    hidden: true,
     roles: ["owner", "member", "finance"],
   },
   {
     label: "Projects",
     href: "/projects",
     icon: FolderKanban,
+    hidden: true,
     roles: ["owner", "member"],
   },
   {
     label: "Team",
     href: "/team",
     icon: UsersRound,
+    hidden: true,
     roles: ["owner"],
   },
   {
     label: "Clients",
     href: "/clients",
     icon: Building2,
+    hidden: true,
     roles: ["owner"],
   },
   {
     label: "Contact leads",
     href: "/leads",
     icon: Inbox,
+    hidden: true,
     roles: ["owner"],
   },
   {
     label: "CMS",
     href: "/cms",
     icon: FilePenLine,
+    hidden: true,
     roles: ["owner"],
     inProgress: true,
   },
@@ -148,8 +156,9 @@ export function AdminShell({
 }) {
   const pathname = usePathname();
   const allowed = (items: NavItem[]) =>
-    items.filter((item) => item.roles.includes(viewer.role));
+    items.filter((item) => !item.hidden && item.roles.includes(viewer.role));
   const salesItems = salesNav.filter((item) => sales[item.need]);
+  const workspaceItems = allowed(workspaceNav);
 
   return (
     <TooltipProvider>
@@ -171,7 +180,7 @@ export function AdminShell({
                   tooltip="Gamma Developers"
                   className="group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0!"
                 >
-                  <Link href="/dashboard">
+                  <Link href={sales.use ? SALES_HOME : "/dashboard"}>
                     {/* The wordmark is 5.6:1, so the collapsed icon rail keeps
                         the square badge instead. Visibility is on the wrapper:
                         Mark composes its class with a template string, not cn(),
@@ -190,20 +199,33 @@ export function AdminShell({
           </SidebarHeader>
 
           <SidebarContent>
-            <SidebarGroup className="group-data-[collapsible=icon]:p-1">
-              <SidebarGroupContent>
-                <SidebarMenu className="gap-1.5">
-                  {allowed(workspaceNav).map((item) => (
-                    <NavLink key={item.href} item={item} pathname={pathname} />
-                  ))}
-                </SidebarMenu>
-              </SidebarGroupContent>
-            </SidebarGroup>
+            {workspaceItems.length ? (
+              <SidebarGroup className="group-data-[collapsible=icon]:p-1">
+                <SidebarGroupContent>
+                  <SidebarMenu className="gap-1.5">
+                    {workspaceItems.map((item) => (
+                      <NavLink
+                        key={item.href}
+                        item={item}
+                        pathname={pathname}
+                      />
+                    ))}
+                  </SidebarMenu>
+                </SidebarGroupContent>
+              </SidebarGroup>
+            ) : null}
 
             {salesItems.length ? (
               <>
-                <SidebarSeparator className="mx-3 my-1 h-px group-data-[collapsible=icon]:mx-1" />
-                <SidebarGroup className="pt-0 group-data-[collapsible=icon]:p-1">
+                {workspaceItems.length ? (
+                  <SidebarSeparator className="mx-3 my-1 h-px group-data-[collapsible=icon]:mx-1" />
+                ) : null}
+                <SidebarGroup
+                  className={cn(
+                    "group-data-[collapsible=icon]:p-1",
+                    workspaceItems.length && "pt-0",
+                  )}
+                >
                   <SidebarGroupLabel className="text-sidebar-foreground/50 px-3 font-mono text-[10px] tracking-[0.16em] uppercase">
                     Sales
                   </SidebarGroupLabel>

@@ -179,22 +179,23 @@ export async function saveStep(input: {
   personId: string;
   meetingId: string | null;
   title: string;
-  who: string;
-  dueOn: string;
+  who: string | null;
+  dueOn: string | null;
 }) {
   if (!isUuid(input.personId)) return GONE;
-  if (!isDateKey(input.dueOn)) return wrong("Pick a due date.");
-  if (!input.title.trim()) return wrong("Write what has to happen.");
+  if (input.id !== null && !isUuid(input.id)) return GONE;
+  if (input.dueOn && !isDateKey(input.dueOn)) return wrong("Pick a real date.");
+  if (!String(input.title).trim()) return wrong("Write the action item.");
   const theirs = input.who === "theirs";
-  if (!theirs && !isUuid(input.who)) return wrong("Pick who does it.");
   return save("app_sales_save_step", {
     target: input.id,
     person_id: input.personId,
-    meeting_id: input.meetingId,
-    title: input.title.slice(0, 300),
+    meeting_id:
+      input.meetingId && isUuid(input.meetingId) ? input.meetingId : null,
+    title: String(input.title).trim().slice(0, 300),
     side: theirs ? "theirs" : "ours",
-    owner_id: theirs ? null : input.who,
-    due_on: input.dueOn,
+    owner_id: !theirs && input.who && isUuid(input.who) ? input.who : null,
+    due_on: input.dueOn || null,
   });
 }
 
@@ -265,11 +266,6 @@ export async function finishUpload(
       sizeBytes: Math.round(file.size),
     },
   });
-}
-
-export async function removeFile(id: string) {
-  if (!isUuid(id)) return GONE;
-  return save("app_sales_remove_file", { target: id });
 }
 
 async function checkGoogle(
@@ -468,18 +464,25 @@ export async function markNoShow(id: string) {
   return save("app_sales_no_show", { target: id });
 }
 
-export async function saveCall(
-  id: string,
-  input: { notes: string; outcome: string },
-) {
+export async function finishMeeting(id: string) {
   if (!isUuid(id)) return GONE;
-  if (input.notes.length > 20_000)
-    return wrong("The notes can be up to 20,000 characters.");
-  return save("app_sales_save_meeting", {
-    target: id,
-    notes: input.notes,
-    outcome: input.outcome || null,
-  });
+  return save("app_sales_finish_meeting", { target: id });
+}
+
+export async function saveTranscript(
+  id: string,
+  input: unknown,
+): Promise<SalesResult> {
+  if (!isUuid(id)) return GONE;
+  const transcript = checkDoc(input, true);
+  if (typeof transcript === "string") return wrong(transcript);
+  const saved = await write<{ finished: boolean }>(
+    "app_sales_save_transcript",
+    { target: id, transcript },
+  );
+  if (!saved.ok) return saved;
+  if (saved.data?.finished) revalidatePath("/sales", "layout");
+  return { ok: true, data: null };
 }
 
 export async function saveMeetingEmails(emails: string[]) {

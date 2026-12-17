@@ -103,16 +103,30 @@ export function readDoc(raw: unknown): Doc {
   }
 }
 
-export function checkDoc(raw: unknown): Doc | string {
+const LONG = {
+  ...READ,
+  maxNodes: 40_000,
+  maxChars: 1_500_000,
+} as const;
+
+export function checkDoc(raw: unknown, long = false): Doc | string {
   try {
-    const doc = parseIdeaDoc(raw, READ);
-    if (JSON.stringify(doc).length > DOC_MAX)
+    const doc = parseIdeaDoc(raw, long ? LONG : READ);
+    if (JSON.stringify(doc).length > (long ? 3_000_000 : DOC_MAX))
       return "This is too long to save. Put the long parts in a file.";
     return doc;
   } catch (error) {
     return error instanceof IdeaDocError
       ? "This is too long to save. Put the long parts in a file."
       : "This could not be saved.";
+  }
+}
+
+export function readLongDoc(raw: unknown): Doc {
+  try {
+    return parseIdeaDoc(raw, LONG);
+  } catch {
+    return EMPTY_DOC;
   }
 }
 

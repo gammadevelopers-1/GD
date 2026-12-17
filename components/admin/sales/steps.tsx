@@ -1,12 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
-import { MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
+import { useRef, useState } from "react";
+import { MoreHorizontal, Pencil, Plus, Trash2, X } from "lucide-react";
 
 import { removeStep, saveStep, tickStep } from "@/app/(admin)/sales/actions";
 import { Modal } from "@/components/admin/projects/modal";
-import { Nothing, Problem, SubmitButton } from "@/components/admin/sales/parts";
+import {
+  Nothing,
+  Panel,
+  Problem,
+  SubmitButton,
+} from "@/components/admin/sales/parts";
 import { TextField } from "@/components/admin/sales/person-fields";
 import { DateField } from "@/components/admin/sales/stage-dialog";
 import { useSave } from "@/components/admin/sales/use-save";
@@ -20,38 +25,33 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { addDays } from "@/lib/booking/schedule";
+import { Input } from "@/components/ui/input";
 import { dueLabel } from "@/lib/sales/status";
 import type { SalesMember, Step } from "@/lib/sales/types";
 import { cn } from "@/lib/utils";
 
+const THEIRS = "theirs";
+
 export function StepForm({
-  personId,
-  meetingId,
   step,
   team,
-  today,
-  defaultWho,
   onDone,
 }: {
-  personId: string;
-  meetingId: string | null;
-  step?: Step;
+  step: Step;
   team: SalesMember[];
-  today: string;
-  defaultWho: string | null;
   onDone: () => void;
 }) {
-  const [title, setTitle] = useState(step?.title ?? "");
+  const [title, setTitle] = useState(step.title);
   const [who, setWho] = useState(
-    step
-      ? step.side === "theirs"
-        ? "theirs"
-        : (step.ownerId ?? "")
-      : (defaultWho ?? team[0]?.id ?? ""),
+    step.side === "theirs" ? THEIRS : (step.ownerId ?? ""),
   );
-  const [dueOn, setDueOn] = useState(step?.dueOn ?? addDays(today, 2));
+  const [dueOn, setDueOn] = useState(step.dueOn ?? "");
   const { pending, problem, save } = useSave();
+  const people = team.some((member) => member.id === step.ownerId)
+    ? team
+    : step.ownerId
+      ? [...team, { id: step.ownerId, name: step.owner ?? "Someone" }]
+      : team;
 
   return (
     <form
@@ -61,26 +61,22 @@ export function StepForm({
         save(
           () =>
             saveStep({
-              id: step?.id ?? null,
-              personId,
-              meetingId: step ? step.meetingId : meetingId,
+              id: step.id,
+              personId: step.personId,
+              meetingId: step.meetingId,
               title,
-              who,
-              dueOn,
+              who: who || null,
+              dueOn: dueOn || null,
             }),
-          {
-            notice: step ? "Next step saved" : "Next step added",
-            done: onDone,
-          },
+          { notice: "Action item saved", done: onDone },
         );
       }}
     >
       <TextField
         id="step-title"
-        label="What"
+        label="Action item"
         value={title}
         onChange={setTitle}
-        placeholder="Send the proposal"
         maxLength={300}
         autoFocus
       />
@@ -92,15 +88,31 @@ export function StepForm({
             onValueChange={setWho}
             triggerClassName="h-10! w-full rounded-xl bg-white"
             options={[
-              ...team.map((member) => ({
+              ...people.map((member) => ({
                 value: member.id,
                 label: member.name,
               })),
-              { value: "theirs", label: "Them, they promised it" },
+              { value: THEIRS, label: "Them" },
             ]}
           />
         </Field>
-        <DateField label="Due" value={dueOn} onChange={setDueOn} />
+        <div className="flex items-end gap-1.5">
+          <div className="min-w-0 flex-1">
+            <DateField label="Due" value={dueOn} onChange={setDueOn} />
+          </div>
+          {dueOn ? (
+            <Button
+              type="button"
+              variant="admin-icon"
+              size="none"
+              aria-label="No due date"
+              onClick={() => setDueOn("")}
+              className="mb-0.5 size-9"
+            >
+              <X className="size-4" />
+            </Button>
+          ) : null}
+        </div>
       </div>
       {problem ? <Problem>{problem.message}</Problem> : null}
       <div className="flex justify-end gap-2 pt-1">
@@ -114,10 +126,52 @@ export function StepForm({
           Cancel
         </Button>
         <SubmitButton pending={pending} disabled={!title.trim()}>
-          {step ? "Save" : "Add next step"}
+          Save
         </SubmitButton>
       </div>
     </form>
+  );
+}
+
+function StepMeta({
+  step,
+  today,
+  showPerson,
+}: {
+  step: Step;
+  today: string;
+  showPerson?: boolean;
+}) {
+  const done = Boolean(step.doneAt);
+  const late = !done && step.dueOn !== null && step.dueOn < today;
+  const who = step.side === "theirs" ? "Them" : step.owner;
+  if (!showPerson && !who && !step.dueOn) return null;
+  return (
+    <p className="mt-0.5 flex flex-wrap gap-x-1.5 text-[12px] text-black/55">
+      {showPerson ? (
+        <Link
+          href={`/sales/people/${step.personId}`}
+          className="font-medium text-black/75 underline-offset-4 hover:underline"
+        >
+          {step.name || "No name"}
+        </Link>
+      ) : null}
+      {who ? (
+        <>
+          {showPerson ? <span>·</span> : null}
+          <span>{who}</span>
+        </>
+      ) : null}
+      {step.dueOn ? (
+        <>
+          {showPerson || who ? <span>·</span> : null}
+          <span className={cn(late && "font-semibold text-red-700")}>
+            {late ? "Overdue, " : "Due "}
+            {dueLabel(step.dueOn, today)}
+          </span>
+        </>
+      ) : null}
+    </p>
   );
 }
 
@@ -135,7 +189,6 @@ export function StepRow({
   const [editing, setEditing] = useState(false);
   const { pending, save } = useSave();
   const done = Boolean(step.doneAt);
-  const late = !done && step.dueOn < today;
 
   return (
     <li
@@ -167,29 +220,7 @@ export function StepRow({
         >
           {step.title}
         </p>
-        <p className="mt-0.5 flex flex-wrap gap-x-1.5 text-[12px] text-black/55">
-          {showPerson ? (
-            <>
-              <Link
-                href={`/sales/people/${step.personId}`}
-                className="font-medium text-black/75 underline-offset-4 hover:underline"
-              >
-                {step.name || "No name"}
-              </Link>
-              <span>·</span>
-            </>
-          ) : null}
-          <span>
-            {step.side === "theirs"
-              ? "Promised by them"
-              : (step.owner ?? "No owner")}
-          </span>
-          <span>·</span>
-          <span className={cn(late && "font-semibold text-red-700")}>
-            {late ? "Overdue, " : ""}
-            {dueLabel(step.dueOn, today)}
-          </span>
-        </p>
+        <StepMeta step={step} today={today} showPerson={showPerson} />
       </div>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
@@ -198,11 +229,12 @@ export function StepRow({
             size="none"
             type="button"
             aria-label={`Options for ${step.title}`}
+            className="-my-1"
           >
             <MoreHorizontal className="size-4" />
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent>
+        <DropdownMenuContent align="end">
           <DropdownMenuItem onSelect={() => setEditing(true)}>
             <Pencil />
             Edit
@@ -211,7 +243,7 @@ export function StepRow({
             variant="destructive"
             onSelect={() =>
               save(() => removeStep(step.id), {
-                notice: "Next step removed",
+                notice: "Action item deleted",
                 loud: true,
               })
             }
@@ -224,15 +256,12 @@ export function StepRow({
       <Modal
         open={editing}
         onClose={() => setEditing(false)}
-        title="Edit next step"
+        title="Edit action item"
       >
         <StepForm
-          personId={step.personId}
-          meetingId={step.meetingId}
+          key={editing ? "open" : "closed"}
           step={step}
           team={team}
-          today={today}
-          defaultWho={null}
           onDone={() => setEditing(false)}
         />
       </Modal>
@@ -251,7 +280,7 @@ export function StepList({
   team: SalesMember[];
   empty: string;
 }) {
-  if (!steps.length) return <Nothing>{empty}</Nothing>;
+  if (!steps.length) return empty ? <Nothing>{empty}</Nothing> : null;
   return (
     <ul className="-my-1 divide-y divide-black/[0.06]">
       {steps.map((step) => (
@@ -261,23 +290,98 @@ export function StepList({
   );
 }
 
-export function AddStepButton({
-  onClick,
-  label = "Add",
+function QuickAdd({
+  personId,
+  meetingId,
 }: {
-  onClick: () => void;
-  label?: string;
+  personId: string;
+  meetingId: string | null;
 }) {
+  const [title, setTitle] = useState("");
+  const field = useRef<HTMLInputElement>(null);
+  const { pending, problem, save } = useSave();
+
   return (
-    <Button
-      type="button"
-      variant="admin-ghost"
-      size="admin-xs"
-      onClick={onClick}
-      className="text-xs! font-medium!"
+    <form
+      className="mb-2"
+      onSubmit={(event) => {
+        event.preventDefault();
+        const text = title.trim();
+        if (!text || pending) return;
+        save(
+          () =>
+            saveStep({
+              id: null,
+              personId,
+              meetingId,
+              title: text,
+              who: null,
+              dueOn: null,
+            }),
+          {
+            done: () => {
+              setTitle("");
+              field.current?.focus();
+            },
+          },
+        );
+      }}
     >
-      <Plus className="size-3.5" />
-      {label}
-    </Button>
+      <div className="flex gap-2">
+        <Input
+          ref={field}
+          variant="admin"
+          aria-label="New action item"
+          placeholder="Add an action item"
+          value={title}
+          maxLength={300}
+          onChange={(event) => setTitle(event.target.value)}
+        />
+        <Button
+          type="submit"
+          variant="admin-secondary"
+          size="admin"
+          aria-label="Add action item"
+          disabled={pending || !title.trim()}
+          className="shrink-0 px-3"
+        >
+          <Plus className="size-4" />
+        </Button>
+      </div>
+      {problem ? <Problem className="mt-2">{problem.message}</Problem> : null}
+    </form>
+  );
+}
+
+export function ActionItems({
+  steps,
+  personId,
+  meetingId,
+  team,
+  today,
+  adding = true,
+}: {
+  steps: Step[];
+  personId: string;
+  meetingId: string | null;
+  team: SalesMember[];
+  today: string;
+  adding?: boolean;
+}) {
+  const open = steps.filter((step) => !step.doneAt).length;
+  return (
+    <Panel
+      title="Action items"
+      action={
+        steps.length ? (
+          <span className="text-[12px] text-black/50 tabular-nums">
+            {open ? `${open} open` : "All done"}
+          </span>
+        ) : null
+      }
+    >
+      {adding ? <QuickAdd personId={personId} meetingId={meetingId} /> : null}
+      <StepList steps={steps} today={today} team={team} empty="" />
+    </Panel>
   );
 }

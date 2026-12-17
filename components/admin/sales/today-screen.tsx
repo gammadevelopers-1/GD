@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { CalendarPlus, Check, NotebookPen, Reply, Video } from "lucide-react";
+import { CalendarPlus, Check, CircleCheck, Reply, Video } from "lucide-react";
 
 import { logMessage } from "@/app/(admin)/sales/actions";
 import {
@@ -50,9 +50,10 @@ export function TodayScreen({
   const days = [
     ...new Set(calls.map((call) => dayKey(call.startsAt, timezone))),
   ];
-  const late = data.steps.filter((step) => step.dueOn < today);
+  const late = data.steps.filter((step) => step.dueOn && step.dueOn < today);
   const due = data.steps.filter((step) => step.dueOn === today);
-  const soon = data.steps.filter((step) => step.dueOn > today);
+  const soon = data.steps.filter((step) => step.dueOn && step.dueOn > today);
+  const undated = data.steps.filter((step) => !step.dueOn);
 
   return (
     <div className="mx-auto max-w-[1280px]">
@@ -108,7 +109,7 @@ export function TodayScreen({
       {data.notesDue.length ? (
         <section className="mb-4 rounded-[20px] border border-red-700/25 bg-red-600/[0.06] p-4 sm:p-5">
           <h2 className="text-[14px] font-semibold tracking-[-0.02em] text-red-800">
-            Meetings waiting for notes
+            Meetings to mark done
           </h2>
           <ul className="mt-2 divide-y divide-red-700/15">
             {data.notesDue.map((call) => (
@@ -127,8 +128,8 @@ export function TodayScreen({
                   className="text-[13px]"
                 >
                   <Link href={`/sales/meetings/${call.id}`}>
-                    <NotebookPen className="size-3.5" />
-                    Add notes
+                    <CircleCheck className="size-3.5" />
+                    Open
                   </Link>
                 </Button>
               </li>
@@ -197,7 +198,7 @@ export function TodayScreen({
           />
         </div>
 
-        <Panel title="Next steps">
+        <Panel title="Action items">
           {data.steps.length ? (
             <div className="space-y-5">
               <StepGroup
@@ -214,9 +215,15 @@ export function TodayScreen({
                 today={today}
                 team={team}
               />
+              <StepGroup
+                label="No date"
+                steps={undated}
+                today={today}
+                team={team}
+              />
             </div>
           ) : (
-            <Nothing>Nothing due in the next 7 days.</Nothing>
+            <Nothing>No open action items.</Nothing>
           )}
         </Panel>
       </div>

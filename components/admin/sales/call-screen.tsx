@@ -2,43 +2,33 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useRef, useState } from "react";
 import {
   CalendarClock,
+  CalendarPlus,
   CalendarX2,
-  Lock,
+  CircleCheck,
   RefreshCw,
   UserRoundX,
   Video,
 } from "lucide-react";
 
 import {
+  finishMeeting,
   markNoShow,
   retrySync,
   saveBrief,
-  saveCall,
+  saveTranscript,
 } from "@/app/(admin)/sales/actions";
-import { ConfirmAction, Modal } from "@/components/admin/projects/modal";
 import { CancelDialog } from "@/components/admin/sales/cancel-dialog";
 import { DocBox } from "@/components/admin/sales/doc-box";
-import { FileForm, FileList } from "@/components/admin/sales/files";
-import {
-  Crumbs,
-  Nothing,
-  Panel,
-  Problem,
-  SubmitButton,
-} from "@/components/admin/sales/parts";
-import { TextField } from "@/components/admin/sales/person-fields";
-import {
-  AddStepButton,
-  StepForm,
-  StepList,
-} from "@/components/admin/sales/steps";
+import { Crumbs, Panel } from "@/components/admin/sales/parts";
+import { StageControls } from "@/components/admin/sales/stage-controls";
+import { ActionItems } from "@/components/admin/sales/steps";
 import { useSave } from "@/components/admin/sales/use-save";
-import { Field, Pill } from "@/components/super-admin/parts";
+import { StatusPill } from "@/components/admin/sales/week-view";
 import { Button } from "@/components/ui/button";
-import { TONE_SOFT } from "@/lib/admin-ui";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   dayKey,
   formatRange,
@@ -46,35 +36,35 @@ import {
   formatTime,
   zoneCity,
 } from "@/lib/booking/schedule";
-import { briefTemplate, docIsEmpty, notesOf, readDoc } from "@/lib/sales/brief";
 import {
-  roleAtCompany,
-  TEMPERATURE_LABEL,
-  TEMPERATURE_TONE,
-  TEMPERATURES,
-  type Temperature,
-} from "@/lib/sales/stages";
+  briefTemplate,
+  docIsEmpty,
+  notesOf,
+  readDoc,
+  readLongDoc,
+} from "@/lib/sales/brief";
+import { roleAtCompany } from "@/lib/sales/stages";
 import type { Call, CallPage, SalesOptions } from "@/lib/sales/types";
 import { cn } from "@/lib/utils";
+
+const BOX = "h-[70dvh] min-h-[28rem]";
 
 export function CallScreen({
   page,
   options,
-  viewerId,
   now,
 }: {
   page: CallPage;
   options: SalesOptions;
-  viewerId: string;
   now: number;
 }) {
-  const { meeting: call, person, steps, files, notes } = page;
-  const brief = readDoc(call.brief);
-  const profile = options.profiles.find((item) => item.id === person.profileId);
+  const { meeting: call, person, steps } = page;
   const { settings, today, team } = options;
   const { timezone } = settings;
   const started = new Date(call.startsAt).getTime() <= now;
-  const open = call.status === "booked";
+  const ended = new Date(call.endsAt).getTime() <= now;
+  const cancelled = call.status === "cancelled";
+  const live = call.status === "booked" && !ended;
 
   return (
     <div className="mx-auto max-w-[1280px]">
@@ -92,7 +82,7 @@ export function CallScreen({
             <h1 className="font-display text-[1.75rem] leading-[1.05] font-semibold tracking-[-0.05em] break-words text-[#14171a] sm:text-[2rem]">
               Meeting with {call.name || "a lead"}
             </h1>
-            <CallPill call={call} now={now} />
+            <StatusPill call={call} now={now} />
           </div>
           <p className="mt-2 flex flex-wrap gap-x-2 gap-y-1 text-[13px] text-black/60 tabular-nums">
             {roleAtCompany(call.context) ? (
@@ -128,7 +118,7 @@ export function CallScreen({
           >
             <Link href={`/sales/people/${call.personId}`}>Person page</Link>
           </Button>
-          {open && call.meetUrl ? (
+          {live && call.meetUrl ? (
             <Button
               asChild
               variant="admin-cta"
@@ -144,69 +134,272 @@ export function CallScreen({
         </div>
       </div>
 
-      {open ? (
+      {live ? (
         <SyncNotice call={call} connected={Boolean(options.google)} />
       ) : null}
 
-      <div className="mt-5 grid items-start gap-4 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
-        <div className="space-y-4">
-          <DocBox
-            title="Context"
-            initial={
-              docIsEmpty(brief)
-                ? briefTemplate(
-                    { ...person, profile: profile?.name ?? null },
-                    notesOf(notes, person, files),
-                  )
-                : brief
-            }
-            personId={person.id}
-            placeholder="Who they are, what was said on LinkedIn and what to talk about"
-            onSave={(doc) => saveBrief(call.id, doc)}
-            className="h-[70dvh] min-h-[28rem]"
-          />
-          {open ? (
-            <CallActions call={call} started={started} timezone={timezone} />
-          ) : null}
-          {call.status === "cancelled" ? (
-            <Panel title="Cancelled">
-              <p className="text-[13px] text-black/65">
-                {call.cancelReason ?? "This meeting was cancelled."}
-              </p>
-            </Panel>
-          ) : null}
-        </div>
+      <div className="mt-5 grid items-start gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+        <MeetingDocs page={page} options={options} started={started} />
 
-        {call.status === "cancelled" ? null : (
-          <AfterCall
-            call={call}
-            steps={steps}
-            files={files}
-            team={team}
-            today={today}
-            viewerId={viewerId}
-            started={started}
-          />
-        )}
+        <div className="space-y-4 max-lg:order-first">
+          <MeetingStatus call={call} started={started} ended={ended} />
+          {cancelled ? null : (
+            <ActionItems
+              steps={steps}
+              personId={call.personId}
+              meetingId={call.id}
+              team={team}
+              today={today}
+            />
+          )}
+          <Panel title="Lead">
+            <div className="flex flex-wrap gap-2">
+              <StageControls person={person} />
+            </div>
+          </Panel>
+        </div>
       </div>
     </div>
   );
 }
 
-function CallPill({ call, now }: { call: Call; now: number }) {
-  if (call.status === "done" && call.outcome)
-    return (
-      <Pill tone={TEMPERATURE_TONE[call.outcome]}>
-        Finished, {TEMPERATURE_LABEL[call.outcome].toLowerCase()}
-      </Pill>
+function MeetingDocs({
+  page,
+  options,
+  started,
+}: {
+  page: CallPage;
+  options: SalesOptions;
+  started: boolean;
+}) {
+  const { meeting: call, person, files, notes, transcript } = page;
+  const cancelled = call.status === "cancelled";
+  const [tab, setTab] = useState(
+    started && !cancelled ? "transcript" : "context",
+  );
+  const box = useRef<HTMLDivElement>(null);
+  const pick = (next: string) => {
+    const typing = document.activeElement?.getAttribute("role") === "tab";
+    setTab(next);
+    if (typing)
+      requestAnimationFrame(() =>
+        box.current
+          ?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')
+          ?.focus(),
+      );
+  };
+  const brief = readDoc(call.brief);
+  const profile = options.profiles.find((item) => item.id === person.profileId);
+  const context = (
+    <DocBox
+      title="Context"
+      heading={!cancelled && tab === "context" ? <DocTabs /> : null}
+      initial={
+        docIsEmpty(brief)
+          ? briefTemplate(
+              { ...person, profile: profile?.name ?? null },
+              notesOf(notes, person, files),
+            )
+          : brief
+      }
+      personId={person.id}
+      placeholder="Who they are, what was said on LinkedIn and what to talk about"
+      onSave={(doc) => saveBrief(call.id, doc)}
+      className={BOX}
+    />
+  );
+  if (cancelled) return context;
+
+  return (
+    <Tabs ref={box} value={tab} onValueChange={pick} className="min-w-0 gap-0">
+      <TabsContent
+        value="context"
+        forceMount
+        className="data-[state=inactive]:hidden"
+      >
+        {context}
+      </TabsContent>
+      <TabsContent
+        value="transcript"
+        forceMount
+        className="data-[state=inactive]:hidden"
+      >
+        <DocBox
+          title="Transcript"
+          heading={tab === "transcript" ? <DocTabs /> : null}
+          initial={readLongDoc(transcript)}
+          personId={person.id}
+          meetingId={call.id}
+          placeholder="Paste the Kutshot transcript here. You can drop files too."
+          onSave={(doc) => saveTranscript(call.id, doc)}
+          className={BOX}
+        />
+      </TabsContent>
+    </Tabs>
+  );
+}
+
+function DocTabs() {
+  return (
+    <TabsList className="h-9 rounded-xl border border-black/[0.08] bg-white p-1">
+      {(
+        [
+          ["context", "Context"],
+          ["transcript", "Transcript"],
+        ] as const
+      ).map(([value, label]) => (
+        <TabsTrigger
+          key={value}
+          value={value}
+          className="data-[state=active]:bg-gd-panel-dark rounded-lg px-3.5 text-[13px] font-medium text-black/55 hover:text-black data-[state=active]:text-white data-[state=active]:shadow-none data-[state=active]:hover:text-white"
+        >
+          {label}
+        </TabsTrigger>
+      ))}
+    </TabsList>
+  );
+}
+
+function MeetingStatus({
+  call,
+  started,
+  ended,
+}: {
+  call: Call;
+  started: boolean;
+  ended: boolean;
+}) {
+  const [cancelling, setCancelling] = useState(false);
+  const { pending, save } = useSave();
+  const router = useRouter();
+
+  const finish = (
+    label: string,
+    variant: "admin-cta" | "admin-ghost" = "admin-cta",
+  ) => (
+    <Button
+      type="button"
+      variant={variant}
+      size="admin"
+      disabled={pending}
+      data-button-fill={variant === "admin-cta" ? true : undefined}
+      onClick={() =>
+        save(() => finishMeeting(call.id), {
+          notice: "Meeting done",
+          loud: true,
+        })
+      }
+      className="text-[13px]!"
+    >
+      <CircleCheck className="size-4" />
+      <span className="button-fill-fx__label">{label}</span>
+    </Button>
+  );
+  const bookAgain = (
+    <Button
+      asChild
+      variant="admin-secondary"
+      size="admin"
+      className="text-[13px]"
+    >
+      <Link href={`/sales/calendar?person=${call.personId}`}>
+        <CalendarPlus className="size-3.5" />
+        Book a new time
+      </Link>
+    </Button>
+  );
+
+  let text: string;
+  let buttons: React.ReactNode;
+  if (call.status === "done") {
+    text = call.savedBy ? `Done, marked by ${call.savedBy}.` : "Done.";
+    buttons = null;
+  } else if (call.status === "no_show") {
+    text = "They did not join.";
+    buttons = (
+      <>
+        {bookAgain}
+        {finish("They joined after all", "admin-ghost")}
+      </>
     );
-  if (call.status === "no_show") return <Pill tone="warning">No show</Pill>;
-  if (call.status === "cancelled") return <Pill tone="muted">Cancelled</Pill>;
-  if (new Date(call.endsAt).getTime() <= now)
-    return <Pill tone="danger">Notes due</Pill>;
-  if (new Date(call.startsAt).getTime() <= now)
-    return <Pill tone="ok">Happening now</Pill>;
-  return <Pill tone="info">Booked</Pill>;
+  } else if (call.status === "cancelled") {
+    text = call.cancelReason ?? "This meeting was cancelled.";
+    buttons = bookAgain;
+  } else if (started) {
+    text = ended ? "Was the meeting held?" : "Happening now.";
+    buttons = (
+      <>
+        {finish("Meeting done")}
+        <Button
+          type="button"
+          variant="admin-secondary"
+          size="admin"
+          disabled={pending}
+          onClick={() =>
+            save(() => markNoShow(call.id), {
+              notice: "Marked as no show",
+              loud: true,
+            })
+          }
+          className="text-[13px]! font-medium!"
+        >
+          <UserRoundX className="size-3.5" />
+          No show
+        </Button>
+      </>
+    );
+  } else {
+    text = "Coming up.";
+    buttons = (
+      <>
+        <Button
+          asChild
+          variant="admin-secondary"
+          size="admin"
+          className="text-[13px]"
+        >
+          <Link
+            href={`/sales/calendar?move=${call.id}&date=${dayKey(call.startsAt, "UTC")}`}
+          >
+            <CalendarClock className="size-3.5" />
+            Reschedule
+          </Link>
+        </Button>
+        <Button
+          type="button"
+          variant="admin-secondary"
+          size="admin"
+          onClick={() => setCancelling(true)}
+          className="text-[13px]! font-medium!"
+        >
+          <CalendarX2 className="size-3.5" />
+          Cancel meeting
+        </Button>
+        <CancelDialog
+          call={call}
+          open={cancelling}
+          onClose={() => setCancelling(false)}
+          onCancelled={() => {
+            setCancelling(false);
+            router.push(`/sales/people/${call.personId}`);
+          }}
+        />
+      </>
+    );
+  }
+
+  return (
+    <Panel title="Meeting">
+      <p className="text-[13px] text-black/65">{text}</p>
+      {buttons ? (
+        <div
+          className={cn("mt-3 flex flex-wrap gap-2", pending && "opacity-60")}
+        >
+          {buttons}
+        </div>
+      ) : null}
+    </Panel>
+  );
 }
 
 function SyncNotice({ call, connected }: { call: Call; connected: boolean }) {
@@ -230,251 +423,5 @@ function SyncNotice({ call, connected }: { call: Call; connected: boolean }) {
         Try again
       </Button>
     </div>
-  );
-}
-
-function CallActions({
-  call,
-  started,
-  timezone,
-}: {
-  call: Call;
-  started: boolean;
-  timezone: string;
-}) {
-  const [cancelling, setCancelling] = useState(false);
-  const { pending, save } = useSave();
-  const router = useRouter();
-
-  return (
-    <div className="flex flex-wrap gap-2">
-      <Button
-        asChild
-        variant="admin-secondary"
-        size="admin"
-        className="text-[13px]"
-      >
-        <Link
-          href={`/sales/calendar?move=${call.id}&date=${dayKey(call.startsAt, timezone)}`}
-        >
-          <CalendarClock className="size-3.5" />
-          Reschedule
-        </Link>
-      </Button>
-      {started ? (
-        <ConfirmAction
-          label={
-            <>
-              <UserRoundX className="size-3.5" />
-              Mark no show
-            </>
-          }
-          confirmLabel="Mark no show"
-          question={`${call.name || "The lead"} did not join?`}
-          pending={pending}
-          className="focus-visible:ring-gd-green/40 h-9 gap-2 rounded-xl border border-black/[0.1] bg-white px-4 text-[13px]! font-medium! text-black/65 hover:border-black/25 hover:text-black focus-visible:ring-2"
-          onConfirm={() =>
-            save(() => markNoShow(call.id), {
-              notice: "Marked as no show",
-              loud: true,
-            })
-          }
-        />
-      ) : (
-        <Button
-          type="button"
-          variant="admin-secondary"
-          size="admin"
-          onClick={() => setCancelling(true)}
-          className="text-[13px]! font-medium!"
-        >
-          <CalendarX2 className="size-3.5" />
-          Cancel meeting
-        </Button>
-      )}
-
-      <CancelDialog
-        call={call}
-        open={cancelling}
-        onClose={() => setCancelling(false)}
-        onCancelled={() => {
-          setCancelling(false);
-          router.push(`/sales/people/${call.personId}`);
-        }}
-      />
-    </div>
-  );
-}
-
-function AfterCall({
-  call,
-  steps,
-  files,
-  team,
-  today,
-  viewerId,
-  started,
-}: {
-  call: Call;
-  steps: CallPage["steps"];
-  files: CallPage["files"];
-  team: SalesOptions["team"];
-  today: string;
-  viewerId: string;
-  started: boolean;
-}) {
-  const draftKey = `sales-notes-${call.id}`;
-  const [notes, setNotes] = useState(call.notes);
-  const [outcome, setOutcome] = useState<Temperature | "">(call.outcome ?? "");
-  const [adding, setAdding] = useState(false);
-  const { pending, problem, save } = useSave();
-  const finished = call.status === "done";
-
-  useEffect(() => {
-    const draft = window.localStorage.getItem(draftKey);
-    if (draft && draft !== call.notes) {
-      const frame = requestAnimationFrame(() => setNotes(draft));
-      return () => cancelAnimationFrame(frame);
-    }
-  }, [draftKey, call.notes]);
-
-  const missing = [
-    started ? "" : "the meeting to start",
-    notes.trim() ? "" : "notes",
-    outcome ? "" : "how it went",
-    steps.length ? "" : "one next step",
-  ].filter(Boolean);
-  const changed = notes.trim() !== call.notes || outcome !== call.outcome;
-
-  return (
-    <Panel title="After the meeting">
-      <div className="space-y-5">
-        <form
-          id="call-form"
-          className="space-y-4"
-          onSubmit={(event) => {
-            event.preventDefault();
-            save(() => saveCall(call.id, { notes, outcome }), {
-              notice: "Meeting saved",
-              done: () => window.localStorage.removeItem(draftKey),
-            });
-          }}
-        >
-          <TextField
-            id="call-notes"
-            label="Meeting notes"
-            value={notes}
-            onChange={(value) => {
-              setNotes(value);
-              window.localStorage.setItem(draftKey, value);
-            }}
-            placeholder="What was said, what they need, what was agreed"
-            maxLength={20000}
-            long
-          />
-          <Field label="How it went">
-            <div
-              role="radiogroup"
-              aria-label="How it went"
-              className="grid grid-cols-3 gap-1.5"
-            >
-              {TEMPERATURES.toReversed().map((value) => (
-                <Button
-                  key={value}
-                  type="button"
-                  role="radio"
-                  aria-checked={outcome === value}
-                  variant="bare"
-                  size="none"
-                  onClick={() => setOutcome(value)}
-                  className={cn(
-                    "focus-visible:ring-gd-green/40 h-10 rounded-xl border text-[13px]! transition duration-150 focus-visible:ring-2",
-                    outcome === value
-                      ? cn(TONE_SOFT[TEMPERATURE_TONE[value]], "font-semibold!")
-                      : "border-black/[0.09] bg-white text-black/65 hover:border-black/25 hover:text-black",
-                  )}
-                >
-                  {TEMPERATURE_LABEL[value]}
-                </Button>
-              ))}
-            </div>
-          </Field>
-        </form>
-
-        <section>
-          <div className="mb-1.5 flex items-center justify-between">
-            <h3 className="text-[12px] font-medium text-black/65">
-              Next steps
-            </h3>
-            <AddStepButton onClick={() => setAdding(true)} />
-          </div>
-          <div className="rounded-xl border border-black/[0.07] bg-white px-3.5 py-2.5">
-            <StepList
-              steps={steps}
-              today={today}
-              team={team}
-              empty="Add what happens next, who does it and by when."
-            />
-          </div>
-        </section>
-
-        <section>
-          <h3 className="mb-1.5 text-[12px] font-medium text-black/65">
-            Files
-          </h3>
-          <div className="space-y-4">
-            {files.length ? <FileList files={files} /> : null}
-            <FileForm
-              personId={call.personId}
-              meetingId={call.id}
-              first="sent"
-            />
-          </div>
-        </section>
-
-        <div className="border-t border-black/[0.07] pt-4">
-          {problem ? (
-            <Problem className="mb-3">{problem.message}</Problem>
-          ) : null}
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            {missing.length ? (
-              <Nothing>
-                <Lock className="-mt-0.5 mr-1.5 inline size-3" />
-                Waiting for {missing.join(", ")}
-              </Nothing>
-            ) : finished && !changed ? (
-              <Nothing>
-                Saved by {call.savedBy ?? "the team"}. Change anything to save
-                again.
-              </Nothing>
-            ) : (
-              <span />
-            )}
-            <SubmitButton
-              form="call-form"
-              pending={pending}
-              disabled={Boolean(missing.length) || (finished && !changed)}
-            >
-              Save meeting
-            </SubmitButton>
-          </div>
-        </div>
-      </div>
-
-      <Modal
-        open={adding}
-        onClose={() => setAdding(false)}
-        title="Add next step"
-      >
-        <StepForm
-          personId={call.personId}
-          meetingId={call.id}
-          team={team}
-          today={today}
-          defaultWho={viewerId}
-          onDone={() => setAdding(false)}
-        />
-      </Modal>
-    </Panel>
   );
 }

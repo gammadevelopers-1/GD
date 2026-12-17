@@ -113,6 +113,8 @@ function safeHref(value: unknown): string | null {
 type ParseOptions = {
   attachmentPath?: (path: string) => boolean;
   secrets?: boolean;
+  maxNodes?: number;
+  maxChars?: number;
 };
 
 const ideaPath = (path: string) => path.includes("/ideas/");
@@ -202,7 +204,7 @@ export function parseIdeaDoc(
     }
 
     nodes += 1;
-    if (nodes > IDEA_MAX_NODES) {
+    if (nodes > (options.maxNodes ?? IDEA_MAX_NODES)) {
       throw new IdeaDocError("This board has grown too large to save.");
     }
 
@@ -210,7 +212,7 @@ export function parseIdeaDoc(
       const text = typeof value.text === "string" ? value.text : "";
       if (!text) return null;
       chars += text.length;
-      if (chars > IDEA_MAX_CHARS) {
+      if (chars > (options.maxChars ?? IDEA_MAX_CHARS)) {
         throw new IdeaDocError("This board has grown too large to save.");
       }
       if (options.secrets !== false && looksLikeSecret(text))

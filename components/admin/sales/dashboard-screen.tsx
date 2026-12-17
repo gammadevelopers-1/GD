@@ -131,7 +131,7 @@ export function DashboardScreen({
           tone={data.overdueSteps ? "danger" : "neutral"}
           note={
             meetings.notesDue
-              ? `${count(meetings.notesDue)} ${meetings.notesDue === 1 ? "meeting" : "meetings"} waiting for notes`
+              ? `${count(meetings.notesDue)} ${meetings.notesDue === 1 ? "meeting" : "meetings"} to mark done`
               : undefined
           }
         />

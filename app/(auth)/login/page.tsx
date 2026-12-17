@@ -3,6 +3,8 @@ import { redirect } from "next/navigation";
 import { AlertTriangle, ArrowLeft } from "lucide-react";
 import { BrandLogo } from "@/components/common/brand-logo";
 import { getViewer } from "@/data/auth";
+import { getSalesAccess } from "@/data/sales";
+import { SALES_HOME } from "@/lib/sales/stages";
 import { hasSupabaseConfig } from "@/lib/supabase/config";
 import { LoginForm } from "./login-form";
 
@@ -15,7 +17,8 @@ export default async function LoginPage({
 }) {
   const params = await searchParams;
   const configured = hasSupabaseConfig();
-  if (configured && (await getViewer())) redirect("/dashboard");
+  if (configured && (await getViewer()))
+    redirect((await getSalesAccess()).use ? SALES_HOME : "/dashboard");
 
   return (
     <div className="relative grid min-h-dvh overflow-hidden lg:grid-cols-[1.05fr_0.95fr]">

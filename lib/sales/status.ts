@@ -27,7 +27,7 @@ export function leadStatus(
   now: number,
 ): LeadStatus | null {
   if (lead.meeting && new Date(lead.meeting.endsAt).getTime() <= now)
-    return status("Notes due", "danger", true);
+    return status("Meeting ended", "danger", true);
   if (lead.nextStepOn && lead.nextStepOn < today)
     return status(`Overdue since ${shortDay(lead.nextStepOn)}`, "danger", true);
   if (lead.meeting) return status("Meeting booked", "info");
@@ -38,7 +38,7 @@ export function leadStatus(
   }
   if (lead.nextStepOn)
     return status(
-      `Next step ${dueLabel(lead.nextStepOn, today)}`,
+      `Action item due ${dueLabel(lead.nextStepOn, today)}`,
       lead.nextStepOn === today ? "warning" : "muted",
     );
 

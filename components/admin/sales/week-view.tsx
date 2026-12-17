@@ -708,7 +708,7 @@ export function StatusPill({ call, now }: { call: Call; now: number }) {
   if (call.status === "no_show") return <Pill tone="warning">No show</Pill>;
   if (call.status === "cancelled") return <Pill tone="muted">Cancelled</Pill>;
   if (new Date(call.endsAt).getTime() <= now)
-    return <Pill tone="danger">Notes due</Pill>;
+    return <Pill tone="danger">Ended</Pill>;
   if (new Date(call.startsAt).getTime() <= now)
     return <Pill tone="ok">Happening now</Pill>;
   return <Pill tone="info">Booked</Pill>;

@@ -1,5 +1,7 @@
 import type { Tone } from "@/lib/admin-ui";
 
+export const SALES_HOME = "/sales/campaigns";
+
 export const STAGES = [
   "sourced",
   "request_sent",

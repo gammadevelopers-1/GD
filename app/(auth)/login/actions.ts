@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { hasSupabaseConfig } from "@/lib/supabase/config";
+import { SALES_HOME } from "@/lib/sales/stages";
 
 export type LoginState = { error?: string };
 
@@ -16,7 +17,7 @@ export async function login(
 
   const email = String(formData.get("email") ?? "").trim();
   const password = String(formData.get("password") ?? "");
-  const next = String(formData.get("next") ?? "/dashboard");
+  const next = String(formData.get("next") ?? "");
 
   if (!email || !password) {
     return { error: "Enter both your email and password." };
@@ -48,8 +49,10 @@ export async function login(
     };
   }
 
+  if (next.startsWith("/") && !next.startsWith("//")) redirect(next);
+  const { data: access } = await supabase.rpc("app_sales_access");
   redirect(
-    next.startsWith("/") && !next.startsWith("//") ? next : "/dashboard",
+    (access as { use?: boolean } | null)?.use ? SALES_HOME : "/dashboard",
   );
 }
 
