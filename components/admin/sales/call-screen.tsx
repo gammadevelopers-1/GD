@@ -22,6 +22,7 @@ import {
 } from "@/app/(admin)/sales/actions";
 import { CancelDialog } from "@/components/admin/sales/cancel-dialog";
 import { DocBox } from "@/components/admin/sales/doc-box";
+import { ShareBrief } from "@/components/admin/sales/share-brief";
 import { Crumbs, Panel } from "@/components/admin/sales/parts";
 import { StageControls } from "@/components/admin/sales/stage-controls";
 import { ActionItems } from "@/components/admin/sales/steps";
@@ -110,6 +111,7 @@ export function CallScreen({
         </div>
 
         <div className="flex flex-wrap gap-2">
+          <ShareBrief meetingId={call.id} token={call.shareToken ?? null} />
           <Button
             asChild
             variant="admin-secondary"

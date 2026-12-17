@@ -464,6 +464,19 @@ export async function markNoShow(id: string) {
   return save("app_sales_no_show", { target: id });
 }
 
+export async function shareBrief(
+  id: string,
+  on: boolean,
+): Promise<SalesResult<string | null>> {
+  if (!isUuid(id)) return GONE;
+  const result = await write<string | null>("app_sales_share_brief", {
+    target: id,
+    turn_on: on === true,
+  });
+  if (result.ok) revalidatePath(`/sales/meetings/${id}`);
+  return result;
+}
+
 export async function finishMeeting(id: string) {
   if (!isUuid(id)) return GONE;
   return save("app_sales_finish_meeting", { target: id });

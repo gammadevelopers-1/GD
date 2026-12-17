@@ -1541,6 +1541,92 @@ check(
   starCampaign,
 );
 
+console.log("\n24. Share link for the notes before a meeting");
+const shareMeeting = rafi.id;
+check(
+  "someone outside sales cannot make a share link",
+  /sales/i.test(
+    await refused(MEMBER, "app_sales_share_brief", {
+      target: shareMeeting,
+      turn_on: true,
+    }),
+  ),
+  true,
+);
+const shareToken = await call(SELLER, "app_sales_share_brief", {
+  target: shareMeeting,
+  turn_on: true,
+});
+check(
+  "the link code is long and random",
+  /^[0-9a-f]{64}$/.test(shareToken),
+  true,
+);
+check(
+  "asking again gives the same link",
+  await call(OWNER, "app_sales_share_brief", {
+    target: shareMeeting,
+    turn_on: true,
+  }),
+  shareToken,
+);
+check(
+  "the meeting page knows the link",
+  (await call(SELLER, "app_sales_meeting", { target: shareMeeting })).meeting
+    .shareToken,
+  shareToken,
+);
+const shared = await call("server", "app_sales_shared_brief", {
+  token: shareToken,
+});
+check(
+  "the shared page gets the meeting and its notes",
+  [shared.name, typeof shared.startsAt, Array.isArray(shared.brief?.content)],
+  ["Rafi New", "string", true],
+);
+check(
+  "the shared page gets no private fields",
+  ["email", "notes", "transcript", "shareToken"].filter((key) => key in shared),
+  [],
+);
+check(
+  "a wrong code finds nothing",
+  await call("server", "app_sales_shared_brief", { token: "0".repeat(64) }),
+  null,
+);
+check(
+  "visitors cannot read shared notes straight from the database",
+  /permission denied/.test(
+    await refused(null, "app_sales_shared_brief", { token: shareToken }),
+  ),
+  true,
+);
+check(
+  "signed in people cannot read them that way either",
+  /permission denied/.test(
+    await refused(SELLER, "app_sales_shared_brief", { token: shareToken }),
+  ),
+  true,
+);
+check(
+  "turning the link off",
+  await call(SELLER, "app_sales_share_brief", {
+    target: shareMeeting,
+    turn_on: false,
+  }),
+  null,
+);
+check(
+  "the old link stops working",
+  await call("server", "app_sales_shared_brief", { token: shareToken }),
+  null,
+);
+const reshared = await call(SELLER, "app_sales_share_brief", {
+  target: shareMeeting,
+  turn_on: true,
+});
+check("sharing again makes a new link", reshared !== shareToken, true);
+
 await db.close();
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

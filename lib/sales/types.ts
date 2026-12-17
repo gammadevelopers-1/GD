@@ -171,6 +171,7 @@ export type Call = Interval & {
   googleLink: string | null;
   syncState: "off" | "synced" | "failed";
   syncError: string | null;
+  shareToken?: string | null;
   name: string;
   company: string;
   temperature: Temperature;
@@ -211,6 +212,20 @@ export type PersonPage = {
   steps: Step[];
   files: SalesFile[];
   notes: unknown;
+};
+
+export type SharedBrief = Interval & {
+  id: string;
+  status: CallStatus;
+  host: string | null;
+  meetUrl: string | null;
+  brief: unknown;
+  name: string;
+  company: string;
+  roleKind: RoleKind | null;
+  jobTitle: string;
+  leadTimezone: string | null;
+  timezone: string;
 };
 
 export type CallPage = {
