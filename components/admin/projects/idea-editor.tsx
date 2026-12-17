@@ -10,6 +10,7 @@ import {
 } from "react";
 import { EditorContent, useEditor, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
+import Link from "@tiptap/extension-link";
 import { CharacterCount, Placeholder } from "@tiptap/extensions";
 import TextAlign from "@tiptap/extension-text-align";
 import Highlight from "@tiptap/extension-highlight";
@@ -54,6 +55,7 @@ import {
   type IdeaAiConfig,
 } from "@/components/admin/projects/idea-ai-panel";
 import { type IdeaDraftBlock, draftToNodes } from "@/lib/projects/idea-draft";
+import { pastedContent } from "@/lib/projects/paste-text";
 import { FormSelect } from "@/components/common/form-select";
 import { TEXT_COLORS, HIGHLIGHT_COLORS } from "@/lib/projects/idea-doc";
 import type { IdeaDoc } from "@/lib/projects/idea-doc";
@@ -511,17 +513,19 @@ export function IdeaEditor({
     to: number;
   } | null>(null);
 
+  const live = useRef<Editor | null>(null);
   const editor = useEditor({
     editable,
     extensions: [
       StarterKit.configure({
         codeBlock: false,
         heading: { levels: [2, 3, 4] },
-        link: {
-          openOnClick: false,
-          autolink: true,
-          HTMLAttributes: { rel: "noreferrer", target: "_blank" },
-        },
+        link: false,
+      }),
+      Link.extend({ inclusive: () => false }).configure({
+        openOnClick: false,
+        autolink: true,
+        HTMLAttributes: { rel: "noreferrer", target: "_blank" },
       }),
       CodeBlockWithCopy,
       TextStyle,
@@ -553,10 +557,24 @@ export function IdeaEditor({
         takeFiles.current(files);
         return true;
       },
-      handlePaste(_view, event) {
-        const files = [...(event.clipboardData?.files ?? [])];
-        if (!files.length || !takeFiles.current) return false;
-        takeFiles.current(files);
+      handlePaste(view, event) {
+        const data = event.clipboardData;
+        const files = [...(data?.files ?? [])];
+        if (files.length && takeFiles.current) {
+          takeFiles.current(files);
+          return true;
+        }
+        if (
+          !data ||
+          files.length ||
+          data.types.includes("text/html") ||
+          view.state.selection.$from.parent.type.spec.code
+        ) {
+          return false;
+        }
+        const content = pastedContent(data.getData("text/plain"));
+        if (!content || !live.current) return false;
+        live.current.chain().focus().insertContent(content).run();
         return true;
       },
       handleClick(view, _pos, event) {
@@ -573,6 +591,10 @@ export function IdeaEditor({
     onUpdate: ({ editor }) => onChange(editor.getJSON()),
     onTransaction: () => setTick((tick) => tick + 1),
   });
+
+  useEffect(() => {
+    live.current = editor;
+  }, [editor]);
 
   useImperativeHandle(
     ref,

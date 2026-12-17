@@ -63,8 +63,21 @@ export function DocBox({
   }, [save]);
 
   useEffect(() => {
+    const onHidden = () => {
+      if (document.visibilityState === "hidden") commit();
+    };
+    const onLeave = (event: BeforeUnloadEvent) => {
+      if (JSON.stringify(latest.current) === stored.current) return;
+      commit();
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    document.addEventListener("visibilitychange", onHidden);
+    window.addEventListener("beforeunload", onLeave);
     window.addEventListener("pagehide", commit);
     return () => {
+      document.removeEventListener("visibilitychange", onHidden);
+      window.removeEventListener("beforeunload", onLeave);
       window.removeEventListener("pagehide", commit);
       commit();
     };
