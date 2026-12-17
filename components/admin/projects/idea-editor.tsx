@@ -56,6 +56,8 @@ import {
 } from "@/components/admin/projects/idea-ai-panel";
 import { type IdeaDraftBlock, draftToNodes } from "@/lib/projects/idea-draft";
 import { pastedContent } from "@/lib/projects/paste-text";
+import { docText } from "@/lib/projects/copy-text";
+import type { JSONContent } from "@tiptap/core";
 import { FormSelect } from "@/components/common/form-select";
 import { TEXT_COLORS, HIGHLIGHT_COLORS } from "@/lib/projects/idea-doc";
 import type { IdeaDoc } from "@/lib/projects/idea-doc";
@@ -72,6 +74,7 @@ export type IdeaEditorHandle = {
   replaceContent: (doc: IdeaDoc) => void;
   appendContent: (nodes: unknown[]) => void;
   getDoc: () => IdeaDoc | null;
+  copyText: () => Promise<boolean>;
   focus: () => void;
 };
 
@@ -550,6 +553,9 @@ export function IdeaEditor({
     immediatelyRender: false,
     editorProps: {
       attributes: { class: "idea-prose", spellcheck: "true" },
+      clipboardTextSerializer(slice) {
+        return docText((slice.content.toJSON() ?? []) as JSONContent[]);
+      },
       handleDrop(_view, event) {
         const files = [...(event.dataTransfer?.files ?? [])];
         if (!files.length || !takeFiles.current) return false;
@@ -619,6 +625,27 @@ export function IdeaEditor({
       },
       getDoc() {
         return (editor?.getJSON() as IdeaDoc | undefined) ?? null;
+      },
+      async copyText() {
+        if (!editor) return false;
+        const text = docText(editor.getJSON().content ?? []);
+        if (!text) return false;
+        try {
+          await navigator.clipboard.write([
+            new ClipboardItem({
+              "text/plain": new Blob([text], { type: "text/plain" }),
+              "text/html": new Blob([editor.getHTML()], { type: "text/html" }),
+            }),
+          ]);
+          return true;
+        } catch {
+          try {
+            await navigator.clipboard.writeText(text);
+            return true;
+          } catch {
+            return false;
+          }
+        }
       },
       focus() {
         editor?.chain().focus().run();

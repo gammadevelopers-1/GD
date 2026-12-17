@@ -143,7 +143,10 @@ function blocksOf(text: string): JSONContent[] {
       continue;
     }
 
-    const bullet = /^\s*[-•*+]\s+(.*)$/u.exec(line);
+    const boxed = /^\s*([☐☑])\s+(.*)$/u.exec(line);
+    const bullet = boxed
+      ? [line, `[${boxed[1] === "☑" ? "x" : " "}] ${boxed[2]}`]
+      : /^\s*[-•*+]\s+(.*)$/u.exec(line);
     const numbered = /^\s*(\d{1,3})[.)]\s+(.*)$/.exec(line);
     if (bullet || numbered) {
       endParagraph();

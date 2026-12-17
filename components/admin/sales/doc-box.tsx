@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Copy } from "lucide-react";
+import { toast } from "sonner";
 
 import { finishUpload, startUpload } from "@/app/(admin)/sales/actions";
 import {
@@ -8,6 +10,7 @@ import {
   type IdeaEditorHandle,
 } from "@/components/admin/projects/idea-editor";
 import { Problem } from "@/components/admin/sales/parts";
+import { Button } from "@/components/ui/button";
 import { useSave } from "@/components/admin/sales/use-save";
 import { PANEL } from "@/lib/admin-ui";
 import type { Doc } from "@/lib/sales/brief";
@@ -152,12 +155,28 @@ export function DocBox({
             {title}
           </h2>
         )}
-        <span
-          aria-live="polite"
-          className="truncate text-[11.5px] text-black/45"
-        >
-          {status}
-        </span>
+        <div className="flex min-w-0 items-center gap-2">
+          <span
+            aria-live="polite"
+            className="truncate text-[11.5px] text-black/45"
+          >
+            {status}
+          </span>
+          <Button
+            type="button"
+            variant="admin-ghost"
+            size="admin-xs"
+            onClick={async () => {
+              const copied = await editor.current?.copyText();
+              if (copied) toast.success("Copied");
+              else toast("Nothing to copy yet");
+            }}
+            className="shrink-0 text-[12px]!"
+          >
+            <Copy className="size-3.5" />
+            Copy
+          </Button>
+        </div>
       </div>
       {problem || failed ? (
         <Problem className="mx-4 mt-3 sm:mx-5">
