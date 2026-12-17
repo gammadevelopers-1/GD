@@ -2,12 +2,18 @@
 @import "tw-animate-css";
 
 @theme {
-  --font-body: var(--font-general-sans), ui-sans-serif, system-ui, sans-serif;
-  --font-sans: var(--font-general-sans), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-jetbrains), ui-monospace, monospace;
+  --font-body:
+    var(--font-general-sans), ui-sans-serif, system-ui, sans-serif,
+    "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji";
+  --font-sans:
+    var(--font-general-sans), ui-sans-serif, system-ui, sans-serif,
+    "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji";
+  --font-mono:
+    var(--font-jetbrains), ui-monospace, monospace, "Apple Color Emoji",
+    "Segoe UI Emoji", "Noto Color Emoji";
   --font-display:
     var(--font-hikasami), var(--font-general-sans), ui-sans-serif, system-ui,
-    sans-serif;
+    sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji";
 
   --color-gd-primary: #2fe85c;
   --color-gd-dark-background: #16181c;
@@ -287,7 +293,9 @@ html {
 
 body {
   overflow-x: hidden;
-  font-family: var(--font-general-sans), ui-sans-serif, system-ui, sans-serif;
+  font-family:
+    var(--font-general-sans), ui-sans-serif, system-ui, sans-serif,
+    "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji";
   letter-spacing: -0.006em;
 }
 
@@ -654,7 +662,9 @@ body:has(.admin-shell)
 .marketing-primary-button {
   background-color: var(--color-gd-primary);
   color: #101512;
-  font-family: var(--font-general-sans), ui-sans-serif, system-ui, sans-serif;
+  font-family:
+    var(--font-general-sans), ui-sans-serif, system-ui, sans-serif,
+    "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji";
   font-size: 0.9375rem;
   line-height: 1;
   font-weight: 600;
