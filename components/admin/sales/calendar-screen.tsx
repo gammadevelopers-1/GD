@@ -87,7 +87,7 @@ export function CalendarScreen({
   moving: Call | null;
   canSetUp: boolean;
 }) {
-  const { settings, today } = options;
+  const { settings, today, team } = options;
   const { timezone } = settings;
   const router = useRouter();
   const week = weekOf(day);
@@ -337,6 +337,9 @@ export function CalendarScreen({
         meetings={calendar.meetings.filter(
           (call) => call.status !== "cancelled",
         )}
+        steps={calendar.steps ?? []}
+        team={team}
+        today={today}
         outside={outside}
         draft={draft}
         movingId={

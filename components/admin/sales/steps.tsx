@@ -2,7 +2,16 @@
 
 import Link from "next/link";
 import { useRef, useState } from "react";
-import { MoreHorizontal, Pencil, Plus, Trash2, X } from "lucide-react";
+import {
+  Bell,
+  MoreHorizontal,
+  Pencil,
+  Plus,
+  Repeat,
+  Trash2,
+  X,
+} from "lucide-react";
+import { toast } from "sonner";
 
 import { removeStep, saveStep, tickStep } from "@/app/(admin)/sales/actions";
 import { Modal } from "@/components/admin/projects/modal";
@@ -13,6 +22,7 @@ import {
   SubmitButton,
 } from "@/components/admin/sales/parts";
 import { TextField } from "@/components/admin/sales/person-fields";
+import { RemindButton } from "@/components/admin/sales/remind";
 import { DateField } from "@/components/admin/sales/stage-dialog";
 import { useSave } from "@/components/admin/sales/use-save";
 import { FormSelect } from "@/components/common/form-select";
@@ -26,11 +36,25 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
-import { dueLabel } from "@/lib/sales/status";
-import type { SalesMember, Step } from "@/lib/sales/types";
+import {
+  dueLabel,
+  STEP_LABEL,
+  stepTitle,
+  weekdayDate,
+} from "@/lib/sales/status";
+import type { SalesMember, Step, Ticked } from "@/lib/sales/types";
 import { cn } from "@/lib/utils";
 
 const THEIRS = "theirs";
+
+const labelOf = (step: Step) => STEP_LABEL[step.kind ?? "task"];
+
+const doneText = (answer: Ticked | null) =>
+  answer?.next?.dueOn
+    ? `Done, next follow up ${weekdayDate(answer.next.dueOn)}`
+    : answer?.last
+      ? "Done, that was the last follow up"
+      : "Done";
 
 export function StepForm({
   step,
@@ -68,13 +92,13 @@ export function StepForm({
               who: who || null,
               dueOn: dueOn || null,
             }),
-          { notice: "Action item saved", done: onDone },
+          { notice: `${labelOf(step)} saved`, done: onDone },
         );
       }}
     >
       <TextField
         id="step-title"
-        label="Action item"
+        label={labelOf(step)}
         value={title}
         onChange={setTitle}
         maxLength={300}
@@ -154,12 +178,16 @@ function StepMeta({
   return (
     <p className="mt-0.5 flex flex-wrap gap-x-1.5 text-[12px] text-black/55">
       {showPerson ? (
-        <Link
-          href={`/sales/people/${step.personId}`}
-          className="font-medium text-black/75 underline-offset-4 hover:underline"
-        >
-          {step.name || "No name"}
-        </Link>
+        step.kind === "follow_up" ? (
+          <span>{step.title}</span>
+        ) : (
+          <Link
+            href={`/sales/people/${step.personId}`}
+            className="font-medium text-black/75 underline-offset-4 hover:underline"
+          >
+            {step.name || "No name"}
+          </Link>
+        )
       ) : null}
       {who ? (
         <>
@@ -194,6 +222,22 @@ export function StepRow({
   const [editing, setEditing] = useState(false);
   const { pending, save } = useSave();
   const done = Boolean(step.doneAt);
+  const follow = step.kind === "follow_up";
+  const Icon = follow ? Repeat : step.kind === "reminder" ? Bell : null;
+
+  const reopen = () =>
+    save(() => tickStep(step.id, false), {
+      notice: "Opened again",
+      loud: true,
+    });
+  const finish = () =>
+    save(() => tickStep(step.id, true), {
+      loud: true,
+      done: (answer) =>
+        toast.success(doneText(answer), {
+          action: { label: "Undo", onClick: reopen },
+        }),
+    });
 
   return (
     <li
@@ -208,12 +252,7 @@ export function StepRow({
         aria-label={
           done ? `Open ${step.title} again` : `Mark ${step.title} done`
         }
-        onCheckedChange={() =>
-          save(() => tickStep(step.id, !done), {
-            notice: done ? "Opened again" : "Done",
-            loud: true,
-          })
-        }
+        onCheckedChange={() => (done ? reopen() : finish())}
         className="data-[state=checked]:border-gd-green-edge data-[state=checked]:bg-gd-green-edge mt-0.5 border-black/25 bg-white data-[state=checked]:text-white!"
       />
       <div className="min-w-0 flex-1">
@@ -223,7 +262,25 @@ export function StepRow({
             done ? "text-black/45 line-through" : "font-medium text-black/85",
           )}
         >
-          {step.title}
+          {Icon ? (
+            <Icon
+              aria-label={labelOf(step)}
+              className={cn(
+                "mr-1.5 inline size-3.5 -translate-y-px",
+                done ? "text-black/35" : "text-gd-green-deep",
+              )}
+            />
+          ) : null}
+          {showPerson && follow ? (
+            <Link
+              href={`/sales/people/${step.personId}`}
+              className="underline-offset-4 hover:underline"
+            >
+              {stepTitle(step)}
+            </Link>
+          ) : (
+            step.title
+          )}
         </p>
         <StepMeta step={step} today={today} showPerson={showPerson} />
       </div>
@@ -248,20 +305,22 @@ export function StepRow({
             variant="destructive"
             onSelect={() =>
               save(() => removeStep(step.id), {
-                notice: "Action item deleted",
+                notice: follow
+                  ? "Follow ups stopped"
+                  : `${labelOf(step)} deleted`,
                 loud: true,
               })
             }
           >
             <Trash2 />
-            Delete
+            {follow && !done ? "Stop follow ups" : "Delete"}
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
       <Modal
         open={editing}
         onClose={() => setEditing(false)}
-        title="Edit action item"
+        title={`Edit ${labelOf(step).toLowerCase()}`}
       >
         <StepForm
           key={editing ? "open" : "closed"}
@@ -364,28 +423,33 @@ export function ActionItems({
   meetingId,
   team,
   today,
-  adding = true,
 }: {
   steps: Step[];
   personId: string;
   meetingId: string | null;
   team: SalesMember[];
   today: string;
-  adding?: boolean;
 }) {
   const open = steps.filter((step) => !step.doneAt).length;
   return (
     <Panel
       title="Action items"
       action={
-        steps.length ? (
-          <span className="text-[12px] text-black/50 tabular-nums">
-            {open ? `${open} open` : "All done"}
-          </span>
-        ) : null
+        <span className="flex items-center gap-2">
+          {steps.length ? (
+            <span className="text-[12px] text-black/50 tabular-nums">
+              {open ? `${open} open` : "All done"}
+            </span>
+          ) : null}
+          <RemindButton
+            personId={personId}
+            meetingId={meetingId}
+            today={today}
+          />
+        </span>
       }
     >
-      {adding ? <QuickAdd personId={personId} meetingId={meetingId} /> : null}
+      <QuickAdd personId={personId} meetingId={meetingId} />
       <StepList steps={steps} today={today} team={team} empty="" />
     </Panel>
   );

@@ -185,6 +185,14 @@ export function PersonScreen({
             </div>
           </Panel>
 
+          <ActionItems
+            steps={steps}
+            personId={person.id}
+            meetingId={null}
+            team={team}
+            today={today}
+          />
+
           <section className={cn(PANEL, "min-w-0 px-4 py-1.5 sm:px-5")}>
             <div className="divide-y divide-black/[0.06]">
               <LinkBox
@@ -228,17 +236,6 @@ export function PersonScreen({
           >
             <Details person={person} options={options} />
           </Panel>
-
-          {steps.length ? (
-            <ActionItems
-              steps={steps}
-              personId={person.id}
-              meetingId={null}
-              team={team}
-              today={today}
-              adding={false}
-            />
-          ) : null}
 
           {canRemove ? (
             <ConfirmAction

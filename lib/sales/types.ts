@@ -22,6 +22,7 @@ export type SalesSettings = {
   maxMessages: number;
   jobsRanAt: string | null;
   notifyEmails: string[];
+  followDays?: number[];
 };
 
 export type GoogleStatus = {
@@ -113,6 +114,7 @@ export type LeadCard = {
   revisitOn: string | null;
   createdAt: string;
   nextStepOn: string | null;
+  nextStepKind?: StepKind | null;
   meeting: ({ id: string } & Interval) | null;
 };
 
@@ -180,6 +182,8 @@ export type Call = Interval & {
   email: string | null;
 };
 
+export type StepKind = "task" | "reminder" | "follow_up";
+
 export type Step = {
   id: string;
   personId: string;
@@ -192,7 +196,11 @@ export type Step = {
   doneAt: string | null;
   name: string;
   company: string;
+  kind?: StepKind;
+  number?: number | null;
 };
+
+export type Ticked = { next: Step | null; last: boolean };
 
 export type SalesFile = {
   id: string;
@@ -253,7 +261,11 @@ export type CallPage = {
   files: SalesFile[];
 };
 
-export type CalendarWeek = { meetings: Call[]; busy: Interval[] };
+export type CalendarWeek = {
+  meetings: Call[];
+  steps?: Step[];
+  busy: Interval[];
+};
 
 export type TodayData = {
   meetings: Call[];

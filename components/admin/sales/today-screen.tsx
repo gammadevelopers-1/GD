@@ -2,7 +2,14 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { CalendarPlus, Check, CircleCheck, Reply, Video } from "lucide-react";
+import {
+  CalendarPlus,
+  Check,
+  CircleCheck,
+  Reply,
+  Settings,
+  Video,
+} from "lucide-react";
 
 import { logMessage } from "@/app/(admin)/sales/actions";
 import {
@@ -35,11 +42,13 @@ export function TodayScreen({
   data,
   options,
   everyone,
+  canSetUp,
   now,
 }: {
   data: TodayData;
   options: SalesOptions;
   everyone: boolean;
+  canSetUp: boolean;
   now: number;
 }) {
   const { today, settings, team } = options;
@@ -198,7 +207,23 @@ export function TodayScreen({
           />
         </div>
 
-        <Panel title="Action items">
+        <Panel
+          title="Follow ups and action items"
+          action={
+            canSetUp ? (
+              <Button
+                asChild
+                variant="admin-icon"
+                size="none"
+                title="Follow up days"
+              >
+                <Link href="/settings?tab=google" aria-label="Follow up days">
+                  <Settings className="size-4" />
+                </Link>
+              </Button>
+            ) : null
+          }
+        >
           {data.steps.length ? (
             <div className="space-y-5">
               <StepGroup
@@ -223,7 +248,7 @@ export function TodayScreen({
               />
             </div>
           ) : (
-            <Nothing>No open action items.</Nothing>
+            <Nothing>Nothing to follow up.</Nothing>
           )}
         </Panel>
       </div>

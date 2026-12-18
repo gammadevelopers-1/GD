@@ -144,7 +144,7 @@ export function SettingsWorkspace({
   const tabs = [
     ...SECTIONS,
     ...(calendar
-      ? [{ value: "google", label: "Google Calendar", icon: CalendarCheck }]
+      ? [{ value: "google", label: "Sales", icon: CalendarCheck }]
       : []),
   ];
   const first =
@@ -153,14 +153,18 @@ export function SettingsWorkspace({
       ? (tab as string)
       : "account";
   return (
-    <Tabs orientation="vertical" defaultValue={first} className="gap-6">
+    <Tabs
+      orientation="vertical"
+      defaultValue={first}
+      className="gap-6 max-sm:flex-col"
+    >
       <div className="shrink-0 sm:w-52">
         <span className="mb-1.5 block px-3 font-mono text-[9px] tracking-[0.16em] text-black/35 uppercase">
           Settings
         </span>
         <TabsList
           variant="line"
-          className="h-fit w-full flex-col items-stretch gap-1 bg-transparent p-0"
+          className="h-fit w-full flex-col items-stretch gap-1 bg-transparent p-0 max-sm:grid max-sm:grid-cols-2"
         >
           {tabs.map((section) => (
             <TabsTrigger
@@ -174,7 +178,7 @@ export function SettingsWorkspace({
           ))}
 
           {people ? (
-            <span className="mt-2.5 block border-t border-black/[0.08] pt-2.5">
+            <span className="block sm:mt-2.5 sm:border-t sm:border-black/[0.08] sm:pt-2.5">
               <TabsTrigger
                 value="people"
                 className="data-[state=active]:bg-brand/10 data-[state=active]:text-gd-green-deep data-[state=active]:hover:bg-brand/10 data-[state=active]:hover:text-gd-green-deep h-auto w-full justify-start gap-2.5 rounded-lg px-3 py-2 text-[13px] font-medium text-black/55 transition-colors duration-150 after:hidden hover:bg-black/[0.04] hover:text-black data-[state=active]:font-semibold"

@@ -1744,6 +1744,266 @@ check(
   null,
 );
 
+console.log("\n26. Follow ups and reminders");
+const newLead = (fullName) =>
+  call(SELLER, "app_sales_save_person", {
+    target: null,
+    payload: { fullName, linkedinUrl: "" },
+  });
+const stepsOf = async (id) =>
+  (await call(SELLER, "app_sales_person", { target: id })).steps;
+const addStep = async (person_id, title, side = "ours") => {
+  await call(SELLER, "app_sales_save_step", {
+    target: null,
+    person_id,
+    meeting_id: null,
+    title,
+    side,
+    owner_id: null,
+    due_on: null,
+  });
+  return (await stepsOf(person_id)).find((item) => item.title === title);
+};
+const tick = (target, done = true) =>
+  call(SELLER, "app_sales_tick_step", { target, done });
+const openFollowUp = async (id) =>
+  (await stepsOf(id)).find((item) => item.kind === "follow_up" && !item.doneAt);
+
+check(
+  "starts with days 2, 7, 12 and 30",
+  (await call(SELLER, "app_sales_options")).settings.followDays,
+  [2, 7, 12, 30],
+);
+const robert = await newLead("Robert");
+const proposal = await addStep(robert, "Send the proposal");
+const follow1 = (await tick(proposal.id)).next;
+check(
+  "ticking an action item plans the first follow up",
+  [follow1.title, follow1.kind, follow1.number, follow1.dueOn, follow1.ownerId],
+  ["Follow up 1", "follow_up", 1, await day(2), SELLER],
+);
+check(
+  "ticking it twice plans nothing more",
+  (await tick(proposal.id)).next,
+  null,
+);
+const another = await addStep(robert, "Send the case study");
+check(
+  "only one follow up waits at a time",
+  [(await tick(another.id)).next, (await openFollowUp(robert)).id],
+  [null, follow1.id],
+);
+await tick(proposal.id, false);
+check(
+  "opening it again takes the follow up back",
+  (await openFollowUp(robert)) ?? null,
+  null,
+);
+const again1 = (await tick(proposal.id)).next;
+await db.query(
+  "update public.app_sales_steps set due_on = private.sales_today() where id = $1",
+  [again1.id],
+);
+const follow2 = (await tick(again1.id)).next;
+check(
+  "the second comes on day 7, five days after the first",
+  [follow2.number, follow2.dueOn],
+  [2, await day(5)],
+);
+await db.query(
+  "update public.app_sales_steps set due_on = private.sales_today() - 4 where id = $1",
+  [follow2.id],
+);
+const follow3 = (await tick(follow2.id)).next;
+check(
+  "a late follow up pushes the next one back",
+  [follow3.number, follow3.dueOn],
+  [3, await day(5)],
+);
+await tick(follow2.id, false);
+check(
+  "opening a follow up again leaves just that one open",
+  (await openFollowUp(robert)).id,
+  follow2.id,
+);
+const last3 = (await tick(follow2.id)).next;
+const last4 = (await tick(last3.id)).next;
+const ended = await tick(last4.id);
+check(
+  "it ends after the last day",
+  [last4.number, ended.next, ended.last],
+  [4, null, true],
+);
+
+const promised = await addStep(robert, "Send their numbers", "theirs");
+check(
+  "something they promised starts no follow ups",
+  (await tick(promised.id)).next,
+  null,
+);
+
+for (const stage of ["won", "lost", "nurture", "dormant"]) {
+  const lead = await newLead(`Stop at ${stage}`);
+  await tick((await addStep(lead, "Send the plan")).id);
+  const before = Boolean(await openFollowUp(lead));
+  await call(SELLER, "app_sales_move", {
+    target: lead,
+    to_stage: stage,
+    fields: {},
+  });
+  check(
+    `follow ups stop at ${stage}`,
+    [before, Boolean(await openFollowUp(lead))],
+    [true, false],
+  );
+  check(
+    `none start at ${stage}`,
+    (await tick((await addStep(lead, "One more thing")).id)).next,
+    null,
+  );
+}
+
+const january = await newLead("January");
+const reminder = await call(SELLER, "app_sales_remind", {
+  person_id: january,
+  on_date: await day(3),
+  title: "Contact me in January",
+});
+check(
+  "a reminder on a lead",
+  [reminder.kind, reminder.title, reminder.dueOn, reminder.ownerId],
+  ["reminder", "Contact me in January", await day(3), SELLER],
+);
+check(
+  "a reminder needs no words",
+  (
+    await call(SELLER, "app_sales_remind", {
+      person_id: january,
+      on_date: await day(4),
+      title: " ",
+    })
+  ).title,
+  "Get back to them",
+);
+check(
+  "a reminder set on a meeting shows on that meeting",
+  await (async () => {
+    const kaiReminder = await call(SELLER, "app_sales_remind", {
+      person_id: kai,
+      on_date: await day(5),
+      title: "Ask about the contract",
+      meeting_id: kaiMeeting.id,
+    });
+    return (
+      await call(SELLER, "app_sales_meeting", { target: kaiMeeting.id })
+    ).steps.some((item) => item.id === kaiReminder.id);
+  })(),
+  true,
+);
+check(
+  "not in the past",
+  await refused(SELLER, "app_sales_remind", {
+    person_id: january,
+    on_date: await day(-1),
+    title: null,
+  }),
+  "Pick today or a later date.",
+);
+check(
+  "no sales access, no reminders",
+  (await refused(MEMBER, "app_sales_remind", {
+    person_id: january,
+    on_date: await day(1),
+    title: null,
+  })) !== "allowed",
+  true,
+);
+await call(SELLER, "app_sales_move", {
+  target: january,
+  to_stage: "nurture",
+  fields: {},
+});
+const monthOf = async (from, to) =>
+  (
+    await call(SELLER, "app_sales_calendar", {
+      from_at: at(from, 0).toISOString(),
+      to_at: at(to, 0).toISOString(),
+    })
+  ).steps.map((item) => item.id);
+check(
+  "the calendar shows it, also when the lead is parked",
+  (await monthOf(-1, 10)).includes(reminder.id),
+  true,
+);
+check(
+  "not in another week",
+  (await monthOf(20, 27)).includes(reminder.id),
+  false,
+);
+check(
+  "Today shows it to the person who set it",
+  (await call(SELLER, "app_sales_today", { only_mine: true })).steps.some(
+    (item) => item.id === reminder.id && item.kind === "reminder",
+  ),
+  true,
+);
+check(
+  "a done reminder starts no follow ups and leaves the calendar",
+  [
+    (await tick(reminder.id)).next,
+    (await monthOf(-1, 10)).includes(reminder.id),
+  ],
+  [null, false],
+);
+
+await call(SELLER, "app_sales_save_follow_days", { days: [10, 3, 3] });
+check(
+  "the days can be changed, sorted and without doubles",
+  (await call(SELLER, "app_sales_options")).settings.followDays,
+  [3, 10],
+);
+const changedDays = await newLead("Changed days");
+const firstChanged = (
+  await tick((await addStep(changedDays, "Send the offer")).id)
+).next;
+check("the new days are used", firstChanged.dueOn, await day(3));
+check(
+  "a day has to make sense",
+  await refused(SELLER, "app_sales_save_follow_days", { days: [0] }),
+  "Use days between 1 and 365.",
+);
+check(
+  "no sales access, no changing the days",
+  (await refused(MEMBER, "app_sales_save_follow_days", { days: [1] })) !==
+    "allowed",
+  true,
+);
+await call(SELLER, "app_sales_save_follow_days", { days: [] });
+check(
+  "no days means no follow ups",
+  (await tick((await addStep(await newLead("No days"), "Send the price")).id))
+    .next,
+  null,
+);
+await db.query(
+  "update public.app_sales_steps set due_on = private.sales_today() where id = $1",
+  [firstChanged.id],
+);
+await db.query(
+  "update public.app_sales_settings set digest_time = '00:00', digest_on = null",
+);
+const followDigest = (await call("server", "app_sales_reminders")).digest.find(
+  (item) => item.name === "Seller",
+);
+check(
+  "the daily email counts follow ups",
+  [
+    followDigest.followUps,
+    followDigest.steps.some((item) => item.id === firstChanged.id),
+  ],
+  [1, true],
+);
+
 await db.close();
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

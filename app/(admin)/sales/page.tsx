@@ -10,7 +10,7 @@ export default async function SalesTodayPage({
 }: {
   searchParams: Promise<{ view?: string }>;
 }) {
-  await requireSales();
+  const { access } = await requireSales();
   const everyone = (await searchParams).view === "everyone";
   const [data, options] = await Promise.all([
     getToday(!everyone),
@@ -22,6 +22,7 @@ export default async function SalesTodayPage({
       data={data}
       options={options}
       everyone={everyone}
+      canSetUp={access.setup}
       now={new Date().getTime()}
     />
   );

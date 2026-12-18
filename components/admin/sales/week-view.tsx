@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { CalendarClock, CalendarX2, ExternalLink, Video } from "lucide-react";
 
+import { StepRow } from "@/components/admin/sales/steps";
 import { Pill } from "@/components/super-admin/parts";
 import { Button } from "@/components/ui/button";
 import {
@@ -23,7 +24,14 @@ import {
   zoneOffset,
   type Interval,
 } from "@/lib/booking/schedule";
-import type { Call, GoogleItem, SalesSettings } from "@/lib/sales/types";
+import { stepTitle } from "@/lib/sales/status";
+import type {
+  Call,
+  GoogleItem,
+  SalesMember,
+  SalesSettings,
+  Step,
+} from "@/lib/sales/types";
 import {
   DAY_MINUTES,
   hourLabel,
@@ -53,6 +61,9 @@ export function WeekView({
   now,
   settings,
   meetings,
+  steps,
+  team,
+  today,
   outside,
   draft,
   movingId,
@@ -68,6 +79,9 @@ export function WeekView({
   now: number;
   settings: Pick<SalesSettings, "timezone" | "workDays" | "dayFrom" | "dayTo">;
   meetings: Call[];
+  steps: Step[];
+  team: SalesMember[];
+  today: string;
   outside: GoogleItem[];
   draft: Interval | null;
   movingId: string | null;
@@ -260,6 +274,11 @@ export function WeekView({
                 >
                   {Number(day.slice(8))}
                 </Button>
+                <DaySteps
+                  steps={steps.filter((step) => step.dueOn === day)}
+                  team={team}
+                  today={today}
+                />
                 <AllDay
                   events={allDay.filter(
                     (event) => event.startsAt <= day && event.endsAt > day,
@@ -597,7 +616,11 @@ function EventBlock({
           )}
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-80 rounded-2xl p-4">
+      <PopoverContent
+        align="start"
+        collisionPadding={12}
+        className="w-80 rounded-2xl p-4"
+      >
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="font-display text-[1.15rem] leading-tight font-semibold tracking-[-0.03em] break-words">
@@ -672,6 +695,94 @@ function EventBlock({
         </div>
       </PopoverContent>
     </Popover>
+  );
+}
+
+const STEP_CHIP =
+  "block w-full truncate rounded px-1.5 py-px text-left text-[10.5px]! font-medium!";
+
+function DaySteps({
+  steps,
+  team,
+  today,
+}: {
+  steps: Step[];
+  team: SalesMember[];
+  today: string;
+}) {
+  if (!steps.length) return null;
+  const shown = steps.length > 3 ? steps.slice(0, 2) : steps;
+  const rows = (items: Step[]) => (
+    <PopoverContent
+      align="start"
+      collisionPadding={12}
+      className="w-80 rounded-2xl px-4 py-2"
+    >
+      <ul className="max-h-80 divide-y divide-black/[0.06] overflow-y-auto">
+        {items.map((step) => (
+          <StepRow
+            key={step.id}
+            step={step}
+            today={today}
+            team={team}
+            showPerson
+          />
+        ))}
+      </ul>
+    </PopoverContent>
+  );
+
+  return (
+    <div className="mt-0.5 flex w-full flex-col gap-0.5 px-1">
+      {shown.map((step) => {
+        const late = step.dueOn !== null && step.dueOn < today;
+        const text =
+          step.kind === "follow_up"
+            ? stepTitle(step)
+            : `${step.name || "No name"}: ${step.title}`;
+        return (
+          <Popover key={step.id}>
+            <PopoverTrigger asChild>
+              <Button
+                type="button"
+                variant="bare"
+                size="none"
+                title={text}
+                className={cn(
+                  STEP_CHIP,
+                  FOCUS_RING,
+                  late
+                    ? "bg-red-600/10 text-red-800 hover:bg-red-600/15"
+                    : "bg-gd-green/15 text-gd-green-ink hover:bg-gd-green/25",
+                )}
+              >
+                {text}
+              </Button>
+            </PopoverTrigger>
+            {rows([step])}
+          </Popover>
+        );
+      })}
+      {steps.length > shown.length ? (
+        <Popover>
+          <PopoverTrigger asChild>
+            <Button
+              type="button"
+              variant="bare"
+              size="none"
+              className={cn(
+                STEP_CHIP,
+                FOCUS_RING,
+                "text-gd-green-ink hover:bg-gd-green/15",
+              )}
+            >
+              {steps.length - shown.length} more
+            </Button>
+          </PopoverTrigger>
+          {rows(steps)}
+        </Popover>
+      ) : null}
+    </div>
   );
 }
 

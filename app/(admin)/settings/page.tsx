@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { PageHeading } from "@/components/admin/page-heading";
 import { SettingsWorkspace } from "@/components/admin/profile/settings-panels";
+import { FollowDays } from "@/components/admin/sales/follow-days";
 import { GoogleSettings } from "@/components/admin/sales/google-panel";
 import { MeetingEmails } from "@/components/admin/sales/meeting-emails";
 import { PanelSkeleton } from "@/components/admin/skeletons";
@@ -69,6 +70,9 @@ async function SettingsBody({
           <div className="space-y-4">
             <GoogleSettings options={sales} result={google} />
             <MeetingEmails emails={sales.settings.notifyEmails ?? []} />
+            {sales.settings.followDays ? (
+              <FollowDays days={sales.settings.followDays} />
+            ) : null}
           </div>
         ) : null
       }

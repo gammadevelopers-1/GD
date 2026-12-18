@@ -1,11 +1,31 @@
 import type { Tone } from "@/lib/admin-ui";
 import { addDays, formatDateKey } from "@/lib/booking/schedule";
-import type { LeadCard } from "@/lib/sales/types";
+import type { LeadCard, Step, StepKind } from "@/lib/sales/types";
+
+export const STEP_LABEL: Record<StepKind, string> = {
+  task: "Action item",
+  reminder: "Reminder",
+  follow_up: "Follow up",
+};
 
 export type LeadStatus = { label: string; tone: Tone; overdue: boolean };
 
 export function shortDay(date: string) {
   return formatDateKey(date, { day: "numeric", month: "short" });
+}
+
+export function stepTitle(step: Step) {
+  return step.kind === "follow_up"
+    ? `Follow up ${step.name || "No name"}`
+    : step.title;
+}
+
+export function weekdayDate(date: string) {
+  return formatDateKey(date, {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+  });
 }
 
 export function dueLabel(date: string, today: string) {
@@ -38,7 +58,7 @@ export function leadStatus(
   }
   if (lead.nextStepOn)
     return status(
-      `Action item due ${dueLabel(lead.nextStepOn, today)}`,
+      `${STEP_LABEL[lead.nextStepKind ?? "task"]} due ${dueLabel(lead.nextStepOn, today)}`,
       lead.nextStepOn === today ? "warning" : "muted",
     );
 

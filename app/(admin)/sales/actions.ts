@@ -54,6 +54,8 @@ import type {
   PersonPage,
   SalesFile,
   SalesSettings,
+  Step,
+  Ticked,
 } from "@/lib/sales/types";
 import { readPerson, type PersonInput } from "@/lib/sales/validate";
 import { createClient } from "@/lib/supabase/server";
@@ -205,9 +207,44 @@ export async function saveStep(input: {
   });
 }
 
-export async function tickStep(id: string, done: boolean) {
+export async function tickStep(
+  id: string,
+  done: boolean,
+): Promise<SalesResult<Ticked | null>> {
   if (!isUuid(id)) return GONE;
-  return save("app_sales_tick_step", { target: id, done: Boolean(done) });
+  return save<Ticked | null>("app_sales_tick_step", {
+    target: id,
+    done: Boolean(done),
+  });
+}
+
+export async function remindMe(
+  personId: string,
+  meetingId: string | null,
+  onDate: string,
+  title: string,
+): Promise<SalesResult<Step>> {
+  if (!isUuid(personId)) return GONE;
+  if (!isDateKey(onDate)) return wrong("Pick a date.");
+  return save<Step>("app_sales_remind", {
+    person_id: personId,
+    on_date: onDate,
+    title: String(title).trim().slice(0, 300) || null,
+    meeting_id: meetingId && isUuid(meetingId) ? meetingId : null,
+  });
+}
+
+export async function saveFollowDays(days: number[]): Promise<SalesResult> {
+  if (
+    !Array.isArray(days) ||
+    days.length > 12 ||
+    days.some((day) => !Number.isInteger(day) || day < 1 || day > 365)
+  )
+    return wrong("Up to 12 follow ups, between day 1 and day 365.");
+  const saved = await save("app_sales_save_follow_days", { days });
+  if (!saved.ok) return saved;
+  revalidatePath("/settings");
+  return { ok: true, data: null };
 }
 
 export async function removeStep(id: string) {

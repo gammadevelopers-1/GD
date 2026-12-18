@@ -127,6 +127,7 @@ export type Digest = {
   email: string | null;
   steps: (Step & { late: boolean })[];
   late: number;
+  followUps?: number;
   messages: number;
 };
 
@@ -137,10 +138,11 @@ export function buildDigestEmail(
   digest: Digest,
   origin: string | null,
 ): BuiltEmail {
+  const followUps = digest.followUps ?? 0;
+  const items = digest.steps.length - followUps;
   const parts = [
-    digest.steps.length
-      ? count(digest.steps.length, "action item", "action items")
-      : "",
+    followUps ? count(followUps, "follow up", "follow ups") : "",
+    items ? count(items, "action item", "action items") : "",
     digest.late ? `${digest.late} overdue` : "",
     digest.messages ? count(digest.messages, "message", "messages") : "",
   ].filter(Boolean);
@@ -151,7 +153,7 @@ export function buildDigestEmail(
       .slice(0, 3)
       .map((step) => `${step.name}: ${step.title}`)
       .join(". "),
-    eyebrow: "Action items",
+    eyebrow: "Today",
     heading: `${firstName(digest.name)}, ${parts.join(", ")}`,
     intro: digest.messages
       ? [
