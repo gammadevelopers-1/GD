@@ -120,14 +120,6 @@ export function addDays(date: string, count: number) {
     .slice(0, 10);
 }
 
-export function addMonths(date: string, count: number) {
-  const [year, month, day] = date.split("-").map(Number);
-  const last = new Date(Date.UTC(year, month + count, 0)).getUTCDate();
-  return new Date(Date.UTC(year, month - 1 + count, Math.min(day, last)))
-    .toISOString()
-    .slice(0, 10);
-}
-
 export function weekdayOf(date: string) {
   return new Date(`${date}T00:00:00Z`).getUTCDay();
 }

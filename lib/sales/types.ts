@@ -182,7 +182,7 @@ export type Call = Interval & {
   email: string | null;
 };
 
-export type StepKind = "task" | "reminder" | "follow_up";
+export type StepKind = "task" | "follow_up";
 
 export type Step = {
   id: string;
@@ -198,6 +198,8 @@ export type Step = {
   company: string;
   kind?: StepKind;
   number?: number | null;
+  parentId?: string | null;
+  parent?: string | null;
 };
 
 export type Ticked = { next: Step | null; last: boolean };

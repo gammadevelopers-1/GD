@@ -54,7 +54,6 @@ import type {
   PersonPage,
   SalesFile,
   SalesSettings,
-  Step,
   Ticked,
 } from "@/lib/sales/types";
 import { readPerson, type PersonInput } from "@/lib/sales/validate";
@@ -215,22 +214,6 @@ export async function tickStep(
   return save<Ticked | null>("app_sales_tick_step", {
     target: id,
     done: Boolean(done),
-  });
-}
-
-export async function remindMe(
-  personId: string,
-  meetingId: string | null,
-  onDate: string,
-  title: string,
-): Promise<SalesResult<Step>> {
-  if (!isUuid(personId)) return GONE;
-  if (!isDateKey(onDate)) return wrong("Pick a date.");
-  return save<Step>("app_sales_remind", {
-    person_id: personId,
-    on_date: onDate,
-    title: String(title).trim().slice(0, 300) || null,
-    meeting_id: meetingId && isUuid(meetingId) ? meetingId : null,
   });
 }
 

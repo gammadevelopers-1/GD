@@ -4,7 +4,6 @@ import type { LeadCard, Step, StepKind } from "@/lib/sales/types";
 
 export const STEP_LABEL: Record<StepKind, string> = {
   task: "Action item",
-  reminder: "Reminder",
   follow_up: "Follow up",
 };
 
@@ -14,10 +13,13 @@ export function shortDay(date: string) {
   return formatDateKey(date, { day: "numeric", month: "short" });
 }
 
-export function stepTitle(step: Step) {
-  return step.kind === "follow_up"
-    ? `Follow up ${step.name || "No name"}`
-    : step.title;
+export const isFollowUp = (step: Step) => step.kind === "follow_up";
+
+export const followTitle = (step: Step) => `Follow up ${step.number ?? 1}`;
+
+export function stepLine(step: Step) {
+  const line = `${step.name || "No name"}: ${step.title}`;
+  return step.parent ? `${line} (${step.parent})` : line;
 }
 
 export function weekdayDate(date: string) {

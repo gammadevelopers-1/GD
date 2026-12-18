@@ -1744,7 +1744,7 @@ check(
   null,
 );
 
-console.log("\n26. Follow ups and reminders");
+console.log("\n26. Follow ups");
 const newLead = (fullName) =>
   call(SELLER, "app_sales_save_person", {
     target: null,
@@ -1766,8 +1766,18 @@ const addStep = async (person_id, title, side = "ours") => {
 };
 const tick = (target, done = true) =>
   call(SELLER, "app_sales_tick_step", { target, done });
-const openFollowUp = async (id) =>
-  (await stepsOf(id)).find((item) => item.kind === "follow_up" && !item.doneAt);
+const openFollowUp = async (id, parent) =>
+  (await stepsOf(id)).find(
+    (item) =>
+      item.kind === "follow_up" &&
+      !item.doneAt &&
+      (!parent || item.parentId === parent),
+  );
+const followUpsOf = async (id, parent) =>
+  (await stepsOf(id))
+    .filter((item) => item.parentId === parent)
+    .map((item) => [item.number, Boolean(item.doneAt)])
+    .sort((a, b) => a[0] - b[0]);
 
 check(
   "starts with days 2, 7, 12 and 30",
@@ -1787,17 +1797,26 @@ check(
   (await tick(proposal.id)).next,
   null,
 );
-const another = await addStep(robert, "Send the case study");
 check(
-  "only one follow up waits at a time",
-  [(await tick(another.id)).next, (await openFollowUp(robert)).id],
-  [null, follow1.id],
+  "it says which action item it belongs to",
+  [follow1.parentId, follow1.parent],
+  [proposal.id, "Send the proposal"],
+);
+const another = await addStep(robert, "Send the case study");
+const other1 = (await tick(another.id)).next;
+check(
+  "each action item has its own follow ups",
+  [other1.number, other1.parent, (await openFollowUp(robert, proposal.id)).id],
+  [1, "Send the case study", follow1.id],
 );
 await tick(proposal.id, false);
 check(
-  "opening it again takes the follow up back",
-  (await openFollowUp(robert)) ?? null,
-  null,
+  "opening it again takes only its own follow up back",
+  [
+    (await openFollowUp(robert, proposal.id)) ?? null,
+    (await openFollowUp(robert, another.id)).id,
+  ],
+  [null, other1.id],
 );
 const again1 = (await tick(proposal.id)).next;
 await db.query(
@@ -1823,7 +1842,7 @@ check(
 await tick(follow2.id, false);
 check(
   "opening a follow up again leaves just that one open",
-  (await openFollowUp(robert)).id,
+  (await openFollowUp(robert, proposal.id)).id,
   follow2.id,
 );
 const last3 = (await tick(follow2.id)).next;
@@ -1833,6 +1852,66 @@ check(
   "it ends after the last day",
   [last4.number, ended.next, ended.last],
   [4, null, true],
+);
+
+await tick(proposal.id, false);
+check(
+  "ticking it again after that repeats nothing",
+  [(await tick(proposal.id)).next, await followUpsOf(robert, proposal.id)],
+  [
+    null,
+    [
+      [1, true],
+      [2, true],
+      [3, true],
+      [4, true],
+    ],
+  ],
+);
+await tick(again1.id, false);
+check(
+  "nor does ticking an earlier follow up again",
+  [
+    (await tick(again1.id)).next,
+    (await followUpsOf(robert, proposal.id)).length,
+  ],
+  [null, 4],
+);
+await tick(other1.id);
+await tick(another.id, false);
+await tick(another.id);
+check(
+  "unticked halfway, it goes on with the next one",
+  await followUpsOf(robert, another.id),
+  [
+    [1, true],
+    [2, false],
+  ],
+);
+const renamed = await openFollowUp(robert, another.id);
+await call(SELLER, "app_sales_save_step", {
+  target: renamed.id,
+  person_id: robert,
+  meeting_id: null,
+  title: "Ask if they read it",
+  side: "ours",
+  owner_id: SELLER,
+  due_on: renamed.dueOn,
+});
+const named = await openFollowUp(robert, another.id);
+check(
+  "a follow up can have its own title and keeps its number",
+  [named.title, named.number, named.kind, named.parent],
+  ["Ask if they read it", 2, "follow_up", "Send the case study"],
+);
+await call(SELLER, "app_sales_remove_step", { target: another.id });
+check(
+  "deleting an action item takes its follow ups with it",
+  [
+    (await followUpsOf(robert, another.id)).length,
+    (await followUpsOf(robert, proposal.id)).length,
+  ],
+  [0, 4],
 );
 
 const promised = await addStep(robert, "Send their numbers", "theirs");
@@ -1864,58 +1943,29 @@ for (const stage of ["won", "lost", "nurture", "dormant"]) {
 }
 
 const january = await newLead("January");
-const reminder = await call(SELLER, "app_sales_remind", {
+await call(SELLER, "app_sales_save_step", {
+  target: null,
   person_id: january,
-  on_date: await day(3),
+  meeting_id: null,
   title: "Contact me in January",
+  side: "ours",
+  owner_id: null,
+  due_on: await day(3),
 });
+const dated = (await stepsOf(january))[0];
 check(
-  "a reminder on a lead",
-  [reminder.kind, reminder.title, reminder.dueOn, reminder.ownerId],
-  ["reminder", "Contact me in January", await day(3), SELLER],
+  "an action item can have a date from the start",
+  [dated.kind, dated.title, dated.dueOn, dated.ownerId, dated.parentId],
+  ["task", "Contact me in January", await day(3), SELLER, null],
 );
 check(
-  "a reminder needs no words",
-  (
-    await call(SELLER, "app_sales_remind", {
+  "the separate reminder is gone",
+  /does not exist/.test(
+    await refused(SELLER, "app_sales_remind", {
       person_id: january,
-      on_date: await day(4),
-      title: " ",
-    })
-  ).title,
-  "Get back to them",
-);
-check(
-  "a reminder set on a meeting shows on that meeting",
-  await (async () => {
-    const kaiReminder = await call(SELLER, "app_sales_remind", {
-      person_id: kai,
-      on_date: await day(5),
-      title: "Ask about the contract",
-      meeting_id: kaiMeeting.id,
-    });
-    return (
-      await call(SELLER, "app_sales_meeting", { target: kaiMeeting.id })
-    ).steps.some((item) => item.id === kaiReminder.id);
-  })(),
-  true,
-);
-check(
-  "not in the past",
-  await refused(SELLER, "app_sales_remind", {
-    person_id: january,
-    on_date: await day(-1),
-    title: null,
-  }),
-  "Pick today or a later date.",
-);
-check(
-  "no sales access, no reminders",
-  (await refused(MEMBER, "app_sales_remind", {
-    person_id: january,
-    on_date: await day(1),
-    title: null,
-  })) !== "allowed",
+      on_date: await day(1),
+    }),
+  ),
   true,
 );
 await call(SELLER, "app_sales_move", {
@@ -1932,27 +1982,20 @@ const monthOf = async (from, to) =>
   ).steps.map((item) => item.id);
 check(
   "the calendar shows it, also when the lead is parked",
-  (await monthOf(-1, 10)).includes(reminder.id),
+  (await monthOf(-1, 10)).includes(dated.id),
   true,
 );
+check("not in another week", (await monthOf(20, 27)).includes(dated.id), false);
 check(
-  "not in another week",
-  (await monthOf(20, 27)).includes(reminder.id),
-  false,
-);
-check(
-  "Today shows it to the person who set it",
+  "Today shows it to the person who added it",
   (await call(SELLER, "app_sales_today", { only_mine: true })).steps.some(
-    (item) => item.id === reminder.id && item.kind === "reminder",
+    (item) => item.id === dated.id,
   ),
   true,
 );
 check(
-  "a done reminder starts no follow ups and leaves the calendar",
-  [
-    (await tick(reminder.id)).next,
-    (await monthOf(-1, 10)).includes(reminder.id),
-  ],
+  "once done it leaves the calendar, and a parked lead gets no follow ups",
+  [(await tick(dated.id)).next, (await monthOf(-1, 10)).includes(dated.id)],
   [null, false],
 );
 

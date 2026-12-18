@@ -310,13 +310,9 @@ function StepGroup({
       </h3>
       <ul className="divide-y divide-black/[0.06]">
         {steps.map((step) => (
-          <StepRow
-            key={step.id}
-            step={step}
-            today={today}
-            team={team}
-            showPerson
-          />
+          <li key={step.id}>
+            <StepRow step={step} today={today} team={team} showPerson />
+          </li>
         ))}
       </ul>
     </section>

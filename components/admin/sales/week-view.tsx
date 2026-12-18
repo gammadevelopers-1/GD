@@ -24,7 +24,7 @@ import {
   zoneOffset,
   type Interval,
 } from "@/lib/booking/schedule";
-import { stepTitle } from "@/lib/sales/status";
+import { stepLine } from "@/lib/sales/status";
 import type {
   Call,
   GoogleItem,
@@ -720,13 +720,9 @@ function DaySteps({
     >
       <ul className="max-h-80 divide-y divide-black/[0.06] overflow-y-auto">
         {items.map((step) => (
-          <StepRow
-            key={step.id}
-            step={step}
-            today={today}
-            team={team}
-            showPerson
-          />
+          <li key={step.id}>
+            <StepRow step={step} today={today} team={team} showPerson />
+          </li>
         ))}
       </ul>
     </PopoverContent>
@@ -736,10 +732,7 @@ function DaySteps({
     <div className="mt-0.5 flex w-full flex-col gap-0.5 px-1">
       {shown.map((step) => {
         const late = step.dueOn !== null && step.dueOn < today;
-        const text =
-          step.kind === "follow_up"
-            ? stepTitle(step)
-            : `${step.name || "No name"}: ${step.title}`;
+        const text = stepLine(step);
         return (
           <Popover key={step.id}>
             <PopoverTrigger asChild>

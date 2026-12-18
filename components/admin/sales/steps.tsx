@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { Fragment, useRef, useState } from "react";
 import {
-  Bell,
+  CalendarPlus,
+  ChevronDown,
   MoreHorizontal,
   Pencil,
   Plus,
@@ -15,20 +16,21 @@ import { toast } from "sonner";
 
 import { removeStep, saveStep, tickStep } from "@/app/(admin)/sales/actions";
 import { Modal } from "@/components/admin/projects/modal";
-import {
-  Nothing,
-  Panel,
-  Problem,
-  SubmitButton,
-} from "@/components/admin/sales/parts";
+import { Panel, Problem, SubmitButton } from "@/components/admin/sales/parts";
 import { TextField } from "@/components/admin/sales/person-fields";
-import { RemindButton } from "@/components/admin/sales/remind";
 import { DateField } from "@/components/admin/sales/stage-dialog";
 import { useSave } from "@/components/admin/sales/use-save";
+import { parseDate, serialiseDate } from "@/components/common/form-date-picker";
 import { FormSelect } from "@/components/common/form-select";
 import { Field } from "@/components/super-admin/parts";
 import { Button } from "@/components/ui/button";
+import { Calendar } from "@/components/ui/calendar";
 import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -37,9 +39,17 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import { FOCUS_RING } from "@/lib/admin-ui";
+import {
   dueLabel,
+  followTitle,
+  isFollowUp,
+  shortDay,
   STEP_LABEL,
-  stepTitle,
   weekdayDate,
 } from "@/lib/sales/status";
 import type { SalesMember, Step, Ticked } from "@/lib/sales/types";
@@ -116,7 +126,14 @@ export function StepForm({
                 value: member.id,
                 label: member.name,
               })),
-              { value: THEIRS, label: `${step.name || "The lead"} (lead)` },
+              ...(isFollowUp(step)
+                ? []
+                : [
+                    {
+                      value: THEIRS,
+                      label: `${step.name || "The lead"} (lead)`,
+                    },
+                  ]),
             ]}
           />
         </Field>
@@ -174,37 +191,130 @@ function StepMeta({
       : showPerson
         ? "Their side"
         : `${step.name || "The lead"} (lead)`;
-  if (!showPerson && !who && !step.dueOn) return null;
+  const parts = [
+    showPerson ? (
+      <Link
+        key="name"
+        href={`/sales/people/${step.personId}`}
+        className="font-medium text-black/75 underline-offset-4 hover:underline"
+      >
+        {step.name || "No name"}
+      </Link>
+    ) : null,
+    isFollowUp(step) && step.title !== followTitle(step) ? (
+      <span key="number">{followTitle(step)}</span>
+    ) : null,
+    showPerson && step.parent ? (
+      <span key="parent" title={step.parent} className="max-w-64 truncate">
+        For: {step.parent}
+      </span>
+    ) : null,
+    who ? <span key="who">{who}</span> : null,
+    step.dueOn ? (
+      <span key="due" className={cn(late && "font-semibold text-red-700")}>
+        {late ? "Overdue, " : "Due "}
+        {dueLabel(step.dueOn, today)}
+      </span>
+    ) : null,
+  ].filter((part) => part !== null);
+  if (!parts.length) return null;
   return (
     <p className="mt-0.5 flex flex-wrap gap-x-1.5 text-[12px] text-black/55">
-      {showPerson ? (
-        step.kind === "follow_up" ? (
-          <span>{step.title}</span>
-        ) : (
-          <Link
-            href={`/sales/people/${step.personId}`}
-            className="font-medium text-black/75 underline-offset-4 hover:underline"
-          >
-            {step.name || "No name"}
-          </Link>
-        )
-      ) : null}
-      {who ? (
-        <>
-          {showPerson ? <span>·</span> : null}
-          <span>{who}</span>
-        </>
-      ) : null}
-      {step.dueOn ? (
-        <>
-          {showPerson || who ? <span>·</span> : null}
-          <span className={cn(late && "font-semibold text-red-700")}>
-            {late ? "Overdue, " : "Due "}
-            {dueLabel(step.dueOn, today)}
-          </span>
-        </>
-      ) : null}
+      {parts.map((part, index) => (
+        <Fragment key={part.key}>
+          {index ? <span aria-hidden>·</span> : null}
+          {part}
+        </Fragment>
+      ))}
     </p>
+  );
+}
+
+function StepTitle({ step }: { step: Step }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const dropped = useRef(false);
+  const { pending, save } = useSave();
+  const done = Boolean(step.doneAt);
+  const follow = isFollowUp(step);
+
+  const commit = () => {
+    if (draft === null || dropped.current) return;
+    const title = draft.trim() || (follow ? followTitle(step) : step.title);
+    if (title === step.title) {
+      setDraft(null);
+      return;
+    }
+    save(
+      () =>
+        saveStep({
+          id: step.id,
+          personId: step.personId,
+          meetingId: step.meetingId,
+          title,
+          who: step.side === "theirs" ? THEIRS : step.ownerId,
+          dueOn: step.dueOn,
+        }),
+      { loud: true, done: () => setDraft(null) },
+    );
+  };
+
+  if (draft !== null)
+    return (
+      <Input
+        variant="admin-sm"
+        aria-label={`${labelOf(step)} title`}
+        value={draft}
+        placeholder={follow ? followTitle(step) : undefined}
+        maxLength={300}
+        autoFocus
+        readOnly={pending}
+        onFocus={(event) => event.currentTarget.select()}
+        onChange={(event) => setDraft(event.target.value)}
+        onBlur={commit}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") {
+            event.preventDefault();
+            event.currentTarget.blur();
+          }
+          if (event.key === "Escape") {
+            event.stopPropagation();
+            dropped.current = true;
+            setDraft(null);
+          }
+        }}
+        className="-my-1 -ml-2 h-7 w-[calc(100%+0.5rem)] px-2 text-[13px] md:text-[13px]"
+      />
+    );
+
+  return (
+    <Button
+      type="button"
+      variant="bare"
+      size="none"
+      title="Click to edit"
+      onClick={() => {
+        dropped.current = false;
+        setDraft(step.title);
+      }}
+      className={cn(
+        "-ml-[5px] inline rounded px-1 text-left text-[13px]! leading-5 break-words whitespace-normal hover:bg-black/[0.05]",
+        FOCUS_RING,
+        done
+          ? "font-normal! text-black/45 line-through"
+          : "font-medium! text-black/85",
+      )}
+    >
+      {follow ? (
+        <Repeat
+          aria-hidden
+          className={cn(
+            "mr-1.5 inline size-3.5 -translate-y-px",
+            done ? "text-black/35" : "text-gd-green-deep",
+          )}
+        />
+      ) : null}
+      {step.title}
+    </Button>
   );
 }
 
@@ -222,8 +332,7 @@ export function StepRow({
   const [editing, setEditing] = useState(false);
   const { pending, save } = useSave();
   const done = Boolean(step.doneAt);
-  const follow = step.kind === "follow_up";
-  const Icon = follow ? Repeat : step.kind === "reminder" ? Bell : null;
+  const follow = isFollowUp(step);
 
   const reopen = () =>
     save(() => tickStep(step.id, false), {
@@ -240,7 +349,7 @@ export function StepRow({
     });
 
   return (
-    <li
+    <div
       className={cn(
         "group flex items-start gap-3 py-2.5",
         pending && "opacity-60",
@@ -256,32 +365,9 @@ export function StepRow({
         className="data-[state=checked]:border-gd-green-edge data-[state=checked]:bg-gd-green-edge mt-0.5 border-black/25 bg-white data-[state=checked]:text-white!"
       />
       <div className="min-w-0 flex-1">
-        <p
-          className={cn(
-            "text-[13px] leading-5 break-words",
-            done ? "text-black/45 line-through" : "font-medium text-black/85",
-          )}
-        >
-          {Icon ? (
-            <Icon
-              aria-label={labelOf(step)}
-              className={cn(
-                "mr-1.5 inline size-3.5 -translate-y-px",
-                done ? "text-black/35" : "text-gd-green-deep",
-              )}
-            />
-          ) : null}
-          {showPerson && follow ? (
-            <Link
-              href={`/sales/people/${step.personId}`}
-              className="underline-offset-4 hover:underline"
-            >
-              {stepTitle(step)}
-            </Link>
-          ) : (
-            step.title
-          )}
-        </p>
+        <div className="text-[13px] leading-5">
+          <StepTitle step={step} />
+        </div>
         <StepMeta step={step} today={today} showPerson={showPerson} />
       </div>
       <DropdownMenu>
@@ -329,39 +415,91 @@ export function StepRow({
           onDone={() => setEditing(false)}
         />
       </Modal>
-    </li>
+    </div>
   );
 }
 
-export function StepList({
-  steps,
+type Group = { id: string; top: Step | null; follows: Step[] };
+
+function groupSteps(steps: Step[]) {
+  const groups = new Map<string, Group>();
+  for (const step of steps) {
+    const id = step.parentId ?? step.id;
+    const group = groups.get(id) ?? { id, top: null, follows: [] };
+    if (step.parentId) group.follows.push(step);
+    else group.top = step;
+    groups.set(id, group);
+  }
+  for (const group of groups.values())
+    group.follows.sort((a, b) => (a.number ?? 0) - (b.number ?? 0));
+  return [...groups.values()];
+}
+
+function StepThread({
+  group,
   today,
   team,
-  empty,
 }: {
-  steps: Step[];
+  group: Group;
   today: string;
   team: SalesMember[];
-  empty: string;
 }) {
-  if (!steps.length) return empty ? <Nothing>{empty}</Nothing> : null;
+  const { top, follows } = group;
+  const [shown, setShown] = useState(false);
+  const finished = Boolean(top?.doneAt) && follows.every((step) => step.doneAt);
   return (
-    <ul className="-my-1 divide-y divide-black/[0.06]">
-      {steps.map((step) => (
-        <StepRow key={step.id} step={step} today={today} team={team} />
-      ))}
-    </ul>
+    <li>
+      {top ? <StepRow step={top} today={today} team={team} /> : null}
+      {follows.length ? (
+        <Collapsible open={!finished || shown} onOpenChange={setShown}>
+          {finished ? (
+            <CollapsibleTrigger asChild>
+              <Button
+                type="button"
+                variant="bare"
+                size="none"
+                className={cn(
+                  "group/fold -mt-1.5 mb-2 ml-6 gap-1 rounded px-1 text-[12px]! font-medium! text-black/50 hover:text-black",
+                  FOCUS_RING,
+                )}
+              >
+                {follows.length === 1
+                  ? "1 follow up done"
+                  : `${follows.length} follow ups done`}
+                <ChevronDown className="size-3.5 transition-transform duration-150 group-data-[state=open]/fold:rotate-180" />
+              </Button>
+            </CollapsibleTrigger>
+          ) : null}
+          <CollapsibleContent>
+            <ul
+              aria-label={top ? `Follow ups for ${top.title}` : "Follow ups"}
+              className="mb-2 ml-2 border-l border-black/15 pl-4"
+            >
+              {follows.map((step) => (
+                <li key={step.id} className="[&>div]:py-1.5">
+                  <StepRow step={step} today={today} team={team} />
+                </li>
+              ))}
+            </ul>
+          </CollapsibleContent>
+        </Collapsible>
+      ) : null}
+    </li>
   );
 }
 
 function QuickAdd({
   personId,
   meetingId,
+  today,
 }: {
   personId: string;
   meetingId: string | null;
+  today: string;
 }) {
   const [title, setTitle] = useState("");
+  const [dueOn, setDueOn] = useState("");
+  const [picking, setPicking] = useState(false);
   const field = useRef<HTMLInputElement>(null);
   const { pending, problem, save } = useSave();
 
@@ -380,11 +518,12 @@ function QuickAdd({
               meetingId,
               title: text,
               who: null,
-              dueOn: null,
+              dueOn: dueOn || null,
             }),
           {
             done: () => {
               setTitle("");
+              setDueOn("");
               field.current?.focus();
             },
           },
@@ -401,6 +540,41 @@ function QuickAdd({
           maxLength={300}
           onChange={(event) => setTitle(event.target.value)}
         />
+        <Popover open={picking} onOpenChange={setPicking}>
+          <PopoverTrigger asChild>
+            <Button
+              type="button"
+              variant="admin-secondary"
+              size="admin"
+              title="Due date"
+              aria-label={dueOn ? `Due ${shortDay(dueOn)}` : "Due date"}
+              className={cn(
+                "shrink-0 px-3 text-[12.5px]! tabular-nums",
+                dueOn &&
+                  "border-gd-green-edge bg-gd-green/15 text-gd-green-ink hover:text-gd-green-ink",
+              )}
+            >
+              {dueOn ? shortDay(dueOn) : <CalendarPlus className="size-4" />}
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent
+            align="end"
+            collisionPadding={12}
+            className="w-auto gap-0 p-0"
+          >
+            <Calendar
+              mode="single"
+              selected={parseDate(dueOn)}
+              defaultMonth={parseDate(dueOn || today)}
+              disabled={{ before: parseDate(today) as Date }}
+              onSelect={(date) => {
+                setDueOn(serialiseDate(date));
+                setPicking(false);
+                field.current?.focus();
+              }}
+            />
+          </PopoverContent>
+        </Popover>
         <Button
           type="submit"
           variant="admin-secondary"
@@ -435,22 +609,26 @@ export function ActionItems({
     <Panel
       title="Action items"
       action={
-        <span className="flex items-center gap-2">
-          {steps.length ? (
-            <span className="text-[12px] text-black/50 tabular-nums">
-              {open ? `${open} open` : "All done"}
-            </span>
-          ) : null}
-          <RemindButton
-            personId={personId}
-            meetingId={meetingId}
-            today={today}
-          />
-        </span>
+        steps.length ? (
+          <span className="text-[12px] text-black/50 tabular-nums">
+            {open ? `${open} open` : "All done"}
+          </span>
+        ) : null
       }
     >
-      <QuickAdd personId={personId} meetingId={meetingId} />
-      <StepList steps={steps} today={today} team={team} empty="" />
+      <QuickAdd personId={personId} meetingId={meetingId} today={today} />
+      {steps.length ? (
+        <ul className="-my-1 divide-y divide-black/[0.06]">
+          {groupSteps(steps).map((group) => (
+            <StepThread
+              key={group.id}
+              group={group}
+              today={today}
+              team={team}
+            />
+          ))}
+        </ul>
+      ) : null}
     </Panel>
   );
 }

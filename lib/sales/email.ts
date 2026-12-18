@@ -12,7 +12,7 @@ import { site } from "@/lib/content/site";
 import { sendEmailQuietly } from "@/lib/notifications/send";
 import { docIsEmpty, docText, readDoc } from "@/lib/sales/brief";
 import { roleAtCompany } from "@/lib/sales/stages";
-import { shortDay } from "@/lib/sales/status";
+import { shortDay, stepLine } from "@/lib/sales/status";
 import type { Call, Step } from "@/lib/sales/types";
 import { adminRpc } from "@/lib/supabase/admin";
 
@@ -151,7 +151,7 @@ export function buildDigestEmail(
     origin,
     preheader: digest.steps
       .slice(0, 3)
-      .map((step) => `${step.name}: ${step.title}`)
+      .map((step) => stepLine(step))
       .join(". "),
     eyebrow: "Today",
     heading: `${firstName(digest.name)}, ${parts.join(", ")}`,
@@ -163,7 +163,7 @@ export function buildDigestEmail(
     when: null,
     rows: digest.steps.slice(0, 40).map((step) => ({
       label: `${step.late ? "Overdue" : "Today"}${step.dueOn ? `, ${shortDay(step.dueOn)}` : ""}, ${step.side === "theirs" ? "promised by them" : (step.owner ?? "no owner")}`,
-      value: `${step.name}: ${step.title}`,
+      value: stepLine(step),
       href: origin ? `${origin}/sales/people/${step.personId}` : undefined,
     })),
     button: origin ? { label: "Open Today", href: `${origin}/sales` } : null,
