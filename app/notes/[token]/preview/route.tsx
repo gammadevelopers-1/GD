@@ -14,6 +14,7 @@ export async function GET(
 
   const facts = notesFacts(lead);
   return shareCard({
+    kind: "person",
     eyebrow: "Lead notes",
     title: facts.title,
     role: facts.role,

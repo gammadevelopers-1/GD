@@ -53,6 +53,8 @@ export default async function SalesCalendarPage({
       allDay: false,
       free: false,
       link: null,
+      meetUrl: null,
+      canMove: false,
     })),
   ];
   const now = new Date();

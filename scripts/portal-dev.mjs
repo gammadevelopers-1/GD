@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 
 import { spawn } from "node:child_process";
+import { connect } from "node:net";
 import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 
 import { openPortalDb, serveRest } from "./portal-local/database.mjs";
@@ -36,6 +37,21 @@ if (realGoogle) {
     console.error(`Add ${missing.join(" and ")} to .env.local first.`);
     process.exit(1);
   }
+}
+
+const running = await new Promise((resolve) => {
+  const probe = connect(PORT, "127.0.0.1");
+  probe.once("connect", () => {
+    probe.destroy();
+    resolve(true);
+  });
+  probe.once("error", () => resolve(false));
+});
+if (running) {
+  console.error(
+    "The local portal is already running. Stop it first with Ctrl+C in its own window.",
+  );
+  process.exit(1);
 }
 
 if (process.argv.includes("--reset")) {

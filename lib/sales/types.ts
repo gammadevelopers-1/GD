@@ -332,4 +332,6 @@ export type GoogleItem = {
   allDay: boolean;
   free: boolean;
   link: string | null;
+  meetUrl: string | null;
+  canMove: boolean;
 };

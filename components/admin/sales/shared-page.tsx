@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { BrandLogo } from "@/components/common/brand-logo";
+import { KindHeader, type PageKind } from "@/components/admin/sales/parts";
 import { DocView } from "@/components/portal/doc-view";
 import { Button } from "@/components/ui/button";
 import { PANEL } from "@/lib/admin-ui";
@@ -11,12 +12,14 @@ import { cn } from "@/lib/utils";
 export const HIDDEN = { index: false, follow: false } as const;
 
 export function SharedPage({
+  kind,
   portalHref,
   eyebrow,
   children,
   doc,
   files,
 }: {
+  kind: PageKind;
   portalHref: string;
   eyebrow: string;
   children: ReactNode;
@@ -40,15 +43,17 @@ export function SharedPage({
           </Button>
         </header>
 
-        <section className="mt-9 sm:mt-12">
-          <p className="font-mono text-[10px] tracking-[0.16em] text-black/40 uppercase">
-            {eyebrow}
-          </p>
-          {children}
-        </section>
+        <KindHeader kind={kind} className="mt-6 sm:mt-9">
+          <div className="min-w-0 flex-1">
+            <p className="font-mono text-[10px] tracking-[0.16em] text-black/55 uppercase">
+              {eyebrow}
+            </p>
+            {children}
+          </div>
+        </KindHeader>
 
         <article
-          className={cn(PANEL, "mt-7 bg-white px-5 py-6 sm:px-9 sm:py-8")}
+          className={cn(PANEL, "mt-4 bg-white px-5 py-6 sm:px-9 sm:py-8")}
         >
           {docIsEmpty(doc) ? (
             <p className="text-[14px] text-black/50">Nothing written yet.</p>

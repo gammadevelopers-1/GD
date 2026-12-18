@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/popover";
 import { FOCUS_RING, PANEL } from "@/lib/admin-ui";
 import {
+  addDays,
   clockOf,
   dayKey,
   formatDateKey,
@@ -70,6 +71,7 @@ export function WeekView({
   onSlot,
   onOpenDay,
   onMove,
+  onMoveEvent,
   onDrop,
   onCancel,
 }: {
@@ -88,6 +90,7 @@ export function WeekView({
   onSlot: (startsAt: string) => void;
   onOpenDay: (day: string) => void;
   onMove: (call: Call) => void;
+  onMoveEvent: (event: GoogleItem) => void;
   onDrop: (call: Call, startsAt: string) => void;
   onCancel: (call: Call) => void;
 }) {
@@ -283,6 +286,8 @@ export function WeekView({
                   events={allDay.filter(
                     (event) => event.startsAt <= day && event.endsAt > day,
                   )}
+                  timezone={timezone}
+                  now={clock}
                 />
               </div>
             );
@@ -408,7 +413,10 @@ export function WeekView({
                       event={place.entry.event}
                       place={place}
                       timezone={timezone}
+                      now={clock}
                       hour={hour}
+                      moving={place.entry.id === movingId}
+                      onMove={onMoveEvent}
                     />
                   ) : null,
                 )}
@@ -491,12 +499,18 @@ function GoogleBlock({
   event,
   place,
   timezone,
+  now,
   hour,
+  moving,
+  onMove,
 }: {
   event: GoogleItem;
   place: Placed;
   timezone: string;
+  now: number;
   hour: number;
+  moving: boolean;
+  onMove: (event: GoogleItem) => void;
 }) {
   const tall = scaled(hour)(place.end - place.top) >= 40;
   const body = tall ? (
@@ -515,31 +529,122 @@ function GoogleBlock({
     </span>
   );
   const look = cn(
-    "absolute z-[6] flex flex-col items-start overflow-hidden rounded-md border px-2 text-left text-[11.5px] leading-tight transition-colors",
+    "absolute z-[6] flex flex-col items-start overflow-hidden rounded-md border px-2 text-left text-[11.5px]! leading-tight transition-colors",
     tall ? "justify-start py-1" : "justify-center py-0",
     event.free
       ? "border-dashed border-black/20 bg-white/80 text-black/55"
       : "border-white bg-black/[0.075] text-black/75",
+    moving &&
+      "z-10 border-2 border-dashed border-blue-700 bg-white text-blue-900",
   );
-  return event.link ? (
-    <a
-      href={event.link}
-      target="_blank"
-      rel="noreferrer"
-      title={`${event.title}, open in Google Calendar`}
-      className={cn(look, "hover:brightness-95", FOCUS_RING)}
-      style={placeStyle(place, hour)}
-    >
-      {body}
-    </a>
-  ) : (
-    <div
-      title="Busy in Google Calendar"
-      className={look}
-      style={placeStyle(place, hour)}
-    >
-      {body}
-    </div>
+  if (!event.link)
+    return (
+      <div
+        title="Busy in Google Calendar"
+        className={look}
+        style={placeStyle(place, hour)}
+      >
+        {body}
+      </div>
+    );
+  return (
+    <GooglePopover event={event} timezone={timezone} now={now} onMove={onMove}>
+      <Button
+        type="button"
+        variant="bare"
+        size="none"
+        className={cn(look, "hover:brightness-95", FOCUS_RING)}
+        style={placeStyle(place, hour)}
+      >
+        {body}
+      </Button>
+    </GooglePopover>
+  );
+}
+
+function GooglePopover({
+  event,
+  timezone,
+  now,
+  onMove,
+  children,
+}: {
+  event: GoogleItem;
+  timezone: string;
+  now: number;
+  onMove?: (event: GoogleItem) => void;
+  children: React.ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  const lastDay = event.allDay ? addDays(event.endsAt, -1) : event.endsAt;
+  const over = !event.allDay && new Date(event.endsAt).getTime() <= now;
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>{children}</PopoverTrigger>
+      <PopoverContent
+        align="start"
+        collisionPadding={12}
+        className="w-80 rounded-2xl p-4"
+      >
+        <div className="flex items-start justify-between gap-3">
+          <p className="font-display min-w-0 text-[1.15rem] leading-tight font-semibold tracking-[-0.03em] break-words">
+            {event.title}
+          </p>
+          <Pill tone="muted">{over ? "Ended" : "Google Calendar"}</Pill>
+        </div>
+        <p className="mt-3 text-[13px] text-black/75 tabular-nums">
+          {event.allDay
+            ? lastDay > event.startsAt
+              ? `${formatDateKey(event.startsAt)} to ${formatDateKey(lastDay)}`
+              : formatDateKey(event.startsAt)
+            : `${formatShortDay(event.startsAt, timezone)}, ${formatRange(event, timezone)}`}
+        </p>
+        <div className="mt-4 flex flex-wrap gap-2">
+          {event.link ? (
+            <Button
+              asChild
+              variant="admin-cta"
+              size="admin-sm"
+              className="text-[12.5px]"
+            >
+              <a href={event.link} target="_blank" rel="noreferrer">
+                <ExternalLink className="size-3.5" />
+                Open in Google
+              </a>
+            </Button>
+          ) : null}
+          {event.meetUrl && !over ? (
+            <Button
+              asChild
+              variant="admin-secondary"
+              size="admin-sm"
+              className="text-[12.5px]"
+            >
+              <a href={event.meetUrl} target="_blank" rel="noreferrer">
+                <Video className="size-3.5" />
+                Join Meet
+              </a>
+            </Button>
+          ) : null}
+          {event.canMove && onMove && !over ? (
+            <Button
+              type="button"
+              variant="admin-secondary"
+              size="admin-sm"
+              onClick={() => {
+                setOpen(false);
+                onMove(event);
+              }}
+              className="text-[12.5px]!"
+            >
+              <CalendarClock className="size-3.5" />
+              Reschedule
+            </Button>
+          ) : null}
+        </div>
+      </PopoverContent>
+    </Popover>
   );
 }
 
@@ -779,24 +884,39 @@ function DaySteps({
   );
 }
 
-function AllDay({ events }: { events: GoogleItem[] }) {
+function AllDay({
+  events,
+  timezone,
+  now,
+}: {
+  events: GoogleItem[];
+  timezone: string;
+  now: number;
+}) {
   if (!events.length) return null;
   return (
     <div className="mt-0.5 flex w-full flex-col gap-0.5 px-1">
       {events.slice(0, 2).map((event) => (
-        <a
+        <GooglePopover
           key={event.id}
-          href={event.link ?? undefined}
-          target="_blank"
-          rel="noreferrer"
-          title={event.title}
-          className={cn(
-            "truncate rounded bg-black/[0.075] px-1.5 py-px text-[10.5px] font-medium text-black/70 hover:bg-black/[0.11]",
-            FOCUS_RING,
-          )}
+          event={event}
+          timezone={timezone}
+          now={now}
         >
-          {event.title}
-        </a>
+          <Button
+            type="button"
+            variant="bare"
+            size="none"
+            title={event.title}
+            className={cn(
+              STEP_CHIP,
+              FOCUS_RING,
+              "bg-black/[0.075] text-black/70 hover:bg-black/[0.11]",
+            )}
+          >
+            {event.title}
+          </Button>
+        </GooglePopover>
       ))}
       {events.length > 2 ? (
         <span className="px-1.5 text-[10px] text-black/50">

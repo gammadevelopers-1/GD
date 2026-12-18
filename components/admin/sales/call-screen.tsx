@@ -9,6 +9,7 @@ import {
   CalendarX2,
   CircleCheck,
   RefreshCw,
+  UserRound,
   UserRoundX,
   Video,
 } from "lucide-react";
@@ -23,7 +24,7 @@ import {
 import { CancelDialog } from "@/components/admin/sales/cancel-dialog";
 import { DocBox } from "@/components/admin/sales/doc-box";
 import { ShareBrief } from "@/components/admin/sales/share-brief";
-import { Crumbs, Panel } from "@/components/admin/sales/parts";
+import { Crumbs, KindHeader, Panel } from "@/components/admin/sales/parts";
 import { StageControls } from "@/components/admin/sales/stage-controls";
 import { ActionItems } from "@/components/admin/sales/steps";
 import { useSave } from "@/components/admin/sales/use-save";
@@ -77,8 +78,8 @@ export function CallScreen({
         ]}
       />
 
-      <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
-        <div className="min-w-0">
+      <KindHeader kind="meeting">
+        <div className="min-w-0 flex-1 basis-60">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             <h1 className="font-display text-[1.75rem] leading-[1.05] font-semibold tracking-[-0.05em] break-words text-[#14171a] sm:text-[2rem]">
               Meeting with {call.name || "a lead"}
@@ -122,7 +123,10 @@ export function CallScreen({
             size="admin-lg"
             className="text-[13px]"
           >
-            <Link href={`/sales/people/${call.personId}`}>Person page</Link>
+            <Link href={`/sales/people/${call.personId}`}>
+              <UserRound className="text-gd-green-edge size-4" />
+              Person page
+            </Link>
           </Button>
           {live && call.meetUrl ? (
             <Button
@@ -138,13 +142,13 @@ export function CallScreen({
             </Button>
           ) : null}
         </div>
-      </div>
+      </KindHeader>
 
       {live ? (
         <SyncNotice call={call} connected={Boolean(options.google)} />
       ) : null}
 
-      <div className="mt-5 grid items-start gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+      <div className="mt-4 grid items-start gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <MeetingDocs page={page} options={options} started={started} />
 
         <div className="space-y-4 max-lg:order-first">

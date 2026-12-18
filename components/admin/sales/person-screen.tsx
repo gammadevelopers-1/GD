@@ -28,6 +28,7 @@ import { StarCell } from "@/components/admin/sales/lead-cells";
 import {
   Crumbs,
   Fact,
+  KindHeader,
   Nothing,
   Panel,
   Problem,
@@ -100,8 +101,8 @@ export function PersonScreen({
         ]}
       />
 
-      <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
-        <div className="min-w-0 flex-1">
+      <KindHeader kind="person">
+        <div className="min-w-0 flex-1 basis-60">
           <div className="flex items-start gap-1.5">
             <h1 className="font-display min-w-0 text-[1.75rem] leading-[1.05] font-semibold tracking-[-0.05em] break-words text-[#14171a] sm:text-[2rem]">
               {name}
@@ -154,9 +155,9 @@ export function PersonScreen({
             </Link>
           </Button>
         </div>
-      </header>
+      </KindHeader>
 
-      <div className="mt-6 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_22rem]">
+      <div className="mt-4 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_22rem]">
         <DocBox
           title="Notes"
           initial={notesOf(notes, person, files)}
@@ -503,7 +504,7 @@ function Details({
 
 function NextCall({ call, timezone }: { call: Call; timezone: string }) {
   return (
-    <div className="bg-gd-panel-dark rounded-xl p-4 text-white">
+    <div className="rounded-xl bg-blue-800 p-4 text-white">
       <p className="text-[11.5px] text-white/60">Next meeting</p>
       <p className="font-display mt-1 text-[1.35rem] leading-tight font-semibold tracking-[-0.03em] tabular-nums">
         {formatShortDay(call.startsAt, timezone)},{" "}

@@ -15,7 +15,12 @@ import {
   write,
   type SalesResult,
 } from "@/data/sales";
-import { isClock, isDateKey, isTimezone } from "@/lib/booking/schedule";
+import {
+  isClock,
+  isDateKey,
+  isTimezone,
+  type Interval,
+} from "@/lib/booking/schedule";
 import { bookingOrigin } from "@/lib/booking/notify";
 import { isUuid } from "@/lib/projects/validation";
 import {
@@ -35,7 +40,9 @@ import {
 } from "@/lib/sales/filters";
 import {
   dropCall,
+  findEvent,
   googleBusy,
+  problemOf,
   pushCall,
   removeGoogleLogin,
   type PushResult,
@@ -298,7 +305,7 @@ async function checkGoogle(
   startsAt: string,
   endsAt: string,
   settings: SalesSettings,
-  own?: Call,
+  own?: Interval,
 ) {
   const google = await googleBusy(startsAt, endsAt);
   if (!google.connected) return null;
@@ -459,6 +466,40 @@ export async function leadNotes(
   );
   if (!found.ok) return found;
   return found.data ? { ok: true, data: found.data } : GONE;
+}
+
+export async function moveGoogleEvent(
+  id: string,
+  startsAt: string,
+): Promise<SalesResult> {
+  if (!/^\w{5,1024}$/.test(id)) return GONE;
+  const access = await getSalesAccess();
+  if (!access.use) return wrong("You do not have access to Sales.");
+  const [event, { settings }] = await Promise.all([
+    findEvent(id),
+    getSalesOptions(),
+  ]);
+  if (!event.ok) return wrong(event.problem);
+  if (new Date(event.endsAt).getTime() <= Date.now())
+    return wrong("That event is already over.");
+  const slot = readSlot(
+    startsAt,
+    Math.round(
+      (new Date(event.endsAt).getTime() - new Date(event.startsAt).getTime()) /
+        60_000,
+    ),
+  );
+  if (!slot || new Date(slot.startsAt).getTime() <= Date.now())
+    return wrong("Pick a time that is still to come.");
+  const clash = await checkGoogle(slot.startsAt, slot.endsAt, settings, event);
+  if (clash) return wrong(clash);
+  try {
+    await event.move(slot, settings.timezone);
+  } catch (error) {
+    return wrong(problemOf(error));
+  }
+  revalidatePath("/sales", "layout");
+  return { ok: true, data: null };
 }
 
 export async function cancelCall(

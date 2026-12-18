@@ -11,7 +11,7 @@ import {
   X,
 } from "lucide-react";
 
-import { rescheduleCall } from "@/app/(admin)/sales/actions";
+import { moveGoogleEvent, rescheduleCall } from "@/app/(admin)/sales/actions";
 import { BookDialog } from "@/components/admin/sales/book-dialog";
 import { GoogleBar, GoogleGear } from "@/components/admin/sales/google-panel";
 import { Problem } from "@/components/admin/sales/parts";
@@ -27,6 +27,7 @@ import {
   clockOf,
   dayKey,
   formatDateKey,
+  type Interval,
 } from "@/lib/booking/schedule";
 import { CONNECT_MESSAGES, type ConnectMessage } from "@/lib/sales/connect";
 import type {
@@ -60,8 +61,8 @@ const after = (startsAt: string, minutes: number) => ({
   ).toISOString(),
 });
 
-const lengthOf = (call: Call) =>
-  (new Date(call.endsAt).getTime() - new Date(call.startsAt).getTime()) /
+const lengthOf = (item: Interval) =>
+  (new Date(item.endsAt).getTime() - new Date(item.startsAt).getTime()) /
   60_000;
 
 export function CalendarScreen({
@@ -101,20 +102,32 @@ export function CalendarScreen({
   const [booking, setBooking] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const [cancelling, setCancelling] = useState<Call | null>(null);
-  const [shifting, setShifting] = useState<{ call: Call; to: string } | null>(
-    null,
-  );
+  const [movingEvent, setMovingEvent] = useState<GoogleItem | null>(null);
+  const [shifting, setShifting] = useState<{
+    item: Interval & { id: string };
+    to: string;
+  } | null>(null);
   const { pending: shiftPending, save: saveShift } = useSave();
 
   const shift = (call: Call, to: string, then?: (startsAt: string) => void) => {
     if (shiftPending || to === call.startsAt) return;
-    setShifting({ call, to });
+    setShifting({ item: call, to });
     saveShift(() => rescheduleCall(call.id, to, ""), {
       loud: true,
       done: (answer) => {
         showAnswer("Meeting moved", answer);
         then?.(to);
       },
+    });
+  };
+
+  const shiftEvent = (event: GoogleItem, to: string) => {
+    if (shiftPending || to === event.startsAt) return;
+    setShifting({ item: event, to });
+    saveShift(() => moveGoogleEvent(event.id, to), {
+      notice: "Event moved",
+      loud: true,
+      done: () => setMovingEvent(null),
     });
   };
 
@@ -139,6 +152,10 @@ export function CalendarScreen({
   const jump = view === "day" ? 1 : 7;
 
   const book = (startsAt: string) => {
+    if (movingEvent) {
+      shiftEvent(movingEvent, startsAt);
+      return;
+    }
     if (moving) {
       shift(moving, startsAt, (to) =>
         router.replace(link({ move: null, date: dayKey(to, timezone) }), {
@@ -169,7 +186,7 @@ export function CalendarScreen({
 
   const draft =
     shiftPending && shifting
-      ? after(shifting.to, lengthOf(shifting.call))
+      ? after(shifting.to, lengthOf(shifting.item))
       : open && booking
         ? after(booking, settings.callMinutes)
         : null;
@@ -257,7 +274,22 @@ export function CalendarScreen({
       ) : null}
       <GoogleBar options={options} canSetUp={canSetUp} />
 
-      {moving ? (
+      {movingEvent ? (
+        <Banner
+          icon={CalendarClock}
+          text={`Pick a new time for ${movingEvent.title}`}
+        >
+          <Button
+            type="button"
+            variant="admin-secondary"
+            size="admin-sm"
+            onClick={() => setMovingEvent(null)}
+            className="text-xs!"
+          >
+            Keep the old time
+          </Button>
+        </Banner>
+      ) : moving ? (
         <Banner
           icon={CalendarClock}
           text={`Pick a new time for ${moving.name || "this meeting"}`}
@@ -343,7 +375,9 @@ export function CalendarScreen({
         outside={outside}
         draft={draft}
         movingId={
-          shiftPending && shifting ? shifting.call.id : (moving?.id ?? null)
+          shiftPending && shifting
+            ? shifting.item.id
+            : (movingEvent?.id ?? moving?.id ?? null)
         }
         onSlot={book}
         onOpenDay={(item) =>
@@ -354,6 +388,7 @@ export function CalendarScreen({
             scroll: false,
           })
         }
+        onMoveEvent={setMovingEvent}
         onDrop={(call, to) => shift(call, to)}
         onCancel={setCancelling}
       />

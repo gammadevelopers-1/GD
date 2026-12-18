@@ -35,6 +35,9 @@ type GoogleListed = {
   visibility?: string;
   transparency?: string;
   htmlLink?: string;
+  hangoutLink?: string;
+  organizer?: { self?: boolean };
+  guestsCanModify?: boolean;
   start?: { dateTime?: string; date?: string };
   end?: { dateTime?: string; date?: string };
 };
@@ -44,10 +47,26 @@ export type GoogleEvent = {
   status?: string;
   htmlLink?: string;
   hangoutLink?: string;
-  start?: { dateTime?: string; date?: string };
-  end?: { dateTime?: string; date?: string };
+  visibility?: string;
+  organizer?: { self?: boolean };
+  guestsCanModify?: boolean;
+  start?: { dateTime?: string; date?: string; timeZone?: string };
+  end?: { dateTime?: string; date?: string; timeZone?: string };
   attendees?: { email?: string }[];
 };
+
+const isHidden = (event: { visibility?: string }) =>
+  event.visibility === "private" || event.visibility === "confidential";
+
+export const canMoveEvent = (
+  event: Pick<
+    GoogleEvent,
+    "visibility" | "organizer" | "guestsCanModify" | "start" | "end"
+  >,
+) =>
+  !isHidden(event) &&
+  Boolean(event.start?.dateTime && event.end?.dateTime) &&
+  Boolean(event.organizer?.self || event.guestsCanModify);
 
 function credentials() {
   const id = process.env.GOOGLE_CLIENT_ID?.trim();
@@ -230,8 +249,7 @@ export function openCalendar(refreshToken: string, calendarId: string) {
         const endsAt = item.end?.dateTime ?? item.end?.date;
         if (item.status === "cancelled" || !startsAt || !endsAt) return [];
         const allDay = !item.start?.dateTime;
-        const hidden =
-          item.visibility === "private" || item.visibility === "confidential";
+        const hidden = isHidden(item);
         return [
           {
             id: item.id,
@@ -241,6 +259,8 @@ export function openCalendar(refreshToken: string, calendarId: string) {
             allDay,
             free: item.transparency === "transparent",
             link: item.htmlLink ?? null,
+            meetUrl: (!hidden && item.hangoutLink) || null,
+            canMove: canMoveEvent(item),
           },
         ];
       });

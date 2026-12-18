@@ -2,6 +2,7 @@ import "server-only";
 
 import { openSecret, sealSecret } from "@/lib/credentials/crypto";
 import {
+  canMoveEvent,
   GoogleError,
   googleConfigured,
   openCalendar,
@@ -251,6 +252,43 @@ export async function dropCall(
     const problem = problemOf(error);
     await noteHealth(problem);
     return { ok: false, problem };
+  }
+}
+
+const EVENT_GONE = "That event is no longer in Google Calendar.";
+
+export async function findEvent(id: string) {
+  const calendar = await hostCalendar();
+  if (!calendar) return { ok: false as const, problem: NOT_CONNECTED };
+  try {
+    const event = await calendar.find(id);
+    const startsAt = event?.start?.dateTime;
+    const endsAt = event?.end?.dateTime;
+    if (!event || event.status === "cancelled" || !startsAt || !endsAt)
+      return { ok: false as const, problem: EVENT_GONE };
+    if (!canMoveEvent(event))
+      return {
+        ok: false as const,
+        problem: "Only the person who made this event can move it.",
+      };
+    return {
+      ok: true as const,
+      startsAt: new Date(startsAt).toISOString(),
+      endsAt: new Date(endsAt).toISOString(),
+      move: (to: { startsAt: string; endsAt: string }, timezone: string) =>
+        calendar.change(id, {
+          start: {
+            dateTime: to.startsAt,
+            timeZone: event.start?.timeZone ?? timezone,
+          },
+          end: {
+            dateTime: to.endsAt,
+            timeZone: event.end?.timeZone ?? timezone,
+          },
+        }),
+    };
+  } catch (error) {
+    return { ok: false as const, problem: problemOf(error) };
   }
 }
 

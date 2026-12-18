@@ -1,5 +1,11 @@
 import Link from "next/link";
-import { AlertCircle, ChevronRight, Loader2 } from "lucide-react";
+import {
+  AlertCircle,
+  ChevronRight,
+  Loader2,
+  UserRound,
+  Video,
+} from "lucide-react";
 
 import { Pill } from "@/components/super-admin/parts";
 import { Button } from "@/components/ui/button";
@@ -43,6 +49,55 @@ export function Crumbs({
         </span>
       ))}
     </nav>
+  );
+}
+
+const PAGE_KIND = {
+  person: {
+    icon: UserRound,
+    look: "border-gd-green-edge/25 bg-gd-green/12",
+    tile: "bg-gd-green-edge",
+  },
+  meeting: {
+    icon: Video,
+    look: "border-blue-800/25 bg-blue-600/12",
+    tile: "bg-blue-700",
+  },
+} as const;
+
+export type PageKind = keyof typeof PAGE_KIND;
+
+export function KindHeader({
+  kind,
+  className,
+  children,
+}: {
+  kind: PageKind;
+  className?: string;
+  children: React.ReactNode;
+}) {
+  const { icon: Icon, look, tile } = PAGE_KIND[kind];
+  return (
+    <header
+      className={cn(
+        "flex items-start gap-3.5 rounded-[20px] border p-4 sm:gap-4 sm:p-5",
+        look,
+        className,
+      )}
+    >
+      <span
+        aria-hidden
+        className={cn(
+          "grid size-11 shrink-0 place-items-center rounded-2xl text-white",
+          tile,
+        )}
+      >
+        <Icon className="size-5" />
+      </span>
+      <div className="flex min-w-0 flex-1 flex-wrap items-start justify-between gap-x-6 gap-y-4">
+        {children}
+      </div>
+    </header>
   );
 }
 

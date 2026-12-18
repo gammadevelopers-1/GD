@@ -21,9 +21,15 @@ function exampleEvents() {
     [
       [0, "14:00", "15:00", "Team catch up"],
       [1, "13:00", "14:00", "Family"],
-      [2, "15:30", "16:30", "Client review"],
+      [
+        2,
+        "15:30",
+        "16:30",
+        "Client review",
+        "https://meet.google.com/local-review",
+      ],
       [4, "13:30", "14:30", "Gym"],
-    ].map(([day, from, to, summary]) => {
+    ].map(([day, from, to, summary, hangoutLink]) => {
       const date = new Date(monday.getTime() + (week + day) * 86_400_000)
         .toISOString()
         .slice(0, 10);
@@ -31,6 +37,7 @@ function exampleEvents() {
         id: randomUUID().replaceAll("-", ""),
         status: "confirmed",
         summary,
+        hangoutLink,
         start: { dateTime: `${date}T${from}:00Z` },
         end: { dateTime: `${date}T${to}:00Z` },
       };
@@ -122,6 +129,7 @@ export function fakeGoogle(file, port = 54329) {
         .sort((a, b) => at(a.start) - at(b.start))
         .map((event) => ({
           htmlLink: `http://localhost:${port}/google`,
+          organizer: { self: true },
           ...event,
         }));
       return { json: { items } };
@@ -145,6 +153,8 @@ export function fakeGoogle(file, port = 54329) {
     if (method === "PATCH") Object.assign(found, body);
     if (method === "DELETE") found.status = "cancelled";
     save();
-    return method === "DELETE" ? { status: 204 } : { json: found };
+    return method === "DELETE"
+      ? { status: 204 }
+      : { json: { organizer: { self: true }, ...found } };
   };
 }

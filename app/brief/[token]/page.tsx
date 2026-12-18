@@ -80,6 +80,7 @@ export default async function SharedBriefPage({
 
   return (
     <SharedPage
+      kind="meeting"
       portalHref={`/sales/meetings/${brief.id}`}
       eyebrow="Before the meeting"
       doc={doc}

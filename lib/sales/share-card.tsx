@@ -14,6 +14,19 @@ const clip = (text: string, max: number) =>
 
 export type CardChip = { strong?: string; text: string };
 
+const KIND_LOOK = {
+  person: {
+    glow: "radial-gradient(70% 90% at 0% 0%, rgba(47,232,92,0.22) 0%, rgba(47,232,92,0.04) 45%, transparent 70%)",
+    label: "#6ee7b7",
+    bar: "#2fe85c",
+  },
+  meeting: {
+    glow: "radial-gradient(70% 90% at 0% 0%, rgba(37,99,235,0.5) 0%, rgba(37,99,235,0.1) 45%, transparent 70%)",
+    label: "#93c5fd",
+    bar: "#2563eb",
+  },
+} as const;
+
 const chipStyle = {
   display: "flex",
   alignItems: "center",
@@ -26,16 +39,19 @@ const chipStyle = {
 } as const;
 
 export async function shareCard({
+  kind,
   eyebrow,
   title,
   role,
   chips,
 }: {
+  kind: keyof typeof KIND_LOOK;
   eyebrow: string;
   title: string;
   role: string | null;
   chips: CardChip[];
 }) {
+  const look = KIND_LOOK[kind];
   return new ImageResponse(
     <div
       style={{
@@ -46,8 +62,7 @@ export async function shareCard({
         justifyContent: "space-between",
         padding: "64px 72px 0",
         background: "#15181b",
-        backgroundImage:
-          "radial-gradient(70% 90% at 0% 0%, rgba(47,232,92,0.22) 0%, rgba(47,232,92,0.04) 45%, transparent 70%)",
+        backgroundImage: look.glow,
         fontFamily: "Hikasami",
       }}
     >
@@ -64,7 +79,7 @@ export async function shareCard({
           <div
             style={{
               display: "flex",
-              color: "#6ee7b7",
+              color: look.label,
               fontSize: 24,
               fontWeight: 500,
               letterSpacing: 4,
@@ -120,7 +135,7 @@ export async function shareCard({
             display: "flex",
             marginTop: 56,
             height: 10,
-            background: "#2fe85c",
+            background: look.bar,
             borderRadius: "10px 10px 0 0",
           }}
         />

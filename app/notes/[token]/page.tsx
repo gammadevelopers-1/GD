@@ -64,6 +64,7 @@ export default async function SharedNotesPage({
 
   return (
     <SharedPage
+      kind="person"
       portalHref={`/sales/people/${lead.id}`}
       eyebrow="Lead notes"
       doc={doc}
