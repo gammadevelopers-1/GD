@@ -114,7 +114,12 @@ export function startGateway({ port, restPort, folder }) {
         ? { json: publicUser(user) }
         : { status: 401, json: { msg: "Signed out" } };
     }
-    if (path === "/logout") return { status: 204 };
+    if (path === "/logout") {
+      const claims = readJwt(bearer(request));
+      if (claims?.session_id)
+        await dev("close_session", { target: claims.session_id });
+      return { status: 204 };
+    }
     if (path === "/admin/users" && request.method === "POST")
       return { json: publicUser(await dev("add_account", { payload: body })) };
     return { status: 404, json: { msg: "Not part of the local portal." } };

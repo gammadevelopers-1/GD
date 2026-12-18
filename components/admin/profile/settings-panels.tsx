@@ -16,6 +16,7 @@ import {
   ChevronRight,
   ChevronsDownUp,
   ChevronsUpDown,
+  Download,
   Loader2,
   LogOut,
   Monitor,
@@ -36,6 +37,7 @@ import {
   signOutEverywhere,
 } from "@/app/(admin)/settings/actions";
 import { ConfirmAction } from "@/components/admin/projects/modal";
+import { TurnOnPush } from "@/components/admin/push-prompt";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -63,11 +65,12 @@ import {
 } from "@/components/ui/collapsible";
 import { toast } from "@/components/ui/sonner";
 import {
-  askForPush,
-  type PushPermission,
-  showPush,
-  usePushPermission,
-} from "@/lib/hooks/use-desktop-notifications";
+  installApp,
+  type PushState,
+  testPush,
+  turnPushOff,
+  usePush,
+} from "@/lib/hooks/use-push";
 import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 
@@ -410,67 +413,71 @@ function NotificationsPanel({ profile }: { profile: MyProfile }) {
       title: "Milestone & deadline reminders",
       body: "When a project milestone is near or due.",
       checked: profile.notifyMilestones,
+      hidden: true,
     },
     {
       name: "notifyWeeklySummary",
       title: "Weekly summary",
       body: "A Monday digest of what moved last week.",
       checked: profile.notifyWeeklySummary,
+      hidden: true,
     },
-  ];
+  ].filter((row) => !row.hidden);
 
   return (
     <div className="space-y-4">
-      <BrowserPushPanel />
+      <PushPanel />
 
-      <Panel title="Email notifications">
-        <form action={action} className="space-y-3">
-          {rows.map((row) => (
-            <Label
-              key={row.name}
-              className="flex items-center gap-4 rounded-[13px] border border-black/[0.08] bg-white px-4 py-3 transition-colors duration-150 hover:border-black/20"
-            >
-              <span className="min-w-0 flex-1">
-                <span className="block text-[13.5px] font-semibold text-black/85">
-                  {row.title}
+      {rows.length ? (
+        <Panel title="Email notifications">
+          <form action={action} className="space-y-3">
+            {rows.map((row) => (
+              <Label
+                key={row.name}
+                className="flex items-center gap-4 rounded-[13px] border border-black/[0.08] bg-white px-4 py-3 transition-colors duration-150 hover:border-black/20"
+              >
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[13.5px] font-semibold text-black/85">
+                    {row.title}
+                  </span>
+                  <span className="mt-0.5 block text-[12px] font-normal text-black/50">
+                    {row.body}
+                  </span>
                 </span>
-                <span className="mt-0.5 block text-[12px] font-normal text-black/50">
-                  {row.body}
-                </span>
-              </span>
-              <Switch
-                name={row.name}
-                defaultChecked={row.checked}
-                className="shrink-0"
-              />
-            </Label>
-          ))}
+                <Switch
+                  name={row.name}
+                  defaultChecked={row.checked}
+                  className="shrink-0"
+                />
+              </Label>
+            ))}
 
-          {state.status === "error" && state.message ? (
-            <p role="alert" className="text-[12px] text-red-700">
-              {state.message}
-            </p>
-          ) : null}
-
-          <div className="flex items-center gap-3 pt-1">
-            <Button
-              type="submit"
-              disabled={pending}
-              className={cn(BUTTON_PRIMARY, "h-10")}
-            >
-              {pending ? <Loader2 className="size-4 animate-spin" /> : null}
-              Save preferences
-            </Button>
-
-            {state.status === "success" && state.message ? (
-              <span className="text-gd-green-ink flex items-center gap-1.5 text-[12px]">
-                <Check className="size-3.5" />
+            {state.status === "error" && state.message ? (
+              <p role="alert" className="text-[12px] text-red-700">
                 {state.message}
-              </span>
+              </p>
             ) : null}
-          </div>
-        </form>
-      </Panel>
+
+            <div className="flex items-center gap-3 pt-1">
+              <Button
+                type="submit"
+                disabled={pending}
+                className={cn(BUTTON_PRIMARY, "h-10")}
+              >
+                {pending ? <Loader2 className="size-4 animate-spin" /> : null}
+                Save preferences
+              </Button>
+
+              {state.status === "success" && state.message ? (
+                <span className="text-gd-green-ink flex items-center gap-1.5 text-[12px]">
+                  <Check className="size-3.5" />
+                  {state.message}
+                </span>
+              ) : null}
+            </div>
+          </form>
+        </Panel>
+      ) : null}
     </div>
   );
 }
@@ -596,55 +603,53 @@ function SessionsPanel({ sessions }: { sessions: MySession[] }) {
   );
 }
 
-const PUSH_LABEL: Record<PushPermission, string> = {
-  granted: "On",
-  denied: "Blocked",
-  default: "Off",
+const PUSH_LABEL: Record<PushState, string> = {
+  loading: "Checking",
+  unavailable: "Not set up",
   unsupported: "Not supported",
+  install: "Not installed",
+  blocked: "Blocked",
+  off: "Off",
+  on: "On",
 };
 
-const PUSH_TONE: Record<PushPermission, string> = {
-  granted: TONE_SOFT.ok,
-  denied: TONE_SOFT.danger,
-  default: TONE_SOFT.warning,
+const PUSH_TONE: Record<PushState, string> = {
+  loading: TONE_SOFT.muted,
+  unavailable: TONE_SOFT.muted,
   unsupported: TONE_SOFT.muted,
+  install: TONE_SOFT.warning,
+  blocked: TONE_SOFT.danger,
+  off: TONE_SOFT.warning,
+  on: TONE_SOFT.ok,
 };
 
-const PUSH_COPY: Record<PushPermission, string> = {
-  granted:
-    "Important events reach this device even when the tab is in the background — a task assigned to you, a milestone due, a device signed out.",
-  denied:
-    "This browser is blocking notifications for the site. Turn them back on in its site settings, then reload.",
-  default:
-    "Get a pop-up on this device for important events — a task assigned to you, a milestone due, a device signed out — even when the tab is behind something else.",
-  unsupported: "This browser cannot show desktop notifications.",
+const PUSH_COPY: Partial<Record<PushState, string>> = {
+  unsupported: "This browser cannot show notifications.",
+  install: "Tap Share, then Add to Home Screen, and open it from there.",
+  blocked:
+    "Allow them for this site in the browser. On a phone, also turn them on for Chrome in the phone's settings.",
+  off: "Meetings, follow ups and action items that need you.",
+  on: "Meetings, follow ups and action items that need you.",
 };
 
-function BrowserPushPanel() {
-  const permission = usePushPermission();
-  const [asking, startAsking] = useTransition();
+function PushPanel() {
+  const { state, canInstall } = usePush();
+  const [testing, startTest] = useTransition();
+  const [stopping, startStop] = useTransition();
+  const small = cn(BUTTON_SECONDARY, "h-9 px-3.5 text-xs");
 
   return (
-    <Panel title="Browser notifications">
+    <Panel title="This device">
       <div
         className={cn(
           "flex items-start gap-3.5 rounded-[14px] border p-4",
-          permission === "granted"
+          state === "on"
             ? "border-gd-green-edge/35 bg-brand/[0.06]"
-            : permission === "denied"
-              ? "border-red-700/20 bg-red-600/[0.03]"
-              : "border-black/10 bg-white",
+            : "border-black/10 bg-white",
         )}
       >
-        <span
-          className={cn(
-            "grid size-10.5 shrink-0 place-items-center rounded-xl",
-            permission === "denied"
-              ? "bg-red-700 text-white"
-              : "bg-gd-panel-dark text-brand",
-          )}
-        >
-          {permission === "denied" ? (
+        <span className="bg-gd-panel-dark text-brand grid size-10.5 shrink-0 place-items-center rounded-xl">
+          {state === "blocked" ? (
             <BellOff className="size-5" />
           ) : (
             <Bell className="size-5" />
@@ -653,68 +658,68 @@ function BrowserPushPanel() {
 
         <div className="min-w-0 flex-1">
           <p className="flex flex-wrap items-center gap-2 text-[13.5px] font-semibold text-black/85">
-            Desktop pop-ups
+            Notifications
             <Badge
               variant="outline"
-              className={cn(
-                "rounded-full font-semibold",
-                PUSH_TONE[permission],
-              )}
+              className={cn("rounded-full font-semibold", PUSH_TONE[state])}
             >
-              {PUSH_LABEL[permission]}
+              {PUSH_LABEL[state]}
             </Badge>
           </p>
 
-          <p className="mt-1 mb-3 max-w-[52ch] text-[12.5px] leading-[1.5] text-black/55">
-            {PUSH_COPY[permission]}
-          </p>
-
-          {permission === "granted" ? (
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => {
-                const sent = showPush(
-                  "Test notification",
-                  "This is how an important event will reach you.",
-                );
-                if (!sent) {
-                  toast.error("The browser would not show it.");
-                }
-              }}
-              className={cn(BUTTON_SECONDARY, "h-9 px-3.5 text-xs")}
-            >
-              <Send className="size-3.5" />
-              Send a test
-            </Button>
-          ) : permission === "default" ? (
-            <Button
-              type="button"
-              disabled={asking}
-              onClick={() =>
-                startAsking(async () => {
-                  const result = await askForPush();
-                  if (result === "granted") {
-                    showPush(
-                      "Notifications on",
-                      "Important events will reach you here.",
-                    );
-                    toast.success("Browser notifications enabled.");
-                  } else if (result === "denied") {
-                    toast.error("This browser blocked notifications.");
-                  }
-                })
-              }
-              className={cn(BUTTON_PRIMARY, "h-9.5 px-3.5 text-xs")}
-            >
-              {asking ? (
-                <Loader2 className="size-3.5 animate-spin" />
-              ) : (
-                <Bell className="size-3.5" />
-              )}
-              Enable browser notifications
-            </Button>
+          {PUSH_COPY[state] ? (
+            <p className="mt-1 text-[12.5px] leading-[1.5] text-black/55">
+              {PUSH_COPY[state]}
+            </p>
           ) : null}
+
+          <div className="mt-3 flex flex-wrap gap-2 empty:hidden">
+            {state === "off" ? <TurnOnPush className="h-9" /> : null}
+            {state === "on" ? (
+              <>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={testing}
+                  onClick={() =>
+                    startTest(async () => {
+                      if (!(await testPush()))
+                        toast.error("The test could not be sent. Try again.");
+                    })
+                  }
+                  className={small}
+                >
+                  {testing ? (
+                    <Loader2 className="size-3.5 animate-spin" />
+                  ) : (
+                    <Send className="size-3.5" />
+                  )}
+                  Send a test
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={stopping}
+                  onClick={() => startStop(() => turnPushOff())}
+                  className={small}
+                >
+                  <BellOff className="size-3.5" />
+                  Turn off
+                </Button>
+              </>
+            ) : null}
+            {canInstall ? (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => void installApp()}
+                className={small}
+              >
+                <Download className="size-3.5" />
+                Install app
+              </Button>
+            ) : null}
+          </div>
         </div>
       </div>
     </Panel>

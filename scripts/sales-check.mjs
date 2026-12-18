@@ -1424,7 +1424,7 @@ const niaMeeting = await call(SELLER, "app_sales_book", {
   ...slot(at(7, 15)),
 });
 check(
-  "a booking reaches the rest of the team",
+  "a booking reaches the host",
   (await bell(OWNER)).includes("Meeting booked with Nia"),
   true,
 );
@@ -2046,6 +2046,271 @@ check(
   ],
   [1, true],
 );
+
+console.log("\n27. Phone notifications");
+const SECOND = "d0f00000-0000-4000-8000-000000000004";
+await db.query("select dev.add_account($1)", [
+  JSON.stringify({
+    id: SECOND,
+    email: "second@gamma.test",
+    password: "x",
+    app_metadata: { role: "owner" },
+    user_metadata: { full_name: "Second" },
+  }),
+]);
+const KINDS = [
+  "sales_meeting",
+  "sales_meeting_soon",
+  "sales_notes_due",
+  "sales_step",
+  "sales_follow_up",
+];
+const newLogin = async (user) =>
+  (await db.query("select dev.open_session($1, 'test') as id", [user])).rows[0]
+    .id;
+const onDevice = (user, login, fn, args) =>
+  db.transaction(async (tx) => {
+    await tx.query("select set_config('request.jwt.claims', $1, true)", [
+      JSON.stringify({ sub: user, role: "authenticated", session_id: login }),
+    ]);
+    await tx.exec("set local role authenticated");
+    await tx.query(
+      `select public.${fn}(${Object.keys(args)
+        .map((name, i) => `${name} => $${i + 1}`)
+        .join(", ")})`,
+      Object.values(args),
+    );
+  });
+const saveDevice = (user, login, name) =>
+  onDevice(user, login, "app_push_save", {
+    endpoint: `https://fcm.googleapis.com/fcm/send/${name}`,
+    p256dh: "key",
+    auth: "auth",
+  });
+const sentNow = async () =>
+  (await call("server", "app_push_claim", { kinds: KINDS })).map((item) => [
+    item.title,
+    item.devices.map((device) => device.endpoint.split("/").pop()).sort(),
+  ]);
+const devicesOf = async (user) =>
+  (await call("server", "app_push_devices_of", { target: user })).length;
+
+const hostLogin = await newLogin(OWNER);
+const sellerLogin = await newLogin(SELLER);
+const secondLogin = await newLogin(SECOND);
+await saveDevice(OWNER, hostLogin, "host-phone");
+await saveDevice(SELLER, sellerLogin, "seller-phone");
+await saveDevice(SECOND, secondLogin, "second-phone");
+await sentNow();
+
+await saveDevice(SECOND, secondLogin, "second-phone-again");
+check(
+  "the same browser saved twice counts once, so nothing arrives twice",
+  await devicesOf(SECOND),
+  1,
+);
+await saveDevice(SECOND, secondLogin, "second-phone");
+
+check(
+  "nobody can read the devices or take the messages",
+  [
+    /permission denied/.test(
+      await refused(SELLER, "app_push_claim", { kinds: KINDS }),
+    ),
+    /permission denied/.test(
+      await refused(SELLER, "app_push_devices_of", { target: OWNER }),
+    ),
+    /permission denied/.test(
+      await refused(null, "app_push_save", {
+        endpoint: "https://fcm.googleapis.com/x",
+        p256dh: "a",
+        auth: "b",
+      }),
+    ),
+  ],
+  [true, true, true],
+);
+check(
+  "a device needs a login",
+  await refused(SELLER, "app_push_save", {
+    endpoint: "https://fcm.googleapis.com/x",
+    p256dh: "a",
+    auth: "b",
+  }),
+  "Sign in first.",
+);
+
+const zoe = await newLead("Zoe");
+const zoeMeeting = await call(SELLER, "app_sales_book", {
+  target: zoe,
+  person: { fullName: "Zoe" },
+  ...slot(at(9, 14)),
+});
+check("a booking goes to the host's phone only", await sentNow(), [
+  ["Meeting booked with Zoe", ["host-phone"]],
+]);
+check("never sent twice", await sentNow(), []);
+
+await saveDevice(OWNER, await newLogin(OWNER), "host-laptop");
+const missedBy = async (title, device) =>
+  call("server", "app_push_retry", {
+    missed: JSON.stringify(
+      (
+        await db.query(
+          `select n.id as news, d.id as device
+           from public.app_notifications n join public.app_push_devices d on d.profile_id = n.profile_id
+           where n.title = $1 and d.endpoint like '%/' || $2`,
+          [title, device],
+        )
+      ).rows,
+    ),
+  });
+await missedBy("Meeting booked with Zoe", "host-phone");
+check(
+  "a message that failed goes again, only to the device that missed it",
+  [await sentNow(), await sentNow()],
+  [[["Meeting booked with Zoe", ["host-phone"]]], []],
+);
+await missedBy("Meeting booked with Zoe", "host-phone");
+await db.query(
+  "update public.app_notifications set read_at = now() where title = 'Meeting booked with Zoe'",
+);
+check("unless it was read in the meantime", await sentNow(), []);
+check(
+  "nobody else can ask for it again",
+  /permission denied/.test(
+    await refused(SELLER, "app_push_retry", { missed: "[]" }),
+  ),
+  true,
+);
+await db.query(
+  "delete from public.app_push_devices where endpoint like '%/host-laptop'",
+);
+await call(OWNER, "app_sales_reschedule", {
+  target: zoeMeeting.id,
+  ...slot(at(9, 16)),
+});
+check("a move by the host goes to who booked it", await sentNow(), [
+  ["Meeting with Zoe moved", ["seller-phone"]],
+]);
+await call(SECOND, "app_sales_reschedule", {
+  target: zoeMeeting.id,
+  ...slot(at(9, 17)),
+});
+check(
+  "a move by someone else reaches the host and the booker",
+  (await sentNow()).map(([, devices]) => devices[0]).sort(),
+  ["host-phone", "seller-phone"],
+);
+await db.query(
+  "update public.app_sales_meetings set starts_at = now() - interval '2 hours', ends_at = now() - interval '1 hour' where id = $1",
+  [zoeMeeting.id],
+);
+const asked = async () =>
+  (await call("server", "app_sales_reminders")).notes.filter(
+    (item) => item.name === "Zoe",
+  ).length;
+const askedNow = [await asked(), await asked()];
+await db.query(
+  "update public.app_sales_meetings set notes_reminded_at = now() - interval '25 hours', starts_at = now() - interval '27 hours', ends_at = now() - interval '26 hours' where id = $1",
+  [zoeMeeting.id],
+);
+const askedNextDay = await asked();
+await db.query(
+  "update public.app_sales_meetings set notes_reminded_at = now() - interval '25 hours', starts_at = now() - interval '51 hours', ends_at = now() - interval '50 hours' where id = $1",
+  [zoeMeeting.id],
+);
+check(
+  "was it held is asked twice, then stops",
+  [...askedNow, askedNextDay, await asked()],
+  [1, 0, 1, 0],
+);
+await sentNow();
+await call(OWNER, "app_sales_finish_meeting", { target: zoeMeeting.id });
+check("the booker hears when the meeting is marked done", await sentNow(), [
+  ["Meeting with Zoe done", ["seller-phone"]],
+]);
+
+await db.query(
+  "select private.deliver_notification(array[$1::uuid], 'week_planned', 'Old project news', null, '/projects')",
+  [SELLER],
+);
+check("project news stays off phones", await sentNow(), []);
+await db.query(
+  "select private.deliver_notification(array[$1::uuid], 'sales_step', 'Too late', null, '/sales')",
+  [SELLER],
+);
+await db.query(
+  "update public.app_notifications set created_at = now() - interval '2 hours' where title = 'Too late'",
+);
+check("old news is not sent late", await sentNow(), []);
+
+await db.query(
+  "update public.app_sales_steps set archived_at = now() where archived_at is null",
+);
+await db.query("update public.app_sales_people set next_message_on = null");
+const morning = async () => {
+  await db.query(
+    "update public.app_sales_settings set digest_time = '00:00', digest_on = null",
+  );
+  await call("server", "app_sales_reminders");
+  return (await call("server", "app_push_claim", { kinds: KINDS }))
+    .filter((item) => item.kind === "sales_follow_up")
+    .map((item) => [item.title, item.body, item.href.split("/").length]);
+};
+await call(SELLER, "app_sales_save_follow_days", { days: [2, 7] });
+const oneStep = await addStep(zoe, "Send the offer");
+await tick(oneStep.id);
+await db.query(
+  "update public.app_sales_steps set due_on = private.sales_today() where for_step = $1",
+  [oneStep.id],
+);
+check("one follow up is named and opens the lead", await morning(), [
+  ["Due today", "Zoe: Follow up 1 (Send the offer)", 4],
+]);
+for (const title of ["A", "B", "C", "D"]) {
+  const made = await addStep(zoe, title);
+  await db.query(
+    "update public.app_sales_steps set due_on = private.sales_today() where id = $1",
+    [made.id],
+  );
+}
+const busy = await morning();
+check(
+  "more than one is one message that opens Today",
+  [busy.length, busy[0][0], busy[0][1].split("\n").length, busy[0][2]],
+  [1, "Today: 1 follow up, 4 action items", 5, 2],
+);
+check(
+  "nothing due, nothing sent",
+  [
+    await (async () => {
+      await db.query(
+        "update public.app_sales_steps set archived_at = now() where archived_at is null",
+      );
+      return (await morning()).length;
+    })(),
+  ],
+  [0],
+);
+
+const hostLaptop = await newLogin(OWNER);
+const sellerLaptop = await newLogin(SELLER);
+await saveDevice(OWNER, hostLaptop, "shared-laptop");
+await saveDevice(SELLER, sellerLaptop, "shared-laptop");
+check(
+  "a shared browser belongs to whoever signed in last",
+  [await devicesOf(OWNER), await devicesOf(SELLER)],
+  [1, 2],
+);
+await onDevice(OWNER, hostLaptop, "app_push_remove", {
+  endpoint: "https://fcm.googleapis.com/fcm/send/shared-laptop",
+});
+check("nobody can turn off someone else's", await devicesOf(SELLER), 2);
+await db.query("select dev.close_session($1)", [sellerLaptop]);
+check("signing out stops only that device", await devicesOf(SELLER), 1);
+await db.query("select dev.close_session($1)", [sellerLogin]);
+check("signing out everywhere stops them all", await devicesOf(SELLER), 0);
 
 await db.close();
 console.log(`\n${pass} passed, ${fail} failed`);

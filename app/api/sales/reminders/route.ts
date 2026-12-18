@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { badRequest } from "@/lib/booking/http";
 import { bookingOrigin } from "@/lib/booking/notify";
 import { cronAllowed } from "@/lib/notifications/cron";
+import { pushNews } from "@/lib/notifications/push";
 import {
   buildCallEmail,
   buildDigestEmail,
@@ -39,6 +40,7 @@ export async function POST(request: Request) {
   }
 
   const { soon, notes, digest, timezone } = result.data as Due;
+  const pushing = pushNews();
   const sent = await Promise.all([
     ...soon.map((call) =>
       mailTeam(buildCallEmail("soon", { call, origin, timezone })),
@@ -58,6 +60,7 @@ export async function POST(request: Request) {
     digests: digest.length,
     sent: sent.filter(Boolean).length,
     failed: sent.filter((done) => !done).length,
+    pushed: await pushing,
     google,
   });
 }

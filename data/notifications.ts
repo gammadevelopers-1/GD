@@ -1,21 +1,9 @@
 import "server-only";
 
 import { cache } from "react";
+import { NEEDED_KINDS, type NotificationKind } from "@/lib/notifications/kinds";
 import { createClient } from "@/lib/supabase/server";
 import type { Viewer } from "@/data/auth";
-
-export type NotificationKind =
-  | "env_access"
-  | "project_member"
-  | "project_lead"
-  | "week_planned"
-  | "task_assigned"
-  | "session_revoked"
-  | "sales_meeting"
-  | "sales_meeting_soon"
-  | "sales_notes_due"
-  | "sales_step"
-  | "sales_follow_up";
 
 export type Notification = {
   id: string;
@@ -46,12 +34,14 @@ export const getMyNotifications = cache(
           "id, kind, title, body, href, created_at, read_at, actor:actor_id(full_name, display_name)",
         )
         .eq("profile_id", viewer.id)
+        .in("kind", NEEDED_KINDS)
         .order("created_at", { ascending: false })
         .limit(INBOX_LIMIT),
       supabase
         .from("app_notifications")
         .select("id", { count: "exact", head: true })
         .eq("profile_id", viewer.id)
+        .in("kind", NEEDED_KINDS)
         .is("read_at", null),
     ]);
 

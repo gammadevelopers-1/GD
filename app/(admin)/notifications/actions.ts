@@ -2,6 +2,8 @@
 
 import { requireViewer } from "@/data/auth";
 import { createClient } from "@/lib/supabase/server";
+import { NEEDED_KINDS } from "@/lib/notifications/kinds";
+import { isPushService, pushTest } from "@/lib/notifications/push";
 import { isUuid } from "@/lib/projects/validation";
 
 export async function markNotificationsRead(ids?: string[]) {
@@ -13,41 +15,50 @@ export async function markNotificationsRead(ids?: string[]) {
   await supabase.rpc("app_mark_notifications_read", { target_ids: targets });
 }
 
-export type FreshNotification = {
-  id: string;
-  title: string;
-  body: string | null;
-  href: string | null;
-  createdAt: string;
-};
-
-const FRESH_LIMIT = 5;
-
-export async function notificationsSince(
-  since: string | null,
-): Promise<FreshNotification[]> {
+export async function newestNotification(): Promise<string | null> {
   const viewer = await requireViewer();
   const supabase = await createClient();
-
-  let query = supabase
+  const { data } = await supabase
     .from("app_notifications")
-    .select("id, title, body, href, created_at")
+    .select("created_at")
     .eq("profile_id", viewer.id)
-    .is("read_at", null)
+    .in("kind", NEEDED_KINDS)
     .order("created_at", { ascending: false })
-    .limit(FRESH_LIMIT);
+    .limit(1)
+    .maybeSingle();
+  return data ? String(data.created_at) : null;
+}
 
-  if (since && Number.isFinite(Date.parse(since))) {
-    query = query.gt("created_at", since);
-  }
+const isText = (value: unknown, max: number): value is string =>
+  typeof value === "string" && value.length > 0 && value.length <= max;
 
-  const { data } = await query;
+export async function savePushDevice(input: {
+  endpoint?: string;
+  keys?: Record<string, string>;
+}): Promise<boolean> {
+  await requireViewer();
+  const { endpoint, keys } = input ?? {};
+  if (!isText(endpoint, 2000) || !isPushService(endpoint)) return false;
+  if (!isText(keys?.p256dh, 200) || !isText(keys?.auth, 100)) return false;
 
-  return (data ?? []).map((row) => ({
-    id: String(row.id),
-    title: String(row.title),
-    body: row.body ? String(row.body) : null,
-    href: row.href ? String(row.href) : null,
-    createdAt: String(row.created_at),
-  }));
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("app_push_save", {
+    endpoint,
+    p256dh: keys.p256dh,
+    auth: keys.auth,
+  });
+  if (error) console.error("[push] save", error.message);
+  return !error;
+}
+
+export async function removePushDevice(endpoint: string) {
+  await requireViewer();
+  if (!isText(endpoint, 2000)) return;
+  const supabase = await createClient();
+  await supabase.rpc("app_push_remove", { endpoint });
+}
+
+export async function sendTestPush(endpoint: string): Promise<boolean> {
+  const viewer = await requireViewer();
+  return isText(endpoint, 2000) && pushTest(viewer.id, endpoint);
 }

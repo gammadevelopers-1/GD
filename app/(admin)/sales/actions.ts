@@ -22,6 +22,7 @@ import {
   type Interval,
 } from "@/lib/booking/schedule";
 import { bookingOrigin } from "@/lib/booking/notify";
+import { pushNews } from "@/lib/notifications/push";
 import { isUuid } from "@/lib/projects/validation";
 import {
   briefTemplate,
@@ -78,6 +79,12 @@ const GONE = wrong("That is no longer here. Reload the page.");
 async function save<T = null>(fn: string, args: Record<string, unknown>) {
   const result = await write<T>(fn, args);
   if (result.ok) revalidatePath("/sales", "layout");
+  return result;
+}
+
+async function saveAndTell(fn: string, args: Record<string, unknown>) {
+  const result = await save(fn, args);
+  if (result.ok) after(pushNews);
   return result;
 }
 
@@ -201,7 +208,7 @@ export async function saveStep(input: {
   if (input.dueOn && !isDateKey(input.dueOn)) return wrong("Pick a real date.");
   if (!String(input.title).trim()) return wrong("Write the action item.");
   const theirs = input.who === "theirs";
-  return save("app_sales_save_step", {
+  return saveAndTell("app_sales_save_step", {
     target: input.id,
     person_id: input.personId,
     meeting_id:
@@ -374,6 +381,7 @@ export async function bookCall(input: {
     brief,
   });
   if (!booked.ok) return booked;
+  after(pushNews);
 
   const origin = await bookingOrigin();
   const pushed = await pushCall(booked.data, origin, settings.timezone);
@@ -421,6 +429,7 @@ export async function rescheduleCall(
     reason: reason.trim().slice(0, 500) || null,
   });
   if (!moved.ok) return moved;
+  after(pushNews);
   const origin = await bookingOrigin();
   const pushed = await pushCall(moved.data, origin, settings.timezone);
   after(() =>
@@ -512,6 +521,7 @@ export async function cancelCall(
     reason: reason.trim().slice(0, 500) || null,
   });
   if (!cancelled.ok) return cancelled;
+  after(pushNews);
   const { settings } = await getSalesOptions();
   const dropped = await dropCall(cancelled.data);
   const origin = await bookingOrigin();
@@ -528,7 +538,7 @@ export async function cancelCall(
 
 export async function markNoShow(id: string) {
   if (!isUuid(id)) return GONE;
-  return save("app_sales_no_show", { target: id });
+  return saveAndTell("app_sales_no_show", { target: id });
 }
 
 async function keepStartingBrief(id: string): Promise<SalesResult | null> {
@@ -580,7 +590,7 @@ export async function shareNotes(
 
 export async function finishMeeting(id: string) {
   if (!isUuid(id)) return GONE;
-  return save("app_sales_finish_meeting", { target: id });
+  return saveAndTell("app_sales_finish_meeting", { target: id });
 }
 
 export async function saveTranscript(
@@ -595,7 +605,10 @@ export async function saveTranscript(
     { target: id, transcript },
   );
   if (!saved.ok) return saved;
-  if (saved.data?.finished) revalidatePath("/sales", "layout");
+  if (saved.data?.finished) {
+    after(pushNews);
+    revalidatePath("/sales", "layout");
+  }
   return { ok: true, data: null };
 }
 

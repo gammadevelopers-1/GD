@@ -85,6 +85,14 @@ export async function openPortalDb(dataDir) {
       throw new Error(`${file}: ${error.message}`, { cause: error });
     }
   }
+  await db.exec(`
+    create or replace function dev.close_session(target uuid) returns void
+    language sql security definer set search_path = '' as $$
+      delete from auth.sessions where id = target
+    $$;
+    revoke all on function dev.close_session(uuid) from public;
+    grant execute on function dev.close_session(uuid) to service_role;
+  `);
   return { db, fresh };
 }
 

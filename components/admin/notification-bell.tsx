@@ -6,13 +6,9 @@ import {
   AlarmClock,
   Bell,
   CalendarCheck,
-  CalendarRange,
-  FolderKanban,
-  KeyRound,
   ListChecks,
   NotebookPen,
-  ShieldAlert,
-  Star,
+  Repeat2,
 } from "lucide-react";
 import { markNotificationsRead } from "@/app/(admin)/notifications/actions";
 import {
@@ -20,24 +16,20 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import type { Inbox, NotificationKind } from "@/data/notifications";
+import { PushPrompt } from "@/components/admin/push-prompt";
+import type { Inbox } from "@/data/notifications";
+import type { NotificationKind } from "@/lib/notifications/kinds";
 import { timeAgo } from "@/lib/projects/format";
-import { useDesktopNotifications } from "@/lib/hooks/use-desktop-notifications";
+import { useBellNews } from "@/lib/hooks/use-bell-news";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 
 const ICONS: Record<NotificationKind, typeof Bell> = {
-  env_access: KeyRound,
-  project_member: FolderKanban,
-  project_lead: Star,
-  week_planned: CalendarRange,
-  task_assigned: ListChecks,
-  session_revoked: ShieldAlert,
   sales_meeting: CalendarCheck,
   sales_meeting_soon: AlarmClock,
   sales_notes_due: NotebookPen,
   sales_step: ListChecks,
-  sales_follow_up: AlarmClock,
+  sales_follow_up: Repeat2,
 };
 
 export function NotificationBell({ inbox }: { inbox: Inbox }) {
@@ -45,7 +37,7 @@ export function NotificationBell({ inbox }: { inbox: Inbox }) {
   const [, startReading] = useTransition();
   const [readHere, setReadHere] = useState<string[]>([]);
 
-  useDesktopNotifications(inbox.items[0]?.createdAt ?? null);
+  useBellNews(inbox.items[0]?.createdAt ?? null);
 
   const shown = useMemo(() => {
     const marked = new Set(readHere);
@@ -107,6 +99,8 @@ export function NotificationBell({ inbox }: { inbox: Inbox }) {
           ) : null}
         </div>
 
+        <PushPrompt place="bell" />
+
         {shown.items.length ? (
           <ul className="max-h-96 overflow-y-auto py-1">
             {shown.items.map((item) => {
@@ -141,7 +135,7 @@ export function NotificationBell({ inbox }: { inbox: Inbox }) {
                       </span>
                     </span>
                     {item.body ? (
-                      <span className="mt-0.5 block text-[11.5px] leading-[1.45] text-black/45">
+                      <span className="mt-0.5 line-clamp-4 block text-[11.5px] leading-[1.45] whitespace-pre-line text-black/45">
                         {item.body}
                       </span>
                     ) : null}

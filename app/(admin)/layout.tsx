@@ -1,9 +1,17 @@
+import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { AdminShell } from "@/components/admin/admin-shell";
+import { PushSetup } from "@/components/admin/push-prompt";
 import { RouteNotice } from "@/components/admin/route-notice";
 import { ShellAccount, ShellBell } from "@/components/admin/shell-header";
 import { requireViewer } from "@/data/auth";
 import { getSalesAccess } from "@/data/sales";
+import { pushKey } from "@/lib/notifications/push";
+
+export const metadata: Metadata = {
+  manifest: "/portal.webmanifest",
+  appleWebApp: { capable: true, title: "Gamma Sales" },
+};
 
 export default async function AdminLayout({
   children,
@@ -21,6 +29,7 @@ export default async function AdminLayout({
       account={<ShellAccount viewer={viewer} />}
       defaultSidebarOpen={defaultSidebarOpen}
     >
+      <PushSetup pushKey={pushKey()} />
       <RouteNotice />
       {children}
     </AdminShell>

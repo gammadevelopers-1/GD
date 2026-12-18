@@ -1,0 +1,25 @@
+{
+  "id": "/sales",
+  "name": "Gamma Sales",
+  "short_name": "Gamma Sales",
+  "description": "Leads, meetings and follow ups for the Gamma Developers sales team.",
+  "start_url": "/sales",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f8f8f3",
+  "theme_color": "#15181b",
+  "icons": [
+    { "src": "/pwa/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/pwa/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    {
+      "src": "/pwa/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    { "name": "Today", "url": "/sales" },
+    { "name": "Calendar", "url": "/sales/calendar" }
+  ]
+}

@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 
 import { logMessage } from "@/app/(admin)/sales/actions";
+import { PushPrompt } from "@/components/admin/push-prompt";
 import {
   Nothing,
   Panel,
@@ -114,6 +115,8 @@ export function TodayScreen({
           </Link>
         </Button>
       </SalesHeading>
+
+      <PushPrompt place="page" />
 
       {data.notesDue.length ? (
         <section className="mb-4 rounded-[20px] border border-red-700/25 bg-red-600/[0.06] p-4 sm:p-5">

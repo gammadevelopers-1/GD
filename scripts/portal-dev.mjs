@@ -2,7 +2,13 @@
 
 import { spawn } from "node:child_process";
 import { connect } from "node:net";
-import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 
 import { openPortalDb, serveRest } from "./portal-local/database.mjs";
 import {
@@ -10,6 +16,7 @@ import {
   SECRET_KEY,
   startGateway,
 } from "./portal-local/gateway.mjs";
+import { newPushKey } from "./push-key.mjs";
 
 const PORT = Number(process.env.PORTAL_DEV_PORT ?? 54329);
 const SITE_PORT = Number(process.env.PORT ?? 3000);
@@ -60,6 +67,10 @@ if (process.argv.includes("--reset")) {
   console.log("Local data cleared.");
 }
 mkdirSync(FOLDER, { recursive: true });
+
+const pushFile = `${FOLDER}/push-key`;
+if (!existsSync(pushFile))
+  writeFileSync(pushFile, newPushKey(), { mode: 0o600 });
 
 console.log("Starting the local database...");
 const { db, fresh } = await openPortalDb(`${FOLDER}/db`);
@@ -136,6 +147,7 @@ const site = serverOnly
         RESEND_API_KEY: "local",
         NOTIFICATIONS_FROM: "Gamma Developers <meetings@gamma.test>",
         NOTIFICATIONS_CRON_SECRET: "local-cron-secret",
+        PUSH_PRIVATE_KEY: readFileSync(pushFile, "utf8"),
         CREDENTIAL_ENCRYPTION_KEYS: JSON.stringify({
           1: Buffer.alloc(32, "local").toString("base64"),
         }),
