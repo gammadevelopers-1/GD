@@ -1,15 +1,36 @@
 import Link from "next/link";
-import {
-  AlertCircle,
-  ChevronRight,
-  Loader2,
-  UserRound,
-  Video,
-} from "lucide-react";
+import { Fragment } from "react";
+import { AlertCircle, UserRound, Video, type LucideIcon } from "lucide-react";
 
-import { Pill } from "@/components/super-admin/parts";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from "@/components/ui/breadcrumb";
 import { Button } from "@/components/ui/button";
-import { PANEL, TONE_FILL, type Tone } from "@/lib/admin-ui";
+import { ButtonGroup } from "@/components/ui/button-group";
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@/components/ui/empty";
+import { Spinner } from "@/components/ui/spinner";
+import { TONE_FILL, type Tone } from "@/lib/admin-ui";
 import {
   STAGE_LABEL,
   TEMPERATURE_LABEL,
@@ -19,36 +40,35 @@ import {
 } from "@/lib/sales/stages";
 import { cn } from "@/lib/utils";
 
+export const RING =
+  "outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
+
 export function Crumbs({
   items,
 }: {
   items: { label: string; href?: string }[];
 }) {
   return (
-    <nav
-      aria-label="Breadcrumb"
-      className="mb-2.5 flex flex-wrap items-center gap-1 text-[12px] text-black/50"
-    >
-      {items.map((item, index) => (
-        <span key={item.label} className="flex min-w-0 items-center gap-1">
-          {index ? (
-            <ChevronRight className="size-3 shrink-0 text-black/30" />
-          ) : null}
-          {item.href ? (
-            <Link
-              href={item.href}
-              className="focus-visible:ring-gd-green/40 rounded transition-colors hover:text-black focus-visible:ring-2 focus-visible:outline-none"
-            >
-              {item.label}
-            </Link>
-          ) : (
-            <span className="truncate text-black/70" aria-current="page">
-              {item.label}
-            </span>
-          )}
-        </span>
-      ))}
-    </nav>
+    <Breadcrumb className="mb-2">
+      <BreadcrumbList>
+        {items.map((item, index) => (
+          <Fragment key={item.label}>
+            {index ? <BreadcrumbSeparator /> : null}
+            <BreadcrumbItem className="min-w-0">
+              {item.href ? (
+                <BreadcrumbLink asChild>
+                  <Link href={item.href}>{item.label}</Link>
+                </BreadcrumbLink>
+              ) : (
+                <BreadcrumbPage className="truncate">
+                  {item.label}
+                </BreadcrumbPage>
+              )}
+            </BreadcrumbItem>
+          </Fragment>
+        ))}
+      </BreadcrumbList>
+    </Breadcrumb>
   );
 }
 
@@ -80,7 +100,7 @@ export function KindHeader({
   return (
     <header
       className={cn(
-        "flex items-start gap-3.5 rounded-[20px] border p-4 sm:gap-4 sm:p-5",
+        "flex items-start gap-3.5 rounded-xl border p-4 sm:gap-4 sm:p-5",
         look,
         className,
       )}
@@ -113,15 +133,42 @@ export function SalesHeading({
   return (
     <div className="mb-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
       <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
-        <h1 className="font-display text-[1.75rem] leading-none font-semibold tracking-[-0.05em] text-[#14171a] sm:text-[2rem]">
-          {title}
-        </h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
         {note}
       </div>
       {children ? (
         <div className="flex flex-wrap items-center gap-2">{children}</div>
       ) : null}
     </div>
+  );
+}
+
+export function LinkGroup({
+  label,
+  items,
+}: {
+  label: string;
+  items: { href: string; label: string; active: boolean }[];
+}) {
+  return (
+    <ButtonGroup aria-label={label}>
+      {items.map((item) => (
+        <Button
+          key={item.label}
+          asChild
+          variant={item.active ? "default" : "outline"}
+          size="lg"
+        >
+          <Link
+            href={item.href}
+            aria-current={item.active ? "page" : undefined}
+            scroll={false}
+          >
+            {item.label}
+          </Link>
+        </Button>
+      ))}
+    </ButtonGroup>
   );
 }
 
@@ -137,23 +184,66 @@ export function Panel({
   children: React.ReactNode;
 }) {
   return (
-    <section className={cn(PANEL, "min-w-0 p-4 sm:p-5", className)}>
+    <Card className={cn("min-w-0", className)}>
       {title ? (
-        <div className="mb-3.5 flex min-h-7 items-center justify-between gap-3">
-          <h2 className="text-[14px] font-semibold tracking-[-0.02em]">
+        <CardHeader>
+          <CardTitle role="heading" aria-level={2}>
             {title}
-          </h2>
-          {action}
-        </div>
+          </CardTitle>
+          {action ? <CardAction>{action}</CardAction> : null}
+        </CardHeader>
       ) : null}
-      {children}
-    </section>
+      <CardContent className="min-w-0">{children}</CardContent>
+    </Card>
   );
+}
+
+export function Blank({
+  icon: Icon,
+  title,
+  text,
+  action,
+}: {
+  icon: LucideIcon;
+  title: string;
+  text: string;
+  action?: React.ReactNode;
+}) {
+  return (
+    <Empty className="min-h-64 border">
+      <EmptyHeader>
+        <EmptyMedia variant="icon">
+          <Icon />
+        </EmptyMedia>
+        <EmptyTitle>{title}</EmptyTitle>
+        <EmptyDescription>{text}</EmptyDescription>
+      </EmptyHeader>
+      {action ? <EmptyContent>{action}</EmptyContent> : null}
+    </Empty>
+  );
+}
+
+const TONE_BADGE = {
+  ok: "success",
+  warning: "warning",
+  danger: "destructive",
+  info: "info",
+  muted: "secondary",
+} as const satisfies Record<Tone, string>;
+
+export function ToneBadge({
+  tone,
+  children,
+}: {
+  tone: Tone;
+  children: React.ReactNode;
+}) {
+  return <Badge variant={TONE_BADGE[tone]}>{children}</Badge>;
 }
 
 export function TemperaturePill({ value }: { value: Temperature }) {
   return (
-    <Pill tone={TEMPERATURE_TONE[value]}>
+    <ToneBadge tone={TEMPERATURE_TONE[value]}>
       <span
         className={cn(
           "size-1.5 rounded-full",
@@ -161,7 +251,7 @@ export function TemperaturePill({ value }: { value: Temperature }) {
         )}
       />
       {TEMPERATURE_LABEL[value]}
-    </Pill>
+    </ToneBadge>
   );
 }
 
@@ -181,7 +271,11 @@ const STAGE_TONE: Record<Stage, Tone> = {
 };
 
 export function StagePill({ value, label }: { value: Stage; label?: string }) {
-  return <Pill tone={STAGE_TONE[value]}>{label ?? STAGE_LABEL[value]}</Pill>;
+  return (
+    <ToneBadge tone={STAGE_TONE[value]}>
+      {label ?? STAGE_LABEL[value]}
+    </ToneBadge>
+  );
 }
 
 export function Problem({
@@ -192,16 +286,10 @@ export function Problem({
   className?: string;
 }) {
   return (
-    <p
-      role="alert"
-      className={cn(
-        "flex items-start gap-2 text-[12.5px] leading-5 text-red-700",
-        className,
-      )}
-    >
-      <AlertCircle className="mt-0.5 size-3.5 shrink-0" />
-      <span className="min-w-0">{children}</span>
-    </p>
+    <Alert variant="destructive" className={className}>
+      <AlertCircle />
+      <AlertDescription>{children}</AlertDescription>
+    </Alert>
   );
 }
 
@@ -216,7 +304,7 @@ export function SubmitButton({
   pending: boolean;
   form?: string;
   disabled?: boolean;
-  icon?: React.ComponentType<{ className?: string }>;
+  icon?: LucideIcon;
   className?: string;
   children: React.ReactNode;
 }) {
@@ -224,18 +312,16 @@ export function SubmitButton({
     <Button
       type="submit"
       form={form}
-      variant="admin-cta"
-      size="admin-lg"
-      data-button-fill
+      size="lg"
       disabled={pending || disabled}
-      className={cn("text-[13px]! font-semibold!", className)}
+      className={className}
     >
       {pending ? (
-        <Loader2 className="size-4 animate-spin" />
+        <Spinner data-icon="inline-start" />
       ) : Icon ? (
-        <Icon className="size-4" />
+        <Icon data-icon="inline-start" />
       ) : null}
-      <span className="button-fill-fx__label">{children}</span>
+      {children}
     </Button>
   );
 }
@@ -249,10 +335,8 @@ export function Fact({
 }) {
   return (
     <div className="min-w-0">
-      <dt className="font-mono text-[10px] tracking-[0.14em] text-black/50 uppercase">
-        {label}
-      </dt>
-      <dd className="mt-1 text-[13px] leading-[1.6] break-words whitespace-pre-wrap text-black/80">
+      <dt className="text-muted-foreground text-xs">{label}</dt>
+      <dd className="mt-0.5 text-sm break-words whitespace-pre-wrap">
         {children}
       </dd>
     </div>
@@ -260,7 +344,7 @@ export function Fact({
 }
 
 export function Nothing({ children }: { children: React.ReactNode }) {
-  return <p className="text-[12.5px] text-black/50">{children}</p>;
+  return <p className="text-muted-foreground text-sm">{children}</p>;
 }
 
 export function OutLink({
@@ -275,7 +359,7 @@ export function OutLink({
       href={href}
       target="_blank"
       rel="noreferrer"
-      className="text-gd-green-deep focus-visible:ring-gd-green/40 rounded break-words underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:outline-none"
+      className="text-gd-green-deep focus-visible:ring-ring/50 rounded break-words underline-offset-4 outline-none hover:underline focus-visible:ring-3"
     >
       {children}
     </a>
@@ -344,7 +428,7 @@ export function ProfileBadge({
   return (
     <span
       className={cn(
-        "inline-flex max-w-full min-w-0 shrink-0 items-center gap-1.5 rounded-md border py-0.5 pr-2 pl-0.5 text-[11.5px] font-medium whitespace-nowrap",
+        "inline-flex max-w-full min-w-0 shrink-0 items-center gap-1.5 rounded-md border py-0.5 pr-2 pl-0.5 text-xs font-medium whitespace-nowrap",
         look.tag,
         className,
       )}

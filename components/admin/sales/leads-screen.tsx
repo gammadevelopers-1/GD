@@ -13,7 +13,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Contact,
-  Loader2,
   Download,
   ExternalLink,
   FileUp,
@@ -28,11 +27,15 @@ import {
   leadIds,
   type BulkChange,
 } from "@/app/(admin)/sales/actions";
-import { EmptyState } from "@/components/admin/empty-state";
 import { CsvDrop, holdFile } from "@/components/admin/sales/csv-drop";
-import { ConfirmAction, Modal } from "@/components/admin/projects/modal";
 import { FilterBar } from "@/components/admin/sales/filter-bar";
-import { Crumbs, SalesHeading } from "@/components/admin/sales/parts";
+import {
+  Crumbs,
+  SalesHeading,
+  Blank,
+  ToneBadge,
+  RING,
+} from "@/components/admin/sales/parts";
 import { useRangePick } from "@/components/admin/sales/use-range-pick";
 import {
   ProfileCell,
@@ -43,11 +46,8 @@ import {
   type Quick,
 } from "@/components/admin/sales/lead-cells";
 import { useMoveLead } from "@/components/admin/sales/use-move-lead";
-import { Pill } from "@/components/super-admin/parts";
 import { FormEnd, PersonForm } from "@/components/admin/sales/person-form";
 import { useSave } from "@/components/admin/sales/use-save";
-import { FormSelect } from "@/components/common/form-select";
-import { Field } from "@/components/super-admin/parts";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -58,7 +58,20 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { FOCUS_RING, PANEL } from "@/lib/admin-ui";
+import {
+  Choose,
+  FormDialog,
+  FormField,
+  ConfirmButton,
+} from "@/components/admin/sales/controls";
+import { Spinner } from "@/components/ui/spinner";
+import { Card } from "@/components/ui/card";
+import { Kbd } from "@/components/ui/kbd";
+import {
+  Pagination,
+  PaginationContent,
+  PaginationItem,
+} from "@/components/ui/pagination";
 import { dayKey } from "@/lib/booking/schedule";
 import {
   filterParams,
@@ -88,9 +101,6 @@ type Sweep = {
   on: boolean;
   base: ReadonlySet<string> | null;
 };
-
-const CHECK =
-  "data-[state=checked]:border-gd-green-edge data-[state=checked]:bg-gd-green-edge border-black/25 bg-white data-[state=checked]:text-white!";
 
 export function LeadsScreen({
   campaign,
@@ -363,58 +373,43 @@ export function LeadsScreen({
         title={campaign.name || "Untitled campaign"}
         note={
           <>
-            <span className="text-[13px] text-black/55 tabular-nums">
+            <span className="text-muted-foreground text-sm tabular-nums">
               {total.toLocaleString("en-US")} {total === 1 ? "lead" : "leads"}
             </span>
             {dormant ? (
               <Link
                 href={link({ stage: "dormant" })}
                 className={cn(
-                  "rounded text-[13px] text-black/55 tabular-nums underline underline-offset-4 hover:text-black",
-                  FOCUS_RING,
+                  "text-muted-foreground hover:text-foreground rounded text-sm tabular-nums underline underline-offset-4",
+                  RING,
                 )}
               >
                 {dormant.toLocaleString("en-US")} dormant
               </Link>
             ) : null}
-            {campaign.archived ? <Pill tone="warning">Archived</Pill> : null}
+            {campaign.archived ? (
+              <ToneBadge tone="warning">Archived</ToneBadge>
+            ) : null}
           </>
         }
       >
-        <Button
-          asChild
-          variant="admin-secondary"
-          size="admin"
-          className="text-[13px]"
-        >
+        <Button asChild variant="outline" size="lg">
           <a href={`/api/sales/export?${filterParams(scoped)}`} download>
-            <Download className="size-3.5" />
+            <Download data-icon="inline-start" />
             Export CSV
           </a>
         </Button>
         {canImport ? (
-          <Button
-            asChild
-            variant="admin-secondary"
-            size="admin"
-            className="text-[13px]"
-          >
+          <Button asChild variant="outline" size="lg">
             <Link href={`/sales/import?campaign=${campaign.id}`}>
-              <FileUp className="size-3.5" />
+              <FileUp data-icon="inline-start" />
               Import CSV
             </Link>
           </Button>
         ) : null}
-        <Button
-          type="button"
-          variant="admin-cta"
-          size="admin-lg"
-          data-button-fill
-          onClick={() => setAdding(true)}
-          className="text-[13px]! font-semibold!"
-        >
-          <Plus className="size-4" />
-          <span className="button-fill-fx__label">Add person</span>
+        <Button type="button" size="lg" onClick={() => setAdding(true)}>
+          <Plus data-icon="inline-start" />
+          Add person
         </Button>
       </SalesHeading>
 
@@ -427,21 +422,21 @@ export function LeadsScreen({
         withCampaign={false}
         end={
           <>
-            <FormSelect
-              ariaLabel="Sort"
+            <Choose
+              label="Sort"
+              className="sm:w-auto"
               value={sort}
-              onValueChange={(value) => router.replace(link({ sort: value }))}
-              triggerClassName="h-9! w-full gap-1.5 rounded-full border-black/10 bg-white px-3.5 text-[12.5px]! text-black/65 sm:w-auto"
+              onChange={(value) => router.replace(link({ sort: value }))}
               options={Object.entries(LEAD_SORTS).map(([value, label]) => ({
                 value,
                 label,
               }))}
             />
-            <FormSelect
-              ariaLabel="Leads per page"
+            <Choose
+              label="Leads per page"
+              className="sm:w-auto"
               value={String(size)}
-              onValueChange={(value) => router.replace(link({ size: value }))}
-              triggerClassName="h-9! w-full gap-1.5 rounded-full border-black/10 bg-white px-3.5 text-[12.5px]! text-black/65 sm:w-auto"
+              onChange={(value) => router.replace(link({ size: value }))}
               options={PAGE_SIZES.map((value) => ({
                 value: String(value),
                 label: `${value} per page`,
@@ -455,69 +450,64 @@ export function LeadsScreen({
         <div
           role="status"
           className={cn(
-            "bg-gd-panel-dark sticky top-16 z-10 mb-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl px-4 py-2.5 text-[13px] text-white",
+            "bg-card ring-foreground/10 sticky top-16 z-10 mb-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl px-4 py-2 text-sm shadow-md ring-1",
             (pending || selecting) && "opacity-70",
           )}
         >
-          <span className="font-semibold tabular-nums">
+          <span className="font-medium tabular-nums">
             {picked.size.toLocaleString("en-US")} selected
           </span>
           {selecting ? (
-            <span className="flex items-center gap-1.5 text-[12.5px] text-white/70">
-              <Loader2 className="size-3.5 animate-spin" />
+            <span className="text-muted-foreground flex items-center gap-1.5">
+              <Spinner />
               Picking
             </span>
           ) : all && picked.size < Math.min(total, MAX_PICK) ? (
             <Button
               type="button"
-              variant="bare"
-              size="none"
+              variant="link"
               disabled={pending}
               onClick={() => grab(0, total, true)}
-              className="focus-visible:ring-brand/45 text-[12.5px]! text-white/80 underline underline-offset-4 hover:text-white focus-visible:ring-2"
             >
               Select all {Math.min(total, MAX_PICK).toLocaleString("en-US")}
             </Button>
           ) : (
-            <span className="hidden text-[12px] text-white/55 sm:inline">
-              Shift + click, or Shift + arrow keys, picks many at once
+            <span className="text-muted-foreground hidden items-center gap-1.5 text-xs sm:flex">
+              <Kbd>Shift</Kbd> + click picks many at once
             </span>
           )}
           <span className="ml-auto flex items-center gap-2">
             <Button
               type="button"
-              variant="admin-secondary"
-              size="admin-sm"
+              variant="outline"
+              size="lg"
               disabled={pending}
               onClick={() => setChanging(true)}
-              className="text-xs! font-medium!"
             >
               Change
             </Button>
             {canRemove ? (
-              <ConfirmAction
-                label={
-                  <>
-                    <Trash2 className="size-3.5" />
-                    Remove
-                  </>
-                }
-                confirmLabel="Remove"
-                question={`Remove ${picked.size === 1 ? "this lead" : `these ${picked.size} leads`} from Sales? Importing the same LinkedIn profile later brings a lead back.`}
+              <ConfirmButton
+                variant="ghost"
+                size="lg"
+                question={`Remove ${picked.size === 1 ? "this lead" : `these ${picked.size} leads`} from Sales?`}
+                note="Importing the same LinkedIn profile later brings a lead back."
+                confirm="Remove"
                 pending={pending}
-                className="focus-visible:ring-brand/45 h-8 gap-1.5 rounded-lg px-2.5 text-xs! font-medium! text-white/80 hover:bg-white/10 hover:text-white focus-visible:ring-2"
                 onConfirm={() => run({ kind: "remove" })}
-              />
+              >
+                <Trash2 data-icon="inline-start" />
+                Remove
+              </ConfirmButton>
             ) : null}
             <Button
               type="button"
-              variant="bare"
-              size="none"
+              variant="ghost"
+              size="icon-lg"
               aria-label="Clear selection"
               onClick={none}
-              className="focus-visible:ring-brand/45 size-8 rounded-lg text-white/70 hover:bg-white/10 hover:text-white focus-visible:ring-2"
             >
-              <X className="size-4" />
+              <X />
             </Button>
           </span>
         </div>
@@ -525,16 +515,16 @@ export function LeadsScreen({
 
       {leads.length ? (
         <>
-          <div
+          <Card
             onKeyDown={(event) => {
               onKeys(event);
               starPick.onKeyDown(event);
             }}
-            className={cn(PANEL, "hidden overflow-hidden md:block")}
+            className="hidden py-0 md:flex"
           >
-            <Table className="text-[13px]">
+            <Table>
               <TableHeader>
-                <TableRow className="border-black/[0.07] hover:bg-transparent">
+                <TableRow className="hover:bg-transparent">
                   <TableHead className="w-11 pl-4">
                     <Checkbox
                       checked={all}
@@ -546,7 +536,6 @@ export function LeadsScreen({
                         );
                         setAnchor(null);
                       }}
-                      className={CHECK}
                     />
                   </TableHead>
                   <TableHead className="w-9 px-0">
@@ -554,12 +543,7 @@ export function LeadsScreen({
                   </TableHead>
                   {["Name", "Stage", "Temperature", "Profile", "Added"].map(
                     (head) => (
-                      <TableHead
-                        key={head}
-                        className="text-[12px] font-medium text-black/55"
-                      >
-                        {head}
-                      </TableHead>
+                      <TableHead key={head}>{head}</TableHead>
                     ),
                   )}
                 </TableRow>
@@ -569,7 +553,6 @@ export function LeadsScreen({
                   <TableRow
                     key={lead.id}
                     data-state={picked.has(lead.id) ? "selected" : undefined}
-                    className="data-[state=selected]:bg-gd-green/[0.06] border-black/[0.06] hover:bg-white/70"
                   >
                     <TableCell className="pl-4">
                       <Checkbox
@@ -579,7 +562,6 @@ export function LeadsScreen({
                           boxes.current[index] = box;
                         }}
                         {...rowPick(index)}
-                        className={CHECK}
                       />
                     </TableCell>
                     <TableCell className="w-9 px-0">
@@ -616,7 +598,7 @@ export function LeadsScreen({
                         quick={quick}
                       />
                     </TableCell>
-                    <TableCell className="text-black/55 tabular-nums">
+                    <TableCell className="tabular-nums">
                       {shortDay(
                         dayKey(lead.createdAt, options.settings.timezone),
                       )}
@@ -625,16 +607,19 @@ export function LeadsScreen({
                 ))}
               </TableBody>
             </Table>
-          </div>
+          </Card>
 
           <ul className="space-y-2 md:hidden">
             {leads.map((lead, index) => (
-              <li key={lead.id} className={cn(PANEL, "flex gap-3 p-3.5")}>
+              <li
+                key={lead.id}
+                className="bg-card ring-foreground/10 flex gap-3 rounded-xl p-3 ring-1"
+              >
                 <Checkbox
                   checked={picked.has(lead.id)}
                   aria-label={`Select ${lead.fullName}`}
                   {...rowPick(index)}
-                  className={cn(CHECK, "mt-0.5")}
+                  className="mt-0.5"
                 />
                 <div className="min-w-0 flex-1">
                   <PersonLink lead={lead} />
@@ -663,42 +648,33 @@ export function LeadsScreen({
           </ul>
 
           {pages > 1 ? (
-            <nav
-              aria-label="Pages"
-              className="mt-4 flex items-center justify-between gap-3 text-[12.5px] text-black/60 tabular-nums"
-            >
-              <span>
-                Page {page} of {pages}
-              </span>
-              <span className="flex gap-2">
+            <Pagination className="mt-4">
+              <PaginationContent className="gap-2">
                 {page > 1 ? (
-                  <Button
-                    asChild
-                    variant="admin-secondary"
-                    size="admin"
-                    className="text-[13px]"
-                  >
-                    <Link href={link({ page: String(page - 1) })}>
-                      <ChevronLeft className="size-4" />
-                      Back
-                    </Link>
-                  </Button>
+                  <PaginationItem>
+                    <Button asChild variant="outline" size="lg">
+                      <Link href={link({ page: String(page - 1) })}>
+                        <ChevronLeft data-icon="inline-start" />
+                        Back
+                      </Link>
+                    </Button>
+                  </PaginationItem>
                 ) : null}
+                <PaginationItem className="text-muted-foreground px-2 text-sm tabular-nums">
+                  Page {page} of {pages}
+                </PaginationItem>
                 {page < pages ? (
-                  <Button
-                    asChild
-                    variant="admin-secondary"
-                    size="admin"
-                    className="text-[13px]"
-                  >
-                    <Link href={link({ page: String(page + 1) })}>
-                      Next
-                      <ChevronRight className="size-4" />
-                    </Link>
-                  </Button>
+                  <PaginationItem>
+                    <Button asChild variant="outline" size="lg">
+                      <Link href={link({ page: String(page + 1) })}>
+                        Next
+                        <ChevronRight data-icon="inline-end" />
+                      </Link>
+                    </Button>
+                  </PaginationItem>
                 ) : null}
-              </span>
-            </nav>
+              </PaginationContent>
+            </Pagination>
           ) : null}
         </>
       ) : !filtered && canImport ? (
@@ -712,21 +688,19 @@ export function LeadsScreen({
           }}
         />
       ) : (
-        <EmptyState
+        <Blank
           icon={Contact}
           title={filtered ? "No leads match" : "No leads in this campaign yet"}
-          description={
-            filtered ? "Change or clear the filters." : "Add one person."
-          }
+          text={filtered ? "Change or clear the filters." : "Add one person."}
         />
       )}
 
       {dialog}
-      <Modal
+      <FormDialog
         open={adding}
         onClose={() => setAdding(false)}
         title="Add person"
-        size="lg"
+        wide
       >
         <PersonForm
           person={null}
@@ -735,8 +709,8 @@ export function LeadsScreen({
           onDone={(id) => router.push(`/sales/people/${id}`)}
           onCancel={() => setAdding(false)}
         />
-      </Modal>
-      <Modal
+      </FormDialog>
+      <FormDialog
         open={changing}
         onClose={() => setChanging(false)}
         title={
@@ -749,7 +723,7 @@ export function LeadsScreen({
           onCancel={() => setChanging(false)}
           onSave={(change) => run(change, () => setChanging(false))}
         />
-      </Modal>
+      </FormDialog>
     </div>
   );
 }
@@ -761,16 +735,16 @@ function PersonLink({ lead }: { lead: Person }) {
       <span className="flex min-w-0 items-center gap-1">
         <Link
           href={`/sales/people/${lead.id}`}
-          className="focus-visible:ring-gd-green/40 truncate rounded text-[13px] font-semibold underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:outline-none"
+          className="focus-visible:ring-ring/50 truncate rounded text-sm font-semibold underline-offset-4 outline-none hover:underline focus-visible:ring-3"
         >
           {lead.fullName || "No name"}
         </Link>
         {profile ? (
           <Button
             asChild
-            variant="admin-icon"
-            size="none"
-            className="size-6 shrink-0 rounded-md text-black/45 hover:text-black"
+            variant="ghost"
+            size="icon-sm"
+            className="text-muted-foreground hover:text-foreground size-6 shrink-0 rounded-md"
           >
             <a
               href={profile}
@@ -779,12 +753,12 @@ function PersonLink({ lead }: { lead: Person }) {
               aria-label={`Open ${lead.fullName || "this lead"} on LinkedIn`}
               title="Open LinkedIn profile"
             >
-              <ExternalLink className="size-3.5" />
+              <ExternalLink />
             </a>
           </Button>
         ) : null}
       </span>
-      <span className="block truncate text-[12px] text-black/55">
+      <span className="text-muted-foreground block truncate text-xs">
         {[lead.jobTitle, lead.company].filter(Boolean).join(", ")}
       </span>
     </>
@@ -859,31 +833,29 @@ function BulkForm({
       }}
     >
       <div className="grid gap-3.5 sm:grid-cols-2">
-        <Field label="Change">
-          <FormSelect
-            ariaLabel="Change"
+        <FormField label="Change">
+          <Choose
+            label="Change"
             value={kind}
-            onValueChange={(next) => {
+            onChange={(next) => {
               const what = next as keyof typeof CHANGES;
               setKind(what);
               pick(choices[what][0].value);
             }}
-            triggerClassName="h-10! w-full rounded-xl bg-white"
             options={kinds.map((item) => ({
               value: item,
               label: CHANGES[item],
             }))}
           />
-        </Field>
-        <Field label="To">
-          <FormSelect
-            ariaLabel="To"
+        </FormField>
+        <FormField label="To">
+          <Choose
+            label="To"
             value={value}
-            onValueChange={(next) => pick(next)}
-            triggerClassName="h-10! w-full rounded-xl bg-white"
+            onChange={(next) => pick(next)}
             options={choices[kind]}
           />
-        </Field>
+        </FormField>
       </div>
       <FormEnd
         pending={pending}

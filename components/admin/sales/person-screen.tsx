@@ -22,7 +22,6 @@ import {
   saveNotes,
   savePerson,
 } from "@/app/(admin)/sales/actions";
-import { ConfirmAction, Modal } from "@/components/admin/projects/modal";
 import { DocBox } from "@/components/admin/sales/doc-box";
 import { StarCell } from "@/components/admin/sales/lead-cells";
 import {
@@ -33,6 +32,7 @@ import {
   Panel,
   Problem,
   ProfileBadge,
+  RING,
 } from "@/components/admin/sales/parts";
 import { PersonForm } from "@/components/admin/sales/person-form";
 import { StatusPill } from "@/components/admin/sales/week-view";
@@ -42,7 +42,15 @@ import { ActionItems } from "@/components/admin/sales/steps";
 import { useSave } from "@/components/admin/sales/use-save";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { FOCUS_RING, PANEL } from "@/lib/admin-ui";
+import { FormDialog, ConfirmButton } from "@/components/admin/sales/controls";
+import { Card, CardContent } from "@/components/ui/card";
+import { Label } from "@/components/ui/label";
+import {
+  Item,
+  ItemActions,
+  ItemContent,
+  ItemDescription,
+} from "@/components/ui/item";
 import { dayKey, formatShortDay, formatTime } from "@/lib/booking/schedule";
 import type { SalesResult } from "@/data/sales";
 import { notesOf } from "@/lib/sales/brief";
@@ -104,7 +112,7 @@ export function PersonScreen({
       <KindHeader kind="person">
         <div className="min-w-0 flex-1 basis-60">
           <div className="flex items-start gap-1.5">
-            <h1 className="font-display min-w-0 text-[1.75rem] leading-[1.05] font-semibold tracking-[-0.05em] break-words text-[#14171a] sm:text-[2rem]">
+            <h1 className="min-w-0 text-2xl font-semibold tracking-tight break-words tabular-nums">
               {name}
             </h1>
             <StarCell
@@ -116,7 +124,7 @@ export function PersonScreen({
           {role || profile ? (
             <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-2">
               {role ? (
-                <span className="max-w-3xl text-[13px] leading-5 text-black/60">
+                <span className="text-muted-foreground max-w-3xl text-sm leading-5">
                   {role}
                 </span>
               ) : null}
@@ -138,9 +146,8 @@ export function PersonScreen({
             kind="lead"
             target={person.id}
             token={person.shareToken ?? null}
-            size="admin"
           />
-          <Button asChild variant="admin-cta" size="admin" data-button-fill>
+          <Button asChild size="lg">
             <Link
               href={
                 next
@@ -148,10 +155,8 @@ export function PersonScreen({
                   : `/sales/calendar?person=${person.id}`
               }
             >
-              <CalendarPlus className="size-4" />
-              <span className="button-fill-fx__label">
-                {next ? "Open meeting" : "Book meeting"}
-              </span>
+              <CalendarPlus data-icon="inline-start" />
+              {next ? "Open meeting" : "Book meeting"}
             </Link>
           </Button>
         </div>
@@ -194,43 +199,44 @@ export function PersonScreen({
             today={today}
           />
 
-          <section className={cn(PANEL, "min-w-0 px-4 py-1.5 sm:px-5")}>
-            <div className="divide-y divide-black/[0.06]">
-              <LinkBox
-                id="link-person"
-                label="LinkedIn profile"
-                icon={UserRound}
-                value={person.linkedinUrl}
-                onSave={(linkedinUrl) => keep({ linkedinUrl })}
-              />
-              <LinkBox
-                id="link-company"
-                label="Company LinkedIn"
-                icon={Building2}
-                value={person.companyLinkedinUrl ?? ""}
-                onSave={(companyLinkedinUrl) => keep({ companyLinkedinUrl })}
-              />
-              <LinkBox
-                id="link-website"
-                label="Company website"
-                icon={Globe}
-                value={person.companyWebsite ?? ""}
-                onSave={(companyWebsite) => keep({ companyWebsite })}
-              />
-            </div>
-          </section>
+          <Card className="min-w-0 py-0">
+            <CardContent>
+              <div className="divide-border divide-y">
+                <LinkBox
+                  id="link-person"
+                  label="LinkedIn profile"
+                  icon={UserRound}
+                  value={person.linkedinUrl}
+                  onSave={(linkedinUrl) => keep({ linkedinUrl })}
+                />
+                <LinkBox
+                  id="link-company"
+                  label="Company LinkedIn"
+                  icon={Building2}
+                  value={person.companyLinkedinUrl ?? ""}
+                  onSave={(companyLinkedinUrl) => keep({ companyLinkedinUrl })}
+                />
+                <LinkBox
+                  id="link-website"
+                  label="Company website"
+                  icon={Globe}
+                  value={person.companyWebsite ?? ""}
+                  onSave={(companyWebsite) => keep({ companyWebsite })}
+                />
+              </div>
+            </CardContent>
+          </Card>
 
           <Panel
             title="Details"
             action={
               <Button
                 type="button"
-                variant="admin-ghost"
-                size="admin-xs"
+                variant="ghost"
+                size="sm"
                 onClick={() => setEditing(true)}
-                className="text-xs! font-medium!"
               >
-                <Pencil className="size-3.5" />
+                <Pencil data-icon="inline-start" />
                 Edit
               </Button>
             }
@@ -239,17 +245,13 @@ export function PersonScreen({
           </Panel>
 
           {canRemove ? (
-            <ConfirmAction
-              label={
-                <>
-                  <Trash2 className="size-3.5" />
-                  Remove from Sales
-                </>
-              }
-              confirmLabel="Remove"
+            <ConfirmButton
+              variant="ghost"
+              size="lg"
+              className="text-muted-foreground hover:text-destructive"
               question={`Remove ${name} from Sales?`}
+              confirm="Remove"
               pending={pending}
-              className="focus-visible:ring-gd-green/40 h-8 gap-1.5 rounded-lg px-2.5 text-xs! font-medium! text-black/50 hover:bg-red-50 hover:text-red-700 focus-visible:ring-2"
               onConfirm={() =>
                 save(() => removePerson(person.id), {
                   notice: "Removed",
@@ -262,16 +264,19 @@ export function PersonScreen({
                     ),
                 })
               }
-            />
+            >
+              <Trash2 data-icon="inline-start" />
+              Remove from Sales
+            </ConfirmButton>
           ) : null}
         </aside>
       </div>
 
-      <Modal
+      <FormDialog
         open={editing}
         onClose={() => setEditing(false)}
         title={`Edit ${name}`}
-        size="lg"
+        wide
       >
         <PersonForm
           person={person}
@@ -279,7 +284,7 @@ export function PersonScreen({
           onDone={() => setEditing(false)}
           onCancel={() => setEditing(false)}
         />
-      </Modal>
+      </FormDialog>
     </div>
   );
 }
@@ -324,8 +329,8 @@ function LinkBox({
       className={cn(
         "grid size-8 shrink-0 place-items-center rounded-lg",
         value && !editing
-          ? "bg-gd-panel-dark text-white"
-          : "bg-black/[0.05] text-black/45",
+          ? "bg-primary text-primary-foreground"
+          : "bg-muted text-muted-foreground",
       )}
     >
       <Icon className="size-4" />
@@ -337,24 +342,24 @@ function LinkBox({
       <div className="group relative flex min-w-0 items-center gap-3 py-2.5">
         {tile}
         <div className="min-w-0 flex-1">
-          <p className="text-[11.5px] text-black/50">{label}</p>
+          <p className="text-muted-foreground text-xs">{label}</p>
           <a
             href={value}
             target="_blank"
             rel="noopener noreferrer"
             className={cn(
-              "block truncate rounded text-[13px] font-semibold group-hover:underline group-hover:underline-offset-4 after:absolute after:inset-0",
-              FOCUS_RING,
+              "block truncate rounded text-sm font-semibold group-hover:underline group-hover:underline-offset-4 after:absolute after:inset-0",
+              RING,
             )}
           >
             {shortLink(value)}
           </a>
         </div>
-        <ExternalLink className="size-3.5 shrink-0 text-black/40" />
+        <ExternalLink className="text-muted-foreground size-3.5 shrink-0" />
         <Button
           type="button"
-          variant="admin-icon"
-          size="none"
+          variant="ghost"
+          size="icon-sm"
           aria-label={`Change ${label}`}
           onClick={() => {
             setDraft(value);
@@ -362,7 +367,7 @@ function LinkBox({
           }}
           className="relative z-10 size-7 shrink-0 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
         >
-          <Pencil className="size-3.5" />
+          <Pencil />
         </Button>
       </div>
     );
@@ -371,20 +376,19 @@ function LinkBox({
     return (
       <div className="flex min-w-0 items-center gap-3 py-2.5">
         {tile}
-        <span className="min-w-0 flex-1 truncate text-[12.5px] text-black/55">
+        <span className="text-muted-foreground min-w-0 flex-1 truncate text-sm">
           {label}
         </span>
         <Button
           type="button"
-          variant="admin-ghost"
-          size="admin-xs"
+          variant="ghost"
+          size="sm"
           onClick={() => {
             setDraft("");
             setEditing(true);
           }}
-          className="text-xs! font-medium!"
         >
-          <Plus className="size-3.5" />
+          <Plus data-icon="inline-start" />
           Add
         </Button>
       </div>
@@ -403,12 +407,14 @@ function LinkBox({
     >
       {tile}
       <div className="min-w-0 flex-1">
-        <label htmlFor={id} className="text-[11.5px] text-black/50">
+        <Label
+          htmlFor={id}
+          className="text-muted-foreground text-xs font-normal"
+        >
           {label}
-        </label>
+        </Label>
         <Input
           id={id}
-          variant="admin-sm"
           value={draft}
           autoFocus={editing}
           onChange={(event) => setDraft(event.target.value)}
@@ -421,7 +427,7 @@ function LinkBox({
           }}
           placeholder="Paste the link"
           inputMode="url"
-          className="mt-0.5 h-8 text-[13px] md:text-[13px]"
+          className="mt-0.5 h-8"
         />
         {problem ? (
           <Problem className="mt-1.5">{problem.message}</Problem>
@@ -453,10 +459,7 @@ function Details({
         <a
           key="email"
           href={`mailto:${person.email}`}
-          className={cn(
-            "rounded underline-offset-4 hover:underline",
-            FOCUS_RING,
-          )}
+          className={cn("rounded underline-offset-4 hover:underline", RING)}
         >
           {person.email}
         </a>
@@ -475,10 +478,7 @@ function Details({
         <Link
           key="campaign"
           href={`/sales/campaigns/${person.campaignId}`}
-          className={cn(
-            "rounded underline-offset-4 hover:underline",
-            FOCUS_RING,
-          )}
+          className={cn("rounded underline-offset-4 hover:underline", RING)}
         >
           {person.campaign || "Untitled campaign"}
         </Link>
@@ -504,63 +504,53 @@ function Details({
 
 function NextCall({ call, timezone }: { call: Call; timezone: string }) {
   return (
-    <div className="rounded-xl bg-blue-800 p-4 text-white">
-      <p className="text-[11.5px] text-white/60">Next meeting</p>
-      <p className="font-display mt-1 text-[1.35rem] leading-tight font-semibold tracking-[-0.03em] tabular-nums">
+    <div className="rounded-lg border border-blue-800/25 bg-blue-600/[0.06] p-3">
+      <p className="text-muted-foreground text-xs">Next meeting</p>
+      <p className="mt-0.5 text-lg font-semibold tabular-nums">
         {formatShortDay(call.startsAt, timezone)},{" "}
         {formatTime(call.startsAt, timezone)}
       </p>
       {call.host ? (
-        <p className="mt-1 text-[12px] text-white/60">With {call.host}</p>
+        <p className="text-muted-foreground text-xs">With {call.host}</p>
       ) : null}
-      <div className="mt-3.5 flex flex-wrap gap-2">
+      <div className="mt-3 flex flex-wrap gap-1.5">
         {call.meetUrl ? (
-          <Button
-            asChild
-            variant="admin-secondary"
-            size="admin-sm"
-            className="text-xs! font-semibold!"
-          >
+          <Button asChild size="sm">
             <a href={call.meetUrl} target="_blank" rel="noopener noreferrer">
-              <Video className="size-3.5" />
+              <Video data-icon="inline-start" />
               Join Google Meet
             </a>
           </Button>
         ) : null}
-        <Button asChild variant="bare" size="none" className={DARK_LINK}>
+        <Button asChild variant="outline" size="sm">
           <Link href={`/sales/meetings/${call.id}`}>
-            <NotebookPen className="size-3.5" />
+            <NotebookPen data-icon="inline-start" />
             Open meeting
           </Link>
         </Button>
-        <Button asChild variant="bare" size="none" className={DARK_LINK}>
+        <Button asChild variant="outline" size="sm">
           <Link
             href={`/sales/calendar?date=${dayKey(call.startsAt, timezone)}`}
           >
-            <CalendarDays className="size-3.5" />
+            <CalendarDays data-icon="inline-start" />
             Show on calendar
           </Link>
         </Button>
         {call.googleLink ? (
-          <Button asChild variant="bare" size="none" className={DARK_LINK}>
+          <Button asChild variant="outline" size="sm">
             <a href={call.googleLink} target="_blank" rel="noopener noreferrer">
-              <ExternalLink className="size-3.5" />
+              <ExternalLink data-icon="inline-start" />
               Google Calendar
             </a>
           </Button>
         ) : null}
       </div>
       {call.syncState === "failed" ? (
-        <p className="mt-3 text-[12px] leading-snug text-orange-300">
-          Not on Google Calendar
-        </p>
+        <p className="text-destructive mt-2 text-xs">Not on Google Calendar</p>
       ) : null}
     </div>
   );
 }
-
-const DARK_LINK =
-  "h-8 gap-1.5 rounded-lg px-2.5 text-xs! font-medium! text-white/80 hover:bg-white/10 hover:text-white";
 
 function CallRow({
   call,
@@ -572,25 +562,27 @@ function CallRow({
   now: number;
 }) {
   return (
-    <div className="rounded-xl border border-black/[0.07] bg-white p-3.5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <Item variant="outline">
+      <ItemContent className="min-w-0">
         <Link
           href={`/sales/meetings/${call.id}`}
           className={cn(
-            "rounded text-[13px] font-semibold tabular-nums underline-offset-4 hover:underline",
-            FOCUS_RING,
+            "rounded text-sm font-semibold tabular-nums underline-offset-4 hover:underline",
+            RING,
           )}
         >
           {formatShortDay(call.startsAt, timezone)},{" "}
           {formatTime(call.startsAt, timezone)}
         </Link>
+        {call.cancelReason ? (
+          <ItemDescription className="line-clamp-none">
+            {call.cancelReason}
+          </ItemDescription>
+        ) : null}
+      </ItemContent>
+      <ItemActions>
         <StatusPill call={call} now={now} />
-      </div>
-      {call.cancelReason ? (
-        <p className="mt-1.5 text-[12.5px] text-black/55">
-          {call.cancelReason}
-        </p>
-      ) : null}
-    </div>
+      </ItemActions>
+    </Item>
   );
 }

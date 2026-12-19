@@ -15,14 +15,16 @@ import {
 import { toast } from "sonner";
 
 import { removeStep, saveStep, tickStep } from "@/app/(admin)/sales/actions";
-import { Modal } from "@/components/admin/projects/modal";
-import { Panel, Problem, SubmitButton } from "@/components/admin/sales/parts";
+import {
+  Panel,
+  Problem,
+  SubmitButton,
+  RING,
+} from "@/components/admin/sales/parts";
 import { TextField } from "@/components/admin/sales/person-fields";
 import { DateField } from "@/components/admin/sales/stage-dialog";
 import { useSave } from "@/components/admin/sales/use-save";
 import { parseDate, serialiseDate } from "@/components/common/form-date-picker";
-import { FormSelect } from "@/components/common/form-select";
-import { Field } from "@/components/super-admin/parts";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -43,7 +45,18 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { FOCUS_RING } from "@/lib/admin-ui";
+import {
+  Choose,
+  FormDialog,
+  FormField,
+} from "@/components/admin/sales/controls";
+import { DialogFooter } from "@/components/ui/dialog";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from "@/components/ui/input-group";
 import {
   dueLabel,
   followTitle,
@@ -115,12 +128,11 @@ export function StepForm({
         autoFocus
       />
       <div className="grid gap-3.5 sm:grid-cols-2">
-        <Field label="Who">
-          <FormSelect
-            ariaLabel="Who"
+        <FormField label="Who">
+          <Choose
+            label="Who"
             value={who}
-            onValueChange={setWho}
-            triggerClassName="h-10! w-full rounded-xl bg-white"
+            onChange={setWho}
             options={[
               ...people.map((member) => ({
                 value: member.id,
@@ -136,7 +148,7 @@ export function StepForm({
                   ]),
             ]}
           />
-        </Field>
+        </FormField>
         <div className="flex items-end gap-1.5">
           <div className="min-w-0 flex-1">
             <DateField label="Due" value={dueOn} onChange={setDueOn} />
@@ -144,11 +156,10 @@ export function StepForm({
           {dueOn ? (
             <Button
               type="button"
-              variant="admin-icon"
-              size="none"
+              variant="ghost"
+              size="icon-lg"
               aria-label="No due date"
               onClick={() => setDueOn("")}
-              className="mb-0.5 size-9"
             >
               <X className="size-4" />
             </Button>
@@ -156,20 +167,14 @@ export function StepForm({
         </div>
       </div>
       {problem ? <Problem>{problem.message}</Problem> : null}
-      <div className="flex justify-end gap-2 pt-1">
-        <Button
-          type="button"
-          variant="admin-ghost"
-          size="admin-lg"
-          onClick={onDone}
-          className="text-[13px]! font-medium!"
-        >
+      <DialogFooter>
+        <Button type="button" variant="ghost" size="lg" onClick={onDone}>
           Cancel
         </Button>
         <SubmitButton pending={pending} disabled={!title.trim()}>
           Save
         </SubmitButton>
-      </div>
+      </DialogFooter>
     </form>
   );
 }
@@ -196,7 +201,7 @@ function StepMeta({
       <Link
         key="name"
         href={`/sales/people/${step.personId}`}
-        className="font-medium text-black/75 underline-offset-4 hover:underline"
+        className="text-foreground font-medium underline-offset-4 hover:underline"
       >
         {step.name || "No name"}
       </Link>
@@ -211,7 +216,7 @@ function StepMeta({
     ) : null,
     who ? <span key="who">{who}</span> : null,
     step.dueOn ? (
-      <span key="due" className={cn(late && "font-semibold text-red-700")}>
+      <span key="due" className={cn(late && "text-destructive font-semibold")}>
         {late ? "Overdue, " : "Due "}
         {dueLabel(step.dueOn, today)}
       </span>
@@ -219,7 +224,7 @@ function StepMeta({
   ].filter((part) => part !== null);
   if (!parts.length) return null;
   return (
-    <p className="mt-0.5 flex flex-wrap gap-x-1.5 text-[12px] text-black/55">
+    <p className="text-muted-foreground mt-0.5 flex flex-wrap gap-x-1.5 text-xs">
       {parts.map((part, index) => (
         <Fragment key={part.key}>
           {index ? <span aria-hidden>·</span> : null}
@@ -261,7 +266,6 @@ function StepTitle({ step }: { step: Step }) {
   if (draft !== null)
     return (
       <Input
-        variant="admin-sm"
         aria-label={`${labelOf(step)} title`}
         value={draft}
         placeholder={follow ? followTitle(step) : undefined}
@@ -282,7 +286,7 @@ function StepTitle({ step }: { step: Step }) {
             setDraft(null);
           }
         }}
-        className="-my-1 -ml-2 h-7 w-[calc(100%+0.5rem)] px-2 text-[13px] md:text-[13px]"
+        className="-my-1 -ml-2 h-7 w-[calc(100%+0.5rem)] px-2"
       />
     );
 
@@ -297,11 +301,11 @@ function StepTitle({ step }: { step: Step }) {
         setDraft(step.title);
       }}
       className={cn(
-        "-ml-[5px] inline rounded px-1 text-left text-[13px]! leading-5 break-words whitespace-normal hover:bg-black/[0.05]",
-        FOCUS_RING,
+        "hover:bg-muted -ml-[5px] inline rounded px-1 text-left text-sm! leading-5 break-words whitespace-normal",
+        RING,
         done
-          ? "font-normal! text-black/45 line-through"
-          : "font-medium! text-black/85",
+          ? "text-muted-foreground font-normal! line-through"
+          : "text-foreground font-medium!",
       )}
     >
       {follow ? (
@@ -309,7 +313,7 @@ function StepTitle({ step }: { step: Step }) {
           aria-hidden
           className={cn(
             "mr-1.5 inline size-3.5 -translate-y-px",
-            done ? "text-black/35" : "text-gd-green-deep",
+            done ? "text-muted-foreground" : "text-gd-green-deep",
           )}
         />
       ) : null}
@@ -362,10 +366,10 @@ export function StepRow({
           done ? `Open ${step.title} again` : `Mark ${step.title} done`
         }
         onCheckedChange={() => (done ? reopen() : finish())}
-        className="data-[state=checked]:border-gd-green-edge data-[state=checked]:bg-gd-green-edge mt-0.5 border-black/25 bg-white data-[state=checked]:text-white!"
+        className="mt-0.5"
       />
       <div className="min-w-0 flex-1">
-        <div className="text-[13px] leading-5">
+        <div className="text-sm leading-5">
           <StepTitle step={step} />
         </div>
         <StepMeta step={step} today={today} showPerson={showPerson} />
@@ -373,13 +377,13 @@ export function StepRow({
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button
-            variant="admin-icon"
-            size="none"
+            variant="ghost"
+            size="icon-sm"
             type="button"
             aria-label={`Options for ${step.title}`}
             className="-my-1"
           >
-            <MoreHorizontal className="size-4" />
+            <MoreHorizontal />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
@@ -403,7 +407,7 @@ export function StepRow({
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
-      <Modal
+      <FormDialog
         open={editing}
         onClose={() => setEditing(false)}
         title={`Edit ${labelOf(step).toLowerCase()}`}
@@ -414,7 +418,7 @@ export function StepRow({
           team={team}
           onDone={() => setEditing(false)}
         />
-      </Modal>
+      </FormDialog>
     </div>
   );
 }
@@ -456,12 +460,9 @@ function StepThread({
             <CollapsibleTrigger asChild>
               <Button
                 type="button"
-                variant="bare"
-                size="none"
-                className={cn(
-                  "group/fold -mt-1.5 mb-2 ml-6 gap-1 rounded px-1 text-[12px]! font-medium! text-black/50 hover:text-black",
-                  FOCUS_RING,
-                )}
+                variant="ghost"
+                size="xs"
+                className="group/fold text-muted-foreground -mt-1.5 mb-2 ml-5"
               >
                 {follows.length === 1
                   ? "1 follow up done"
@@ -473,7 +474,7 @@ function StepThread({
           <CollapsibleContent>
             <ul
               aria-label={top ? `Follow ups for ${top.title}` : "Follow ups"}
-              className="mb-2 ml-2 border-l border-black/15 pl-4"
+              className="border-border mb-2 ml-2 border-l pl-4"
             >
               {follows.map((step) => (
                 <li key={step.id} className="[&>div]:py-1.5">
@@ -530,62 +531,57 @@ function QuickAdd({
         );
       }}
     >
-      <div className="flex gap-2">
-        <Input
+      <InputGroup className="h-9">
+        <InputGroupInput
           ref={field}
-          variant="admin"
           aria-label="New action item"
           placeholder="Add an action item"
           value={title}
           maxLength={300}
           onChange={(event) => setTitle(event.target.value)}
         />
-        <Popover open={picking} onOpenChange={setPicking}>
-          <PopoverTrigger asChild>
-            <Button
-              type="button"
-              variant="admin-secondary"
-              size="admin"
-              title="Due date"
-              aria-label={dueOn ? `Due ${shortDay(dueOn)}` : "Due date"}
-              className={cn(
-                "shrink-0 px-3 text-[12.5px]! tabular-nums",
-                dueOn &&
-                  "border-gd-green-edge bg-gd-green/15 text-gd-green-ink hover:text-gd-green-ink",
-              )}
+        <InputGroupAddon align="inline-end">
+          <Popover open={picking} onOpenChange={setPicking}>
+            <PopoverTrigger asChild>
+              <InputGroupButton
+                variant={dueOn ? "secondary" : "ghost"}
+                title="Due date"
+                aria-label={dueOn ? `Due ${shortDay(dueOn)}` : "Due date"}
+                className="tabular-nums"
+              >
+                <CalendarPlus />
+                {dueOn ? shortDay(dueOn) : null}
+              </InputGroupButton>
+            </PopoverTrigger>
+            <PopoverContent
+              align="end"
+              collisionPadding={12}
+              className="w-auto p-0"
             >
-              {dueOn ? shortDay(dueOn) : <CalendarPlus className="size-4" />}
-            </Button>
-          </PopoverTrigger>
-          <PopoverContent
-            align="end"
-            collisionPadding={12}
-            className="w-auto gap-0 p-0"
+              <Calendar
+                mode="single"
+                selected={parseDate(dueOn)}
+                defaultMonth={parseDate(dueOn || today)}
+                disabled={{ before: parseDate(today) as Date }}
+                onSelect={(date) => {
+                  setDueOn(serialiseDate(date));
+                  setPicking(false);
+                  field.current?.focus();
+                }}
+              />
+            </PopoverContent>
+          </Popover>
+          <InputGroupButton
+            type="submit"
+            variant="default"
+            size="icon-xs"
+            aria-label="Add action item"
+            disabled={pending}
           >
-            <Calendar
-              mode="single"
-              selected={parseDate(dueOn)}
-              defaultMonth={parseDate(dueOn || today)}
-              disabled={{ before: parseDate(today) as Date }}
-              onSelect={(date) => {
-                setDueOn(serialiseDate(date));
-                setPicking(false);
-                field.current?.focus();
-              }}
-            />
-          </PopoverContent>
-        </Popover>
-        <Button
-          type="submit"
-          variant="admin-secondary"
-          size="admin"
-          aria-label="Add action item"
-          disabled={pending || !title.trim()}
-          className="shrink-0 px-3"
-        >
-          <Plus className="size-4" />
-        </Button>
-      </div>
+            <Plus />
+          </InputGroupButton>
+        </InputGroupAddon>
+      </InputGroup>
       {problem ? <Problem className="mt-2">{problem.message}</Problem> : null}
     </form>
   );
@@ -610,7 +606,7 @@ export function ActionItems({
       title="Action items"
       action={
         steps.length ? (
-          <span className="text-[12px] text-black/50 tabular-nums">
+          <span className="text-muted-foreground text-xs tabular-nums">
             {open ? `${open} open` : "All done"}
           </span>
         ) : null
@@ -618,7 +614,7 @@ export function ActionItems({
     >
       <QuickAdd personId={personId} meetingId={meetingId} today={today} />
       {steps.length ? (
-        <ul className="-my-1 divide-y divide-black/[0.06]">
+        <ul className="divide-border -my-1 divide-y">
           {groupSteps(steps).map((group) => (
             <StepThread
               key={group.id}

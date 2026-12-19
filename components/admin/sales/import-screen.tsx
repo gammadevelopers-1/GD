@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, Check, Loader2 } from "lucide-react";
+import { ArrowRight, Check } from "lucide-react";
 
 import { checkImport, importLeads } from "@/app/(admin)/sales/actions";
 import {
@@ -16,8 +16,6 @@ import {
 import { CsvDrop, takeFile } from "@/components/admin/sales/csv-drop";
 import { ProfilePicker } from "@/components/admin/sales/profile-picker";
 import { useRangePick } from "@/components/admin/sales/use-range-pick";
-import { FormSelect } from "@/components/common/form-select";
-import { Field } from "@/components/super-admin/parts";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Progress } from "@/components/ui/progress";
@@ -30,6 +28,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { Choose, FormField } from "@/components/admin/sales/controls";
+import { Spinner } from "@/components/ui/spinner";
 import { formatShortDay, formatTime } from "@/lib/booking/schedule";
 import {
   CSV_FIELDS,
@@ -52,9 +52,6 @@ const STEPS = ["Upload", "Match columns", "Check and import"];
 type Good = Extract<ReadRow, { ok: true }>;
 type Bad = Extract<ReadRow, { ok: false }>;
 type Result = { added: number; updated: number; skipped: number };
-
-const CHECK =
-  "data-[state=checked]:border-gd-green-edge data-[state=checked]:bg-gd-green-edge border-black/25 bg-white data-[state=checked]:text-white!";
 
 async function readText(file: File) {
   const bytes = await file.arrayBuffer();
@@ -219,7 +216,7 @@ export function ImportScreen({
       />
       <SalesHeading title="Import leads" />
 
-      <ol className="mb-4 flex flex-wrap gap-x-5 gap-y-2 text-[12.5px]">
+      <ol className="mb-4 flex flex-wrap gap-x-5 gap-y-2 text-sm">
         {STEPS.map((label, index) => {
           const done = index < step || result !== null;
           const here = index === step && !result;
@@ -229,17 +226,19 @@ export function ImportScreen({
               aria-current={here ? "step" : undefined}
               className={cn(
                 "flex items-center gap-2",
-                here ? "font-semibold text-black" : "text-black/55",
+                here
+                  ? "text-foreground font-semibold"
+                  : "text-muted-foreground",
               )}
             >
               <span
                 className={cn(
-                  "grid size-5 place-items-center rounded-full text-[11px] tabular-nums",
+                  "grid size-5 place-items-center rounded-full text-xs tabular-nums",
                   done
-                    ? "bg-gd-green-edge text-white"
+                    ? "bg-primary text-primary-foreground"
                     : here
-                      ? "bg-gd-panel-dark text-white"
-                      : "bg-black/[0.07] text-black/60",
+                      ? "bg-primary text-primary-foreground"
+                      : "bg-muted text-muted-foreground",
                 )}
               >
                 {done ? <Check className="size-3" /> : index + 1}
@@ -252,7 +251,7 @@ export function ImportScreen({
 
       {result ? (
         <Panel title="Import finished">
-          <p className="text-[13px] leading-6 text-black/70">
+          <p className="text-foreground text-sm leading-6">
             {number(result.added)} {result.added === 1 ? "lead" : "leads"}{" "}
             added.
             {result.updated ? ` ${number(result.updated)} updated.` : ""}
@@ -262,12 +261,7 @@ export function ImportScreen({
             {bad.length ? ` ${number(bad.length)} rows skipped.` : ""}
           </p>
           <div className="mt-4 flex flex-wrap gap-2">
-            <Button
-              asChild
-              variant="admin-cta"
-              size="admin-lg"
-              data-button-fill
-            >
+            <Button asChild size="lg">
               <Link
                 href={
                   defaults.campaignId
@@ -275,21 +269,13 @@ export function ImportScreen({
                     : "/sales/campaigns"
                 }
               >
-                <span className="button-fill-fx__label">
-                  {defaults.campaignId
-                    ? "Open the campaign"
-                    : "See the campaigns"}
-                </span>
-                <ArrowRight className="size-4" />
+                {defaults.campaignId
+                  ? "Open the campaign"
+                  : "See the campaigns"}
+                <ArrowRight data-icon="inline-end" />
               </Link>
             </Button>
-            <Button
-              type="button"
-              variant="admin-secondary"
-              size="admin-lg"
-              onClick={reset}
-              className="text-[13px]! font-medium!"
-            >
+            <Button type="button" variant="outline" size="lg" onClick={reset}>
               Import another file
             </Button>
           </div>
@@ -315,7 +301,7 @@ export function ImportScreen({
       ) : (
         <div className="grid items-start gap-4 lg:grid-cols-2">
           <Panel title={file?.name}>
-            <dl className="divide-y divide-black/[0.06]">
+            <dl className="divide-border divide-y">
               {(
                 [
                   ["New leads to add", fresh.length, "text-gd-green-deep"],
@@ -326,9 +312,9 @@ export function ImportScreen({
               ).map(([label, value, ink]) => (
                 <div
                   key={label}
-                  className="flex items-center justify-between gap-3 py-2.5 text-[13px]"
+                  className="flex items-center justify-between gap-3 py-2.5 text-sm"
                 >
-                  <dt className="text-black/65">{label}</dt>
+                  <dt className="text-foreground">{label}</dt>
                   <dd className={cn("font-semibold tabular-nums", ink)}>
                     {number(value)}
                   </dd>
@@ -337,16 +323,16 @@ export function ImportScreen({
             </dl>
             {bad.length ? (
               <ScrollArea
-                className="mt-3 rounded-xl border border-black/[0.07] bg-white"
+                className="border-border bg-card mt-3 rounded-xl border"
                 viewportClassName="max-h-52"
               >
-                <ul className="divide-y divide-black/[0.05] px-3 text-[12px]">
+                <ul className="divide-border divide-y px-3 text-xs">
                   {bad.slice(0, 200).map((row) => (
                     <li
                       key={row.line}
                       className="flex justify-between gap-3 py-1.5"
                     >
-                      <span className="truncate text-black/65">
+                      <span className="text-foreground truncate">
                         Row {row.line}
                         {row.name ? `, ${row.name}` : ""}
                       </span>
@@ -361,7 +347,7 @@ export function ImportScreen({
           </Panel>
           <Panel title="For every lead in this file">
             <div className="space-y-4">
-              <Field label="Which LinkedIn profile is this file from?">
+              <FormField label="Which LinkedIn profile is this file from?">
                 <ProfilePicker
                   profiles={options.profiles}
                   value={defaults.profileId}
@@ -369,15 +355,14 @@ export function ImportScreen({
                     setDefaults((before) => ({ ...before, profileId }))
                   }
                 />
-              </Field>
-              <Field label="Campaign">
-                <FormSelect
-                  ariaLabel="Campaign"
+              </FormField>
+              <FormField label="Campaign">
+                <Choose
+                  label="Campaign"
                   value={defaults.campaignId}
-                  onValueChange={(campaignId) =>
+                  onChange={(campaignId) =>
                     setDefaults((before) => ({ ...before, campaignId }))
                   }
-                  triggerClassName="h-10! w-full rounded-xl bg-white"
                   options={[
                     { value: "", label: "No campaign" },
                     ...options.campaigns
@@ -388,7 +373,7 @@ export function ImportScreen({
                       .map((item) => ({ value: item.id, label: item.name })),
                   ]}
                 />
-              </Field>
+              </FormField>
             </div>
           </Panel>
           {dupes.length ? (
@@ -398,8 +383,7 @@ export function ImportScreen({
               action={
                 <Button
                   type="button"
-                  variant="admin-ghost"
-                  size="admin-sm"
+                  variant="ghost"
                   onClick={() =>
                     setUpdate(
                       updating.length === dupes.length
@@ -407,23 +391,22 @@ export function ImportScreen({
                         : new Set(dupes.map(({ row }) => row.linkedinUrl)),
                     )
                   }
-                  className="text-xs! font-medium!"
                 >
                   {updating.length === dupes.length ? "Untick all" : "Tick all"}
                 </Button>
               }
             >
-              <p className="mb-3 text-[12.5px] leading-5 text-black/60">
+              <p className="text-muted-foreground mb-3 text-sm leading-5">
                 Ticked people get the details from this file.
               </p>
               <ScrollArea
-                className="rounded-xl border border-black/[0.07] bg-white"
+                className="border-border bg-card rounded-xl border"
                 viewportClassName="max-h-96"
                 onKeyDown={ranges.onKeyDown}
               >
-                <Table className="text-[13px]">
+                <Table>
                   <TableHeader>
-                    <TableRow className="border-black/[0.07] hover:bg-transparent">
+                    <TableRow className="hover:bg-transparent">
                       <TableHead className="w-11 pl-3">
                         <Checkbox
                           checked={
@@ -443,16 +426,10 @@ export function ImportScreen({
                                   ),
                             )
                           }
-                          className={CHECK}
                         />
                       </TableHead>
                       {["Name", "Now in campaign", "Stage"].map((head) => (
-                        <TableHead
-                          key={head}
-                          className="text-[12px] font-medium text-black/55"
-                        >
-                          {head}
-                        </TableHead>
+                        <TableHead key={head}>{head}</TableHead>
                       ))}
                     </TableRow>
                   </TableHeader>
@@ -465,27 +442,24 @@ export function ImportScreen({
                           key={row.linkedinUrl}
                           data-state={on ? "selected" : undefined}
                           {...ranges.row(index)}
-                          className="data-[state=selected]:bg-gd-green/[0.06] cursor-pointer border-black/[0.06] hover:bg-black/[0.02]"
+                          className="cursor-pointer"
                         >
                           <TableCell className="pl-3">
                             <Checkbox
                               checked={on}
                               aria-label={`Update ${row.fullName}`}
                               {...ranges.box(index)}
-                              className={CHECK}
                             />
                           </TableCell>
                           <TableCell className="max-w-72 py-2">
                             <span className="block truncate font-semibold">
                               {row.fullName || match?.fullName || "No name"}
                             </span>
-                            <span className="block truncate text-[12px] text-black/55">
+                            <span className="text-muted-foreground block truncate text-xs">
                               {row.company || match?.company}
                             </span>
                           </TableCell>
-                          <TableCell className="text-black/65">
-                            {match?.campaign || "None"}
-                          </TableCell>
+                          <TableCell>{match?.campaign || "None"}</TableCell>
                           <TableCell>
                             {match ? <StagePill value={match.stage} /> : null}
                           </TableCell>
@@ -506,7 +480,7 @@ export function ImportScreen({
             value={Math.round((sent / Math.max(1, sending)) * 100)}
             aria-label="Import progress"
           />
-          <p className="mt-1.5 text-[12px] text-black/55 tabular-nums">
+          <p className="text-muted-foreground mt-1.5 text-xs tabular-nums">
             {number(sent)} of {number(sending)}
           </p>
         </div>
@@ -516,35 +490,29 @@ export function ImportScreen({
       {step > 0 && !result ? (
         <div className="mt-4 flex flex-wrap items-center justify-end gap-2">
           {step === 1 && !good.length ? (
-            <p className="mr-auto text-[12.5px] text-amber-900">
+            <p className="mr-auto text-sm text-amber-900">
               Match a name column and the LinkedIn profile column first.
             </p>
           ) : null}
           <Button
             type="button"
-            variant="admin-ghost"
-            size="admin-lg"
+            variant="ghost"
+            size="lg"
             disabled={busy}
             onClick={() => (step === 2 ? setKnown(null) : reset())}
-            className="text-[13px]! font-medium!"
           >
             Back
           </Button>
           <Button
             type="button"
-            variant="admin-cta"
-            size="admin-lg"
-            data-button-fill
+            size="lg"
             disabled={busy || (step === 1 ? !good.length : !sending)}
             onClick={() => void (step === 1 ? check() : run())}
-            className="text-[13px]! font-semibold!"
           >
-            {busy ? <Loader2 className="size-4 animate-spin" /> : null}
-            <span className="button-fill-fx__label">
-              {step === 1
-                ? "Check for duplicates"
-                : importLabel(fresh.length, updating.length)}
-            </span>
+            {busy ? <Spinner /> : null}
+            {step === 1
+              ? "Check for duplicates"
+              : importLabel(fresh.length, updating.length)}
           </Button>
         </div>
       ) : null}
@@ -552,16 +520,16 @@ export function ImportScreen({
       {step === 0 ? (
         <Panel title="Past imports" className="mt-4">
           {runs.length ? (
-            <ul className="-my-1 divide-y divide-black/[0.06]">
+            <ul className="divide-border -my-1 divide-y">
               {runs.map((item) => (
                 <li
                   key={item.id}
-                  className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2.5 text-[13px]"
+                  className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2.5 text-sm"
                 >
                   <span className="min-w-0 truncate font-medium">
                     {item.fileName}
                   </span>
-                  <span className="text-[12px] text-black/55 tabular-nums">
+                  <span className="text-muted-foreground text-xs tabular-nums">
                     {number(item.added)} added, {number(item.skipped)} skipped
                     {item.by ? `, ${item.by}` : ""},{" "}
                     {formatShortDay(item.createdAt, timezone)}{" "}
@@ -602,21 +570,16 @@ function Match({
     <Panel
       title={file.name}
       action={
-        <span className="text-[12px] text-black/55 tabular-nums">
+        <span className="text-muted-foreground text-xs tabular-nums">
           {number(rows.length)} rows
         </span>
       }
     >
-      <Table className="text-[13px]">
+      <Table>
         <TableHeader>
-          <TableRow className="border-black/[0.07] hover:bg-transparent">
+          <TableRow className="hover:bg-transparent">
             {["Column in the file", "Example", "Goes to"].map((head) => (
-              <TableHead
-                key={head}
-                className="text-[12px] font-medium text-black/55"
-              >
-                {head}
-              </TableHead>
+              <TableHead key={head}>{head}</TableHead>
             ))}
           </TableRow>
         </TableHeader>
@@ -624,23 +587,17 @@ function Match({
           {headers.map((header, index) => (
             <TableRow
               key={`${header}-${index}`}
-              className="border-black/[0.06] hover:bg-transparent"
+              className="hover:bg-transparent"
             >
-              <TableCell className="max-w-40 truncate font-medium">
-                {header}
-              </TableCell>
-              <TableCell className="max-w-64 truncate text-black/60">
+              <TableCell className="max-w-40 truncate">{header}</TableCell>
+              <TableCell className="max-w-64 truncate">
                 {rows.find((row) => row[index])?.[index] ?? ""}
               </TableCell>
               <TableCell className="w-52">
-                <FormSelect
-                  ariaLabel={`${header} goes to`}
+                <Choose
+                  label={`${header} goes to`}
                   value={fields[index]}
-                  onValueChange={(value) => onField(index, value as CsvField)}
-                  triggerClassName={cn(
-                    "h-9! w-44 rounded-xl bg-white text-[13px]",
-                    fields[index] === "skip" && "text-black/50",
-                  )}
+                  onChange={(value) => onField(index, value as CsvField)}
                   options={Object.entries(CSV_FIELDS).map(([value, label]) => ({
                     value,
                     label,

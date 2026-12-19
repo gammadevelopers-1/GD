@@ -11,7 +11,6 @@ import {
 } from "@/components/admin/projects/idea-editor";
 import { FormatButton } from "@/components/admin/sales/format-button";
 import { showAnswer } from "@/lib/sales/google-answer";
-import { Modal } from "@/components/admin/projects/modal";
 import { Problem, SubmitButton } from "@/components/admin/sales/parts";
 import {
   CampaignField,
@@ -22,10 +21,23 @@ import {
 } from "@/components/admin/sales/person-fields";
 import { PersonPicker } from "@/components/admin/sales/person-picker";
 import { useSave } from "@/components/admin/sales/use-save";
-import { FormDatePicker } from "@/components/common/form-date-picker";
-import { FormSelect } from "@/components/common/form-select";
-import { Field } from "@/components/super-admin/parts";
 import { Button } from "@/components/ui/button";
+import {
+  Choose,
+  FormDialog,
+  FormField,
+  DatePicker,
+  TimePicker,
+} from "@/components/admin/sales/controls";
+import { DialogFooter } from "@/components/ui/dialog";
+import { FieldTitle } from "@/components/ui/field";
+import {
+  Item,
+  ItemActions,
+  ItemContent,
+  ItemDescription,
+  ItemTitle,
+} from "@/components/ui/item";
 import {
   clockOf,
   dayKey,
@@ -40,7 +52,6 @@ import { briefTemplate, notesOf, type Doc } from "@/lib/sales/brief";
 import { roleAtCompany } from "@/lib/sales/stages";
 import type { Campaign, Person, SalesSettings } from "@/lib/sales/types";
 import type { PersonInput } from "@/lib/sales/validate";
-import { clockAt, clockLabel } from "@/lib/sales/week";
 import { cn } from "@/lib/utils";
 
 const LENGTHS = [15, 30, 45, 60, 90, 120];
@@ -51,8 +62,6 @@ const lengthLabel = (minutes: number) =>
     : minutes === 60
       ? "1 hour"
       : `${minutes / 60} hours`;
-
-const CLOCKS = Array.from({ length: 96 }, (_, index) => clockAt(index * 15));
 
 export function BookDialog({
   open,
@@ -72,7 +81,7 @@ export function BookDialog({
   onBooked: (startsAt: string) => void;
 }) {
   return (
-    <Modal open={open} onClose={onClose} title="Book a meeting" size="lg">
+    <FormDialog open={open} onClose={onClose} title="Book a meeting" wide>
       {open ? (
         <BookForm
           startsAt={startsAt}
@@ -83,7 +92,7 @@ export function BookDialog({
           onBooked={onBooked}
         />
       ) : null}
-    </Modal>
+    </FormDialog>
   );
 }
 
@@ -196,35 +205,34 @@ function BookForm({
         );
       }}
     >
-      <Field label="Lead">
+      <FormField label="Lead">
         {lead ? (
-          <div className="flex min-h-11 items-center justify-between gap-3 rounded-xl border border-black/[0.09] bg-white px-3 py-2">
-            <span className="min-w-0">
-              <span className="block truncate text-[13.5px] font-semibold">
+          <Item variant="outline" size="xs">
+            <ItemContent className="min-w-0">
+              <ItemTitle>
                 {lead.fullName || lead.linkedinUrl || "No name"}
-              </span>
+              </ItemTitle>
               {roleAtCompany(lead) ? (
-                <span className="block truncate text-[12px] text-black/55">
-                  {roleAtCompany(lead)}
-                </span>
+                <ItemDescription>{roleAtCompany(lead)}</ItemDescription>
               ) : null}
-            </span>
-            <Button
-              type="button"
-              variant="admin-ghost"
-              size="admin-xs"
-              onClick={() => {
-                setLead(null);
-                setValue(EMPTY_PERSON);
-                setProblem(null);
-                refill(EMPTY_DOC);
-              }}
-              className="text-xs! font-medium!"
-            >
-              <X className="size-3.5" />
-              Change
-            </Button>
-          </div>
+            </ItemContent>
+            <ItemActions>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setLead(null);
+                  setValue(EMPTY_PERSON);
+                  setProblem(null);
+                  refill(EMPTY_DOC);
+                }}
+              >
+                <X data-icon="inline-start" />
+                Change
+              </Button>
+            </ItemActions>
+          </Item>
         ) : adding ? null : (
           <PersonPicker
             label={null}
@@ -246,7 +254,7 @@ function BookForm({
             }}
           />
         )}
-      </Field>
+      </FormField>
 
       {adding ? (
         <div className="grid gap-3 sm:grid-cols-2">
@@ -275,40 +283,29 @@ function BookForm({
       ) : null}
 
       <div className="grid gap-3 sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)]">
-        <Field label="Date">
-          <FormDatePicker
-            name="book-date"
+        <FormField label="Date">
+          <DatePicker
+            label="Date"
             value={date}
-            onValueChange={(next) => next && setDate(next)}
-            ariaLabel="Date"
-            triggerClassName="h-10! w-full rounded-xl bg-white"
+            onChange={(next) => next && setDate(next)}
           />
-        </Field>
-        <Field label="Start">
-          <FormSelect
-            ariaLabel="Start"
-            value={clock}
-            onValueChange={(next) => next && setClock(next)}
-            triggerClassName="h-10! w-full rounded-xl bg-white tabular-nums"
-            options={(CLOCKS.includes(clock) ? CLOCKS : [clock, ...CLOCKS]).map(
-              (item) => ({ value: item, label: clockLabel(item) }),
-            )}
-          />
-        </Field>
-        <Field label="Length">
-          <FormSelect
-            ariaLabel="Length"
+        </FormField>
+        <FormField label="Start">
+          <TimePicker label="Start" value={clock} onChange={setClock} />
+        </FormField>
+        <FormField label="Length">
+          <Choose
+            label="Length"
             value={String(minutes)}
-            onValueChange={(next) => next && setMinutes(Number(next))}
-            triggerClassName="h-10! w-full rounded-xl bg-white"
+            onChange={(next) => setMinutes(Number(next))}
             options={lengths.map((item) => ({
               value: String(item),
               label: lengthLabel(item),
             }))}
           />
-        </Field>
+        </FormField>
       </div>
-      <p className="-mt-1.5 text-[12.5px] text-black/60 tabular-nums">
+      <p className="text-muted-foreground -mt-1.5 text-sm tabular-nums">
         {formatShortDay(start, timezone)}, {formatRange(slot, timezone)}{" "}
         {zoneCity(timezone)} time
         {theirs && theirs !== timezone
@@ -329,13 +326,13 @@ function BookForm({
 
       <div className="min-w-0">
         <div className="mb-1.5 flex items-center justify-between gap-3">
-          <span className="text-[12px] font-medium text-black/65">Context</span>
+          <FieldTitle>Context</FieldTitle>
           <FormatButton editor={box} onBusy={setFormatting} />
         </div>
         <div
           aria-busy={formatting}
           className={cn(
-            "flex h-80 flex-col overflow-hidden rounded-xl border border-black/[0.09] bg-white transition-opacity duration-200",
+            "border-border bg-card flex h-80 flex-col overflow-hidden rounded-xl border transition-opacity duration-200",
             formatting && "pointer-events-none opacity-55 select-none",
           )}
         >
@@ -370,20 +367,14 @@ function BookForm({
         </Problem>
       ) : null}
 
-      <div className="flex justify-end gap-2 pt-1">
-        <Button
-          type="button"
-          variant="admin-ghost"
-          size="admin-lg"
-          onClick={onClose}
-          className="text-[13px]! font-medium!"
-        >
+      <DialogFooter>
+        <Button type="button" variant="ghost" size="lg" onClick={onClose}>
           Cancel
         </Button>
         <SubmitButton pending={pending} disabled={!chosen} icon={CalendarCheck}>
           Book meeting
         </SubmitButton>
-      </div>
+      </DialogFooter>
     </form>
   );
 }

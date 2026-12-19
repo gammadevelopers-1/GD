@@ -67,7 +67,7 @@ async function SettingsBody({
       tab={tab}
       calendar={
         sales ? (
-          <div className="space-y-4">
+          <div data-sales className="space-y-4">
             <GoogleSettings options={sales} result={google} />
             <MeetingEmails emails={sales.settings.notifyEmails ?? []} />
             {sales.settings.followDays ? (

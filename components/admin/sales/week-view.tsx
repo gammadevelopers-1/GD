@@ -5,14 +5,14 @@ import { useEffect, useRef, useState } from "react";
 import { CalendarClock, CalendarX2, ExternalLink, Video } from "lucide-react";
 
 import { StepRow } from "@/components/admin/sales/steps";
-import { Pill } from "@/components/super-admin/parts";
 import { Button } from "@/components/ui/button";
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { FOCUS_RING, PANEL } from "@/lib/admin-ui";
+import { ToneBadge, RING } from "@/components/admin/sales/parts";
+import { Card } from "@/components/ui/card";
 import {
   addDays,
   clockOf,
@@ -232,9 +232,7 @@ export function WeekView({
   const allDay = outside.filter((event) => event.allDay);
 
   return (
-    <div
-      className={cn(PANEL, "flex flex-col overflow-hidden bg-white", className)}
-    >
+    <Card className={cn("gap-0 py-0", className)}>
       <div ref={scroller} className="relative min-h-0 flex-1 overflow-y-auto">
         <div
           ref={head}
@@ -269,7 +267,7 @@ export function WeekView({
                   aria-label={`Open ${formatDateKey(day)}`}
                   className={cn(
                     "font-display grid size-10 place-items-center rounded-full text-[1.35rem]! font-medium! tracking-[-0.03em] tabular-nums transition-colors",
-                    FOCUS_RING,
+                    RING,
                     isToday
                       ? "bg-gd-green-deep hover:bg-gd-green-ink text-white"
                       : "text-black/80 hover:bg-black/[0.06]",
@@ -480,7 +478,7 @@ export function WeekView({
           })}
         </div>
       </div>
-    </div>
+    </Card>
   );
 }
 
@@ -553,7 +551,7 @@ function GoogleBlock({
         type="button"
         variant="bare"
         size="none"
-        className={cn(look, "hover:brightness-95", FOCUS_RING)}
+        className={cn(look, "hover:brightness-95", RING)}
         style={placeStyle(place, hour)}
       >
         {body}
@@ -582,16 +580,14 @@ function GooglePopover({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>{children}</PopoverTrigger>
-      <PopoverContent
-        align="start"
-        collisionPadding={12}
-        className="w-80 rounded-2xl p-4"
-      >
+      <PopoverContent align="start" collisionPadding={12} className="w-80 p-4">
         <div className="flex items-start justify-between gap-3">
           <p className="font-display min-w-0 text-[1.15rem] leading-tight font-semibold tracking-[-0.03em] break-words">
             {event.title}
           </p>
-          <Pill tone="muted">{over ? "Ended" : "Google Calendar"}</Pill>
+          <ToneBadge tone="muted">
+            {over ? "Ended" : "Google Calendar"}
+          </ToneBadge>
         </div>
         <p className="mt-3 text-[13px] text-black/75 tabular-nums">
           {event.allDay
@@ -602,27 +598,17 @@ function GooglePopover({
         </p>
         <div className="mt-4 flex flex-wrap gap-2">
           {event.link ? (
-            <Button
-              asChild
-              variant="admin-cta"
-              size="admin-sm"
-              className="text-[12.5px]"
-            >
+            <Button asChild>
               <a href={event.link} target="_blank" rel="noreferrer">
-                <ExternalLink className="size-3.5" />
+                <ExternalLink data-icon="inline-start" />
                 Open in Google
               </a>
             </Button>
           ) : null}
           {event.meetUrl && !over ? (
-            <Button
-              asChild
-              variant="admin-secondary"
-              size="admin-sm"
-              className="text-[12.5px]"
-            >
+            <Button asChild variant="outline">
               <a href={event.meetUrl} target="_blank" rel="noreferrer">
-                <Video className="size-3.5" />
+                <Video data-icon="inline-start" />
                 Join Meet
               </a>
             </Button>
@@ -630,15 +616,13 @@ function GooglePopover({
           {event.canMove && onMove && !over ? (
             <Button
               type="button"
-              variant="admin-secondary"
-              size="admin-sm"
+              variant="outline"
               onClick={() => {
                 setOpen(false);
                 onMove(event);
               }}
-              className="text-[12.5px]!"
             >
-              <CalendarClock className="size-3.5" />
+              <CalendarClock data-icon="inline-start" />
               Reschedule
             </Button>
           ) : null}
@@ -694,7 +678,7 @@ function EventBlock({
           className={cn(
             "absolute z-10 flex-col items-start overflow-hidden rounded-md border border-white px-2 text-left text-[11.5px]! leading-tight transition-colors",
             tall ? "justify-start py-1" : "justify-center py-0",
-            FOCUS_RING,
+            RING,
             EVENT[call.status],
             movable && "cursor-grab",
             call.status === "booked" && over && "opacity-60",
@@ -721,11 +705,7 @@ function EventBlock({
           )}
         </Button>
       </PopoverTrigger>
-      <PopoverContent
-        align="start"
-        collisionPadding={12}
-        className="w-80 rounded-2xl p-4"
-      >
+      <PopoverContent align="start" collisionPadding={12} className="w-80 p-4">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="font-display text-[1.15rem] leading-tight font-semibold tracking-[-0.03em] break-words">
@@ -749,26 +729,16 @@ function EventBlock({
           </p>
         ) : null}
         <div className="mt-4 flex flex-wrap gap-2">
-          <Button
-            asChild
-            variant="admin-cta"
-            size="admin-sm"
-            className="text-[12.5px]"
-          >
+          <Button asChild>
             <Link href={`/sales/meetings/${call.id}`}>
-              <ExternalLink className="size-3.5" />
+              <ExternalLink data-icon="inline-start" />
               Open meeting
             </Link>
           </Button>
           {call.status === "booked" && call.meetUrl && !over ? (
-            <Button
-              asChild
-              variant="admin-secondary"
-              size="admin-sm"
-              className="text-[12.5px]"
-            >
+            <Button asChild variant="outline">
               <a href={call.meetUrl} target="_blank" rel="noreferrer">
-                <Video className="size-3.5" />
+                <Video data-icon="inline-start" />
                 Join Meet
               </a>
             </Button>
@@ -776,24 +746,20 @@ function EventBlock({
           {call.status === "booked" && !over ? (
             <Button
               type="button"
-              variant="admin-secondary"
-              size="admin-sm"
+              variant="outline"
               onClick={() => onMove(call)}
-              className="text-[12.5px]!"
             >
-              <CalendarClock className="size-3.5" />
+              <CalendarClock data-icon="inline-start" />
               Reschedule
             </Button>
           ) : null}
           {call.status === "booked" && !over ? (
             <Button
               type="button"
-              variant="admin-danger"
-              size="admin-sm"
+              variant="destructive"
               onClick={() => onCancel(call)}
-              className="text-[12.5px]!"
             >
-              <CalendarX2 className="size-3.5" />
+              <CalendarX2 data-icon="inline-start" />
               Cancel meeting
             </Button>
           ) : null}
@@ -821,7 +787,7 @@ function DaySteps({
     <PopoverContent
       align="start"
       collisionPadding={12}
-      className="w-80 rounded-2xl px-4 py-2"
+      className="w-80 px-4 py-2"
     >
       <ul className="max-h-80 divide-y divide-black/[0.06] overflow-y-auto">
         {items.map((step) => (
@@ -848,7 +814,7 @@ function DaySteps({
                 title={text}
                 className={cn(
                   STEP_CHIP,
-                  FOCUS_RING,
+                  RING,
                   late
                     ? "bg-red-600/10 text-red-800 hover:bg-red-600/15"
                     : "bg-gd-green/15 text-gd-green-ink hover:bg-gd-green/25",
@@ -870,7 +836,7 @@ function DaySteps({
               size="none"
               className={cn(
                 STEP_CHIP,
-                FOCUS_RING,
+                RING,
                 "text-gd-green-ink hover:bg-gd-green/15",
               )}
             >
@@ -910,7 +876,7 @@ function AllDay({
             title={event.title}
             className={cn(
               STEP_CHIP,
-              FOCUS_RING,
+              RING,
               "bg-black/[0.075] text-black/70 hover:bg-black/[0.11]",
             )}
           >
@@ -928,12 +894,14 @@ function AllDay({
 }
 
 export function StatusPill({ call, now }: { call: Call; now: number }) {
-  if (call.status === "done") return <Pill tone="ok">Done</Pill>;
-  if (call.status === "no_show") return <Pill tone="warning">No show</Pill>;
-  if (call.status === "cancelled") return <Pill tone="muted">Cancelled</Pill>;
+  if (call.status === "done") return <ToneBadge tone="ok">Done</ToneBadge>;
+  if (call.status === "no_show")
+    return <ToneBadge tone="warning">No show</ToneBadge>;
+  if (call.status === "cancelled")
+    return <ToneBadge tone="muted">Cancelled</ToneBadge>;
   if (new Date(call.endsAt).getTime() <= now)
-    return <Pill tone="danger">Ended</Pill>;
+    return <ToneBadge tone="danger">Ended</ToneBadge>;
   if (new Date(call.startsAt).getTime() <= now)
-    return <Pill tone="ok">Happening now</Pill>;
-  return <Pill tone="info">Booked</Pill>;
+    return <ToneBadge tone="ok">Happening now</ToneBadge>;
+  return <ToneBadge tone="info">Booked</ToneBadge>;
 }

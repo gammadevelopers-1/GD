@@ -4,13 +4,16 @@ import { useState } from "react";
 import { Plus, X } from "lucide-react";
 
 import { saveFollowDays } from "@/app/(admin)/sales/actions";
-import { Nothing, Problem } from "@/components/admin/sales/parts";
+import { Nothing, Problem, Panel } from "@/components/admin/sales/parts";
 import { useSave } from "@/components/admin/sales/use-save";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { FOCUS_RING } from "@/lib/admin-ui";
-import { cn } from "@/lib/utils";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from "@/components/ui/input-group";
+import { Badge } from "@/components/ui/badge";
 
 export function FollowDays({ days }: { days: number[] }) {
   const [list, setList] = useState(days);
@@ -32,54 +35,48 @@ export function FollowDays({ days }: { days: number[] }) {
   };
 
   return (
-    <Card className="bg-gd-panel border-black/[0.07] py-0 shadow-none">
-      <CardContent className="p-5">
-        <h2 className="mb-4 font-mono text-[9px] tracking-[0.16em] text-black/35 uppercase">
-          Follow up days
-        </h2>
-
-        {list.length ? (
-          <ul className="mb-4 flex flex-wrap gap-2">
-            {list.map((day) => (
-              <li
-                key={day}
-                className="flex items-center gap-1 rounded-full border border-black/[0.09] bg-white py-1 pr-1 pl-3 text-[12.5px] tabular-nums"
+    <Panel title="Follow up days">
+      {list.length ? (
+        <ul className="mb-4 flex flex-wrap gap-2">
+          {list.map((day) => (
+            <li key={day} className="max-w-full">
+              <Badge
+                variant="secondary"
+                className="h-7 max-w-full pr-1 tabular-nums"
               >
-                Day {day}
+                <span className="truncate">Day {day}</span>
                 <Button
                   type="button"
-                  variant="bare"
-                  size="none"
+                  variant="ghost"
+                  size="icon-xs"
                   aria-label={`Remove day ${day}`}
-                  onClick={() => setList(list.filter((item) => item !== day))}
-                  className={cn(
-                    "size-6 rounded-full text-black/40 hover:bg-black/[0.06] hover:text-black",
-                    FOCUS_RING,
-                  )}
+                  onClick={() => setList(list.filter((other) => other !== day))}
+                  className="size-5 rounded-full"
                 >
-                  <X className="size-3.5" />
+                  <X />
                 </Button>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <div className="mb-4">
-            <Nothing>No follow ups are planned.</Nothing>
-          </div>
-        )}
+              </Badge>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <div className="mb-4">
+          <Nothing>No follow ups are planned.</Nothing>
+        </div>
+      )}
 
-        <form
-          className="flex max-w-56 gap-2"
-          onSubmit={(event) => {
-            event.preventDefault();
-            add();
-          }}
-        >
-          <Input
+      <form
+        className="max-w-56"
+        onSubmit={(event) => {
+          event.preventDefault();
+          add();
+        }}
+      >
+        <InputGroup className="h-9">
+          <InputGroupInput
             type="number"
             min={1}
             max={365}
-            variant="admin"
             aria-label="Day to add"
             placeholder="Day"
             value={draft}
@@ -87,53 +84,45 @@ export function FollowDays({ days }: { days: number[] }) {
               setDraft(event.target.value);
               setWrong(null);
             }}
-            className="tabular-nums"
           />
-          <Button
-            type="submit"
-            variant="admin-secondary"
-            size="admin"
-            className="shrink-0 text-[13px]"
-          >
-            <Plus className="size-3.5" />
-            Add
-          </Button>
-        </form>
-        {wrong ? <Problem className="mt-2">{wrong}</Problem> : null}
-        {problem ? <Problem className="mt-2">{problem.message}</Problem> : null}
+          <InputGroupAddon align="inline-end">
+            <InputGroupButton type="submit" variant="secondary">
+              <Plus />
+              Add
+            </InputGroupButton>
+          </InputGroupAddon>
+        </InputGroup>
+      </form>
+      {wrong ? <Problem className="mt-2">{wrong}</Problem> : null}
+      {problem ? <Problem className="mt-2">{problem.message}</Problem> : null}
 
-        {changed ? (
-          <div className="mt-5 flex gap-2 border-t border-black/[0.07] pt-4">
-            <Button
-              type="button"
-              variant="admin-cta"
-              size="admin"
-              data-button-fill
-              disabled={pending}
-              onClick={() =>
-                save(() => saveFollowDays(list), {
-                  notice: "Follow up days saved",
-                })
-              }
-              className="text-[13px]"
-            >
-              <span className="button-fill-fx__label">Save</span>
-            </Button>
-            <Button
-              type="button"
-              variant="admin-ghost"
-              size="admin"
-              onClick={() => {
-                setList(days);
-                setWrong(null);
-              }}
-              className="text-[13px]"
-            >
-              Undo
-            </Button>
-          </div>
-        ) : null}
-      </CardContent>
-    </Card>
+      {changed ? (
+        <div className="border-border mt-5 flex gap-2 border-t pt-4">
+          <Button
+            type="button"
+            size="lg"
+            disabled={pending}
+            onClick={() =>
+              save(() => saveFollowDays(list), {
+                notice: "Follow up days saved",
+              })
+            }
+          >
+            Save
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="lg"
+            onClick={() => {
+              setList(days);
+              setWrong(null);
+            }}
+          >
+            Undo
+          </Button>
+        </div>
+      ) : null}
+    </Panel>
   );
 }

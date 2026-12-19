@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ChevronsUpDown, Loader2, Plus } from "lucide-react";
+import { ChevronsUpDown, Plus } from "lucide-react";
 
 import { searchPeople } from "@/app/(admin)/sales/actions";
 import { TemperaturePill } from "@/components/admin/sales/parts";
@@ -18,6 +18,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import { Spinner } from "@/components/ui/spinner";
 import type { Person } from "@/lib/sales/types";
 
 export function PersonPicker({
@@ -62,20 +63,24 @@ export function PersonPicker({
       <PopoverTrigger asChild>
         <Button
           type="button"
-          variant="admin-secondary"
-          size="admin-lg"
+          variant="outline"
+          size="lg"
           aria-label="Person"
-          className="w-full justify-between px-3 font-normal"
+          className="border-input w-full justify-between px-3 font-normal"
         >
-          <span className={label ? "truncate text-black" : "text-black/45"}>
+          <span
+            className={
+              label ? "text-foreground truncate" : "text-muted-foreground"
+            }
+          >
             {label ?? "Search or add new"}
           </span>
-          <ChevronsUpDown className="size-3.5 text-black/40" />
+          <ChevronsUpDown className="text-muted-foreground size-3.5" />
         </Button>
       </PopoverTrigger>
       <PopoverContent
         align="start"
-        className="w-(--radix-popover-trigger-width) min-w-72 rounded-[14px] p-1"
+        className="w-(--radix-popover-trigger-width) min-w-72 p-1"
       >
         <Command shouldFilter={false}>
           <CommandInput
@@ -97,10 +102,10 @@ export function PersonPicker({
                   className="min-h-11"
                 >
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[13px] font-medium">
+                    <span className="block truncate text-sm font-medium">
                       {person.fullName || "No name"}
                     </span>
-                    <span className="block truncate text-[11.5px] text-black/50">
+                    <span className="text-muted-foreground block truncate text-xs">
                       {person.company || "No company"}
                     </span>
                   </span>
@@ -108,8 +113,8 @@ export function PersonPicker({
                 </CommandItem>
               ))}
               {searching ? (
-                <p className="flex items-center gap-2 px-2 py-2.5 text-[12.5px] text-black/50">
-                  <Loader2 className="size-3.5 animate-spin" />
+                <p className="text-muted-foreground flex items-center gap-2 px-2 py-2.5 text-sm">
+                  <Spinner />
                   Searching
                 </p>
               ) : null}

@@ -1,14 +1,19 @@
 import Link from "next/link";
-import { CalendarCheck, Handshake, ListChecks, Trophy } from "lucide-react";
+import {
+  CalendarCheck,
+  Handshake,
+  ListChecks,
+  Trophy,
+  type LucideIcon,
+} from "lucide-react";
 
-import { KpiCard } from "@/components/admin/kpi-card";
 import {
   Crumbs,
   Nothing,
   Panel,
   SalesHeading,
+  LinkGroup,
 } from "@/components/admin/sales/parts";
-import { Button } from "@/components/ui/button";
 import {
   Table,
   TableBody,
@@ -22,6 +27,14 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { addDays } from "@/lib/booking/schedule";
 import { FUNNEL_STAGES, STAGE_LABEL } from "@/lib/sales/stages";
 import { money, shortDay } from "@/lib/sales/status";
@@ -64,45 +77,21 @@ export function DashboardScreen({
         items={[{ label: "Sales", href: "/sales" }, { label: "Dashboard" }]}
       />
       <SalesHeading title="Sales dashboard">
-        <div
-          role="group"
-          aria-label="Time range"
-          className="flex rounded-xl border border-black/[0.08] bg-white p-1"
-        >
-          {RANGES.map((item) => {
-            const active = item.value === range.value;
-            return (
-              <Button
-                key={item.value}
-                asChild
-                variant="bare"
-                size="none"
-                className={cn(
-                  "focus-visible:ring-gd-green/40 h-7 rounded-lg px-2.5 text-[12.5px] focus-visible:ring-2 sm:px-3",
-                  active
-                    ? "bg-gd-panel-dark font-semibold text-white"
-                    : "text-black/60 hover:text-black",
-                )}
-              >
-                <Link
-                  href={
-                    item.value === "90"
-                      ? "/sales/dashboard"
-                      : `/sales/dashboard?range=${item.value}`
-                  }
-                  aria-current={active ? "page" : undefined}
-                  scroll={false}
-                >
-                  {item.label}
-                </Link>
-              </Button>
-            );
-          })}
-        </div>
+        <LinkGroup
+          label="Time range"
+          items={RANGES.map((item) => ({
+            label: item.label,
+            active: item.value === range.value,
+            href:
+              item.value === "90"
+                ? "/sales/dashboard"
+                : `/sales/dashboard?range=${item.value}`,
+          }))}
+        />
       </SalesHeading>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <KpiCard
+        <Stat
           label="Meetings held"
           value={count(meetings.held)}
           icon={CalendarCheck}
@@ -112,23 +101,23 @@ export function DashboardScreen({
               : `${count(meetings.upcoming)} coming up`
           }
         />
-        <KpiCard
+        <Stat
           label="Proposals sent"
           value={count(data.proposals)}
           icon={Handshake}
         />
-        <KpiCard
+        <Stat
           label="Won"
           value={count(wins.length)}
           icon={Trophy}
-          tone={wins.length ? "money" : "neutral"}
+          tone={wins.length ? "good" : undefined}
           note={value || undefined}
         />
-        <KpiCard
+        <Stat
           label="Overdue next steps"
           value={count(data.overdueSteps)}
           icon={ListChecks}
-          tone={data.overdueSteps ? "danger" : "neutral"}
+          tone={data.overdueSteps ? "bad" : undefined}
           note={
             meetings.notesDue
               ? `${count(meetings.notesDue)} ${meetings.notesDue === 1 ? "meeting" : "meetings"} to mark done`
@@ -147,7 +136,7 @@ export function DashboardScreen({
         </Panel>
         <Panel title="Won">
           {wins.length ? (
-            <ul className="-my-1 divide-y divide-black/[0.06]">
+            <ul className="divide-border -my-1 divide-y">
               {wins.map((win) => (
                 <li
                   key={win.id}
@@ -156,17 +145,17 @@ export function DashboardScreen({
                   <div className="min-w-0">
                     <Link
                       href={`/sales/people/${win.id}`}
-                      className="focus-visible:ring-gd-green/40 block truncate rounded text-[13px] font-semibold underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:outline-none"
+                      className="focus-visible:ring-ring/50 block truncate rounded text-sm font-semibold underline-offset-4 outline-none hover:underline focus-visible:ring-3"
                     >
                       {win.company || win.fullName}
                     </Link>
-                    <p className="truncate text-[12px] text-black/55">
+                    <p className="text-muted-foreground truncate text-xs">
                       {[win.service, win.profile, shortDay(win.wonOn)]
                         .filter(Boolean)
                         .join(", ")}
                     </p>
                   </div>
-                  <span className="shrink-0 text-[13px] font-semibold tabular-nums">
+                  <span className="shrink-0 text-sm font-semibold tabular-nums">
                     {money(win.value, win.currency)}
                   </span>
                 </li>
@@ -178,6 +167,45 @@ export function DashboardScreen({
         </Panel>
       </div>
     </div>
+  );
+}
+
+function Stat({
+  label,
+  value,
+  icon: Icon,
+  tone,
+  note,
+}: {
+  label: string;
+  value: string;
+  icon: LucideIcon;
+  tone?: "good" | "bad";
+  note?: string;
+}) {
+  return (
+    <Card size="sm">
+      <CardHeader>
+        <CardDescription>{label}</CardDescription>
+        <CardTitle
+          className={cn(
+            "text-2xl! font-semibold tabular-nums",
+            tone === "good" && "text-gd-green-ink",
+            tone === "bad" && "text-destructive",
+          )}
+        >
+          {value}
+        </CardTitle>
+        <CardAction>
+          <Icon className="text-muted-foreground size-4" />
+        </CardAction>
+      </CardHeader>
+      {note ? (
+        <CardContent className="text-muted-foreground text-xs">
+          {note}
+        </CardContent>
+      ) : null}
+    </Card>
   );
 }
 
@@ -199,19 +227,12 @@ function Funnel({ rows }: { rows: SalesDashboard["funnel"] }) {
   ];
 
   return (
-    <Table className="min-w-[860px] text-[13px]">
+    <Table className="min-w-[860px]">
       <TableHeader>
-        <TableRow className="border-black/[0.07] hover:bg-transparent">
-          <TableHead className="text-[12px] font-medium text-black/55">
-            Profile
-          </TableHead>
+        <TableRow className="hover:bg-transparent">
+          <TableHead>Profile</TableHead>
           {FUNNEL_STAGES.map((stage) => (
-            <TableHead
-              key={stage}
-              className="text-[12px] font-medium text-black/55"
-            >
-              {STAGE_LABEL[stage]}
-            </TableHead>
+            <TableHead key={stage}>{STAGE_LABEL[stage]}</TableHead>
           ))}
         </TableRow>
       </TableHeader>
@@ -220,7 +241,7 @@ function Funnel({ rows }: { rows: SalesDashboard["funnel"] }) {
           <TableRow
             key={row.key}
             className={cn(
-              "border-black/[0.06] hover:bg-transparent",
+              "border-border hover:bg-transparent",
               row.total && "font-semibold",
             )}
           >
@@ -233,7 +254,7 @@ function Funnel({ rows }: { rows: SalesDashboard["funnel"] }) {
                     <TooltipTrigger asChild>
                       <div
                         tabIndex={0}
-                        className="focus-visible:ring-gd-green/40 w-18 rounded focus-visible:ring-2 focus-visible:outline-none"
+                        className="focus-visible:ring-ring/50 w-18 rounded outline-none focus-visible:ring-3"
                       >
                         <span className="tabular-nums">{count(value)}</span>
                         <span
@@ -270,7 +291,7 @@ function Weeks({ weeks }: { weeks: SalesDashboard["weeks"] }) {
 
   return (
     <div>
-      <div className="mb-4 flex gap-4 text-[12px] text-black/65">
+      <div className="text-foreground mb-4 flex gap-4 text-xs">
         <span className="flex items-center gap-1.5">
           <span className="bg-gd-green-edge size-2.5 rounded-[3px]" />
           Held
@@ -281,7 +302,7 @@ function Weeks({ weeks }: { weeks: SalesDashboard["weeks"] }) {
         </span>
       </div>
       <div className="grid grid-cols-[1.5rem_minmax(0,1fr)]">
-        <div className="relative h-40 text-[11px] text-black/50 tabular-nums">
+        <div className="text-muted-foreground relative h-40 text-xs tabular-nums">
           {[top, top / 2, 0].map((tick) => (
             <span
               key={tick}
@@ -299,7 +320,7 @@ function Weeks({ weeks }: { weeks: SalesDashboard["weeks"] }) {
               aria-hidden
               className={cn(
                 "absolute inset-x-0 border-t",
-                tick ? "border-black/[0.06]" : "border-black/20",
+                tick ? "border-border" : "border-black/20",
               )}
               style={{ top: `${100 - (tick / top) * 100}%` }}
             />
@@ -316,7 +337,7 @@ function Weeks({ weeks }: { weeks: SalesDashboard["weeks"] }) {
                   <div
                     tabIndex={0}
                     aria-label={`${shortDay(week.startsOn)} to ${shortDay(addDays(week.startsOn, 6))}: ${week.held} held, ${week.noShow} no show`}
-                    className="focus-visible:ring-gd-green/40 flex h-full flex-col items-center justify-end gap-0.5 rounded-lg hover:bg-black/[0.03] focus-visible:ring-2 focus-visible:outline-none"
+                    className="focus-visible:ring-ring/50 hover:bg-muted flex h-full flex-col items-center justify-end gap-0.5 rounded-lg outline-none focus-visible:ring-3"
                   >
                     {week.noShow ? (
                       <span
@@ -346,7 +367,7 @@ function Weeks({ weeks }: { weeks: SalesDashboard["weeks"] }) {
         </div>
         <span />
         <div
-          className="mt-2 grid text-center text-[11px] text-black/50 tabular-nums"
+          className="text-muted-foreground mt-2 grid text-center text-xs tabular-nums"
           style={{
             gridTemplateColumns: `repeat(${weeks.length}, minmax(0, 1fr))`,
           }}

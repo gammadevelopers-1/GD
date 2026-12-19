@@ -50,14 +50,9 @@ export function PipelineScreen({
       />
       <SalesHeading title="Pipeline">
         {canImport ? (
-          <Button
-            asChild
-            variant="admin-secondary"
-            size="admin"
-            className="text-[13px]"
-          >
+          <Button asChild variant="outline" size="lg">
             <Link href="/sales/import">
-              <FileUp className="size-3.5" />
+              <FileUp data-icon="inline-start" />
               Import CSV
             </Link>
           </Button>
@@ -97,15 +92,15 @@ export function PipelineScreen({
                   setDragged(null);
                 }}
                 className={cn(
-                  "flex w-[236px] shrink-0 flex-col rounded-[20px] border bg-black/[0.025] transition-colors duration-150",
+                  "bg-muted flex w-[236px] shrink-0 flex-col rounded-xl border transition-colors duration-150",
                   over === stage
                     ? "border-gd-green-edge/50 bg-gd-green/[0.08]"
-                    : "border-black/[0.06]",
+                    : "border-border",
                 )}
               >
-                <h2 className="flex items-center justify-between gap-2 px-3.5 pt-3 pb-2 text-[13px] font-semibold tracking-[-0.01em]">
+                <h2 className="flex items-center justify-between gap-2 px-3.5 pt-3 pb-2 text-sm font-semibold tracking-[-0.01em]">
                   {STAGE_LABEL[stage]}
-                  <span className="text-[12px] font-medium text-black/50 tabular-nums">
+                  <span className="text-muted-foreground text-xs font-medium tabular-nums">
                     {total.toLocaleString("en-US")}
                   </span>
                 </h2>
@@ -128,7 +123,7 @@ export function PipelineScreen({
                     ))}
                   </ul>
                   {total > cards.length ? (
-                    <p className="mx-2 mb-2 py-2 text-center text-[12px] text-black/60">
+                    <p className="text-muted-foreground mx-2 mb-2 py-2 text-center text-xs">
                       Showing {cards.length} of {total.toLocaleString("en-US")}
                     </p>
                   ) : null}
@@ -172,8 +167,8 @@ function Card({
       }}
       onDragEnd={onDropped}
       className={cn(
-        "relative cursor-grab rounded-xl border bg-white p-3 transition duration-150 hover:border-black/20 active:cursor-grabbing",
-        status?.overdue ? "border-red-700/35" : "border-black/[0.07]",
+        "bg-card relative cursor-grab rounded-xl border p-3 transition duration-150 hover:border-black/20 active:cursor-grabbing",
+        status?.overdue ? "border-red-700/35" : "border-border",
         lifted && "opacity-45",
       )}
     >
@@ -182,11 +177,11 @@ function Card({
           <Link
             href={`/sales/people/${lead.id}`}
             draggable={false}
-            className="focus-visible:after:ring-gd-green/40 block truncate text-[13px] leading-5 font-semibold after:absolute after:inset-0 after:rounded-xl focus-visible:outline-none focus-visible:after:ring-2"
+            className="focus-visible:after:ring-ring/50 block truncate text-sm leading-5 font-semibold outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:ring-2"
           >
             {lead.fullName}
           </Link>
-          <p className="truncate text-[12px] text-black/55">
+          <p className="text-muted-foreground truncate text-xs">
             {lead.company || "No company"}
           </p>
         </div>
@@ -194,12 +189,12 @@ function Card({
           <DropdownMenuTrigger asChild>
             <Button
               type="button"
-              variant="admin-icon"
-              size="none"
+              variant="ghost"
+              size="icon-sm"
               aria-label={`Move ${lead.fullName}`}
               className="relative z-1 -mt-1 -mr-1.5"
             >
-              <MoreHorizontal className="size-4" />
+              <MoreHorizontal />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent className="max-h-(--radix-dropdown-menu-content-available-height) overflow-y-auto">
@@ -216,7 +211,7 @@ function Card({
         {status ? (
           <span
             className={cn(
-              "truncate text-[11.5px] tabular-nums",
+              "truncate text-xs tabular-nums",
               TONE_INK[status.tone],
               status.overdue && "font-semibold",
             )}

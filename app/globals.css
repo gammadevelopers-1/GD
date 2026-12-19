@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "tw-animate-css";
+@import "./sales.css";
 
 @theme {
   --font-body:
@@ -299,10 +300,14 @@ body {
   letter-spacing: -0.006em;
 }
 
-button,
-input,
-textarea,
-select {
+:is(button, input, textarea, select):not(
+  :where(
+    [data-sales] *,
+    body:has([data-sales])
+      > :is([data-slot$="-content"], [data-radix-popper-content-wrapper])
+      *
+  )
+) {
   font: inherit;
 }
 

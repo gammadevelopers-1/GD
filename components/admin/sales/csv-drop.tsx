@@ -49,8 +49,7 @@ export function CsvDrop({
       />
       <Button
         type="button"
-        variant="admin-dashed"
-        size="none"
+        variant="outline"
         onClick={() => input.current?.click()}
         onDragOver={(event) => {
           event.preventDefault();
@@ -64,22 +63,17 @@ export function CsvDrop({
           if (picked) onFile(picked);
         }}
         className={cn(
-          "group min-h-44 flex-col gap-0 text-center",
-          over && "border-brand/60 bg-brand/[0.06] text-gd-green-deep",
+          "h-auto min-h-44 w-full flex-col gap-0 border-dashed text-center whitespace-normal",
+          over && "border-primary bg-muted",
           className,
         )}
       >
-        <span
-          className={cn(
-            "group-hover:bg-brand/15 grid size-11 place-items-center rounded-2xl bg-black/[0.045] transition-colors duration-150",
-            over && "bg-brand/15",
-          )}
-        >
+        <span className="bg-muted grid size-10 place-items-center rounded-lg">
           <Icon className="size-[18px]" />
         </span>
-        <span className="mt-4 text-[13px] font-semibold">{label}</span>
+        <span className="mt-4 text-sm font-semibold">{label}</span>
         {hint ? (
-          <span className="mt-1.5 text-xs font-normal text-black/45">
+          <span className="text-muted-foreground mt-1.5 text-xs font-normal">
             {hint}
           </span>
         ) : null}

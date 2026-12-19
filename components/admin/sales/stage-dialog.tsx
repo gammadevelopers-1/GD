@@ -3,13 +3,16 @@
 import { useState } from "react";
 
 import { moveLead } from "@/app/(admin)/sales/actions";
-import { Modal } from "@/components/admin/projects/modal";
 import { Problem, SubmitButton } from "@/components/admin/sales/parts";
 import { TextField } from "@/components/admin/sales/person-fields";
 import { useSave } from "@/components/admin/sales/use-save";
-import { FormDatePicker } from "@/components/common/form-date-picker";
-import { Field } from "@/components/super-admin/parts";
 import { Button } from "@/components/ui/button";
+import {
+  FormDialog,
+  FormField,
+  DatePicker,
+} from "@/components/admin/sales/controls";
+import { DialogFooter } from "@/components/ui/dialog";
 import { STAGE_LABEL, type Stage } from "@/lib/sales/stages";
 import type { LeadCard } from "@/lib/sales/types";
 
@@ -39,16 +42,9 @@ export function DateField({
   onChange: (value: string) => void;
 }) {
   return (
-    <Field label={label}>
-      <FormDatePicker
-        name="date"
-        ariaLabel={label}
-        value={value}
-        onValueChange={onChange}
-        placeholder="Pick a date"
-        triggerClassName="h-10 w-full rounded-xl border-black/[0.09] bg-white px-3 text-sm"
-      />
-    </Field>
+    <FormField label={label}>
+      <DatePicker label={label} value={value} onChange={onChange} />
+    </FormField>
   );
 }
 
@@ -62,7 +58,7 @@ export function StageDialog({
   onClose: () => void;
 }) {
   return (
-    <Modal
+    <FormDialog
       open={Boolean(lead && stage)}
       onClose={onClose}
       title={lead && stage ? `${lead.fullName} to ${STAGE_LABEL[stage]}` : ""}
@@ -75,7 +71,7 @@ export function StageDialog({
           onClose={onClose}
         />
       ) : null}
-    </Modal>
+    </FormDialog>
   );
 }
 
@@ -113,18 +109,12 @@ function StageForm({
         long
       />
       {problem ? <Problem>{problem.message}</Problem> : null}
-      <div className="flex justify-end gap-2 pt-1">
-        <Button
-          type="button"
-          variant="admin-ghost"
-          size="admin-lg"
-          onClick={onClose}
-          className="text-[13px]! font-medium!"
-        >
+      <DialogFooter>
+        <Button type="button" variant="ghost" size="lg" onClick={onClose}>
           Cancel
         </Button>
         <SubmitButton pending={pending}>Move</SubmitButton>
-      </div>
+      </DialogFooter>
     </form>
   );
 }

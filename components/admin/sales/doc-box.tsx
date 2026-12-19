@@ -13,7 +13,7 @@ import { FormatButton } from "@/components/admin/sales/format-button";
 import { Problem } from "@/components/admin/sales/parts";
 import { Button } from "@/components/ui/button";
 import { useSave } from "@/components/admin/sales/use-save";
-import { PANEL } from "@/lib/admin-ui";
+import { Card } from "@/components/ui/card";
 import type { Doc } from "@/lib/sales/brief";
 import type { SalesResult } from "@/data/sales";
 import { cn } from "@/lib/utils";
@@ -144,39 +144,31 @@ export function DocBox({
         : "";
 
   return (
-    <section
-      className={cn(
-        PANEL,
-        "flex min-w-0 flex-col overflow-hidden bg-white",
-        className,
-      )}
-    >
-      <div className="flex min-h-12 items-center justify-between gap-3 border-b border-black/[0.07] px-4 sm:px-5">
+    <Card className={cn("min-w-0 gap-0 py-0", className)}>
+      <div className="border-border flex min-h-12 items-center justify-between gap-2 border-b px-4 sm:gap-3 sm:px-5">
         {heading ?? (
-          <h2 className="text-[14px] font-semibold tracking-[-0.02em]">
-            {title}
-          </h2>
+          <h2 className="text-sm font-semibold tracking-[-0.02em]">{title}</h2>
         )}
-        <div className="flex min-w-0 items-center gap-2">
+        <div className="flex min-w-0 items-center sm:gap-2">
           <span
             aria-live="polite"
-            className="truncate text-[11.5px] text-black/45"
+            className="text-muted-foreground truncate text-xs"
           >
             {status}
           </span>
           <FormatButton editor={editor} onBusy={setFormatting} />
           <Button
             type="button"
-            variant="admin-ghost"
-            size="admin-xs"
+            variant="ghost"
+            size="sm"
             onClick={async () => {
               const copied = await editor.current?.copyText();
               if (copied) toast.success("Copied");
               else toast("Nothing to copy yet");
             }}
-            className="shrink-0 text-[12px]!"
+            className="shrink-0"
           >
-            <Copy className="size-3.5" />
+            <Copy data-icon="inline-start" />
             Copy
           </Button>
         </div>
@@ -224,6 +216,6 @@ export function DocBox({
           if (files.length) upload(files);
         }}
       />
-    </section>
+    </Card>
   );
 }

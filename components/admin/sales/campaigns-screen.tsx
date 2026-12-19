@@ -19,12 +19,14 @@ import {
   deleteCampaign,
   saveCampaign,
 } from "@/app/(admin)/sales/actions";
-import { EmptyState } from "@/components/admin/empty-state";
-import { Modal } from "@/components/admin/projects/modal";
-import { ProfileBadge, SalesHeading } from "@/components/admin/sales/parts";
+import {
+  ProfileBadge,
+  SalesHeading,
+  Blank,
+  RING,
+} from "@/components/admin/sales/parts";
 import { FormEnd } from "@/components/admin/sales/person-form";
 import { useSave } from "@/components/admin/sales/use-save";
-import { Field } from "@/components/super-admin/parts";
 import { Button } from "@/components/ui/button";
 import {
   Collapsible,
@@ -48,7 +50,13 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { FOCUS_RING, PANEL, TONE_INK } from "@/lib/admin-ui";
+import {
+  FormDialog,
+  FormField,
+  ConfirmDialog,
+} from "@/components/admin/sales/controls";
+import { Card, CardContent } from "@/components/ui/card";
+import { TONE_INK } from "@/lib/admin-ui";
 import type { CampaignRow } from "@/lib/sales/types";
 import { cn } from "@/lib/utils";
 
@@ -65,16 +73,9 @@ export function CampaignsScreen({
   const active = campaigns.filter((item) => !item.archived);
   const archived = campaigns.filter((item) => item.archived);
   const create = canEdit ? (
-    <Button
-      type="button"
-      variant="admin-cta"
-      size="admin-lg"
-      data-button-fill
-      onClick={() => setEditing("new")}
-      className="text-[13px]! font-semibold!"
-    >
-      <Plus className="size-4" />
-      <span className="button-fill-fx__label">New campaign</span>
+    <Button type="button" size="lg" onClick={() => setEditing("new")}>
+      <Plus data-icon="inline-start" />
+      New campaign
     </Button>
   ) : null;
 
@@ -84,7 +85,7 @@ export function CampaignsScreen({
         title="Campaigns"
         note={
           active.length ? (
-            <span className="text-[13px] text-black/55 tabular-nums">
+            <span className="text-muted-foreground text-sm tabular-nums">
               {active.length}
             </span>
           ) : null
@@ -96,10 +97,10 @@ export function CampaignsScreen({
       {active.length ? (
         <CampaignList rows={active} canEdit={canEdit} onEdit={setEditing} />
       ) : (
-        <EmptyState
+        <Blank
           icon={Megaphone}
           title="No campaigns yet"
-          description="Make one for each list you work, like Car rentals UAE, then import its CSV."
+          text="Make one for each list you work, like Car rentals UAE, then import its CSV."
           action={create}
         />
       )}
@@ -107,15 +108,10 @@ export function CampaignsScreen({
       {archived.length ? (
         <Collapsible className="mt-6">
           <CollapsibleTrigger asChild>
-            <Button
-              type="button"
-              variant="admin-ghost"
-              size="admin"
-              className="group text-[13px]! font-medium!"
-            >
+            <Button type="button" variant="ghost" size="lg" className="group">
               <ChevronRight className="size-3.5 transition-transform duration-150 group-data-[state=open]:rotate-90" />
               Archived
-              <span className="text-black/40 tabular-nums">
+              <span className="text-muted-foreground tabular-nums">
                 {archived.length}
               </span>
             </Button>
@@ -130,7 +126,7 @@ export function CampaignsScreen({
         </Collapsible>
       ) : null}
 
-      <Modal
+      <FormDialog
         open={Boolean(editing)}
         onClose={() => setEditing(null)}
         title={editing === "new" ? "New campaign" : "Rename campaign"}
@@ -141,7 +137,7 @@ export function CampaignsScreen({
             onDone={() => setEditing(null)}
           />
         ) : null}
-      </Modal>
+      </FormDialog>
     </div>
   );
 }
@@ -157,27 +153,18 @@ function CampaignList({
 }) {
   return (
     <>
-      <div className={cn(PANEL, "hidden overflow-hidden md:block")}>
-        <Table className="text-[13px]">
+      <Card className="hidden py-0 md:flex">
+        <Table>
           <TableHeader>
-            <TableRow className="border-black/[0.07] hover:bg-transparent">
+            <TableRow className="hover:bg-transparent">
               {["Campaign", "LinkedIn profiles"].map((head) => (
-                <TableHead
-                  key={head}
-                  className="pl-4 text-[12px] font-medium text-black/55 first:pl-5"
-                >
+                <TableHead key={head} className="pl-4 first:pl-5">
                   {head}
                 </TableHead>
               ))}
-              <TableHead className="text-right text-[12px] font-medium text-black/55">
-                Leads
-              </TableHead>
-              <TableHead className="w-72 pl-8 text-[12px] font-medium text-black/55">
-                Contacted
-              </TableHead>
-              <TableHead className="text-right text-[12px] font-medium text-black/55">
-                Replied
-              </TableHead>
+              <TableHead className="text-right">Leads</TableHead>
+              <TableHead className="w-72 pl-8">Contacted</TableHead>
+              <TableHead className="text-right">Replied</TableHead>
               <TableHead className="w-14" />
             </TableRow>
           </TableHeader>
@@ -192,31 +179,37 @@ function CampaignList({
             ))}
           </TableBody>
         </Table>
-      </div>
+      </Card>
 
       <ul className="space-y-2 md:hidden">
         {rows.map((row) => (
-          <li key={row.id} className={cn(PANEL, "relative p-4")}>
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <CampaignLink row={row} />
-                <Profiles row={row} className="mt-2" />
-              </div>
-              {canEdit ? <RowMenu row={row} onEdit={onEdit} /> : null}
-            </div>
-            <div className="mt-3.5 flex items-end justify-between gap-4 text-[12px] text-black/55 tabular-nums">
-              <span>
-                <span className="font-semibold text-black">{row.leads}</span>{" "}
-                leads
-              </span>
-              <span>
-                <span className="font-semibold text-black">
-                  {row.replied ?? 0}
-                </span>{" "}
-                replied
-              </span>
-            </div>
-            <Reach row={row} className="mt-2" />
+          <li key={row.id}>
+            <Card size="sm" className="relative">
+              <CardContent>
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <CampaignLink row={row} />
+                    <Profiles row={row} className="mt-2" />
+                  </div>
+                  {canEdit ? <RowMenu row={row} onEdit={onEdit} /> : null}
+                </div>
+                <div className="text-muted-foreground mt-3.5 flex items-end justify-between gap-4 text-xs tabular-nums">
+                  <span>
+                    <span className="text-foreground font-semibold">
+                      {row.leads}
+                    </span>{" "}
+                    leads
+                  </span>
+                  <span>
+                    <span className="text-foreground font-semibold">
+                      {row.replied ?? 0}
+                    </span>{" "}
+                    replied
+                  </span>
+                </div>
+                <Reach row={row} className="mt-2" />
+              </CardContent>
+            </Card>
           </li>
         ))}
       </ul>
@@ -236,7 +229,7 @@ function CampaignLine({
   const replied = row.replied ?? 0;
   const contacted = row.contacted ?? 0;
   return (
-    <TableRow className="relative border-black/[0.06] hover:bg-white/70">
+    <TableRow className="relative">
       <TableCell className="max-w-80 py-3.5 pl-5">
         <CampaignLink row={row} />
       </TableCell>
@@ -252,7 +245,7 @@ function CampaignLine({
       <TableCell className="text-right tabular-nums">
         <span className="font-semibold">{replied}</span>
         {contacted ? (
-          <span className="ml-1.5 text-[12px] text-black/45">
+          <span className="text-muted-foreground ml-1.5 text-xs">
             {Math.round((replied / contacted) * 100)}%
           </span>
         ) : null}
@@ -269,9 +262,9 @@ function CampaignLink({ row }: { row: CampaignRow }) {
     <Link
       href={`/sales/campaigns/${row.id}`}
       className={cn(
-        "block truncate rounded text-[13.5px] font-semibold tracking-[-0.01em] after:absolute after:inset-0 hover:underline hover:underline-offset-4",
-        FOCUS_RING,
-        !row.name && "text-black/45",
+        "block truncate rounded text-sm font-semibold tracking-[-0.01em] after:absolute after:inset-0 hover:underline hover:underline-offset-4",
+        RING,
+        !row.name && "text-muted-foreground",
       )}
     >
       {row.name || "Untitled campaign"}
@@ -289,7 +282,7 @@ function Profiles({
   const profiles = row.profiles ?? [];
   if (!profiles.length)
     return (
-      <span className={cn("block text-[12.5px] text-black/35", className)}>
+      <span className={cn("text-muted-foreground block text-sm", className)}>
         {row.leads ? "No profile" : "Import a CSV"}
       </span>
     );
@@ -307,7 +300,7 @@ function Profiles({
       ))}
       {more ? (
         <span
-          className="text-[12px] text-black/45 tabular-nums"
+          className="text-muted-foreground text-xs tabular-nums"
           title={profiles
             .slice(3)
             .map((item) => `${item.name} (${item.leads})`)
@@ -324,7 +317,7 @@ function Reach({ row, className }: { row: CampaignRow; className?: string }) {
   const contacted = row.contacted ?? 0;
   if (!row.leads)
     return (
-      <span className={cn("block text-[12px] text-black/35", className)}>
+      <span className={cn("text-muted-foreground block text-xs", className)}>
         No leads yet
       </span>
     );
@@ -334,13 +327,12 @@ function Reach({ row, className }: { row: CampaignRow; className?: string }) {
       <Progress
         value={(contacted / row.leads) * 100}
         aria-label={`${contacted} of ${row.leads} contacted`}
-        className="h-1.5 flex-1 bg-black/[0.07]"
-        indicatorClassName="bg-gd-green-edge rounded-full"
+        className="flex-1"
       />
       <span
         className={cn(
-          "w-24 shrink-0 text-[12px] whitespace-nowrap tabular-nums",
-          done ? cn("font-semibold", TONE_INK.ok) : "text-black/55",
+          "w-24 shrink-0 text-xs whitespace-nowrap tabular-nums",
+          done ? cn("font-semibold", TONE_INK.ok) : "text-muted-foreground",
         )}
       >
         {done ? "All contacted" : `${contacted} of ${row.leads}`}
@@ -358,13 +350,13 @@ function RowMenu({ row, onEdit }: { row: CampaignRow; onEdit: Edit }) {
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button
-            variant="admin-icon"
-            size="none"
+            variant="ghost"
+            size="icon-sm"
             disabled={pending}
             aria-label={`More for ${name}`}
             className="relative z-10"
           >
-            <MoreHorizontal className="size-4" />
+            <MoreHorizontal />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="min-w-44">
@@ -403,48 +395,27 @@ function RowMenu({ row, onEdit }: { row: CampaignRow; onEdit: Edit }) {
           ) : null}
         </DropdownMenuContent>
       </DropdownMenu>
-      <Modal
+      <ConfirmDialog
         open={deleting}
         onClose={() => setDeleting(false)}
-        size="sm"
-        title={`Delete ${name} forever?`}
-      >
-        {row.leads ? (
-          <p className="mb-4 text-[13px] text-black/60">
-            {row.leads === 1
+        question={`Delete ${name} forever?`}
+        note={
+          row.leads
+            ? row.leads === 1
               ? "Its 1 lead goes too."
-              : `Its ${row.leads.toLocaleString("en-US")} leads go too.`}
-          </p>
-        ) : null}
-        <div className="flex justify-end gap-2">
-          <Button
-            type="button"
-            variant="admin-ghost"
-            size="admin-lg"
-            onClick={() => setDeleting(false)}
-            className="text-[13px]! font-medium!"
-          >
-            Cancel
-          </Button>
-          <Button
-            type="button"
-            variant="admin-danger"
-            size="admin-lg"
-            disabled={pending}
-            onClick={() =>
-              save(() => deleteCampaign(row.id), {
-                notice: "Campaign deleted",
-                loud: true,
-                done: () => setDeleting(false),
-              })
-            }
-            className="text-[13px]! font-semibold!"
-          >
-            <Trash2 className="size-3.5" />
-            Delete forever
-          </Button>
-        </div>
-      </Modal>
+              : `Its ${row.leads.toLocaleString("en-US")} leads go too.`
+            : undefined
+        }
+        confirm="Delete forever"
+        pending={pending}
+        onConfirm={() =>
+          save(() => deleteCampaign(row.id), {
+            notice: "Campaign deleted",
+            loud: true,
+            done: () => setDeleting(false),
+          })
+        }
+      />
     </>
   );
 }
@@ -474,18 +445,17 @@ function CampaignForm({
         });
       }}
     >
-      <Field label="Campaign name" htmlFor="campaign-name">
+      <FormField label="Campaign name" htmlFor="campaign-name">
         <Input
           id="campaign-name"
-          variant="admin"
           value={name}
           onChange={(event) => setName(event.target.value)}
           placeholder="Car rentals UAE"
           maxLength={120}
           autoFocus
-          className="h-10 text-[13px]"
+          className="h-9"
         />
-      </Field>
+      </FormField>
       <FormEnd
         pending={pending}
         label={campaign ? "Save" : "Create campaign"}

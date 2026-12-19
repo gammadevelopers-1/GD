@@ -18,6 +18,7 @@ import {
   Panel,
   SalesHeading,
   TemperaturePill,
+  LinkGroup,
 } from "@/components/admin/sales/parts";
 import { StageDialog } from "@/components/admin/sales/stage-dialog";
 import { StepRow } from "@/components/admin/sales/steps";
@@ -70,7 +71,7 @@ export function TodayScreen({
       <SalesHeading
         title="Today"
         note={
-          <span className="text-[13px] text-black/55">
+          <span className="text-muted-foreground text-sm">
             {formatDateKey(today, {
               weekday: "long",
               day: "numeric",
@@ -79,39 +80,21 @@ export function TodayScreen({
           </span>
         }
       >
-        <div
-          role="group"
-          aria-label="Whose work"
-          className="flex rounded-xl border border-black/[0.08] bg-white p-1"
-        >
-          {(
-            [
-              ["/sales", "Mine", !everyone],
-              ["/sales?view=everyone", "Everyone", everyone],
-            ] as const
-          ).map(([href, label, active]) => (
-            <Button
-              key={label}
-              asChild
-              variant="bare"
-              size="none"
-              className={cn(
-                "focus-visible:ring-gd-green/40 h-7 rounded-lg px-3 text-[12.5px] focus-visible:ring-2",
-                active
-                  ? "bg-gd-panel-dark font-semibold text-white"
-                  : "text-black/60 hover:text-black",
-              )}
-            >
-              <Link href={href} aria-current={active ? "page" : undefined}>
-                {label}
-              </Link>
-            </Button>
-          ))}
-        </div>
-        <Button asChild variant="admin-cta" size="admin-lg" data-button-fill>
+        <LinkGroup
+          label="Whose work"
+          items={[
+            { href: "/sales", label: "Mine", active: !everyone },
+            {
+              href: "/sales?view=everyone",
+              label: "Everyone",
+              active: everyone,
+            },
+          ]}
+        />
+        <Button asChild size="lg">
           <Link href="/sales/calendar">
-            <CalendarPlus className="size-4" />
-            <span className="button-fill-fx__label">Book meeting</span>
+            <CalendarPlus data-icon="inline-start" />
+            Book meeting
           </Link>
         </Button>
       </SalesHeading>
@@ -119,11 +102,13 @@ export function TodayScreen({
       <PushPrompt place="page" />
 
       {data.notesDue.length ? (
-        <section className="mb-4 rounded-[20px] border border-red-700/25 bg-red-600/[0.06] p-4 sm:p-5">
-          <h2 className="text-[14px] font-semibold tracking-[-0.02em] text-red-800">
-            Meetings to mark done
-          </h2>
-          <ul className="mt-2 divide-y divide-red-700/15">
+        <Panel
+          title={
+            <span className="text-destructive">Meetings to mark done</span>
+          }
+          className="bg-destructive/5 ring-destructive/25 mb-4"
+        >
+          <ul className="-my-1 divide-y divide-red-700/15">
             {data.notesDue.map((call) => (
               <li
                 key={call.id}
@@ -133,21 +118,16 @@ export function TodayScreen({
                   call={call}
                   time={`${dueLabel(dayKey(call.startsAt, timezone), today)}, ${formatTime(call.startsAt, timezone)}`}
                 />
-                <Button
-                  asChild
-                  variant="admin-secondary"
-                  size="admin"
-                  className="text-[13px]"
-                >
+                <Button asChild variant="outline" size="lg">
                   <Link href={`/sales/meetings/${call.id}`}>
-                    <CircleCheck className="size-3.5" />
+                    <CircleCheck data-icon="inline-start" />
                     Open
                   </Link>
                 </Button>
               </li>
             ))}
           </ul>
-        </section>
+        </Panel>
       ) : null}
 
       <div className="grid items-start gap-4 lg:grid-cols-2">
@@ -158,7 +138,7 @@ export function TodayScreen({
                 {days.map((day) => (
                   <div key={day}>
                     <DayLabel day={day} today={today} />
-                    <ul className="divide-y divide-black/[0.06]">
+                    <ul className="divide-border divide-y">
                       {calls
                         .filter(
                           (call) => dayKey(call.startsAt, timezone) === day,
@@ -175,18 +155,13 @@ export function TodayScreen({
                             <span className="flex shrink-0 items-center gap-2">
                               <TemperaturePill value={call.temperature} />
                               {call.meetUrl && day === today ? (
-                                <Button
-                                  asChild
-                                  variant="admin-secondary"
-                                  size="admin-sm"
-                                  className="text-xs"
-                                >
+                                <Button asChild variant="outline">
                                   <a
                                     href={call.meetUrl}
                                     target="_blank"
                                     rel="noreferrer"
                                   >
-                                    <Video className="size-3.5" />
+                                    <Video data-icon="inline-start" />
                                     Join
                                   </a>
                                 </Button>
@@ -216,12 +191,12 @@ export function TodayScreen({
             canSetUp ? (
               <Button
                 asChild
-                variant="admin-icon"
-                size="none"
+                variant="ghost"
+                size="icon-sm"
                 title="Follow up days"
               >
                 <Link href="/settings?tab=google" aria-label="Follow up days">
-                  <Settings className="size-4" />
+                  <Settings />
                 </Link>
               </Button>
             ) : null
@@ -265,7 +240,7 @@ function DayLabel({ day, today }: { day: string; today: string }) {
     ? dueLabel(day, today)
     : formatDateKey(day, { weekday: "long", day: "numeric", month: "short" });
   return (
-    <p className="text-[12px] font-medium text-black/55 first-letter:uppercase">
+    <p className="text-muted-foreground text-xs font-medium first-letter:uppercase">
       {name}
     </p>
   );
@@ -276,11 +251,11 @@ function CallText({ call, time }: { call: Call; time: string }) {
     <div className="min-w-0">
       <Link
         href={`/sales/meetings/${call.id}`}
-        className="focus-visible:ring-gd-green/40 block truncate rounded text-[13px] font-semibold underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:outline-none"
+        className="focus-visible:ring-ring/50 block truncate rounded text-sm font-semibold underline-offset-4 outline-none hover:underline focus-visible:ring-3"
       >
         {call.name || "No name"}
       </Link>
-      <p className="truncate text-[12px] text-black/55 tabular-nums first-letter:uppercase">
+      <p className="text-muted-foreground truncate text-xs tabular-nums first-letter:uppercase">
         {[time, call.company].filter(Boolean).join(", ")}
       </p>
     </div>
@@ -305,13 +280,13 @@ function StepGroup({
     <section>
       <h3
         className={cn(
-          "text-[12px] font-medium",
-          tone ? "text-red-700" : "text-black/55",
+          "text-xs font-medium",
+          tone ? "text-destructive" : "text-muted-foreground",
         )}
       >
         {label} <span className="tabular-nums">({steps.length})</span>
       </h3>
-      <ul className="divide-y divide-black/[0.06]">
+      <ul className="divide-border divide-y">
         {steps.map((step) => (
           <li key={step.id}>
             <StepRow step={step} today={today} team={team} showPerson />
@@ -339,14 +314,14 @@ function Messages({
       title="LinkedIn messages to send"
       action={
         total ? (
-          <span className="text-[12px] text-black/55 tabular-nums">
+          <span className="text-muted-foreground text-xs tabular-nums">
             {total.toLocaleString("en-US")}
           </span>
         ) : null
       }
     >
       {leads.length ? (
-        <ul className="-my-1 divide-y divide-black/[0.06]">
+        <ul className="divide-border -my-1 divide-y">
           {leads.map((lead) => (
             <MessageRow
               key={lead.id}
@@ -393,13 +368,13 @@ function MessageRow({
       <div className="min-w-0">
         <Link
           href={`/sales/people/${lead.id}`}
-          className="focus-visible:ring-gd-green/40 block truncate rounded text-[13px] font-semibold underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:outline-none"
+          className="focus-visible:ring-ring/50 block truncate rounded text-sm font-semibold underline-offset-4 outline-none hover:underline focus-visible:ring-3"
         >
           {lead.fullName || "No name"}
         </Link>
-        <p className="text-[12px] text-black/55 tabular-nums">
+        <p className="text-muted-foreground text-xs tabular-nums">
           Message {next} of {max},{" "}
-          <span className={cn(late && "font-semibold text-red-700")}>
+          <span className={cn(late && "text-destructive font-semibold")}>
             {lead.nextMessageOn ? dueLabel(lead.nextMessageOn, today) : ""}
           </span>
         </p>
@@ -407,19 +382,16 @@ function MessageRow({
       <span className="flex gap-1.5">
         <Button
           type="button"
-          variant="admin-secondary"
-          size="admin-sm"
+          variant="outline"
           disabled={pending}
           onClick={onReplied}
-          className="text-xs! font-medium!"
         >
-          <Reply className="size-3.5" />
+          <Reply data-icon="inline-start" />
           Replied
         </Button>
         <Button
           type="button"
-          variant="admin-secondary"
-          size="admin-sm"
+          variant="outline"
           disabled={pending}
           onClick={() =>
             save(
@@ -432,9 +404,8 @@ function MessageRow({
               { notice: `Message ${next} logged`, loud: true },
             )
           }
-          className="text-xs! font-medium!"
         >
-          <Check className="size-3.5" />
+          <Check data-icon="inline-start" />
           Sent
         </Button>
       </span>

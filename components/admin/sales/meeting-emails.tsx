@@ -4,13 +4,16 @@ import { useState } from "react";
 import { Plus, X } from "lucide-react";
 
 import { saveMeetingEmails } from "@/app/(admin)/sales/actions";
-import { Problem } from "@/components/admin/sales/parts";
+import { Problem, Panel } from "@/components/admin/sales/parts";
 import { useSave } from "@/components/admin/sales/use-save";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { FOCUS_RING } from "@/lib/admin-ui";
-import { cn } from "@/lib/utils";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from "@/components/ui/input-group";
+import { Badge } from "@/components/ui/badge";
 
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
@@ -33,48 +36,44 @@ export function MeetingEmails({ emails }: { emails: string[] }) {
   };
 
   return (
-    <Card className="bg-gd-panel border-black/[0.07] py-0 shadow-none">
-      <CardContent className="p-5">
-        <h2 className="mb-4 font-mono text-[9px] tracking-[0.16em] text-black/35 uppercase">
-          Meeting emails
-        </h2>
-
-        {list.length ? (
-          <ul className="mb-4 flex flex-wrap gap-2">
-            {list.map((email) => (
-              <li
-                key={email}
-                className="flex items-center gap-1 rounded-full border border-black/[0.09] bg-white py-1 pr-1 pl-3 text-[12.5px] break-all"
+    <Panel title="Meeting emails">
+      {list.length ? (
+        <ul className="mb-4 flex flex-wrap gap-2">
+          {list.map((email) => (
+            <li key={email} className="max-w-full">
+              <Badge
+                variant="secondary"
+                className="h-7 max-w-full pr-1 tabular-nums"
               >
-                {email}
+                <span className="truncate">{email}</span>
                 <Button
                   type="button"
-                  variant="bare"
-                  size="none"
+                  variant="ghost"
+                  size="icon-xs"
                   aria-label={`Remove ${email}`}
-                  onClick={() => setList(list.filter((item) => item !== email))}
-                  className={cn(
-                    "size-6 rounded-full text-black/40 hover:bg-black/[0.06] hover:text-black",
-                    FOCUS_RING,
-                  )}
+                  onClick={() =>
+                    setList(list.filter((other) => other !== email))
+                  }
+                  className="size-5 rounded-full"
                 >
-                  <X className="size-3.5" />
+                  <X />
                 </Button>
-              </li>
-            ))}
-          </ul>
-        ) : null}
+              </Badge>
+            </li>
+          ))}
+        </ul>
+      ) : null}
 
-        <form
-          className="flex max-w-md gap-2"
-          onSubmit={(event) => {
-            event.preventDefault();
-            add();
-          }}
-        >
-          <Input
+      <form
+        className="max-w-md"
+        onSubmit={(event) => {
+          event.preventDefault();
+          add();
+        }}
+      >
+        <InputGroup className="h-9">
+          <InputGroupInput
             type="email"
-            variant="admin"
             aria-label="Email to add"
             placeholder="name@company.com"
             value={draft}
@@ -83,51 +82,44 @@ export function MeetingEmails({ emails }: { emails: string[] }) {
               setWrong(null);
             }}
           />
-          <Button
-            type="submit"
-            variant="admin-secondary"
-            size="admin"
-            className="shrink-0 text-[13px]"
-          >
-            <Plus className="size-3.5" />
-            Add
-          </Button>
-        </form>
-        {wrong ? <Problem className="mt-2">{wrong}</Problem> : null}
-        {problem ? <Problem className="mt-2">{problem.message}</Problem> : null}
+          <InputGroupAddon align="inline-end">
+            <InputGroupButton type="submit" variant="secondary">
+              <Plus />
+              Add
+            </InputGroupButton>
+          </InputGroupAddon>
+        </InputGroup>
+      </form>
+      {wrong ? <Problem className="mt-2">{wrong}</Problem> : null}
+      {problem ? <Problem className="mt-2">{problem.message}</Problem> : null}
 
-        {changed ? (
-          <div className="mt-5 flex gap-2 border-t border-black/[0.07] pt-4">
-            <Button
-              type="button"
-              variant="admin-cta"
-              size="admin"
-              data-button-fill
-              disabled={pending}
-              onClick={() =>
-                save(() => saveMeetingEmails(list), {
-                  notice: "Meeting emails saved",
-                })
-              }
-              className="text-[13px]"
-            >
-              <span className="button-fill-fx__label">Save</span>
-            </Button>
-            <Button
-              type="button"
-              variant="admin-ghost"
-              size="admin"
-              onClick={() => {
-                setList(emails);
-                setWrong(null);
-              }}
-              className="text-[13px]"
-            >
-              Undo
-            </Button>
-          </div>
-        ) : null}
-      </CardContent>
-    </Card>
+      {changed ? (
+        <div className="border-border mt-5 flex gap-2 border-t pt-4">
+          <Button
+            type="button"
+            size="lg"
+            disabled={pending}
+            onClick={() =>
+              save(() => saveMeetingEmails(list), {
+                notice: "Meeting emails saved",
+              })
+            }
+          >
+            Save
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="lg"
+            onClick={() => {
+              setList(emails);
+              setWrong(null);
+            }}
+          >
+            Undo
+          </Button>
+        </div>
+      ) : null}
+    </Panel>
   );
 }

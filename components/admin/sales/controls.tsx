@@ -1,0 +1,443 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { format } from "date-fns";
+import { CalendarDays, Clock } from "lucide-react";
+
+import { Problem } from "@/components/admin/sales/parts";
+import { parseDate, serialiseDate } from "@/components/common/form-date-picker";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Button } from "@/components/ui/button";
+import { Calendar } from "@/components/ui/calendar";
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from "@/components/ui/command";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Field, FieldLabel, FieldTitle } from "@/components/ui/field";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Spinner } from "@/components/ui/spinner";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { clockAt, clockLabel } from "@/lib/sales/week";
+import { cn } from "@/lib/utils";
+
+export function FormField({
+  label,
+  htmlFor,
+  className,
+  children,
+}: {
+  label: string;
+  htmlFor?: string;
+  className?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <Field className={cn("min-w-0", className)}>
+      {htmlFor ? (
+        <FieldLabel htmlFor={htmlFor}>{label}</FieldLabel>
+      ) : (
+        <FieldTitle>{label}</FieldTitle>
+      )}
+      {children}
+    </Field>
+  );
+}
+
+export type Option = { value: string; label: React.ReactNode };
+
+const EMPTY = "__empty__";
+
+export function Choose({
+  id,
+  label,
+  value,
+  onChange,
+  options,
+  disabled,
+  className,
+}: {
+  id?: string;
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  options: Option[];
+  disabled?: boolean;
+  className?: string;
+}) {
+  return (
+    <Select
+      value={value || EMPTY}
+      disabled={disabled}
+      onValueChange={(next) => {
+        if (next) onChange(next === EMPTY ? "" : next);
+      }}
+    >
+      <SelectTrigger
+        id={id}
+        aria-label={label}
+        className={cn("w-full data-[size=default]:h-9", className)}
+      >
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent
+        position="popper"
+        align="start"
+        collisionPadding={12}
+        className="max-h-[min(20rem,var(--radix-select-content-available-height))]"
+      >
+        <SelectGroup>
+          {options.map((option) => (
+            <SelectItem key={option.value} value={option.value || EMPTY}>
+              {option.label}
+            </SelectItem>
+          ))}
+        </SelectGroup>
+      </SelectContent>
+    </Select>
+  );
+}
+
+export function DatePicker({
+  label,
+  value,
+  onChange,
+  placeholder = "Pick a date",
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  placeholder?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const date = parseDate(value);
+  const text = date ? format(date, "EEE d MMM yyyy") : placeholder;
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button
+          type="button"
+          variant="outline"
+          size="lg"
+          aria-label={`${label}: ${text}`}
+          data-empty={!date}
+          className="data-[empty=true]:text-muted-foreground border-input w-full min-w-0 justify-start font-normal"
+        >
+          <CalendarDays data-icon="inline-start" />
+          <span className="truncate">{text}</span>
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent
+        align="start"
+        collisionPadding={12}
+        className="w-auto p-0"
+      >
+        <Calendar
+          mode="single"
+          selected={date}
+          defaultMonth={date}
+          onSelect={(next) => {
+            onChange(serialiseDate(next));
+            setOpen(false);
+          }}
+        />
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+const CLOCKS = Array.from({ length: 96 }, (_, index) => clockAt(index * 15));
+
+export function TimePicker({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button
+          type="button"
+          variant="outline"
+          size="lg"
+          aria-label={`${label}: ${clockLabel(value)}`}
+          className="border-input w-full min-w-0 justify-start font-normal tabular-nums"
+        >
+          <Clock data-icon="inline-start" />
+          <span className="truncate">{clockLabel(value)}</span>
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="start" collisionPadding={12} className="w-44 p-0">
+        <TimeList
+          value={value}
+          onPick={(next) => {
+            onChange(next);
+            setOpen(false);
+          }}
+        />
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+function TimeList({
+  value,
+  onPick,
+}: {
+  value: string;
+  onPick: (value: string) => void;
+}) {
+  const list = useRef<HTMLDivElement>(null);
+  const clocks = CLOCKS.includes(value) ? CLOCKS : [...CLOCKS, value].sort();
+
+  useEffect(() => {
+    list.current
+      ?.querySelector('[data-checked="true"]')
+      ?.scrollIntoView({ block: "center" });
+  }, []);
+
+  return (
+    <Command defaultValue={`${clockLabel(value)} ${value}`}>
+      <CommandInput placeholder="Find a time" className="outline-none!" />
+      <CommandList ref={list} className="max-h-60">
+        <CommandEmpty>No such time.</CommandEmpty>
+        <CommandGroup>
+          {clocks.map((clock) => (
+            <CommandItem
+              key={clock}
+              value={`${clockLabel(clock)} ${clock}`}
+              data-checked={clock === value}
+              onSelect={() => onPick(clock)}
+              className="tabular-nums"
+            >
+              {clockLabel(clock)}
+            </CommandItem>
+          ))}
+        </CommandGroup>
+      </CommandList>
+    </Command>
+  );
+}
+
+export function Segments({
+  label,
+  value,
+  onChange,
+  options,
+  className,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  options: Option[];
+  className?: string;
+}) {
+  return (
+    <ToggleGroup
+      type="single"
+      variant="outline"
+      size="lg"
+      aria-label={label}
+      value={value}
+      onValueChange={onChange}
+      className={cn("flex-wrap", className)}
+    >
+      {options.map((option) => (
+        <ToggleGroupItem key={option.value} value={option.value}>
+          {option.label}
+        </ToggleGroupItem>
+      ))}
+    </ToggleGroup>
+  );
+}
+
+function findOpener() {
+  const at = document.activeElement;
+  const layer = at?.closest('[role="menu"], [data-slot="popover-content"]');
+  return layer?.id
+    ? document.querySelector<HTMLElement>(
+        `[aria-controls="${CSS.escape(layer.id)}"]`,
+      )
+    : at instanceof HTMLElement
+      ? at
+      : null;
+}
+
+function useFocusBack(open: boolean) {
+  const [was, setWas] = useState(false);
+  const [opener, setOpener] = useState<HTMLElement | null>(null);
+  if (open !== was) {
+    setWas(open);
+    if (open) setOpener(findOpener());
+  }
+  return (event: Event) => {
+    if (!opener?.isConnected) return;
+    event.preventDefault();
+    opener.focus();
+  };
+}
+
+export function FormDialog({
+  open,
+  onClose,
+  title,
+  wide,
+  children,
+}: {
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  wide?: boolean;
+  children: React.ReactNode;
+}) {
+  const focusBack = useFocusBack(open);
+  return (
+    <Dialog open={open} onOpenChange={(next) => (next ? null : onClose())}>
+      <DialogContent
+        onCloseAutoFocus={focusBack}
+        aria-describedby={undefined}
+        className={cn(
+          "max-h-[calc(100dvh-2rem)] grid-cols-[minmax(0,1fr)] overflow-y-auto",
+          wide ? "sm:max-w-3xl" : "sm:max-w-lg",
+        )}
+      >
+        <DialogHeader className="pr-8">
+          <DialogTitle className="leading-snug">{title}</DialogTitle>
+        </DialogHeader>
+        {children}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export function ConfirmDialog({
+  open,
+  onClose,
+  question,
+  note,
+  confirm,
+  cancel = "Cancel",
+  pending,
+  problem,
+  onConfirm,
+}: {
+  open: boolean;
+  onClose: () => void;
+  question: string;
+  note?: string;
+  confirm: string;
+  cancel?: string;
+  pending?: boolean;
+  problem?: string;
+  onConfirm: () => void;
+}) {
+  const focusBack = useFocusBack(open);
+  return (
+    <AlertDialog open={open} onOpenChange={(next) => (next ? null : onClose())}>
+      <AlertDialogContent
+        onCloseAutoFocus={focusBack}
+        size="sm"
+        {...(note ? null : { "aria-describedby": undefined })}
+      >
+        <AlertDialogHeader>
+          <AlertDialogTitle>{question}</AlertDialogTitle>
+          {note ? (
+            <AlertDialogDescription>{note}</AlertDialogDescription>
+          ) : null}
+        </AlertDialogHeader>
+        {problem ? <Problem>{problem}</Problem> : null}
+        <AlertDialogFooter>
+          <AlertDialogCancel size="lg">{cancel}</AlertDialogCancel>
+          <AlertDialogAction
+            variant="destructive"
+            size="lg"
+            disabled={pending}
+            onClick={(event) => {
+              event.preventDefault();
+              onConfirm();
+            }}
+          >
+            {pending ? <Spinner data-icon="inline-start" /> : null}
+            {confirm}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
+
+export function ConfirmButton({
+  question,
+  note,
+  confirm,
+  pending,
+  onConfirm,
+  children,
+  ...button
+}: {
+  question: string;
+  note?: string;
+  confirm: string;
+  pending?: boolean;
+  onConfirm: () => void;
+} & Omit<React.ComponentProps<typeof Button>, "onClick" | "type">) {
+  const [asking, setAsking] = useState(false);
+  return (
+    <>
+      <Button
+        type="button"
+        disabled={pending}
+        {...button}
+        onClick={() => setAsking(true)}
+      >
+        {children}
+      </Button>
+      <ConfirmDialog
+        open={asking}
+        onClose={() => setAsking(false)}
+        question={question}
+        note={note}
+        confirm={confirm}
+        onConfirm={() => {
+          setAsking(false);
+          onConfirm();
+        }}
+      />
+    </>
+  );
+}

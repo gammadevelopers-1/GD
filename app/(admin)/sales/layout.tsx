@@ -22,5 +22,9 @@ export default async function SalesLayout({
       />
     );
   if (!access.use) forbidden();
-  return children;
+  return (
+    <div data-sales className="contents">
+      {children}
+    </div>
+  );
 }

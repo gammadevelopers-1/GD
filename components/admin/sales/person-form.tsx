@@ -14,6 +14,7 @@ import {
 } from "@/components/admin/sales/person-fields";
 import { useSave } from "@/components/admin/sales/use-save";
 import { Button } from "@/components/ui/button";
+import { DialogFooter } from "@/components/ui/dialog";
 import type { Person, SalesOptions } from "@/lib/sales/types";
 import type { PersonInput } from "@/lib/sales/validate";
 
@@ -35,20 +36,14 @@ export function FormEnd({
   return (
     <>
       {problem ? <Problem>{problem}</Problem> : null}
-      <div className="flex justify-end gap-2 pt-1">
-        <Button
-          type="button"
-          variant="admin-ghost"
-          size="admin-lg"
-          onClick={onCancel}
-          className="text-[13px]! font-medium!"
-        >
+      <DialogFooter>
+        <Button type="button" variant="ghost" size="lg" onClick={onCancel}>
           Cancel
         </Button>
         <SubmitButton pending={pending} disabled={disabled}>
           {label}
         </SubmitButton>
-      </div>
+      </DialogFooter>
     </>
   );
 }

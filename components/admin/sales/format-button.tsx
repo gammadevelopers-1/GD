@@ -1,17 +1,23 @@
 "use client";
 
 import { useEffect, useRef, useState, type RefObject } from "react";
-import { ArrowUp, Loader2, WandSparkles } from "lucide-react";
+import { ArrowUp, WandSparkles } from "lucide-react";
 import { toast } from "sonner";
 
 import type { IdeaEditorHandle } from "@/components/admin/projects/idea-editor";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import { Spinner } from "@/components/ui/spinner";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from "@/components/ui/input-group";
 import type { FormatOutcome } from "@/lib/projects/format-doc";
 import { ASK_LIMIT, FORMAT_LIMIT } from "@/lib/sales/format-rules";
 
@@ -121,61 +127,50 @@ export function FormatButton({
       <PopoverTrigger asChild>
         <Button
           type="button"
-          variant="admin-ghost"
-          size="admin-xs"
+          variant="ghost"
+          size="sm"
           disabled={busy}
           onMouseDown={(event) => event.preventDefault()}
-          className="shrink-0 text-[12px]!"
+          className="shrink-0"
         >
-          {busy ? (
-            <Loader2 className="size-3.5 animate-spin" />
-          ) : (
-            <WandSparkles className="size-3.5" />
-          )}
+          {busy ? <Spinner /> : <WandSparkles data-icon="inline-start" />}
           {busy ? "Formatting" : "Format"}
         </Button>
       </PopoverTrigger>
       <PopoverContent
         align="end"
-        className="w-[min(92vw,22rem)] space-y-2 rounded-[14px] p-2.5"
+        className="w-[min(92vw,22rem)] space-y-2 p-2.5"
         onCloseAutoFocus={(event) => event.preventDefault()}
       >
-        <Button
-          type="button"
-          variant="admin-primary"
-          size="admin-sm"
-          onClick={() => void run("")}
-          className="w-full text-[12.5px]!"
-        >
-          <WandSparkles className="size-3.5" />
+        <Button type="button" onClick={() => void run("")} className="w-full">
+          <WandSparkles data-icon="inline-start" />
           {selected ? "Format selected text" : "Format all"}
         </Button>
         <form
-          className="flex gap-1.5"
           onSubmit={(event) => {
             event.preventDefault();
             if (request.trim()) void run(request.trim());
           }}
         >
-          <Input
-            variant="admin-sm"
-            value={request}
-            maxLength={ASK_LIMIT}
-            onChange={(event) => setRequest(event.target.value)}
-            placeholder="Or say what to change, like bold the dates"
-            aria-label="What to change"
-            className="min-w-0 flex-1 text-[12.5px]"
-          />
-          <Button
-            type="submit"
-            variant="admin-secondary"
-            size="admin-sm"
-            disabled={!request.trim()}
-            aria-label="Format with this"
-            className="shrink-0 px-2.5"
-          >
-            <ArrowUp className="size-3.5" />
-          </Button>
+          <InputGroup className="h-9">
+            <InputGroupInput
+              value={request}
+              maxLength={ASK_LIMIT}
+              onChange={(event) => setRequest(event.target.value)}
+              placeholder="Or say what to change, like bold the dates"
+              aria-label="What to change"
+            />
+            <InputGroupAddon align="inline-end">
+              <InputGroupButton
+                type="submit"
+                variant="secondary"
+                size="icon-xs"
+                aria-label="Format with this"
+              >
+                <ArrowUp />
+              </InputGroupButton>
+            </InputGroupAddon>
+          </InputGroup>
         </form>
       </PopoverContent>
     </Popover>

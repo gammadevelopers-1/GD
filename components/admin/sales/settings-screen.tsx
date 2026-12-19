@@ -3,19 +3,24 @@
 import { useState } from "react";
 
 import { saveSettings, setSalesAccess } from "@/app/(admin)/sales/actions";
-import { FormSelect } from "@/components/common/form-select";
 import {
   Crumbs,
   Panel,
   Problem,
   SalesHeading,
   SubmitButton,
+  ToneBadge,
 } from "@/components/admin/sales/parts";
 import { useSave } from "@/components/admin/sales/use-save";
-import { Field, Pill, TabBar } from "@/components/super-admin/parts";
-import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
-import { Tabs, TabsContent } from "@/components/ui/tabs";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  Choose,
+  FormField,
+  TimePicker,
+} from "@/components/admin/sales/controls";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Label } from "@/components/ui/label";
 import { formatShortDay, formatTime } from "@/lib/booking/schedule";
 import type { SettingsTab } from "@/lib/sales/connect";
 import type { AccessRow, SalesOptions, SalesSettings } from "@/lib/sales/types";
@@ -45,13 +50,16 @@ export function SettingsScreen({
         }
         className="flex-col gap-5"
       >
-        <TabBar
-          label="Sales settings"
-          tabs={[
-            { value: "reminders", label: "Reminders" },
-            ...(access ? [{ value: "access", label: "Who has access" }] : []),
-          ]}
-        />
+        <TabsList variant="line" aria-label="Sales settings">
+          <TabsTrigger value="reminders" className="px-3">
+            Reminders
+          </TabsTrigger>
+          {access ? (
+            <TabsTrigger value="access" className="px-3">
+              Who has access
+            </TabsTrigger>
+          ) : null}
+        </TabsList>
         <TabsContent value="reminders">
           <Reminders options={options} now={now} />
         </TabsContent>
@@ -97,31 +105,6 @@ const minutes = (value: number) =>
     ? `${value / 60} ${value === 60 ? "hour" : "hours"}`
     : `${value} minutes`;
 
-const SELECT = "h-10! w-full rounded-xl bg-white";
-
-function Clock({
-  label,
-  value,
-  onChange,
-}: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-}) {
-  return (
-    <Input
-      type="time"
-      variant="admin"
-      aria-label={label}
-      step={900}
-      required
-      value={value}
-      onChange={(event) => onChange(event.target.value)}
-      className="h-10 w-32 tabular-nums"
-    />
-  );
-}
-
 function Reminders({ options, now }: { options: SalesOptions; now: number }) {
   const { value, set, submit, pending, problem } = useSettings(options);
   const { jobsRanAt, timezone } = options.settings;
@@ -132,9 +115,9 @@ function Reminders({ options, now }: { options: SalesOptions; now: number }) {
       title="Reminders"
       action={
         fresh ? (
-          <Pill tone="ok">Running</Pill>
+          <ToneBadge tone="ok">Running</ToneBadge>
         ) : (
-          <Pill tone="warning">Not running</Pill>
+          <ToneBadge tone="warning">Not running</ToneBadge>
         )
       }
     >
@@ -148,60 +131,60 @@ function Reminders({ options, now }: { options: SalesOptions; now: number }) {
         ])}
       >
         {fresh ? null : (
-          <p className="rounded-xl border border-amber-700/25 bg-amber-500/10 px-3 py-2 text-[12.5px] leading-5 text-amber-900">
-            {jobsRanAt
-              ? `Last ran ${formatShortDay(jobsRanAt, timezone)}, ${formatTime(jobsRanAt, timezone)}.`
-              : "Reminders have never run."}{" "}
-            Run supabase/sales-reminder-cron.sql on the database to start them.
-          </p>
+          <Alert>
+            <AlertDescription>
+              {jobsRanAt
+                ? `Last ran ${formatShortDay(jobsRanAt, timezone)}, ${formatTime(jobsRanAt, timezone)}.`
+                : "Reminders have never run."}{" "}
+              Run supabase/sales-reminder-cron.sql on the database to start
+              them.
+            </AlertDescription>
+          </Alert>
         )}
         <div className="grid gap-3.5 sm:grid-cols-2">
-          <Field label="Remind about a meeting">
-            <FormSelect
-              ariaLabel="Remind about a meeting"
+          <FormField label="Remind about a meeting">
+            <Choose
+              label="Remind about a meeting"
               value={String(value.remindMinutes)}
-              onValueChange={(next) => set({ remindMinutes: Number(next) })}
-              triggerClassName={SELECT}
+              onChange={(next) => set({ remindMinutes: Number(next) })}
               options={counted(
                 [15, 30, 60, 120, 180, 1440],
                 value.remindMinutes,
                 (item) => `${item === 1440 ? "1 day" : minutes(item)} before`,
               )}
             />
-          </Field>
-          <Field label="Daily email with what is due">
-            <Clock
+          </FormField>
+          <FormField label="Daily email with what is due">
+            <TimePicker
               label="Daily email time"
               value={value.digestTime}
               onChange={(digestTime) => set({ digestTime })}
             />
-          </Field>
-          <Field label="Days between LinkedIn messages">
-            <FormSelect
-              ariaLabel="Days between LinkedIn messages"
+          </FormField>
+          <FormField label="Days between LinkedIn messages">
+            <Choose
+              label="Days between LinkedIn messages"
               value={String(value.messageGapDays)}
-              onValueChange={(next) => set({ messageGapDays: Number(next) })}
-              triggerClassName={SELECT}
+              onChange={(next) => set({ messageGapDays: Number(next) })}
               options={counted(
                 [1, 2, 3, 4, 5, 7, 10, 14],
                 value.messageGapDays,
                 (item) => `${item} ${item === 1 ? "day" : "days"}`,
               )}
             />
-          </Field>
-          <Field label="Messages per lead">
-            <FormSelect
-              ariaLabel="Messages per lead"
+          </FormField>
+          <FormField label="Messages per lead">
+            <Choose
+              label="Messages per lead"
               value={String(value.maxMessages)}
-              onValueChange={(next) => set({ maxMessages: Number(next) })}
-              triggerClassName={SELECT}
+              onChange={(next) => set({ maxMessages: Number(next) })}
               options={counted(
                 [1, 2, 3, 4, 5, 6, 8],
                 value.maxMessages,
                 String,
               )}
             />
-          </Field>
+          </FormField>
         </div>
         {problem ? <Problem>{problem.message}</Problem> : null}
         <div className="flex justify-end">
@@ -215,7 +198,7 @@ function Reminders({ options, now }: { options: SalesOptions; now: number }) {
 function Access({ rows }: { rows: AccessRow[] }) {
   return (
     <Panel title="Who has access">
-      <ul className="-my-1 divide-y divide-black/[0.06]">
+      <ul className="divide-border -my-1 divide-y">
         {rows.map((row) => (
           <AccessLine key={row.id} row={row} />
         ))}
@@ -240,21 +223,20 @@ function AccessLine({ row }: { row: AccessRow }) {
       )}
     >
       <div className="min-w-0">
-        <p className="truncate text-[13px] font-semibold">{row.name}</p>
+        <p className="truncate text-sm font-semibold">{row.name}</p>
         {row.jobTitle ? (
-          <p className="truncate text-[12px] text-black/55">{row.jobTitle}</p>
+          <p className="text-muted-foreground truncate text-xs">
+            {row.jobTitle}
+          </p>
         ) : null}
       </div>
       {row.owner ? (
-        <span className="text-[12.5px] text-black/55">Owner, sees all</span>
+        <span className="text-muted-foreground text-sm">Owner, sees all</span>
       ) : (
         <div className="flex flex-wrap gap-x-5 gap-y-2">
           {RIGHTS.map(([key, label]) =>
             key === "use" || row.use ? (
-              <label
-                key={key}
-                className="flex items-center gap-2 text-[12.5px] text-black/70"
-              >
+              <Label key={key} className="font-normal">
                 <Switch
                   size="sm"
                   checked={row[key]}
@@ -274,7 +256,7 @@ function AccessLine({ row }: { row: AccessRow }) {
                   }
                 />
                 {label}
-              </label>
+              </Label>
             ) : null,
           )}
         </div>

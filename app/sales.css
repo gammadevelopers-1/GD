@@ -1,0 +1,107 @@
+@custom-variant data-open {
+  :where(body:has([data-sales]))
+    &:where([data-state="open"], [data-open]:not([data-open="false"])),
+  :where(body:not(:has([data-sales]))) &[data-open] {
+    @slot;
+  }
+}
+
+@custom-variant data-closed {
+  :where(body:has([data-sales]))
+    &:where([data-state="closed"], [data-closed]:not([data-closed="false"])),
+  :where(body:not(:has([data-sales]))) &[data-closed] {
+    @slot;
+  }
+}
+
+@custom-variant data-checked {
+  :where(body:has([data-sales]))
+    &:where([data-state="checked"], [data-checked]:not([data-checked="false"])),
+  :where(body:not(:has([data-sales]))) &[data-checked] {
+    @slot;
+  }
+}
+
+@custom-variant data-unchecked {
+  :where(body:has([data-sales]))
+    &:where(
+      [data-state="unchecked"],
+      [data-unchecked]:not([data-unchecked="false"])
+    ),
+  :where(body:not(:has([data-sales]))) &[data-unchecked] {
+    @slot;
+  }
+}
+
+@custom-variant data-active {
+  :where(body:has([data-sales]))
+    &:where([data-state="active"], [data-active]:not([data-active="false"])),
+  :where(body:not(:has([data-sales]))) &[data-active] {
+    @slot;
+  }
+}
+
+@custom-variant data-selected {
+  :where(body:has([data-sales])) &:where([data-selected="true"]),
+  :where(body:not(:has([data-sales]))) &[data-selected] {
+    @slot;
+  }
+}
+
+@custom-variant data-disabled {
+  :where(body:has([data-sales]))
+    &:where(
+      [data-disabled="true"],
+      [data-disabled]:not([data-disabled="false"])
+    ),
+  :where(body:not(:has([data-sales]))) &[data-disabled] {
+    @slot;
+  }
+}
+
+@custom-variant data-horizontal {
+  :where(body:has([data-sales])) &:where([data-orientation="horizontal"]),
+  :where(body:not(:has([data-sales]))) &[data-horizontal] {
+    @slot;
+  }
+}
+
+@custom-variant data-vertical {
+  :where(body:has([data-sales])) &:where([data-orientation="vertical"]),
+  :where(body:not(:has([data-sales]))) &[data-vertical] {
+    @slot;
+  }
+}
+
+@theme {
+  --color-card: transparent;
+  --color-card-foreground: currentcolor;
+}
+
+[data-sales],
+body:has([data-sales])
+  > :is([data-slot$="-content"], [data-radix-popper-content-wrapper]) {
+  --radius: 0.625rem;
+  --color-card: #ffffff;
+  --color-card-foreground: #14171a;
+  --color-input: rgba(20, 23, 26, 0.2);
+}
+
+[data-sales] [data-slot="card"],
+body:has([data-sales])
+  > :is([data-slot$="-content"], [data-radix-popper-content-wrapper]) {
+  --color-background: #ffffff;
+}
+
+@layer base {
+  :where(
+    [data-sales] *,
+    body:has([data-sales])
+      > :is([data-slot$="-content"], [data-radix-popper-content-wrapper]),
+    body:has([data-sales])
+      > :is([data-slot$="-content"], [data-radix-popper-content-wrapper])
+      *
+  ) {
+    border-color: var(--color-border);
+  }
+}

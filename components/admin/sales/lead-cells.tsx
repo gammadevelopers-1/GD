@@ -21,6 +21,7 @@ import {
   profileTile,
   StagePill,
   TemperaturePill,
+  RING,
 } from "@/components/admin/sales/parts";
 import { Button } from "@/components/ui/button";
 import {
@@ -30,8 +31,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Toggle } from "@/components/ui/toggle";
 import type { SalesResult } from "@/data/sales";
-import { FOCUS_RING } from "@/lib/admin-ui";
 import { formatShortDay, formatTime } from "@/lib/booking/schedule";
 import {
   STAGE_LABEL,
@@ -66,17 +67,15 @@ function CellMenu({
       <DropdownMenuTrigger asChild>
         <Button
           type="button"
-          variant="bare"
-          size="none"
+          variant="ghost"
           aria-label={label}
           className={cn(
-            "group/cell -mx-1.5 inline-flex h-8 max-w-full min-w-12 items-center gap-1 rounded-lg px-1.5 text-left font-normal! hover:bg-transparent data-[state=open]:bg-transparent",
+            "group/cell -mx-1.5 max-w-full min-w-12 justify-start gap-1 px-1.5 font-normal",
             wide && "min-w-24",
-            FOCUS_RING,
           )}
         >
           <span className="min-w-0 truncate">{trigger}</span>
-          <ChevronDown className="size-3 shrink-0 text-black/40 opacity-0 transition-opacity duration-150 group-hover/cell:opacity-100 group-focus-visible/cell:opacity-100 group-data-[state=open]/cell:opacity-100 [@media(hover:none)]:opacity-100" />
+          <ChevronDown className="text-muted-foreground size-3 shrink-0 opacity-0 transition-opacity duration-150 group-hover/cell:opacity-100 group-focus-visible/cell:opacity-100 group-data-[state=open]/cell:opacity-100 [@media(hover:none)]:opacity-100" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent
@@ -119,24 +118,21 @@ export function StarButton({
   className?: string;
 } & Omit<React.ComponentProps<"button">, "children">) {
   return (
-    <Button
-      type="button"
-      variant="admin-icon"
-      size="none"
-      aria-pressed={on}
+    <Toggle
+      pressed={on}
       aria-label={on ? `Unstar ${name}` : `Star ${name}`}
       title={on ? "Starred, click to unstar" : "Star to keep on top"}
       className={cn(
-        "size-7 shrink-0 rounded-md",
+        "size-7 min-w-7 shrink-0 px-0 aria-pressed:bg-transparent data-[state=on]:bg-transparent",
         on
           ? "text-amber-600 hover:text-amber-700"
-          : "text-black/25 hover:text-black/60",
+          : "text-muted-foreground hover:text-foreground",
         className,
       )}
       {...props}
     >
       <Star className={cn("size-4", on && "fill-current")} />
-    </Button>
+    </Toggle>
   );
 }
 
@@ -236,8 +232,8 @@ export function MeetingCell({
       <Link
         href={`/sales/meetings/${lead.meeting.id}`}
         className={cn(
-          "inline-flex items-center gap-1.5 rounded-lg px-1.5 py-1 text-[12.5px] font-medium whitespace-nowrap text-black/75 tabular-nums transition-colors hover:bg-black/[0.05] hover:text-black",
-          FOCUS_RING,
+          "text-foreground hover:bg-muted inline-flex items-center gap-1.5 rounded-lg px-1.5 py-1 text-sm font-medium whitespace-nowrap tabular-nums transition-colors",
+          RING,
         )}
       >
         <CalendarCheck className="size-3.5 text-blue-700" />
@@ -247,14 +243,9 @@ export function MeetingCell({
     );
   if (lead.stage !== "meeting_booked") return null;
   return (
-    <Button
-      asChild
-      variant="admin-secondary"
-      size="admin-xs"
-      className="text-xs! font-semibold!"
-    >
+    <Button asChild variant="outline" size="sm">
       <Link href={`/sales/calendar?person=${lead.id}`}>
-        <CalendarPlus className="size-3.5" />
+        <CalendarPlus data-icon="inline-start" />
         Book meeting
       </Link>
     </Button>
@@ -307,7 +298,7 @@ export function ProfileCell({
   const badge = current ? (
     <ProfileBadge name={current.name} color={current.color} />
   ) : (
-    <span className="text-[12px] text-black/35">None</span>
+    <span className="text-muted-foreground text-xs">None</span>
   );
   if (!profiles.length) return badge;
   return (

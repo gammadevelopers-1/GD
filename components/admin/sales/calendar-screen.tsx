@@ -21,7 +21,8 @@ import { WeekView } from "@/components/admin/sales/week-view";
 import { showAnswer } from "@/lib/sales/google-answer";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { FOCUS_RING } from "@/lib/admin-ui";
+import { Alert } from "@/components/ui/alert";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import {
   addDays,
   clockOf,
@@ -194,37 +195,32 @@ export function CalendarScreen({
   return (
     <div className="mx-auto -mb-8 flex h-[calc(100dvh-5rem)] min-h-[32rem] max-w-[1500px] flex-col sm:-mb-10 lg:h-[calc(100dvh-5.25rem)]">
       <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2.5">
-        <Button
-          asChild
-          variant="admin-secondary"
-          size="admin"
-          className="text-[13px]"
-        >
+        <Button asChild variant="outline" size="lg">
           <Link href={link({ date: today })} scroll={false}>
             Today
           </Link>
         </Button>
         <div className="flex items-center">
-          <Button asChild variant="admin-icon" size="none" className="size-9">
+          <Button asChild variant="ghost" size="icon-lg">
             <Link
               href={link({ date: addDays(day, -jump) })}
               aria-label={view === "day" ? "Day before" : "Week before"}
               scroll={false}
             >
-              <ChevronLeft className="size-4.5" />
+              <ChevronLeft />
             </Link>
           </Button>
-          <Button asChild variant="admin-icon" size="none" className="size-9">
+          <Button asChild variant="ghost" size="icon-lg">
             <Link
               href={link({ date: addDays(day, jump) })}
               aria-label={view === "day" ? "Next day" : "Next week"}
               scroll={false}
             >
-              <ChevronRight className="size-4.5" />
+              <ChevronRight />
             </Link>
           </Button>
         </div>
-        <h1 className="font-display text-[1.5rem] leading-none font-semibold tracking-[-0.04em] text-[#14171a] tabular-nums sm:text-[1.75rem]">
+        <h1 className="min-w-0 text-2xl font-semibold tracking-tight break-words tabular-nums">
           {view === "day"
             ? formatDateKey(day, {
                 weekday: "long",
@@ -244,27 +240,18 @@ export function CalendarScreen({
             }
             className="hidden md:flex"
           >
-            <TabsList className="h-9 rounded-xl border border-black/[0.08] bg-white p-1">
-              {(["day", "week"] as const).map((item) => (
-                <TabsTrigger
-                  key={item}
-                  value={item}
-                  className="data-[state=active]:bg-gd-panel-dark rounded-lg px-3.5 text-[13px] font-medium text-black/55 hover:text-black data-[state=active]:text-white data-[state=active]:shadow-none data-[state=active]:hover:text-white"
-                >
-                  {item === "day" ? "Day" : "Week"}
-                </TabsTrigger>
-              ))}
+            <TabsList className="group-data-horizontal/tabs:h-9">
+              <TabsTrigger value="day" className="px-3">
+                Day
+              </TabsTrigger>
+              <TabsTrigger value="week" className="px-3">
+                Week
+              </TabsTrigger>
             </TabsList>
           </Tabs>
-          <Button
-            type="button"
-            variant="admin-cta"
-            size="admin"
-            data-button-fill
-            onClick={bookNext}
-          >
-            <CalendarPlus className="size-4" />
-            <span className="button-fill-fx__label">Book meeting</span>
+          <Button type="button" size="lg" onClick={bookNext}>
+            <CalendarPlus data-icon="inline-start" />
+            Book meeting
           </Button>
         </div>
       </div>
@@ -281,10 +268,8 @@ export function CalendarScreen({
         >
           <Button
             type="button"
-            variant="admin-secondary"
-            size="admin-sm"
+            variant="outline"
             onClick={() => setMovingEvent(null)}
-            className="text-xs!"
           >
             Keep the old time
           </Button>
@@ -294,12 +279,7 @@ export function CalendarScreen({
           icon={CalendarClock}
           text={`Pick a new time for ${moving.name || "this meeting"}`}
         >
-          <Button
-            asChild
-            variant="admin-secondary"
-            size="admin-sm"
-            className="text-xs"
-          >
+          <Button asChild variant="outline">
             <Link href={`/sales/meetings/${moving.id}`}>Keep the old time</Link>
           </Button>
         </Banner>
@@ -308,12 +288,7 @@ export function CalendarScreen({
           icon={CalendarPlus}
           text={`Pick a time for ${person.fullName || "this lead"}`}
         >
-          <Button
-            asChild
-            variant="admin-ghost"
-            size="admin-sm"
-            className="text-xs"
-          >
+          <Button asChild variant="ghost">
             <Link href={link({ person: null })} scroll={false}>
               <X className="size-3.5" />
               Not now
@@ -322,43 +297,34 @@ export function CalendarScreen({
         </Banner>
       ) : null}
 
-      <div
-        role="tablist"
+      <ToggleGroup
+        type="single"
         aria-label="Day"
-        className="mb-2 grid grid-cols-7 gap-1 md:hidden"
+        value={picked}
+        onValueChange={(item) => {
+          if (!item) return;
+          if (view === "day")
+            router.push(link({ date: item }), { scroll: false });
+          else setPicked(item);
+        }}
+        className="mb-2 grid w-full grid-cols-7 gap-1 md:hidden"
       >
         {week.map((item) => (
-          <Button
+          <ToggleGroupItem
             key={item}
-            type="button"
-            role="tab"
-            aria-selected={item === picked}
-            variant="bare"
-            size="none"
-            onClick={() =>
-              view === "day"
-                ? router.push(link({ date: item }), { scroll: false })
-                : setPicked(item)
-            }
+            value={item}
             className={cn(
-              "h-12 flex-col gap-0.5 rounded-xl",
-              FOCUS_RING,
-              item === picked
-                ? "bg-gd-panel-dark text-white"
-                : item === today
-                  ? "text-gd-green-deep"
-                  : "text-black/60",
+              "data-[state=on]:bg-primary data-[state=on]:text-primary-foreground h-12 min-w-0 flex-col gap-0.5 px-0",
+              item === today && "text-gd-green-deep",
             )}
           >
-            <span className="text-[11px] font-normal">
+            <span className="text-xs font-normal">
               {formatDateKey(item, { weekday: "short" })}
             </span>
-            <span className="text-[14px] font-semibold tabular-nums">
-              {Number(item.slice(8))}
-            </span>
-          </Button>
+            <span className="tabular-nums">{Number(item.slice(8))}</span>
+          </ToggleGroupItem>
         ))}
-      </div>
+      </ToggleGroup>
 
       <WeekView
         className="min-h-0 flex-1"
@@ -433,12 +399,15 @@ function Banner({
   children: React.ReactNode;
 }) {
   return (
-    <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-blue-700/20 bg-blue-600/[0.06] px-4 py-2.5 text-[13px] text-blue-950">
-      <span className="flex items-center gap-2.5">
-        <Icon className="size-4 shrink-0 text-blue-700" />
+    <Alert
+      role="status"
+      className="mb-3 flex flex-wrap items-center justify-between gap-3"
+    >
+      <span className="flex items-center gap-2 font-medium">
+        <Icon className="size-4 shrink-0" />
         {text}
       </span>
       {children}
-    </div>
+    </Alert>
   );
 }

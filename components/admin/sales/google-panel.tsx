@@ -4,23 +4,23 @@ import Link from "next/link";
 import { CalendarCheck, CalendarX2, Settings, Unplug } from "lucide-react";
 
 import { disconnectGoogle } from "@/app/(admin)/sales/actions";
-import { ConfirmAction } from "@/components/admin/projects/modal";
-import { Problem } from "@/components/admin/sales/parts";
+import { Problem, ToneBadge, Panel } from "@/components/admin/sales/parts";
 import { useSave } from "@/components/admin/sales/use-save";
-import { Pill } from "@/components/super-admin/parts";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { ConfirmButton } from "@/components/admin/sales/controls";
+import { Alert } from "@/components/ui/alert";
 import { formatShortDay, formatTime } from "@/lib/booking/schedule";
 import { CONNECT_MESSAGES, type ConnectMessage } from "@/lib/sales/connect";
 import type { SalesOptions } from "@/lib/sales/types";
+import { cn } from "@/lib/utils";
 
 export function GoogleGear({ options }: { options: SalesOptions }) {
   if (!options.google) return null;
   return (
     <Button
       asChild
-      variant="admin-icon"
-      size="none"
+      variant="ghost"
+      size="icon-sm"
       className="size-9"
       title="Google Calendar settings"
     >
@@ -43,22 +43,13 @@ export function GoogleBar({
   const broken = Boolean(google);
 
   return (
-    <div
+    <Alert
       role="status"
-      className={
-        broken
-          ? "mb-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-700/20 bg-red-600/[0.05] px-4 py-2.5 text-[13px] text-red-950"
-          : "mb-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-orange-700/20 bg-orange-500/[0.07] px-4 py-2.5 text-[13px] text-orange-950"
-      }
+      variant={broken ? "destructive" : "default"}
+      className="mb-3 flex flex-wrap items-center justify-between gap-3"
     >
-      <span className="flex min-w-0 items-center gap-2.5">
-        <CalendarX2
-          className={
-            broken
-              ? "size-4 shrink-0 text-red-700"
-              : "size-4 shrink-0 text-orange-700"
-          }
-        />
+      <span className="flex min-w-0 items-center gap-2">
+        <CalendarX2 className="size-4 shrink-0" />
         <span className="min-w-0">
           {broken
             ? "Google Calendar stopped working."
@@ -67,22 +58,14 @@ export function GoogleBar({
         </span>
       </span>
       {canSetUp ? (
-        <Button
-          asChild
-          variant="admin-cta"
-          size="admin-sm"
-          data-button-fill
-          className="text-[12.5px]"
-        >
+        <Button asChild>
           <a href="/api/sales/google/connect">
-            <CalendarCheck className="size-3.5" />
-            <span className="button-fill-fx__label">
-              {broken ? "Connect again" : "Connect Google Calendar"}
-            </span>
+            <CalendarCheck data-icon="inline-start" />
+            {broken ? "Connect again" : "Connect Google Calendar"}
           </a>
         </Button>
       ) : null}
-    </div>
+    </Alert>
   );
 }
 
@@ -98,80 +81,70 @@ export function GoogleSettings({
   const connect = "/api/sales/google/connect?from=settings";
 
   return (
-    <Card className="bg-gd-panel border-black/[0.07] py-0 shadow-none">
-      <CardContent className="p-5">
-        <div className="mb-4 flex items-center justify-between gap-3">
-          <h2 className="font-mono text-[9px] tracking-[0.16em] text-black/35 uppercase">
-            Google Calendar
-          </h2>
-          {google ? (
-            google.lastError ? (
-              <Pill tone="danger">Needs attention</Pill>
-            ) : (
-              <Pill tone="ok">Connected</Pill>
-            )
+    <Panel
+      title="Google Calendar"
+      action={
+        google ? (
+          google.lastError ? (
+            <ToneBadge tone="danger">Needs attention</ToneBadge>
           ) : (
-            <Pill tone="warning">Not connected</Pill>
-          )}
-        </div>
+            <ToneBadge tone="ok">Connected</ToneBadge>
+          )
+        ) : (
+          <ToneBadge tone="warning">Not connected</ToneBadge>
+        )
+      }
+    >
+      {result && result !== "connected" ? (
+        <Problem className="mb-4">{CONNECT_MESSAGES[result]}</Problem>
+      ) : null}
 
-        {result && result !== "connected" ? (
-          <Problem className="mb-4">{CONNECT_MESSAGES[result]}</Problem>
-        ) : null}
-
-        {google ? (
-          <div className="text-[13px] leading-6">
-            <p className="font-semibold break-all">{google.email}</p>
-            <p className="text-[12px] text-black/55 tabular-nums">
-              {google.lastOkAt
-                ? `Last checked ${formatShortDay(google.lastOkAt, settings.timezone)}, ${formatTime(google.lastOkAt, settings.timezone)}`
-                : `Connected ${formatShortDay(google.connectedAt, settings.timezone)}`}
-            </p>
-            {google.lastError ? (
-              <Problem className="mt-2">{google.lastError}</Problem>
-            ) : null}
-          </div>
-        ) : null}
-
-        <div className="mt-5 flex flex-wrap gap-2 border-t border-black/[0.07] pt-4">
-          <Button
-            asChild
-            variant={
-              google && !google.lastError ? "admin-secondary" : "admin-cta"
-            }
-            size="admin"
-            data-button-fill={google && !google.lastError ? undefined : true}
-            className="text-[13px]"
-          >
-            <a href={connect}>
-              <CalendarCheck className="size-4" />
-              <span className="button-fill-fx__label">
-                {google ? "Connect again" : "Connect Google Calendar"}
-              </span>
-            </a>
-          </Button>
-          {google ? (
-            <ConfirmAction
-              label={
-                <>
-                  <Unplug className="size-3.5" />
-                  Disconnect
-                </>
-              }
-              confirmLabel="Disconnect"
-              question="Disconnect Google Calendar?"
-              pending={pending}
-              className="focus-visible:ring-gd-green/40 h-9 gap-1.5 rounded-xl px-3 text-[13px]! font-medium! text-black/55 hover:bg-red-50 hover:text-red-700 focus-visible:ring-2"
-              onConfirm={() =>
-                save(() => disconnectGoogle(), {
-                  notice: "Disconnected",
-                  loud: true,
-                })
-              }
-            />
+      {google ? (
+        <div className="text-sm leading-6">
+          <p className="font-semibold break-all">{google.email}</p>
+          <p className="text-muted-foreground text-xs tabular-nums">
+            {google.lastOkAt
+              ? `Last checked ${formatShortDay(google.lastOkAt, settings.timezone)}, ${formatTime(google.lastOkAt, settings.timezone)}`
+              : `Connected ${formatShortDay(google.connectedAt, settings.timezone)}`}
+          </p>
+          {google.lastError ? (
+            <Problem className="mt-2">{google.lastError}</Problem>
           ) : null}
         </div>
-      </CardContent>
-    </Card>
+      ) : null}
+
+      <div
+        className={cn("flex flex-wrap gap-2", google && "mt-5 border-t pt-4")}
+      >
+        <Button
+          asChild
+          variant={google && !google.lastError ? "outline" : "default"}
+          size="lg"
+        >
+          <a href={connect}>
+            <CalendarCheck data-icon="inline-start" />
+            {google ? "Connect again" : "Connect Google Calendar"}
+          </a>
+        </Button>
+        {google ? (
+          <ConfirmButton
+            variant="ghost"
+            size="lg"
+            question="Disconnect Google Calendar?"
+            confirm="Disconnect"
+            pending={pending}
+            onConfirm={() =>
+              save(() => disconnectGoogle(), {
+                notice: "Disconnected",
+                loud: true,
+              })
+            }
+          >
+            <Unplug data-icon="inline-start" />
+            Disconnect
+          </ConfirmButton>
+        ) : null}
+      </div>
+    </Panel>
   );
 }

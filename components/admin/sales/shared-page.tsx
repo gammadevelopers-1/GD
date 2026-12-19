@@ -43,7 +43,7 @@ export function SharedPage({
           </Button>
         </header>
 
-        <KindHeader kind={kind} className="mt-6 sm:mt-9">
+        <KindHeader kind={kind} className="mt-6 rounded-[20px] sm:mt-9">
           <div className="min-w-0 flex-1">
             <p className="font-mono text-[10px] tracking-[0.16em] text-black/55 uppercase">
               {eyebrow}

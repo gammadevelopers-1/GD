@@ -4,9 +4,13 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { Search, X } from "lucide-react";
 
-import { FormSelect } from "@/components/common/form-select";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Choose } from "@/components/admin/sales/controls";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+} from "@/components/ui/input-group";
 import {
   filterParams,
   NO_FILTERS,
@@ -85,10 +89,11 @@ export function FilterBar({
         pending && "opacity-60",
       )}
     >
-      <div className="relative col-span-2 sm:w-56">
-        <Search className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-black/40" />
-        <Input
-          variant="admin"
+      <InputGroup className="col-span-2 h-9 sm:w-56">
+        <InputGroupAddon>
+          <Search />
+        </InputGroupAddon>
+        <InputGroupInput
           type="search"
           value={search}
           maxLength={80}
@@ -103,9 +108,8 @@ export function FilterBar({
           }}
           placeholder="Name or company"
           aria-label="Search leads"
-          className="h-9 pl-8.5 text-[13px]"
         />
-      </div>
+      </InputGroup>
       {withStage ? (
         <Choice
           label="Stage"
@@ -145,14 +149,13 @@ export function FilterBar({
       {active ? (
         <Button
           type="button"
-          variant="admin-ghost"
-          size="admin"
+          variant="ghost"
+          size="lg"
           onClick={() => {
             if (timer.current) clearTimeout(timer.current);
             setSearch("");
             apply(NO_FILTERS);
           }}
-          className="text-[13px]! font-medium!"
         >
           <X className="size-3.5" />
           Clear
@@ -177,16 +180,11 @@ function Choice({
   onChange: (value: string | null) => void;
 }) {
   return (
-    <FormSelect
-      ariaLabel={label}
+    <Choose
+      label={label}
+      className="sm:w-auto"
       value={value ?? ""}
-      onValueChange={(next) => onChange(next || null)}
-      triggerClassName={cn(
-        "h-9! w-full gap-1.5 rounded-full px-3.5 text-[12.5px]! sm:w-auto",
-        value
-          ? "border-gd-green-edge/40 bg-gd-green/10 font-semibold! text-black"
-          : "border-black/10 bg-white text-black/65",
-      )}
+      onChange={(next) => onChange(next || null)}
       options={[
         { value: "", label: `${label}: All` },
         ...options.map((option) => ({ value: option.id, label: option.name })),
