@@ -238,6 +238,26 @@ export function BoardSkeleton() {
   );
 }
 
+export function JobRowsSkeleton() {
+  return <RowsSkeleton rows={8} className="h-[74px]" />;
+}
+
+export function JobsSkeleton() {
+  return (
+    <div className="mx-auto max-w-6xl">
+      <SalesHeading title="Jobs" />
+      <div className="mb-5 flex flex-wrap gap-2">
+        <Skeleton className="h-9 w-72 max-sm:w-full" />
+        <Skeleton className="h-9 w-56 max-sm:w-full" />
+        {times(2).map((item) => (
+          <Skeleton key={item} className="h-9 w-32" />
+        ))}
+      </div>
+      <JobRowsSkeleton />
+    </div>
+  );
+}
+
 export function PipelineSkeleton() {
   return (
     <div>

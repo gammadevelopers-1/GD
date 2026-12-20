@@ -2,6 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import {
+  BriefcaseBusiness,
   Building2,
   CalendarDays,
   CircleGauge,
@@ -74,6 +75,12 @@ const salesNav: (NavLinkItem & { need: "use" | "setup" | "review" })[] = [
     icon: CalendarDays,
     need: "use",
     also: "/sales/meetings/",
+  },
+  {
+    label: "Jobs",
+    href: "/sales/jobs",
+    icon: BriefcaseBusiness,
+    need: "use",
   },
 ];
 

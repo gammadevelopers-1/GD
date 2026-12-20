@@ -10,6 +10,12 @@ import {
   type LeadFilters,
   type LeadSort,
 } from "@/lib/sales/filters";
+import {
+  filled,
+  JOBS_PER_PAGE,
+  type JobFilters,
+  type JobList,
+} from "@/lib/sales/jobs";
 import type {
   AccessRow,
   Board,
@@ -101,6 +107,13 @@ export const getLeads = (
 
 export const getSalesDashboard = (since: string | null) =>
   read<SalesDashboard>("app_sales_dashboard", { since });
+
+export const getJobs = (filters: JobFilters, page: number) =>
+  read<JobList>("app_sales_job_list", {
+    filters: filled(filters),
+    skip: (page - 1) * JOBS_PER_PAGE,
+    take: JOBS_PER_PAGE,
+  });
 
 export const getImports = () => read<ImportRun[]>("app_sales_imports");
 

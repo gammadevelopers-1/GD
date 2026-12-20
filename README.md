@@ -78,15 +78,27 @@ To try it with a real Google Calendar, add `http://localhost:3000/api/sales/goog
 
 To go live:
 
-1. Apply every `supabase/migrations/2026121*_sales*.sql` file in name order, from `202612140001_sales.sql` to `202612180005_sales_push.sql`.
+1. Apply every `supabase/migrations/202612*_sales*.sql` file in name order, from `202612140001_sales.sql` to `202612200001_sales_jobs.sql`.
 2. The host makes the Google keys with the same Google account whose calendar is used. Open https://console.cloud.google.com/auth/overview/personal, pick Web application and add the redirect `https://<site>/api/sales/google/callback`. Then turn on the Google Calendar API in that project. An External app works too, but it must be published, in testing mode Google ends the login after 7 days.
 3. Set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `CREDENTIAL_ENCRYPTION_KEYS` on the host.
 4. The host opens Sales, Calendar, and connects Google Calendar.
 5. In Settings, Google Calendar, add the people who get meeting emails. Each email goes out only after Google Calendar has the meeting. With nobody added, they go to the connected Gmail account.
 6. Fill in and run `supabase/sales-reminder-cron.sql` for the reminders.
 7. Run `npm run push:key` and set the result as `PUSH_PRIVATE_KEY` on the host. Each person then turns notifications on once per device, from the bell. iPhones need the portal added to the home screen first.
+8. Run `supabase/sales-jobs-cron.sql` to collect remote jobs every hour. Set `JSEARCH_API_KEY` on the host to get LinkedIn, Indeed and Wellfound jobs too. `HIMALAYAS_API_KEY` is optional, it only allows more requests.
 
-`npm run test:sales` checks access, booking with context, lead notes, meeting emails, marking meetings done, action items, the bell, phone notifications, the stage rules, imports, LinkedIn profiles, archived and deleted campaigns and reminders.
+### Remote jobs
+
+Sales, Jobs lists remote software jobs for the US, UK, EU and worldwide. Apply opens the posting on its own site.
+
+- Himalayas: their free jobs API. The apply link must stay as they send it and their name must be shown.
+- We Work Remotely and Jobspresso: their public feeds. Every link goes to their own page.
+- YC startups: the public hiring pages of YC companies, the same companies as on Work at a Startup. `npm run jobs:yc` finds new companies and takes about 6 minutes.
+- LinkedIn, Indeed and Wellfound do not allow reading their sites directly. Their jobs come from Google's job search through JSearch, once a day, 6 searches a day with 10 jobs each. Google has Indeed jobs for the US only. The free plan has 200 searches a month. Without a key these three are skipped.
+- The page also has a ready made search on each of these four sites.
+- Jobs leave the list when they expire or after 30 days, YC startups after 90. LinkedIn, Indeed and Wellfound jobs also leave 14 days after the search last showed them. A YC job also leaves 2 days after the company takes it down. The same job on two sites is listed once.
+
+`npm run test:sales` checks access, booking with context, lead notes, meeting emails, marking meetings done, action items, the bell, phone notifications, the stage rules, imports, LinkedIn profiles, archived and deleted campaigns, reminders and remote jobs.
 
 ## Permission model
 

@@ -21,7 +21,8 @@
     "dev:booking": "node scripts/booking-dev.mjs",
     "test:booking": "node scripts/booking-check.mjs",
     "dev:portal": "node scripts/portal-dev.mjs",
-    "test:sales": "node scripts/sales-check.mjs"
+    "test:sales": "node scripts/sales-check.mjs",
+    "jobs:yc": "node scripts/yc-boards.mjs && prettier --write lib/sales/yc-boards.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.22.0",

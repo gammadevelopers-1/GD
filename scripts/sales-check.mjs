@@ -19,6 +19,18 @@ const { placeDay, slotAt, weekOf } = await import("../lib/sales/week.ts");
 const { leadSplit } = await import("../lib/sales/split.ts");
 const { nextStep } = await import("../lib/sales/next.ts");
 const { untilLabel } = await import("../lib/sales/status.ts");
+const {
+  googleAsks,
+  readGoogle,
+  readHiringPage,
+  jobKind,
+  payLabel,
+  readHimalayas,
+  readJobspresso,
+  readWeWorkRemotely,
+} = await import("../lib/sales/job-feeds.ts");
+const { KEYED_SOURCES, jobsLink, otherBoards, readJobFilters } =
+  await import("../lib/sales/jobs.ts");
 
 let pass = 0;
 let fail = 0;
@@ -2402,6 +2414,501 @@ await db.query("select dev.close_session($1)", [sellerLaptop]);
 check("signing out stops only that device", await devicesOf(SELLER), 1);
 await db.query("select dev.close_session($1)", [sellerLogin]);
 check("signing out everywhere stops them all", await devicesOf(SELLER), 0);
+
+console.log("\n28. Remote jobs");
+const posted = Math.floor(Date.now() / 1000) - 3600;
+const himalayasJob = (title, countries, more = {}) => ({
+  title,
+  companyName: "Acme",
+  locationRestrictions: countries,
+  pubDate: posted,
+  expiryDate: posted + 60 * 86_400,
+  applicationLink: "https://himalayas.app/companies/acme/jobs/x?utm_source=api",
+  guid: `https://himalayas.app/companies/acme/jobs/${title}`,
+  ...more,
+});
+const placesOf = (jobs) => jobs.map((job) => [job.regions.join(), job.place]);
+check(
+  "only US, UK, EU and worldwide jobs are kept",
+  placesOf(
+    readHimalayas([
+      himalayasJob("Software Engineer", ["United States"]),
+      himalayasJob("Java Developer", ["Germany", "India"]),
+      himalayasJob("React Developer", ["Spain", "United Kingdom", "Peru"]),
+      himalayasJob("Python Developer", []),
+      himalayasJob("Go Developer, backend", ["India"]),
+      himalayasJob("Backend Engineer", ["Canada"]),
+    ]),
+  ),
+  [
+    ["us", "US"],
+    ["eu", "Germany, India"],
+    ["uk,eu", "UK, EU"],
+    ["world", "Worldwide"],
+  ],
+);
+check(
+  "office jobs, other sites and other work are left out",
+  readHimalayas([
+    himalayasJob("Software Engineer (Hybrid)", ["United States"]),
+    himalayasJob("Software Engineer", ["United States"], {
+      description: "<p>This is a hybrid role in Boston.</p>",
+    }),
+    himalayasJob("Software Engineer", ["United States"], {
+      applicationLink: "https://himalayas.app.evil.com/x",
+    }),
+    himalayasJob("Sales Engineer", ["United States"]),
+    himalayasJob("Nurse", ["United States"]),
+  ]).length,
+  0,
+);
+const [himalayasOne] = readHimalayas([
+  himalayasJob("Software Engineer", ["United States"]),
+]);
+check(
+  "the apply link is never changed and old jobs leave after 30 days",
+  [
+    himalayasOne.url,
+    Date.parse(himalayasOne.expiresAt) - Date.parse(himalayasOne.postedAt),
+  ],
+  [
+    "https://himalayas.app/companies/acme/jobs/x?utm_source=api",
+    30 * 86_400_000,
+  ],
+);
+const wwrItem = (title, region, country = "", base = "") =>
+  `<item><title>Acme &amp; Co: ${title}</title><region>${region}</region><country>${country}</country><description>&lt;p&gt;&lt;strong&gt;Headquarters:&lt;/strong&gt; ${base}&lt;br /&gt;</description><pubDate>${new Date(posted * 1000).toUTCString()}</pubDate><expires_at></expires_at><guid>https://weworkremotely.com/remote-jobs/${encodeURIComponent(title)}</guid><link>https://weworkremotely.com/remote-jobs/x?utm_source=rss&amp;utm_medium=feed</link></item>`;
+const anywhere = "Anywhere in the World";
+const fromWwr = readWeWorkRemotely(
+  [
+    wwrItem("Backend Engineer", anywhere, "🇲🇽 Mexico"),
+    wwrItem(
+      "Backend Engineer 2",
+      anywhere,
+      "🇨🇦 Canada and 🇺🇸 United States of America",
+    ),
+    wwrItem("Backend Engineer 3", anywhere, "", "Remote - Japan"),
+    wwrItem("Backend Engineer 4", anywhere, "", "Remote - US"),
+    wwrItem("Backend Engineer 5", anywhere, "", "New York, NY"),
+    wwrItem("Backend Engineer 6", anywhere),
+    wwrItem("Backend Engineer | Canada | Remote", anywhere),
+    wwrItem("Backend Engineer (Remote - Turkey)", "EMEA Only"),
+    wwrItem("Backend Engineer 7", "UK Only"),
+    wwrItem("Backend Engineer 8", "Asia Only"),
+  ].join(""),
+);
+check("We Work Remotely places are checked", placesOf(fromWwr), [
+  ["us", "Canada, US"],
+  ["us", "US"],
+  ["us,world", "Worldwide"],
+  ["world", "Worldwide"],
+  ["uk", "UK"],
+]);
+check(
+  "company and link are read from the feed",
+  [fromWwr[0].company, fromWwr[0].url],
+  [
+    "Acme & Co",
+    "https://weworkremotely.com/remote-jobs/x?utm_source=rss&utm_medium=feed",
+  ],
+);
+const pressoItem = (title, place) =>
+  `<item><title>${title}</title><link>https://jobspresso.co/job/x/</link><dc:creator><![CDATA[Kin<br>⚲&nbsp;${place}]]></dc:creator><pubDate>${new Date(posted * 1000).toUTCString()}</pubDate><guid isPermaLink="false">https://jobspresso.co/job/${title.length}/</guid></item>`;
+check(
+  "Jobspresso places",
+  readJobspresso(
+    pressoItem("Software Engineer &#038; Lead", "United States, Canada") +
+      pressoItem("QA Engineer", "Worldwide") +
+      pressoItem("Web Developer", "Asia-Pacific"),
+  ).map((job) => [job.title, job.company, job.regions.join(), job.kind]),
+  [
+    ["Software Engineer & Lead", "Kin", "us", "software"],
+    ["QA Engineer", "Kin", "world", "qa"],
+  ],
+);
+check(
+  "type comes from the title",
+  [
+    "Senior Full-Stack Engineer (React, Node)",
+    "React Native Developer",
+    "Frontend Engineer",
+    "Senior AI Engineer",
+    "Site Reliability Engineer",
+    "Senior Product Designer",
+    "C# Developer",
+    "Business Developer",
+    "AI Trainer, Python",
+  ].map(jobKind),
+  ["full", "mobile", "front", "ai", "devops", "design", "back", null, null],
+);
+check(
+  "pay",
+  [
+    [70, 99, "hourly", "USD"],
+    [45_000, null, "annual", "EUR"],
+    [null, null, "annual", "USD"],
+  ].map(([minSalary, maxSalary, salaryPeriod, currency]) =>
+    payLabel({ minSalary, maxSalary, salaryPeriod, currency }),
+  ),
+  ["$70 to $99 an hour", "€45K a year", ""],
+);
+const googleJob = (title, more = {}) => ({
+  job_title: title,
+  employer_name: "Acme",
+  job_apply_link: "https://dice.com/x",
+  apply_options: [
+    {
+      apply_link:
+        "https://uk.linkedin.com/jobs/view/7?utm_source=google_jobs_apply",
+    },
+    { apply_link: "https://www.indeed.com/viewjob?jk=9&utm_medium=organic" },
+  ],
+  job_is_remote: true,
+  job_posted_at_timestamp: posted,
+  job_country: "GB",
+  job_salary_string: "90K\u2013120K a year",
+  ...more,
+});
+check(
+  "LinkedIn and Indeed jobs open on their own site",
+  ["linkedin", "indeed", "wellfound"].map((source) =>
+    readGoogle(source, [googleJob("Software Engineer")], "us").map((job) => [
+      job.sourceId,
+      job.url,
+      job.place,
+      job.pay,
+    ]),
+  ),
+  [
+    [
+      [
+        "https://uk.linkedin.com/jobs/view/7",
+        "https://uk.linkedin.com/jobs/view/7?utm_source=google_jobs_apply",
+        "UK",
+        "90K to 120K a year",
+      ],
+    ],
+    [
+      [
+        "https://www.indeed.com/viewjob?jk=9",
+        "https://www.indeed.com/viewjob?jk=9&utm_medium=organic",
+        "UK",
+        "90K to 120K a year",
+      ],
+    ],
+    [],
+  ],
+);
+check(
+  "office jobs, other countries and copied addresses are left out there too",
+  readGoogle(
+    "linkedin",
+    [
+      googleJob("Software Engineer", { job_is_remote: false }),
+      googleJob("Software Engineer (Hybrid)"),
+      googleJob("Software Engineer", { job_country: "IN" }),
+      googleJob("Software Engineer, India"),
+      googleJob("Software Engineer", {
+        apply_options: [{ apply_link: "https://notlinkedin.com/jobs/view/7" }],
+      }),
+    ],
+    "us",
+  ).length,
+  0,
+);
+check(
+  "the title and the text say where the job really is",
+  [
+    ["Software Engineer, Remote worldwide"],
+    ["Software Engineer, Remote (US)"],
+    ["Software Engineer", "Perks:\n\u2022 Based in New Zealand with a visa"],
+    ["Software Engineer", "You must be located in India."],
+    ["Software Engineer", "Acme is a team based in Israel and the UK."],
+    ["Unpaid Internship: Web Developer"],
+  ].map(
+    ([title, job_description]) =>
+      readGoogle("linkedin", [googleJob(title, { job_description })], "gb")[0]
+        ?.place ?? null,
+  ),
+  ["Worldwide", "US", null, null, "UK", null],
+);
+const asksIn = (from) =>
+  Array.from({ length: 31 }, (_, day) =>
+    KEYED_SOURCES.flatMap((source) => googleAsks(source, from + day)),
+  ).flat();
+check(
+  "a month of searches fits the free plan",
+  [asksIn(0).length <= 200, googleAsks("linkedin", 0)[0]],
+  [
+    true,
+    {
+      country: "us",
+      query: "remote software engineer jobs linkedin",
+    },
+  ],
+);
+const ashbyJob = (title, location, country, more = {}) => ({
+  title,
+  location,
+  address: { postalAddress: { addressCountry: country } },
+  workplaceType: "Remote",
+  isListed: true,
+  publishedAt: new Date(posted * 1000).toISOString(),
+  jobUrl: `https://jobs.ashbyhq.com/acme/${encodeURIComponent(title)}`,
+  ...more,
+});
+const fromAshby = readHiringPage("ashby", "Acme", {
+  jobs: [
+    ashbyJob("Software Engineer", "Remote", "United States"),
+    ashbyJob("Backend Engineer", "Berlin", "Germany"),
+    ashbyJob("Frontend Engineer", "Europe", "Denmark"),
+    ashbyJob("AI Engineer", "Remote - Global", null),
+    ashbyJob("QA Engineer", "Remote", null),
+    ashbyJob("Data Engineer", "India - Remote", "United States"),
+    ashbyJob("DevOps Engineer", "Canada", "Canada"),
+    ashbyJob("iOS Engineer", "New York", "USA", { workplaceType: "Hybrid" }),
+    ashbyJob("Android Engineer", "New York", "USA", { isListed: false }),
+    ashbyJob("Account Executive", "Remote", "United States"),
+  ],
+});
+check("places on a company's own page are checked", placesOf(fromAshby), [
+  ["us", "US"],
+  ["eu", "Germany"],
+  ["eu", "EU"],
+  ["world", "Worldwide"],
+]);
+check(
+  "a job the company takes down leaves in 2 days",
+  Math.round((Date.parse(fromAshby[0].expiresAt) - Date.now()) / 86_400_000),
+  2,
+);
+check(
+  "Greenhouse and Lever pages",
+  [
+    readHiringPage("greenhouse", "Acme", {
+      jobs: [
+        ["Software Engineer", "Remote, UK"],
+        ["Web Developer", "London - Hybrid; Toronto - Remote"],
+        ["Backend Engineer", "Austin, TX"],
+      ].map(([title, name]) => ({
+        title,
+        location: { name },
+        first_published: new Date(posted * 1000).toISOString(),
+        absolute_url: `http://acme.com/jobs?gh_jid=${title.length}`,
+      })),
+    }).map((job) => [job.url, job.place]),
+    readHiringPage("lever", "Acme", [
+      {
+        text: "Software Engineer",
+        categories: { location: "Remote" },
+        country: "PL",
+        workplaceType: "remote",
+        createdAt: posted * 1000,
+        hostedUrl: "https://jobs.lever.co/acme/1",
+      },
+    ]).map((job) => [job.url, job.place]),
+  ],
+  [
+    [["https://acme.com/jobs?gh_jid=17", "UK"]],
+    [["https://jobs.lever.co/acme/1", "Poland"]],
+  ],
+);
+const ukFront = readJobFilters({ region: "uk", kind: "front", source: "x" });
+check(
+  "filters stay in the address",
+  jobsLink(ukFront, 2),
+  "/sales/jobs?region=uk&kind=front&page=2",
+);
+check(
+  "the closed sites open a ready made search",
+  otherBoards(ukFront).map(({ href }) => href.split("?")[0]),
+  [
+    "https://www.linkedin.com/jobs/search/",
+    "https://uk.indeed.com/jobs",
+    "https://wellfound.com/role/r/frontend-engineer",
+    "https://www.ycombinator.com/jobs/role/software-engineer/remote",
+  ],
+);
+
+const jobList = (filters = {}) =>
+  call(SELLER, "app_sales_job_list", { filters });
+const saveJobs = (board, jobs, more = {}) =>
+  call("server", "app_sales_jobs_save", {
+    board,
+    jobs: JSON.stringify(jobs),
+    ...more,
+  });
+const jobsDue = async (byHand = false, skip = []) =>
+  (await call("server", "app_sales_jobs_due", { by_hand: byHand, skip }))
+    .map((item) => item.source)
+    .sort();
+const waitMinutes = (minutes) =>
+  db.query(
+    "update public.app_sales_job_sources set started_at = started_at - make_interval(mins => $1::int), ok_at = ok_at - make_interval(mins => $1::int)",
+    [minutes],
+  );
+const denied = async (user, fn, args) =>
+  /permission denied/.test(await refused(user, fn, args));
+check(
+  "jobs need Sales access, and only the server can change them",
+  [
+    (await refused(MEMBER, "app_sales_job_list")) !== "allowed",
+    await denied(null, "app_sales_job_list"),
+    await denied(SELLER, "app_sales_jobs_due"),
+    await denied(SELLER, "app_sales_jobs_to_check"),
+    await denied(SELLER, "app_sales_jobs_closed", { targets: [] }),
+    await denied(SELLER, "app_sales_jobs_save", {
+      board: "himalayas",
+      jobs: "[]",
+    }),
+  ],
+  [true, true, true, true, true, true],
+);
+check(
+  "two runs at once never read the same site",
+  [
+    await jobsDue(false, KEYED_SOURCES),
+    await jobsDue(),
+    await jobsDue(),
+    await jobsDue(true),
+  ],
+  [
+    ["himalayas", "jobspresso", "weworkremotely", "ycombinator"],
+    ["indeed", "linkedin", "wellfound"],
+    [],
+    [],
+  ],
+);
+const twoJobs = [
+  himalayasOne,
+  {
+    ...himalayasOne,
+    sourceId: "two",
+    title: "QA Engineer",
+    kind: "qa",
+    regions: ["uk", "eu"],
+  },
+];
+check(
+  "jobs are added once",
+  [
+    await saveJobs("himalayas", twoJobs, { seen_to: himalayasOne.postedAt }),
+    await saveJobs("himalayas", [...twoJobs, twoJobs[0]]),
+  ],
+  [2, 0],
+);
+await saveJobs("weworkremotely", [
+  { ...himalayasOne, sourceId: "same job", title: "Software engineer" },
+]);
+await saveJobs("jobspresso", [], { problem: "Answered 500" });
+const noDate = (day) =>
+  readGoogle(
+    "wellfound",
+    [
+      googleJob("Web Developer", {
+        employer_name: "No Date",
+        job_apply_link: "https://wellfound.com/jobs/1",
+        job_posted_at_timestamp: null,
+      }),
+    ],
+    "us",
+    Date.now() - day * 86_400_000,
+  );
+await saveJobs("wellfound", noDate(3));
+await saveJobs("wellfound", noDate(0));
+check(
+  "a job with no date keeps the day it was first seen",
+  (await jobList({ source: "wellfound" })).rows.map((job) =>
+    Math.round((Date.now() - Date.parse(job.postedAt)) / 86_400_000),
+  ),
+  [3],
+);
+await db.query("delete from public.app_sales_jobs where source = 'wellfound'");
+await saveJobs("linkedin", [], { problem: "Answered 401" });
+for (const board of ["ycombinator", "indeed", "wellfound"])
+  await saveJobs(board, []);
+const listed = await jobList();
+check(
+  "the same job on two sites is listed once",
+  [listed.total, listed.rows.length],
+  [2, 2],
+);
+check(
+  "a site that did not answer is named",
+  listed.boards.map((board) => [
+    board.source,
+    Boolean(board.okAt),
+    board.problem,
+  ]),
+  [
+    ["himalayas", true, null],
+    ["indeed", true, null],
+    ["jobspresso", false, "Answered 500"],
+    ["linkedin", false, "Answered 401"],
+    ["wellfound", true, null],
+    ["weworkremotely", true, null],
+    ["ycombinator", true, null],
+  ],
+);
+check(
+  "job filters",
+  [
+    (await jobList({ region: "eu" })).total,
+    (await jobList({ region: "world" })).total,
+    (await jobList({ kind: "qa", region: "uk" })).total,
+    (await jobList({ search: "ACME" })).total,
+    (await jobList({ search: "100%" })).total,
+    (await jobList({ source: "weworkremotely" })).total,
+  ],
+  [1, 0, 1, 2, 0, 1],
+);
+await waitMinutes(15);
+check("a failed site is tried again first", await jobsDue(), ["jobspresso"]);
+await saveJobs("jobspresso", []);
+await waitMinutes(60);
+check("each site has its own pace", await jobsDue(), [
+  "himalayas",
+  "jobspresso",
+]);
+await waitMinutes(15);
+check(
+  "Check now never spends paid searches, unless the last try failed",
+  await jobsDue(true),
+  ["himalayas", "jobspresso", "linkedin", "weworkremotely", "ycombinator"],
+);
+await waitMinutes(1440);
+check(
+  "the paid ones run once a day",
+  (await jobsDue()).filter((source) => KEYED_SOURCES.includes(source)),
+  ["indeed", "linkedin", "wellfound"],
+);
+await db.query(
+  "update public.app_sales_jobs set checked_at = now() - interval '1 day'",
+);
+const toCheck = await call("server", "app_sales_jobs_to_check", { take: 30 });
+check(
+  "open jobs are checked again, once",
+  [
+    toCheck.length,
+    (await call("server", "app_sales_jobs_to_check", { take: 30 })).length,
+  ],
+  [2, 0],
+);
+await call("server", "app_sales_jobs_closed", {
+  targets: toCheck
+    .filter((item) => item.sourceId === "two")
+    .map((item) => item.id),
+});
+check("a closed job is gone", (await jobList({ kind: "qa" })).total, 0);
+await db.query("update public.app_sales_jobs set expires_at = now()");
+check("an expired job is hidden", (await jobList()).total, 0);
+await saveJobs("jobspresso", []);
+check(
+  "and then deleted",
+  (await db.query("select count(*)::int as left from public.app_sales_jobs"))
+    .rows[0].left,
+  0,
+);
 
 await db.close();
 console.log(`\n${pass} passed, ${fail} failed`);
