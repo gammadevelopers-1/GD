@@ -1,11 +1,12 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Search, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Choose } from "@/components/admin/sales/controls";
+import { useGoal } from "@/components/admin/sales/nav";
+import { Spinner } from "@/components/ui/spinner";
 import {
   InputGroup,
   InputGroupAddon,
@@ -14,6 +15,7 @@ import {
 import {
   filterParams,
   NO_FILTERS,
+  readFilters,
   type LeadFilters,
 } from "@/lib/sales/filters";
 import {
@@ -31,7 +33,7 @@ const SEARCH_DELAY = 300;
 
 export function FilterBar({
   path,
-  filters,
+  filters: saved,
   options,
   keep = {},
   withStage,
@@ -46,15 +48,15 @@ export function FilterBar({
   withCampaign?: boolean;
   end?: React.ReactNode;
 }) {
-  const router = useRouter();
-  const [pending, start] = useTransition();
-  const [search, setSearch] = useState(filters.search);
-  const [seen, setSeen] = useState(filters.search);
+  const { goal, go } = useGoal(path);
+  const filters = goal ? readFilters(Object.fromEntries(goal)) : saved;
+  const [search, setSearch] = useState(saved.search);
+  const [seen, setSeen] = useState(saved.search);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  if (filters.search !== seen) {
-    setSeen(filters.search);
-    setSearch(filters.search);
+  if (saved.search !== seen) {
+    setSeen(saved.search);
+    if (saved.search !== search.trim() && !goal) setSearch(saved.search);
   }
 
   useEffect(
@@ -72,9 +74,7 @@ export function FilterBar({
     });
     for (const [key, value] of Object.entries(keep)) params.set(key, value);
     const text = params.toString();
-    start(() =>
-      router.replace(text ? `${path}?${text}` : path, { scroll: false }),
-    );
+    go(text ? `${path}?${text}` : path, true);
   };
 
   const active =
@@ -83,16 +83,11 @@ export function FilterBar({
   return (
     <section
       aria-label="Filters"
-      aria-busy={pending}
-      className={cn(
-        "mb-4 grid grid-cols-2 gap-2 transition-opacity sm:flex sm:flex-wrap sm:items-center",
-        pending && "opacity-60",
-      )}
+      aria-busy={goal !== null}
+      className="mb-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center"
     >
-      <InputGroup className="col-span-2 h-9 sm:w-56">
-        <InputGroupAddon>
-          <Search />
-        </InputGroupAddon>
+      <InputGroup className="col-span-2 h-9 sm:w-44 xl:w-56">
+        <InputGroupAddon>{goal ? <Spinner /> : <Search />}</InputGroupAddon>
         <InputGroupInput
           type="search"
           value={search}
@@ -151,6 +146,7 @@ export function FilterBar({
           type="button"
           variant="ghost"
           size="lg"
+          className="max-sm:justify-self-start"
           onClick={() => {
             if (timer.current) clearTimeout(timer.current);
             setSearch("");
@@ -162,13 +158,20 @@ export function FilterBar({
         </Button>
       ) : null}
       {end ? (
-        <div className="col-span-2 flex gap-2 sm:ml-auto">{end}</div>
+        <div
+          className={cn(
+            "flex gap-2 sm:ml-auto",
+            active ? "col-span-2" : "col-span-1",
+          )}
+        >
+          {end}
+        </div>
       ) : null}
     </section>
   );
 }
 
-function Choice({
+export function Choice({
   label,
   value,
   options,

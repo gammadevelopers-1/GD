@@ -1,5 +1,5 @@
 import type { Tone } from "@/lib/admin-ui";
-import { addDays, formatDateKey } from "@/lib/booking/schedule";
+import { addDays, dayKey, formatDateKey } from "@/lib/booking/schedule";
 import type { LeadCard, Step, StepKind } from "@/lib/sales/types";
 
 export const STEP_LABEL: Record<StepKind, string> = {
@@ -37,6 +37,22 @@ export function dueLabel(date: string, today: string) {
   return shortDay(date);
 }
 
+export function untilLabel(startsAt: string, now: number, timezone: string) {
+  const minutes = Math.ceil((new Date(startsAt).getTime() - now) / 60_000);
+  if (minutes <= 0) return "Now";
+  if (minutes < 60)
+    return `In ${minutes} ${minutes === 1 ? "minute" : "minutes"}`;
+  const today = dayKey(now, timezone);
+  const day = dayKey(startsAt, timezone);
+  if (day === addDays(today, 1)) return "Tomorrow";
+  if (day === today) {
+    const hours = Math.round(minutes / 60);
+    return `In ${hours} ${hours === 1 ? "hour" : "hours"}`;
+  }
+  const days = Math.round((Date.parse(day) - Date.parse(today)) / 86_400_000);
+  return `In ${days} days`;
+}
+
 const status = (
   label: string,
   tone: Tone = "muted",
@@ -64,7 +80,7 @@ export function leadStatus(
       lead.nextStepOn === today ? "warning" : "muted",
     );
 
-  if (lead.stage === "messaged")
+  if (lead.stage === "messaged" && lead.messageNumber)
     return status(`Msg ${lead.messageNumber} sent`);
   if (lead.stage === "replied") return status("Follow up", "warning");
   if (lead.stage === "request_sent" && lead.requestSentOn)

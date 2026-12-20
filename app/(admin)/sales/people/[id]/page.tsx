@@ -12,13 +12,18 @@ export default async function PersonPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  const [{ access }, { id }] = await Promise.all([requireSales(), params]);
+  const { id } = await params;
   if (!isUuid(id)) notFound();
-  const [page, options] = await Promise.all([getPerson(id), getSalesOptions()]);
+  const [{ access }, page, options] = await Promise.all([
+    requireSales(),
+    getPerson(id),
+    getSalesOptions(),
+  ]);
   if (!page) notFound();
 
   return (
     <PersonScreen
+      key={page.person.id}
       page={page}
       options={options}
       now={new Date().getTime()}

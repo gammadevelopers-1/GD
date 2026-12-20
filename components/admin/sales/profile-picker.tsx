@@ -4,9 +4,13 @@ import { useState } from "react";
 import { Check, Plus } from "lucide-react";
 
 import { addProfile } from "@/app/(admin)/sales/actions";
-import { Problem, profileTile } from "@/components/admin/sales/parts";
+import {
+  Problem,
+  profileTile,
+  profileTint,
+} from "@/components/admin/sales/parts";
 import { Spinner } from "@/components/ui/spinner";
-import { Segments } from "@/components/admin/sales/controls";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import {
   InputGroup,
   InputGroupAddon,
@@ -67,32 +71,35 @@ export function ProfilePicker({
   return (
     <div className="space-y-2.5">
       {list.length ? (
-        <Segments
-          label="LinkedIn profile"
+        <ToggleGroup
+          type="single"
+          aria-label="LinkedIn profile"
           value={value}
-          onChange={onChange}
-          options={list.map((item) => ({
-            value: item.id,
-            label: (
-              <>
-                <span
-                  aria-hidden
-                  className={cn(
-                    "grid size-5 place-items-center rounded text-xs font-bold text-white uppercase",
-                    profileTile(item.color),
-                  )}
-                >
-                  {item.id === value ? (
-                    <Check className="size-3" />
-                  ) : (
-                    item.name.trim().charAt(0) || "?"
-                  )}
-                </span>
-                {item.name}
-              </>
-            ),
-          }))}
-        />
+          onValueChange={onChange}
+          className="w-full flex-wrap gap-2"
+        >
+          {list.map((item) => (
+            <ToggleGroupItem
+              key={item.id}
+              value={item.id}
+              className={cn(
+                "text-foreground data-[state=on]:ring-foreground h-9 max-w-full min-w-0 shrink gap-2 rounded-lg! px-3 font-normal data-[state=on]:font-medium data-[state=on]:ring-[1.5px]",
+                profileTint(item.color),
+              )}
+            >
+              <span
+                aria-hidden
+                className={cn(
+                  "grid size-4 shrink-0 place-items-center rounded-full text-white",
+                  profileTile(item.color),
+                )}
+              >
+                {item.id === value ? <Check className="size-3" /> : null}
+              </span>
+              <span className="truncate">{item.name}</span>
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
       ) : null}
       <InputGroup className="h-9">
         <InputGroupInput

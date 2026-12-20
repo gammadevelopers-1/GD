@@ -1,10 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useOptimistic, useState } from "react";
 
 import { saveSettings, setSalesAccess } from "@/app/(admin)/sales/actions";
 import {
-  Crumbs,
   Panel,
   Problem,
   SalesHeading,
@@ -19,12 +18,10 @@ import {
   FormField,
   TimePicker,
 } from "@/components/admin/sales/controls";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Label } from "@/components/ui/label";
 import { formatShortDay, formatTime } from "@/lib/booking/schedule";
 import type { SettingsTab } from "@/lib/sales/connect";
 import type { AccessRow, SalesOptions, SalesSettings } from "@/lib/sales/types";
-import { cn } from "@/lib/utils";
 
 export function SettingsScreen({
   options,
@@ -38,19 +35,19 @@ export function SettingsScreen({
   now: number;
 }) {
   return (
-    <div className="mx-auto max-w-[1080px]">
-      <Crumbs
-        items={[{ label: "Sales", href: "/sales" }, { label: "Settings" }]}
-      />
+    <div className="mx-auto max-w-6xl">
       <SalesHeading title="Sales settings" />
       <Tabs
         defaultValue={tab}
         onValueChange={(next) =>
           window.history.replaceState(null, "", `/sales/settings?tab=${next}`)
         }
-        className="flex-col gap-5"
+        className="max-w-3xl flex-col gap-5"
       >
-        <TabsList variant="line" aria-label="Sales settings">
+        <TabsList
+          aria-label="Sales settings"
+          className="bg-secondary group-data-horizontal/tabs:h-9"
+        >
           <TabsTrigger value="reminders" className="px-3">
             Reminders
           </TabsTrigger>
@@ -112,6 +109,7 @@ function Reminders({ options, now }: { options: SalesOptions; now: number }) {
     jobsRanAt !== null && now - new Date(jobsRanAt).getTime() < 30 * 60_000;
   return (
     <Panel
+      soft
       title="Reminders"
       action={
         fresh ? (
@@ -131,19 +129,17 @@ function Reminders({ options, now }: { options: SalesOptions; now: number }) {
         ])}
       >
         {fresh ? null : (
-          <Alert>
-            <AlertDescription>
-              {jobsRanAt
-                ? `Last ran ${formatShortDay(jobsRanAt, timezone)}, ${formatTime(jobsRanAt, timezone)}.`
-                : "Reminders have never run."}{" "}
-              Run supabase/sales-reminder-cron.sql on the database to start
-              them.
-            </AlertDescription>
-          </Alert>
+          <p className="rounded-xl bg-amber-50 px-3.5 py-2.5 text-sm">
+            {jobsRanAt
+              ? `Last ran ${formatShortDay(jobsRanAt, timezone)}, ${formatTime(jobsRanAt, timezone)}.`
+              : "Reminders have never run."}{" "}
+            Run supabase/sales-reminder-cron.sql on the database to start them.
+          </p>
         )}
         <div className="grid gap-3.5 sm:grid-cols-2">
           <FormField label="Remind about a meeting">
             <Choose
+              className="bg-white"
               label="Remind about a meeting"
               value={String(value.remindMinutes)}
               onChange={(next) => set({ remindMinutes: Number(next) })}
@@ -163,6 +159,7 @@ function Reminders({ options, now }: { options: SalesOptions; now: number }) {
           </FormField>
           <FormField label="Days between LinkedIn messages">
             <Choose
+              className="bg-white"
               label="Days between LinkedIn messages"
               value={String(value.messageGapDays)}
               onChange={(next) => set({ messageGapDays: Number(next) })}
@@ -175,6 +172,7 @@ function Reminders({ options, now }: { options: SalesOptions; now: number }) {
           </FormField>
           <FormField label="Messages per lead">
             <Choose
+              className="bg-white"
               label="Messages per lead"
               value={String(value.maxMessages)}
               onChange={(next) => set({ maxMessages: Number(next) })}
@@ -197,7 +195,7 @@ function Reminders({ options, now }: { options: SalesOptions; now: number }) {
 
 function Access({ rows }: { rows: AccessRow[] }) {
   return (
-    <Panel title="Who has access">
+    <Panel soft title="Who has access">
       <ul className="divide-border -my-1 divide-y">
         {rows.map((row) => (
           <AccessLine key={row.id} row={row} />
@@ -215,13 +213,13 @@ const RIGHTS = [
 
 function AccessLine({ row }: { row: AccessRow }) {
   const { pending, save } = useSave();
+  const [rights, show] = useOptimistic({
+    use: row.use,
+    setup: row.setup,
+    review: row.review,
+  });
   return (
-    <li
-      className={cn(
-        "flex flex-wrap items-center justify-between gap-x-6 gap-y-3 py-3",
-        pending && "opacity-60",
-      )}
-    >
+    <li className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 py-3">
       <div className="min-w-0">
         <p className="truncate text-sm font-semibold">{row.name}</p>
         {row.jobTitle ? (
@@ -235,23 +233,25 @@ function AccessLine({ row }: { row: AccessRow }) {
       ) : (
         <div className="flex flex-wrap gap-x-5 gap-y-2">
           {RIGHTS.map(([key, label]) =>
-            key === "use" || row.use ? (
+            key === "use" || rights.use ? (
               <Label key={key} className="font-normal">
                 <Switch
                   size="sm"
-                  checked={row[key]}
+                  checked={rights[key]}
                   disabled={pending}
                   aria-label={`${label} for ${row.name}`}
                   onCheckedChange={(on) =>
                     save(
                       () =>
                         setSalesAccess(row.id, {
-                          use: row.use,
-                          setup: row.setup,
-                          review: row.review,
+                          ...rights,
                           [key]: on,
                         }),
-                      { notice: "Access changed", loud: true },
+                      {
+                        soon: () => show({ ...rights, [key]: on }),
+                        notice: "Access changed",
+                        loud: true,
+                      },
                     )
                   }
                 />

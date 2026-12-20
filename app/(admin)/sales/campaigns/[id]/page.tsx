@@ -20,17 +20,14 @@ export default async function CampaignPage({
   params: Promise<{ id: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const [{ access }, { id }, query] = await Promise.all([
-    requireSales(),
-    params,
-    searchParams,
-  ]);
+  const [{ id }, query] = await Promise.all([params, searchParams]);
   if (!isUuid(id)) notFound();
   const filters = { ...readFilters(query), campaign: null };
   const sort = readSort(query);
   const page = readPage(query);
   const size = readSize(query);
-  const [campaigns, leads, options] = await Promise.all([
+  const [{ access }, campaigns, leads, options] = await Promise.all([
+    requireSales(),
     getCampaigns(),
     getLeads({ ...filters, campaign: id }, sort, (page - 1) * size, size),
     getSalesOptions(),

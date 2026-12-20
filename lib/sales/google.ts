@@ -1,5 +1,7 @@
 import "server-only";
 
+import { after } from "next/server";
+
 import { openSecret, sealSecret } from "@/lib/credentials/crypto";
 import {
   canMoveEvent,
@@ -96,7 +98,7 @@ export async function googleEvents(from: string, to: string) {
   if (!calendar) return { connected: false as const, events: [], busy: [] };
   try {
     const events = await calendar.list(from, to);
-    await noteHealth(null);
+    after(() => noteHealth(null));
     return { connected: true as const, events, busy: [] };
   } catch {
     const google = await googleBusy(from, to);

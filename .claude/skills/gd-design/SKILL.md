@@ -26,7 +26,7 @@ Feel: Linear (fast, quietly confident), Vercel (sharp type), Ramp (proof everywh
 | Surface | Routes | Ground | Idiom |
 |---|---|---|---|
 | Marketing | `app/(marketing)` | Light `#f4f4ee` / `#eef0e9`, ambient green wash | Expressive. Big display type, aurora/ambient layers, GSAP reveals, shimmer labels. |
-| Admin | `app/(admin)` | Light `#f8f8f3` panels on light ground; `#15181b` sidebar rail | Dense and flat. Linear's dashboard energy — speed and clarity over polish. |
+| Admin | `app/(admin)` | Light `#f8f8f3` panels on light ground, Sales pages on white; deep green `#143223` sidebar | Dense and flat, like Linear. Speed and clarity before polish. |
 | Portal | `app/(portal)` | Light, calmer than admin | Client-facing. Admin's restraint, marketing's warmth. Fewer controls, more status. |
 | Auth | `app/(auth)` | **Dark** `#101214`, `#ecece4` headline, hairline white borders | The one dark surface. Split layout, green radial glows, a masked grid overlay, `clamp()` display type down to `leading-[0.88]`. |
 
@@ -100,7 +100,7 @@ Reach for these when a shadcn primitive doesn't fit the density, or when matchin
 |---|---|
 | `.card-surface` | White card, two-layer shadow, deepens on hover |
 | `.card-lift` | `translateY(-3px)` on hover — pair with `.card-surface` |
-| `.panel-dark` | Flat `#15181b` panel (the admin rail) |
+| `.panel-dark` | Flat `#15181b` panel |
 | `.edge-lit` | Brand-green hairline fades in along the top edge on hover/focus |
 | `.reactive-tile` / `.terminal-glare` / `.nav-cta` | Diagonal sheen sweeps across on hover |
 | `.shimmer-label` | Animated gradient text for mono eyebrows (`.dark-heading` ancestor switches it to the dark palette) |

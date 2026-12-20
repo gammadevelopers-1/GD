@@ -38,10 +38,14 @@ export const pickDay = (value: unknown, today: string) =>
 export const weekOf = (day: string) =>
   Array.from({ length: 7 }, (_, index) => addDays(mondayOf(day), index));
 
-export function weekRange(monday: string, timezone: string) {
+export function weekRange(monday: string, timezone: string, extra = 0) {
   return {
-    from: zonedToUtc(addDays(monday, -1), "00:00", timezone).toISOString(),
-    to: zonedToUtc(addDays(monday, 8), "00:00", timezone).toISOString(),
+    from: zonedToUtc(
+      addDays(monday, -1 - extra),
+      "00:00",
+      timezone,
+    ).toISOString(),
+    to: zonedToUtc(addDays(monday, 8 + extra), "00:00", timezone).toISOString(),
   };
 }
 

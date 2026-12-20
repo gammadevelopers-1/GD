@@ -1,12 +1,12 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import {
   Archive,
   ArchiveRestore,
   ChevronRight,
+  FileUp,
   Megaphone,
   MoreHorizontal,
   Pencil,
@@ -20,14 +20,22 @@ import {
   saveCampaign,
 } from "@/app/(admin)/sales/actions";
 import {
-  ProfileBadge,
-  SalesHeading,
   Blank,
-  RING,
+  Figure,
+  profileRow,
+  profileTile,
+  SalesHeading,
 } from "@/components/admin/sales/parts";
+import {
+  ConfirmDialog,
+  FormDialog,
+  FormField,
+} from "@/components/admin/sales/controls";
 import { FormEnd } from "@/components/admin/sales/person-form";
 import { useSave } from "@/components/admin/sales/use-save";
+import { HoverLink, WaitIcon } from "@/components/admin/link-wait";
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import {
   Collapsible,
   CollapsibleContent,
@@ -41,26 +49,23 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
-import { Progress } from "@/components/ui/progress";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import {
-  FormDialog,
-  FormField,
-  ConfirmDialog,
-} from "@/components/admin/sales/controls";
-import { Card, CardContent } from "@/components/ui/card";
-import { TONE_INK } from "@/lib/admin-ui";
+import { leadSplit } from "@/lib/sales/split";
 import type { CampaignRow } from "@/lib/sales/types";
 import { cn } from "@/lib/utils";
 
 type Edit = (row: CampaignRow) => void;
+
+const SHOWN = 2;
+const MANY = 8;
+
+const number = (value: number) => value.toLocaleString("en-US");
+
+function left(rows: CampaignRow[]) {
+  if (!rows.some((row) => row.leads)) return null;
+  const waiting = rows.reduce((sum, row) => sum + leadSplit(row).waiting, 0);
+  if (!waiting) return "Every lead is contacted";
+  return `${number(waiting)} ${waiting === 1 ? "lead" : "leads"} to contact`;
+}
 
 export function CampaignsScreen({
   campaigns,
@@ -80,16 +85,10 @@ export function CampaignsScreen({
   ) : null;
 
   return (
-    <div className="mx-auto max-w-[1400px]">
+    <div className="mx-auto max-w-6xl">
       <SalesHeading
         title="Campaigns"
-        note={
-          active.length ? (
-            <span className="text-muted-foreground text-sm tabular-nums">
-              {active.length}
-            </span>
-          ) : null
-        }
+        below={active.length ? left(active) : null}
       >
         {active.length ? create : null}
       </SalesHeading>
@@ -99,8 +98,12 @@ export function CampaignsScreen({
       ) : (
         <Blank
           icon={Megaphone}
-          title="No campaigns yet"
-          text="Make one for each list you work, like Car rentals UAE, then import its CSV."
+          title={archived.length ? "No active campaigns" : "No campaigns yet"}
+          text={
+            canEdit
+              ? "Make one, then import its CSV."
+              : "They show up here once one is made."
+          }
           action={create}
         />
       )}
@@ -108,7 +111,12 @@ export function CampaignsScreen({
       {archived.length ? (
         <Collapsible className="mt-6">
           <CollapsibleTrigger asChild>
-            <Button type="button" variant="ghost" size="lg" className="group">
+            <Button
+              type="button"
+              variant="ghost"
+              size="lg"
+              className="group -ml-2.5"
+            >
               <ChevronRight className="size-3.5 transition-transform duration-150 group-data-[state=open]:rotate-90" />
               Archived
               <span className="text-muted-foreground tabular-nums">
@@ -116,7 +124,7 @@ export function CampaignsScreen({
               </span>
             </Button>
           </CollapsibleTrigger>
-          <CollapsibleContent className="mt-2 opacity-75">
+          <CollapsibleContent className="mt-2">
             <CampaignList
               rows={archived}
               canEdit={canEdit}
@@ -142,6 +150,11 @@ export function CampaignsScreen({
   );
 }
 
+const ROW =
+  "relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 gap-y-4 rounded-2xl px-4 transition-colors duration-150 @4xl:grid-cols-[minmax(0,1.9fr)_minmax(0,1fr)_minmax(0,1fr)_9.5rem_1.75rem] @4xl:px-5";
+
+const PLAIN_ROW = "bg-muted hover:bg-secondary";
+
 function CampaignList({
   rows,
   canEdit,
@@ -151,192 +164,115 @@ function CampaignList({
   canEdit: boolean;
   onEdit: Edit;
 }) {
+  const dense = rows.length > MANY;
   return (
-    <>
-      <Card className="hidden py-0 md:flex">
-        <Table>
-          <TableHeader>
-            <TableRow className="hover:bg-transparent">
-              {["Campaign", "LinkedIn profiles"].map((head) => (
-                <TableHead key={head} className="pl-4 first:pl-5">
-                  {head}
-                </TableHead>
-              ))}
-              <TableHead className="text-right">Leads</TableHead>
-              <TableHead className="w-72 pl-8">Contacted</TableHead>
-              <TableHead className="text-right">Replied</TableHead>
-              <TableHead className="w-14" />
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {rows.map((row) => (
-              <CampaignLine
-                key={row.id}
-                row={row}
-                canEdit={canEdit}
-                onEdit={onEdit}
-              />
-            ))}
-          </TableBody>
-        </Table>
-      </Card>
+    <ul className={cn("@container", dense ? "space-y-2" : "space-y-3")}>
+      {rows.map((row) => {
+        const main = row.profiles?.[0];
+        return (
+          <li
+            key={row.id}
+            className={cn(
+              ROW,
+              main ? profileRow(main.color) : PLAIN_ROW,
+              dense ? "py-3.5" : "py-5",
+            )}
+          >
+            <div className="flex min-w-0 flex-col gap-1">
+              <HoverLink
+                href={`/sales/campaigns/${row.id}`}
+                className="focus-visible:after:ring-gd-green block truncate text-lg leading-6 font-medium tracking-[-0.015em] outline-none! after:absolute after:inset-0 after:rounded-2xl focus-visible:after:ring-2"
+              >
+                {row.name || "Untitled campaign"}
+              </HoverLink>
+              <Makeup row={row} />
+            </div>
 
-      <ul className="space-y-2 md:hidden">
-        {rows.map((row) => (
-          <li key={row.id}>
-            <Card size="sm" className="relative">
-              <CardContent>
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <CampaignLink row={row} />
-                    <Profiles row={row} className="mt-2" />
-                  </div>
-                  {canEdit ? <RowMenu row={row} onEdit={onEdit} /> : null}
-                </div>
-                <div className="text-muted-foreground mt-3.5 flex items-end justify-between gap-4 text-xs tabular-nums">
-                  <span>
-                    <span className="text-foreground font-semibold">
-                      {row.leads}
-                    </span>{" "}
-                    leads
-                  </span>
-                  <span>
-                    <span className="text-foreground font-semibold">
-                      {row.replied ?? 0}
-                    </span>{" "}
-                    replied
-                  </span>
-                </div>
-                <Reach row={row} className="mt-2" />
-              </CardContent>
-            </Card>
+            <Progress row={row} canEdit={canEdit} />
+
+            {canEdit ? (
+              <div className="@max-4xl:col-start-2 @max-4xl:row-start-1 @max-4xl:self-start @4xl:col-start-5">
+                <RowMenu row={row} onEdit={onEdit} />
+              </div>
+            ) : null}
           </li>
-        ))}
-      </ul>
-    </>
+        );
+      })}
+    </ul>
   );
 }
 
-function CampaignLine({
-  row,
-  canEdit,
-  onEdit,
-}: {
-  row: CampaignRow;
-  canEdit: boolean;
-  onEdit: Edit;
-}) {
-  const replied = row.replied ?? 0;
-  const contacted = row.contacted ?? 0;
-  return (
-    <TableRow className="relative">
-      <TableCell className="max-w-80 py-3.5 pl-5">
-        <CampaignLink row={row} />
-      </TableCell>
-      <TableCell className="max-w-80 pl-4">
-        <Profiles row={row} />
-      </TableCell>
-      <TableCell className="text-right font-semibold tabular-nums">
-        {row.leads.toLocaleString("en-US")}
-      </TableCell>
-      <TableCell className="pl-8">
-        <Reach row={row} />
-      </TableCell>
-      <TableCell className="text-right tabular-nums">
-        <span className="font-semibold">{replied}</span>
-        {contacted ? (
-          <span className="text-muted-foreground ml-1.5 text-xs">
-            {Math.round((replied / contacted) * 100)}%
-          </span>
-        ) : null}
-      </TableCell>
-      <TableCell className="pr-3 text-right">
-        {canEdit ? <RowMenu row={row} onEdit={onEdit} /> : null}
-      </TableCell>
-    </TableRow>
-  );
-}
-
-function CampaignLink({ row }: { row: CampaignRow }) {
-  return (
-    <Link
-      href={`/sales/campaigns/${row.id}`}
-      className={cn(
-        "block truncate rounded text-sm font-semibold tracking-[-0.01em] after:absolute after:inset-0 hover:underline hover:underline-offset-4",
-        RING,
-        !row.name && "text-muted-foreground",
-      )}
-    >
-      {row.name || "Untitled campaign"}
-    </Link>
-  );
-}
-
-function Profiles({
-  row,
-  className,
-}: {
-  row: CampaignRow;
-  className?: string;
-}) {
+function Makeup({ row }: { row: CampaignRow }) {
   const profiles = row.profiles ?? [];
-  if (!profiles.length)
-    return (
-      <span className={cn("text-muted-foreground block text-sm", className)}>
-        {row.leads ? "No profile" : "Import a CSV"}
-      </span>
-    );
-  const shown = profiles.slice(0, 3);
-  const more = profiles.length - shown.length;
+  const more = profiles.length - SHOWN;
+  if (!row.leads) return null;
   return (
-    <span className={cn("flex flex-wrap items-center gap-1.5", className)}>
-      {shown.map((item) => (
-        <ProfileBadge
-          key={item.id}
-          name={item.name}
-          color={item.color}
-          count={item.leads}
-        />
+    <p className="text-muted-foreground flex min-w-0 items-center gap-x-3 text-[13px] leading-[18px]">
+      <span className="shrink-0 tabular-nums">
+        {number(row.leads)} {row.leads === 1 ? "lead" : "leads"}
+      </span>
+      {profiles.slice(0, SHOWN).map((item) => (
+        <span key={item.id} className="flex min-w-0 items-center gap-1.5">
+          <span
+            aria-hidden
+            className={cn(
+              "size-2 shrink-0 rounded-full",
+              profileTile(item.color),
+            )}
+          />
+          <span className="truncate">{item.name}</span>
+        </span>
       ))}
-      {more ? (
+      {more > 0 ? (
         <span
-          className="text-muted-foreground text-xs tabular-nums"
+          className="shrink-0 tabular-nums"
           title={profiles
-            .slice(3)
-            .map((item) => `${item.name} (${item.leads})`)
+            .slice(SHOWN)
+            .map((item) => item.name)
             .join(", ")}
         >
           +{more}
         </span>
       ) : null}
-    </span>
+    </p>
   );
 }
 
-function Reach({ row, className }: { row: CampaignRow; className?: string }) {
-  const contacted = row.contacted ?? 0;
-  if (!row.leads)
-    return (
-      <span className={cn("text-muted-foreground block text-xs", className)}>
-        No leads yet
-      </span>
-    );
-  const done = contacted >= row.leads;
+const ACTION =
+  "relative z-10 border-transparent bg-white font-medium tabular-nums shadow-xs hover:bg-white hover:shadow-md @max-4xl:ml-auto @4xl:w-full";
+
+function Progress({ row, canEdit }: { row: CampaignRow; canEdit: boolean }) {
+  const { replied, quiet, waiting } = leadSplit(row);
   return (
-    <div className={cn("flex items-center gap-3", className)}>
-      <Progress
-        value={(contacted / row.leads) * 100}
-        aria-label={`${contacted} of ${row.leads} contacted`}
-        className="flex-1"
-      />
-      <span
-        className={cn(
-          "w-24 shrink-0 text-xs whitespace-nowrap tabular-nums",
-          done ? cn("font-semibold", TONE_INK.ok) : "text-muted-foreground",
-        )}
-      >
-        {done ? "All contacted" : `${contacted} of ${row.leads}`}
-      </span>
+    <div className="flex items-center gap-6 @max-4xl:col-span-2 @4xl:contents">
+      {row.leads ? (
+        <>
+          <Figure value={quiet} label="No reply" />
+          <Figure value={replied} label="Replied" good={replied > 0} />
+        </>
+      ) : (
+        <span className="text-muted-foreground text-[13px] @4xl:col-span-2">
+          No leads yet
+        </span>
+      )}
+      {waiting ? (
+        <Button asChild variant="outline" size="lg" className={ACTION}>
+          <HoverLink href={`/sales/campaigns/${row.id}?stage=sourced`}>
+            {number(waiting)} to contact
+          </HoverLink>
+        </Button>
+      ) : row.leads ? (
+        <span className="text-muted-foreground text-[13px] @max-4xl:ml-auto @4xl:text-center">
+          All contacted
+        </span>
+      ) : canEdit && !row.archived ? (
+        <Button asChild variant="outline" size="lg" className={ACTION}>
+          <HoverLink href={`/sales/import?campaign=${row.id}`} mark={false}>
+            <WaitIcon icon={FileUp} data-icon="inline-start" />
+            Import CSV
+          </HoverLink>
+        </Button>
+      ) : null}
     </div>
   );
 }
@@ -356,7 +292,7 @@ function RowMenu({ row, onEdit }: { row: CampaignRow; onEdit: Edit }) {
             aria-label={`More for ${name}`}
             className="relative z-10"
           >
-            <MoreHorizontal />
+            {pending ? <Spinner /> : <MoreHorizontal />}
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="min-w-44">
@@ -403,7 +339,7 @@ function RowMenu({ row, onEdit }: { row: CampaignRow; onEdit: Edit }) {
           row.leads
             ? row.leads === 1
               ? "Its 1 lead goes too."
-              : `Its ${row.leads.toLocaleString("en-US")} leads go too.`
+              : `Its ${number(row.leads)} leads go too.`
             : undefined
         }
         confirm="Delete forever"

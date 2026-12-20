@@ -16,8 +16,11 @@ export const metadata: Metadata = {
 export default async function AdminLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
-  const viewer = await requireViewer();
-  const [sales, cookieStore] = await Promise.all([getSalesAccess(), cookies()]);
+  const [viewer, sales, cookieStore] = await Promise.all([
+    requireViewer(),
+    getSalesAccess(),
+    cookies(),
+  ]);
   const defaultSidebarOpen =
     cookieStore.get("sidebar_state")?.value !== "false";
 

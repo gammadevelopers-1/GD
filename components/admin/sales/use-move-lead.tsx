@@ -13,11 +13,12 @@ export function useMoveLead() {
   );
   const { pending, save } = useSave();
 
-  const move = (lead: Lead, stage: Stage) => {
+  const move = (lead: Lead, stage: Stage, soon?: () => void) => {
     if (stage === lead.stage) return;
     if (stage === "replied") setAsking({ lead, stage });
     else
       save(() => moveLead(lead.id, stage), {
+        soon,
         notice: `Moved to ${STAGE_LABEL[stage]}`,
         loud: true,
       });

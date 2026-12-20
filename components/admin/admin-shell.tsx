@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Building2,
@@ -11,15 +10,14 @@ import {
   Inbox,
   KanbanSquare,
   ListTodo,
-  LogOut,
   Megaphone,
-  Settings,
-  UserRound,
   UsersRound,
 } from "lucide-react";
+import { WaitIcon } from "@/components/admin/link-wait";
+import { KeyFocus } from "@/components/admin/key-focus";
+import { SidebarLink } from "@/components/admin/sidebar-link";
 import { BrandLogo } from "@/components/common/brand-logo";
 import { Mark } from "@/components/layout/mark";
-import { logout } from "@/app/(auth)/login/actions";
 import {
   Sidebar,
   SidebarContent,
@@ -39,6 +37,7 @@ import {
 } from "@/components/ui/sidebar";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import type { AppRole, Viewer } from "@/data/auth";
+import { SIDEBAR_ITEM } from "@/lib/admin-ui";
 import type { SalesAccess } from "@/lib/sales/types";
 import { SALES_HOME } from "@/lib/sales/stages";
 import { cn } from "@/lib/utils";
@@ -55,6 +54,7 @@ type NavLinkItem = {
 type NavItem = NavLinkItem & { roles: AppRole[]; hidden?: boolean };
 
 const salesNav: (NavLinkItem & { need: "use" | "setup" | "review" })[] = [
+  { label: "Today", href: "/sales", icon: ListTodo, need: "use", exact: true },
   {
     label: "Campaigns",
     href: "/sales/campaigns",
@@ -75,7 +75,6 @@ const salesNav: (NavLinkItem & { need: "use" | "setup" | "review" })[] = [
     need: "use",
     also: "/sales/meetings/",
   },
-  { label: "Today", href: "/sales", icon: ListTodo, need: "use", exact: true },
 ];
 
 const workspaceNav: NavItem[] = [
@@ -124,21 +123,6 @@ const workspaceNav: NavItem[] = [
   },
 ];
 
-const accountNav: NavItem[] = [
-  {
-    label: "Profile",
-    href: "/profile",
-    icon: UserRound,
-    roles: ["owner", "member", "finance"],
-  },
-  {
-    label: "Settings",
-    href: "/settings",
-    icon: Settings,
-    roles: ["owner", "member", "finance"],
-  },
-];
-
 export function AdminShell({
   viewer,
   sales,
@@ -162,37 +146,38 @@ export function AdminShell({
 
   return (
     <TooltipProvider>
+      <KeyFocus />
       <SidebarProvider
         defaultOpen={defaultSidebarOpen}
         className="admin-shell bg-background"
-        style={{ "--sidebar-width": "17rem" } as React.CSSProperties}
+        style={{ "--sidebar-width": "15rem" } as React.CSSProperties}
       >
         <Sidebar
           collapsible="icon"
           className="group-data-[collapsible=icon]:[&_[data-sidebar=sidebar]]:overflow-hidden"
         >
-          <SidebarHeader className="group-data-[collapsible=icon]:items-center group-data-[collapsible=icon]:p-1">
+          <SidebarHeader className="h-14 justify-center group-data-[collapsible=icon]:items-center group-data-[collapsible=icon]:p-1">
             <SidebarMenu>
               <SidebarMenuItem>
                 <SidebarMenuButton
                   asChild
                   size="lg"
                   tooltip="Gamma Developers"
-                  className="group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0!"
+                  className="h-10 rounded-xl px-3 group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0! hover:bg-transparent active:bg-transparent"
                 >
-                  <Link href={sales.use ? SALES_HOME : "/dashboard"}>
+                  <SidebarLink href={sales.use ? SALES_HOME : "/dashboard"}>
                     {/* The wordmark is 5.6:1, so the collapsed icon rail keeps
                         the square badge instead. Visibility is on the wrapper:
                         Mark composes its class with a template string, not cn(),
                         so passing it `hidden` would race its own `grid`. */}
                     <span className="hidden group-data-[collapsible=icon]:block">
-                      <Mark className="size-8 rounded-[9px] border border-white/10" />
+                      <Mark className="size-8 rounded-[9px]" />
                     </span>
                     <BrandLogo
                       tone="light"
-                      className="h-[21px] group-data-[collapsible=icon]:hidden"
+                      className="h-[19px] group-data-[collapsible=icon]:hidden"
                     />
-                  </Link>
+                  </SidebarLink>
                 </SidebarMenuButton>
               </SidebarMenuItem>
             </SidebarMenu>
@@ -202,7 +187,7 @@ export function AdminShell({
             {workspaceItems.length ? (
               <SidebarGroup className="group-data-[collapsible=icon]:p-1">
                 <SidebarGroupContent>
-                  <SidebarMenu className="gap-1.5">
+                  <SidebarMenu className="gap-0.5">
                     {workspaceItems.map((item) => (
                       <NavLink
                         key={item.href}
@@ -226,11 +211,11 @@ export function AdminShell({
                     workspaceItems.length && "pt-0",
                   )}
                 >
-                  <SidebarGroupLabel className="text-sidebar-foreground/50 px-3 font-mono text-[10px] tracking-[0.16em] uppercase">
+                  <SidebarGroupLabel className="text-sidebar-foreground px-3 text-[13px] font-normal">
                     Sales
                   </SidebarGroupLabel>
                   <SidebarGroupContent>
-                    <SidebarMenu className="gap-1.5">
+                    <SidebarMenu className="gap-0.5">
                       {salesItems.map((item) => (
                         <NavLink
                           key={item.href}
@@ -243,51 +228,21 @@ export function AdminShell({
                 </SidebarGroup>
               </>
             ) : null}
-
-            <SidebarSeparator className="mx-3 my-1 h-px group-data-[collapsible=icon]:mx-1" />
-
-            <SidebarGroup className="pt-0 group-data-[collapsible=icon]:p-1">
-              <SidebarGroupContent>
-                <SidebarMenu className="gap-1.5">
-                  {allowed(accountNav).map((item) => (
-                    <NavLink key={item.href} item={item} pathname={pathname} />
-                  ))}
-                </SidebarMenu>
-              </SidebarGroupContent>
-            </SidebarGroup>
           </SidebarContent>
 
-          <SidebarFooter className="group-data-[collapsible=icon]:p-1">
-            <SidebarMenu>
-              <SidebarMenuItem>
-                <form action={logout}>
-                  <SidebarMenuButton
-                    size="lg"
-                    tooltip="Sign out"
-                    className="text-sidebar-foreground/70 hover:text-sidebar-foreground gap-3 px-3 text-[13.5px] font-medium group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:gap-0 group-data-[collapsible=icon]:px-0! [&_svg]:size-[18px]"
-                  >
-                    <LogOut />
-                    <span className="group-data-[collapsible=icon]:hidden">
-                      Sign out
-                    </span>
-                  </SidebarMenuButton>
-                </form>
-              </SidebarMenuItem>
-            </SidebarMenu>
+          <SidebarFooter className="pb-3 group-data-[collapsible=icon]:p-1">
+            {account}
           </SidebarFooter>
 
           <SidebarRail />
         </Sidebar>
 
         <SidebarInset className="text-foreground min-w-0 overflow-x-clip">
-          <header className="sticky top-0 z-30 bg-[#eef0e9]/80 backdrop-blur-xl">
+          <header className="bg-background/80 sticky top-0 z-30 backdrop-blur-xl">
             <div className="flex h-14 items-center gap-3 px-4 sm:px-6 lg:px-8 xl:px-10">
               <SidebarTrigger className="-ml-1 text-black/60 hover:text-black" />
 
-              <div className="ml-auto flex items-center gap-2">
-                {bell}
-                {account}
-              </div>
+              <div className="ml-auto">{bell}</div>
             </div>
           </header>
 
@@ -313,10 +268,10 @@ function NavLink({ item, pathname }: { item: NavLinkItem; pathname: string }) {
         size="lg"
         isActive={active}
         tooltip={item.label}
-        className="data-active:bg-brand/10 data-active:text-brand data-active:hover:bg-brand/16 data-active:hover:text-brand gap-3 px-3 text-[13.5px] font-medium transition-colors duration-150 group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:gap-0 group-data-[collapsible=icon]:px-0! data-active:font-semibold [&_svg]:size-[18px]"
+        className={SIDEBAR_ITEM}
       >
-        <Link href={item.href}>
-          <item.icon />
+        <SidebarLink href={item.href}>
+          <WaitIcon icon={item.icon} />
           <span className="group-data-[collapsible=icon]:hidden">
             {item.label}
           </span>
@@ -326,7 +281,7 @@ function NavLink({ item, pathname }: { item: NavLinkItem; pathname: string }) {
               className="bg-brand/40 ml-auto size-1.5 rounded-full group-data-[collapsible=icon]:hidden"
             />
           ) : null}
-        </Link>
+        </SidebarLink>
       </SidebarMenuButton>
     </SidebarMenuItem>
   );

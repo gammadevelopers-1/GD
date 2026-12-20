@@ -29,7 +29,7 @@ const WEEKDAYS = ["M", "T", "W", "T", "F", "S", "S"];
 const FACT_ICONS = [Clock, CalendarDays, MapPin];
 
 const FIELD =
-  "h-11 w-full rounded-xl border border-black/[0.12] bg-[#fbfbf8] px-3.25 text-sm outline-none transition-[border-color,box-shadow] duration-150 focus:border-gd-green focus:shadow-[0_0_0_3px_rgba(22,163,74,0.16)]";
+  "h-11 w-full rounded-xl border border-black/[0.12] bg-[#fbfbf8] px-3.25 text-sm outline-none transition-colors duration-150 focus:border-gd-green";
 const FIELD_LABEL = "mb-1.5 block text-xs text-[#6d736a]";
 
 function isSameDay(a: Date, b: Date) {

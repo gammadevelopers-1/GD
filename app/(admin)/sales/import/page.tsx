@@ -11,11 +11,12 @@ export default async function ImportPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const [{ viewer }, query] = await Promise.all([
-    requireSales("setup"),
+  const { viewer } = await requireSales("setup");
+  const [query, options, runs] = await Promise.all([
     searchParams,
+    getSalesOptions(),
+    getImports(),
   ]);
-  const [options, runs] = await Promise.all([getSalesOptions(), getImports()]);
   const campaign =
     typeof query.campaign === "string" &&
     isUuid(query.campaign) &&

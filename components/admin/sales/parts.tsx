@@ -1,19 +1,10 @@
 import Link from "next/link";
-import { Fragment } from "react";
-import { AlertCircle, UserRound, Video, type LucideIcon } from "lucide-react";
+import { AlertCircle, ChevronLeft, type LucideIcon } from "lucide-react";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
-import {
-  Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbLink,
-  BreadcrumbList,
-  BreadcrumbPage,
-  BreadcrumbSeparator,
-} from "@/components/ui/breadcrumb";
+import { WaitIcon } from "@/components/admin/link-wait";
 import { Button } from "@/components/ui/button";
-import { ButtonGroup } from "@/components/ui/button-group";
 import {
   Card,
   CardAction,
@@ -32,109 +23,65 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { TONE_FILL, type Tone } from "@/lib/admin-ui";
 import {
-  STAGE_LABEL,
   TEMPERATURE_LABEL,
   TEMPERATURE_TONE,
   type Stage,
   type Temperature,
 } from "@/lib/sales/stages";
+import type { Call } from "@/lib/sales/types";
 import { cn } from "@/lib/utils";
 
 export const RING =
   "outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
 
-export function Crumbs({
-  items,
-}: {
-  items: { label: string; href?: string }[];
-}) {
-  return (
-    <Breadcrumb className="mb-2">
-      <BreadcrumbList>
-        {items.map((item, index) => (
-          <Fragment key={item.label}>
-            {index ? <BreadcrumbSeparator /> : null}
-            <BreadcrumbItem className="min-w-0">
-              {item.href ? (
-                <BreadcrumbLink asChild>
-                  <Link href={item.href}>{item.label}</Link>
-                </BreadcrumbLink>
-              ) : (
-                <BreadcrumbPage className="truncate">
-                  {item.label}
-                </BreadcrumbPage>
-              )}
-            </BreadcrumbItem>
-          </Fragment>
-        ))}
-      </BreadcrumbList>
-    </Breadcrumb>
-  );
-}
-
-const PAGE_KIND = {
-  person: {
-    icon: UserRound,
-    look: "border-gd-green-edge/25 bg-gd-green/12",
-    tile: "bg-gd-green-edge",
-  },
-  meeting: {
-    icon: Video,
-    look: "border-blue-800/25 bg-blue-600/12",
-    tile: "bg-blue-700",
-  },
-} as const;
-
-export type PageKind = keyof typeof PAGE_KIND;
-
-export function KindHeader({
-  kind,
-  className,
+export function BackLink({
+  href,
   children,
 }: {
-  kind: PageKind;
-  className?: string;
+  href: string;
   children: React.ReactNode;
 }) {
-  const { icon: Icon, look, tile } = PAGE_KIND[kind];
   return (
-    <header
-      className={cn(
-        "flex items-start gap-3.5 rounded-xl border p-4 sm:gap-4 sm:p-5",
-        look,
-        className,
-      )}
+    <Link
+      href={href}
+      className="text-muted-foreground hover:text-foreground mb-1 -ml-1 inline-flex items-center gap-1 rounded-md pr-1.5 text-[13px] leading-6 transition-colors duration-150"
     >
-      <span
-        aria-hidden
-        className={cn(
-          "grid size-11 shrink-0 place-items-center rounded-2xl text-white",
-          tile,
-        )}
-      >
-        <Icon className="size-5" />
-      </span>
-      <div className="flex min-w-0 flex-1 flex-wrap items-start justify-between gap-x-6 gap-y-4">
-        {children}
-      </div>
-    </header>
+      <WaitIcon icon={ChevronLeft} className="size-4" />
+      {children}
+    </Link>
   );
 }
 
 export function SalesHeading({
   title,
   note,
+  below,
   children,
 }: {
   title: string;
   note?: React.ReactNode;
+  below?: React.ReactNode;
   children?: React.ReactNode;
 }) {
   return (
-    <div className="mb-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
-        <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-        {note}
+    <div
+      className={cn(
+        "mb-6 flex flex-wrap justify-between gap-x-4 gap-y-3",
+        below ? "items-start" : "items-center",
+      )}
+    >
+      <div className="min-w-0">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
+          <h1 className="text-2xl leading-8 font-semibold tracking-[-0.03em] sm:text-[28px] sm:leading-9">
+            {title}
+          </h1>
+          {note}
+        </div>
+        {below ? (
+          <p className="text-muted-foreground mt-0.5 text-[15px] leading-6 tabular-nums">
+            {below}
+          </p>
+        ) : null}
       </div>
       {children ? (
         <div className="flex flex-wrap items-center gap-2">{children}</div>
@@ -143,48 +90,27 @@ export function SalesHeading({
   );
 }
 
-export function LinkGroup({
-  label,
-  items,
-}: {
-  label: string;
-  items: { href: string; label: string; active: boolean }[];
-}) {
-  return (
-    <ButtonGroup aria-label={label}>
-      {items.map((item) => (
-        <Button
-          key={item.label}
-          asChild
-          variant={item.active ? "default" : "outline"}
-          size="lg"
-        >
-          <Link
-            href={item.href}
-            aria-current={item.active ? "page" : undefined}
-            scroll={false}
-          >
-            {item.label}
-          </Link>
-        </Button>
-      ))}
-    </ButtonGroup>
-  );
-}
-
 export function Panel({
   title,
   action,
+  soft,
   className,
   children,
 }: {
   title?: React.ReactNode;
   action?: React.ReactNode;
+  soft?: boolean;
   className?: string;
   children: React.ReactNode;
 }) {
   return (
-    <Card className={cn("min-w-0", className)}>
+    <Card
+      className={cn(
+        "min-w-0",
+        soft && "bg-muted rounded-2xl ring-0",
+        className,
+      )}
+    >
       {title ? (
         <CardHeader>
           <CardTitle role="heading" aria-level={2}>
@@ -241,6 +167,19 @@ export function ToneBadge({
   return <Badge variant={TONE_BADGE[tone]}>{children}</Badge>;
 }
 
+export function StatusPill({ call, now }: { call: Call; now: number }) {
+  if (call.status === "done") return <ToneBadge tone="ok">Done</ToneBadge>;
+  if (call.status === "no_show")
+    return <ToneBadge tone="warning">No show</ToneBadge>;
+  if (call.status === "cancelled")
+    return <ToneBadge tone="muted">Cancelled</ToneBadge>;
+  if (new Date(call.endsAt).getTime() <= now)
+    return <ToneBadge tone="danger">Ended</ToneBadge>;
+  if (new Date(call.startsAt).getTime() <= now)
+    return <ToneBadge tone="ok">Happening now</ToneBadge>;
+  return <ToneBadge tone="info">Booked</ToneBadge>;
+}
+
 export function TemperaturePill({ value }: { value: Temperature }) {
   return (
     <ToneBadge tone={TEMPERATURE_TONE[value]}>
@@ -255,28 +194,52 @@ export function TemperaturePill({ value }: { value: Temperature }) {
   );
 }
 
-const STAGE_TONE: Record<Stage, Tone> = {
-  sourced: "muted",
-  request_sent: "muted",
-  connected: "muted",
-  messaged: "muted",
-  replied: "info",
-  meeting_booked: "info",
-  meeting_done: "info",
-  proposal_sent: "warning",
-  won: "ok",
-  lost: "danger",
-  nurture: "muted",
-  dormant: "muted",
+export const HEAT: Record<Temperature, string> = {
+  cold: "bg-sky-400",
+  warm: "bg-amber-500",
+  hot: "bg-red-600",
 };
 
-export function StagePill({ value, label }: { value: Stage; label?: string }) {
-  return (
-    <ToneBadge tone={STAGE_TONE[value]}>
-      {label ?? STAGE_LABEL[value]}
-    </ToneBadge>
-  );
-}
+export const ON_TINT =
+  "border-transparent bg-white shadow-xs hover:bg-white hover:shadow-md aria-expanded:bg-white";
+
+export const MEETING_TINT = "bg-[oklch(0.97_0.014_255)]";
+
+const PLAIN = "bg-secondary text-foreground";
+const GOOD = "bg-[#e3f6ea] text-gd-green-ink";
+
+const IDLE = "bg-[#87928c]";
+const GOING = "bg-gd-green";
+
+export const STAGE_DOT: Record<Stage, string> = {
+  sourced: IDLE,
+  request_sent: IDLE,
+  connected: IDLE,
+  messaged: IDLE,
+  replied: GOING,
+  meeting_booked: GOING,
+  meeting_done: GOING,
+  proposal_sent: GOING,
+  won: GOING,
+  lost: "bg-red-600",
+  nurture: IDLE,
+  dormant: IDLE,
+};
+
+export const STAGE_LOOK: Record<Stage, string> = {
+  sourced: PLAIN,
+  request_sent: PLAIN,
+  connected: PLAIN,
+  messaged: PLAIN,
+  replied: GOOD,
+  meeting_booked: GOOD,
+  meeting_done: GOOD,
+  proposal_sent: GOOD,
+  won: GOOD,
+  lost: "bg-[#fdeceb] text-red-800",
+  nurture: PLAIN,
+  dormant: PLAIN,
+};
 
 export function Problem({
   children,
@@ -326,20 +289,29 @@ export function SubmitButton({
   );
 }
 
-export function Fact({
+export function Figure({
+  value,
   label,
-  children,
+  good,
 }: {
+  value: number;
   label: string;
-  children: React.ReactNode;
+  good?: boolean;
 }) {
   return (
-    <div className="min-w-0">
-      <dt className="text-muted-foreground text-xs">{label}</dt>
-      <dd className="mt-0.5 text-sm break-words whitespace-pre-wrap">
-        {children}
-      </dd>
-    </div>
+    <span className="flex flex-col whitespace-nowrap">
+      <span
+        className={cn(
+          "text-xl leading-6 font-semibold tabular-nums",
+          good && "text-gd-green-deep",
+        )}
+      >
+        {value.toLocaleString("en-US")}
+      </span>
+      <span className="text-muted-foreground text-[13px] leading-[18px]">
+        {label}
+      </span>
+    </span>
   );
 }
 
@@ -347,62 +319,56 @@ export function Nothing({ children }: { children: React.ReactNode }) {
   return <p className="text-muted-foreground text-sm">{children}</p>;
 }
 
-export function OutLink({
-  href,
-  children,
-}: {
-  href: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <a
-      href={href}
-      target="_blank"
-      rel="noreferrer"
-      className="text-gd-green-deep focus-visible:ring-ring/50 rounded break-words underline-offset-4 outline-none hover:underline focus-visible:ring-3"
-    >
-      {children}
-    </a>
-  );
-}
-
 const PROFILE_COLORS = [
-  { tag: "border-sky-700/20 bg-sky-500/10 text-sky-950", tile: "bg-sky-600" },
   {
-    tag: "border-violet-700/20 bg-violet-500/10 text-violet-950",
+    tile: "bg-sky-600",
+    tint: "bg-sky-100/55",
+    hover: "hover:bg-sky-100",
+  },
+  {
     tile: "bg-violet-600",
+    tint: "bg-violet-100/55",
+    hover: "hover:bg-violet-100",
   },
   {
-    tag: "border-teal-700/20 bg-teal-500/10 text-teal-950",
     tile: "bg-teal-600",
+    tint: "bg-[oklch(0.97_0.014_182)]",
+    hover: "hover:bg-[oklch(0.95_0.022_182)]",
   },
   {
-    tag: "border-fuchsia-700/20 bg-fuchsia-500/10 text-fuchsia-950",
     tile: "bg-fuchsia-600",
+    tint: "bg-[oklch(0.97_0.014_319)]",
+    hover: "hover:bg-[oklch(0.95_0.022_319)]",
   },
   {
-    tag: "border-orange-700/20 bg-orange-500/10 text-orange-950",
     tile: "bg-orange-600",
+    tint: "bg-[oklch(0.97_0.014_62)]",
+    hover: "hover:bg-[oklch(0.95_0.022_62)]",
   },
   {
-    tag: "border-indigo-700/20 bg-indigo-500/10 text-indigo-950",
     tile: "bg-indigo-600",
+    tint: "bg-[oklch(0.97_0.014_272)]",
+    hover: "hover:bg-[oklch(0.95_0.022_272)]",
   },
   {
-    tag: "border-lime-700/25 bg-lime-500/15 text-lime-950",
     tile: "bg-lime-700",
+    tint: "bg-[oklch(0.97_0.014_130)]",
+    hover: "hover:bg-[oklch(0.95_0.022_130)]",
   },
   {
-    tag: "border-rose-700/20 bg-rose-500/10 text-rose-950",
     tile: "bg-rose-600",
+    tint: "bg-[oklch(0.97_0.014_12)]",
+    hover: "hover:bg-[oklch(0.95_0.022_12)]",
   },
   {
-    tag: "border-cyan-700/20 bg-cyan-500/10 text-cyan-950",
     tile: "bg-cyan-700",
+    tint: "bg-[oklch(0.97_0.014_212)]",
+    hover: "hover:bg-[oklch(0.95_0.022_212)]",
   },
   {
-    tag: "border-yellow-700/25 bg-yellow-400/20 text-yellow-950",
     tile: "bg-yellow-600",
+    tint: "bg-[oklch(0.97_0.014_95)]",
+    hover: "hover:bg-[oklch(0.95_0.022_95)]",
   },
 ] as const;
 
@@ -413,39 +379,7 @@ const colorOf = (color: number) =>
 
 export const profileTile = (color: number) => colorOf(color).tile;
 
-export function ProfileBadge({
-  name,
-  color,
-  count,
-  className,
-}: {
-  name: string;
-  color: number;
-  count?: number;
-  className?: string;
-}) {
-  const look = colorOf(color);
-  return (
-    <span
-      className={cn(
-        "inline-flex max-w-full min-w-0 shrink-0 items-center gap-1.5 rounded-md border py-0.5 pr-2 pl-0.5 text-xs font-medium whitespace-nowrap",
-        look.tag,
-        className,
-      )}
-    >
-      <span
-        aria-hidden
-        className={cn(
-          "grid size-4 shrink-0 place-items-center rounded-[4px] text-[9.5px] font-bold text-white uppercase",
-          look.tile,
-        )}
-      >
-        {name.trim().charAt(0) || "?"}
-      </span>
-      <span className="truncate">{name}</span>
-      {count !== undefined ? (
-        <span className="tabular-nums opacity-60">{count}</span>
-      ) : null}
-    </span>
-  );
-}
+export const profileTint = (color: number) => colorOf(color).tint;
+
+export const profileRow = (color: number) =>
+  `${colorOf(color).tint} ${colorOf(color).hover}`;

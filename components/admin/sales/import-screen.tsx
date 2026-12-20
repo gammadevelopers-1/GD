@@ -1,35 +1,31 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, Check } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight } from "lucide-react";
 
 import { checkImport, importLeads } from "@/app/(admin)/sales/actions";
+import { Choose, FormField } from "@/components/admin/sales/controls";
+import { CsvDrop, takeFile } from "@/components/admin/sales/csv-drop";
 import {
-  Crumbs,
-  Nothing,
-  Panel,
+  BackLink,
+  Figure,
   Problem,
   SalesHeading,
-  StagePill,
+  STAGE_LOOK,
 } from "@/components/admin/sales/parts";
-import { CsvDrop, takeFile } from "@/components/admin/sales/csv-drop";
 import { ProfilePicker } from "@/components/admin/sales/profile-picker";
 import { useRangePick } from "@/components/admin/sales/use-range-pick";
+import { HoverLink } from "@/components/admin/link-wait";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Progress } from "@/components/ui/progress";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import { Choose, FormField } from "@/components/admin/sales/controls";
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
+import { Progress } from "@/components/ui/progress";
 import { Spinner } from "@/components/ui/spinner";
+import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
 import { formatShortDay, formatTime } from "@/lib/booking/schedule";
 import {
   CSV_FIELDS,
@@ -42,16 +38,23 @@ import {
   type ImportRow,
   type ReadRow,
 } from "@/lib/sales/csv";
+import { STAGE_LABEL } from "@/lib/sales/stages";
 import type { ImportMatch, ImportRun, SalesOptions } from "@/lib/sales/types";
 import { cn } from "@/lib/utils";
 
 const CHECK_SIZE = 1000;
 const SEND_SIZE = 500;
-const STEPS = ["Upload", "Match columns", "Check and import"];
+const STEPS = ["Upload", "Match columns", "Check"];
 
 type Good = Extract<ReadRow, { ok: true }>;
 type Bad = Extract<ReadRow, { ok: false }>;
 type Result = { added: number; updated: number; skipped: number };
+type Opened = {
+  name: string;
+  table: CsvTable;
+  used: number[];
+  rest: number[];
+};
 
 async function readText(file: File) {
   const bytes = await file.arrayBuffer();
@@ -74,9 +77,7 @@ export function ImportScreen({
   viewerId: string;
   campaignId?: string;
 }) {
-  const [file, setFile] = useState<{ name: string; table: CsvTable } | null>(
-    null,
-  );
+  const [file, setFile] = useState<Opened | null>(null);
   const [fields, setFields] = useState<CsvField[]>([]);
   const [known, setKnown] = useState<Map<string, ImportMatch> | null>(null);
   const [update, setUpdate] = useState<ReadonlySet<string>>(new Set());
@@ -144,8 +145,15 @@ export function ImportScreen({
         `This file has ${number(table.rows.length)} rows. Split it into files of up to ${number(MAX_ROWS)}.`,
       );
     batch.current = crypto.randomUUID();
-    setFields(guessFields(table.headers, table.rows.slice(0, 200)));
-    setFile({ name: picked.name, table });
+    const guessed = guessFields(table.headers, table.rows.slice(0, 200));
+    const columns = guessed.map((_, index) => index);
+    setFields(guessed);
+    setFile({
+      name: picked.name,
+      table,
+      used: columns.filter((index) => guessed[index] !== "skip"),
+      rest: columns.filter((index) => guessed[index] === "skip"),
+    });
   }
 
   useEffect(() => {
@@ -206,85 +214,58 @@ export function ImportScreen({
     setBusy(false);
   }
 
-  return (
-    <div className="mx-auto max-w-[1080px]">
-      <Crumbs
-        items={[
-          { label: "Campaigns", href: "/sales/campaigns" },
-          { label: "Import" },
-        ]}
-      />
-      <SalesHeading title="Import leads" />
+  const campaign = options.campaigns.find(
+    (item) => item.id === defaults.campaignId,
+  );
+  const here = result ? STEPS.length : step;
+  const back = (index: number) => {
+    if (busy || result || index >= step) return;
+    if (index === 0) reset();
+    else setKnown(null);
+  };
 
-      <ol className="mb-4 flex flex-wrap gap-x-5 gap-y-2 text-sm">
-        {STEPS.map((label, index) => {
-          const done = index < step || result !== null;
-          const here = index === step && !result;
-          return (
-            <li
-              key={label}
-              aria-current={here ? "step" : undefined}
-              className={cn(
-                "flex items-center gap-2",
-                here
-                  ? "text-foreground font-semibold"
-                  : "text-muted-foreground",
-              )}
-            >
-              <span
-                className={cn(
-                  "grid size-5 place-items-center rounded-full text-xs tabular-nums",
-                  done
-                    ? "bg-primary text-primary-foreground"
-                    : here
-                      ? "bg-primary text-primary-foreground"
-                      : "bg-muted text-muted-foreground",
-                )}
-              >
-                {done ? <Check className="size-3" /> : index + 1}
-              </span>
-              {label}
-            </li>
-          );
-        })}
-      </ol>
+  return (
+    <div className="mx-auto max-w-6xl">
+      <BackLink
+        href={
+          campaignId ? `/sales/campaigns/${campaignId}` : "/sales/campaigns"
+        }
+      >
+        {options.campaigns.find((item) => item.id === campaignId)?.name ||
+          "Campaigns"}
+      </BackLink>
+      <SalesHeading
+        title="Import leads"
+        below={
+          file
+            ? `${file.name}, ${number(file.table.rows.length)} ${file.table.rows.length === 1 ? "row" : "rows"}`
+            : null
+        }
+      >
+        <Steps here={here} onBack={back} locked={busy || result !== null} />
+      </SalesHeading>
 
       {result ? (
-        <Panel title="Import finished">
-          <p className="text-foreground text-sm leading-6">
-            {number(result.added)} {result.added === 1 ? "lead" : "leads"}{" "}
-            added.
-            {result.updated ? ` ${number(result.updated)} updated.` : ""}
-            {left + result.skipped
-              ? ` ${number(left + result.skipped)} already in Sales, left as they were.`
-              : ""}
-            {bad.length ? ` ${number(bad.length)} rows skipped.` : ""}
-          </p>
-          <div className="mt-4 flex flex-wrap gap-2">
-            <Button asChild size="lg">
-              <Link
-                href={
-                  defaults.campaignId
-                    ? `/sales/campaigns/${defaults.campaignId}`
-                    : "/sales/campaigns"
-                }
-              >
-                {defaults.campaignId
-                  ? "Open the campaign"
-                  : "See the campaigns"}
-                <ArrowRight data-icon="inline-end" />
-              </Link>
-            </Button>
-            <Button type="button" variant="outline" size="lg" onClick={reset}>
-              Import another file
-            </Button>
-          </div>
-        </Panel>
+        <Done
+          result={result}
+          left={left + result.skipped}
+          bad={bad.length}
+          campaign={campaign ?? null}
+          onAgain={reset}
+        />
       ) : step === 0 ? (
-        <CsvDrop onFile={(picked) => void open(picked)} />
+        <>
+          <CsvDrop
+            className="min-h-72"
+            onFile={(picked) => void open(picked)}
+          />
+          {problem ? <Problem className="mt-4">{problem}</Problem> : null}
+          <PastImports runs={runs} timezone={timezone} />
+        </>
       ) : step === 1 && file ? (
         <Match
           file={file}
+          rows={rows}
           fields={fields}
           onField={(index, field) =>
             setFields((before) =>
@@ -299,88 +280,60 @@ export function ImportScreen({
           }
         />
       ) : (
-        <div className="grid items-start gap-4 lg:grid-cols-2">
-          <Panel title={file?.name}>
-            <dl className="divide-border divide-y">
-              {(
-                [
-                  ["New leads to add", fresh.length, "text-gd-green-deep"],
-                  ["Already in Sales, will be updated", updating.length, ""],
-                  ["Already in Sales, left as they are", left, ""],
-                  ["Rows with a problem, skipped", bad.length, ""],
-                ] as const
-              ).map(([label, value, ink]) => (
-                <div
-                  key={label}
-                  className="flex items-center justify-between gap-3 py-2.5 text-sm"
-                >
-                  <dt className="text-foreground">{label}</dt>
-                  <dd className={cn("font-semibold tabular-nums", ink)}>
-                    {number(value)}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-            {bad.length ? (
-              <ScrollArea
-                className="border-border bg-card mt-3 rounded-xl border"
-                viewportClassName="max-h-52"
-              >
-                <ul className="divide-border divide-y px-3 text-xs">
-                  {bad.slice(0, 200).map((row) => (
-                    <li
-                      key={row.line}
-                      className="flex justify-between gap-3 py-1.5"
-                    >
-                      <span className="text-foreground truncate">
-                        Row {row.line}
-                        {row.name ? `, ${row.name}` : ""}
-                      </span>
-                      <span className="shrink-0 text-amber-900">
-                        {row.problem}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </ScrollArea>
-            ) : null}
-          </Panel>
-          <Panel title="For every lead in this file">
-            <div className="space-y-4">
-              <FormField label="Which LinkedIn profile is this file from?">
-                <ProfilePicker
-                  profiles={options.profiles}
-                  value={defaults.profileId}
-                  onChange={(profileId) =>
-                    setDefaults((before) => ({ ...before, profileId }))
-                  }
-                />
-              </FormField>
-              <FormField label="Campaign">
-                <Choose
-                  label="Campaign"
-                  value={defaults.campaignId}
-                  onChange={(campaignId) =>
-                    setDefaults((before) => ({ ...before, campaignId }))
-                  }
-                  options={[
-                    { value: "", label: "No campaign" },
-                    ...options.campaigns
-                      .filter(
-                        (item) =>
-                          !item.archived || item.id === defaults.campaignId,
-                      )
-                      .map((item) => ({ value: item.id, label: item.name })),
-                  ]}
-                />
-              </FormField>
-            </div>
-          </Panel>
+        <div className="space-y-5">
+          <div className="bg-muted grid grid-cols-2 gap-x-6 gap-y-4 rounded-2xl p-5 sm:grid-cols-4">
+            <Figure
+              value={fresh.length}
+              label="New leads"
+              good={fresh.length > 0}
+            />
+            <Figure value={updating.length} label="To update" />
+            <Figure value={left} label="Left as they are" />
+            <Figure value={bad.length} label="With a problem" />
+          </div>
+
+          <div className="grid gap-x-8 gap-y-5 md:grid-cols-2">
+            <FormField label="Which LinkedIn profile is this file from?">
+              <ProfilePicker
+                profiles={options.profiles}
+                value={defaults.profileId}
+                onChange={(profileId) =>
+                  setDefaults((before) => ({ ...before, profileId }))
+                }
+              />
+            </FormField>
+            <FormField label="Campaign">
+              <Choose
+                label="Campaign"
+                value={defaults.campaignId}
+                onChange={(next) =>
+                  setDefaults((before) => ({ ...before, campaignId: next }))
+                }
+                options={[
+                  { value: "", label: "No campaign" },
+                  ...options.campaigns
+                    .filter(
+                      (item) =>
+                        !item.archived || item.id === defaults.campaignId,
+                    )
+                    .map((item) => ({
+                      value: item.id,
+                      label: item.name || "Untitled campaign",
+                    })),
+                ]}
+              />
+            </FormField>
+          </div>
+
           {dupes.length ? (
-            <Panel
-              className="lg:col-span-2"
-              title={`Already in Sales (${number(dupes.length)})`}
-              action={
+            <section>
+              <div className="mb-1 flex items-center justify-between gap-3">
+                <h2 className="text-base font-medium">
+                  Already in Sales{" "}
+                  <span className="text-muted-foreground text-[13px] font-normal">
+                    Tick to update them
+                  </span>
+                </h2>
                 <Button
                   type="button"
                   variant="ghost"
@@ -394,45 +347,12 @@ export function ImportScreen({
                 >
                   {updating.length === dupes.length ? "Untick all" : "Tick all"}
                 </Button>
-              }
-            >
-              <p className="text-muted-foreground mb-3 text-sm leading-5">
-                Ticked people get the details from this file.
-              </p>
-              <ScrollArea
-                className="border-border bg-card rounded-xl border"
-                viewportClassName="max-h-96"
+              </div>
+              <div
                 onKeyDown={ranges.onKeyDown}
+                className="border-border max-h-96 overflow-y-auto border-y"
               >
-                <Table>
-                  <TableHeader>
-                    <TableRow className="hover:bg-transparent">
-                      <TableHead className="w-11 pl-3">
-                        <Checkbox
-                          checked={
-                            updating.length === dupes.length
-                              ? true
-                              : updating.length
-                                ? "indeterminate"
-                                : false
-                          }
-                          aria-label="Update all"
-                          onCheckedChange={() =>
-                            setUpdate(
-                              updating.length === dupes.length
-                                ? new Set()
-                                : new Set(
-                                    dupes.map(({ row }) => row.linkedinUrl),
-                                  ),
-                            )
-                          }
-                        />
-                      </TableHead>
-                      {["Name", "Now in campaign", "Stage"].map((head) => (
-                        <TableHead key={head}>{head}</TableHead>
-                      ))}
-                    </TableRow>
-                  </TableHeader>
+                <Table className="table-fixed">
                   <TableBody>
                     {dupes.map(({ row }, index) => {
                       const match = known?.get(row.linkedinUrl);
@@ -442,108 +362,272 @@ export function ImportScreen({
                           key={row.linkedinUrl}
                           data-state={on ? "selected" : undefined}
                           {...ranges.row(index)}
-                          className="cursor-pointer"
+                          className="hover:bg-muted data-[state=selected]:bg-gd-green/[0.07] cursor-pointer"
                         >
-                          <TableCell className="pl-3">
+                          <TableCell className="w-10 pl-3">
                             <Checkbox
                               checked={on}
                               aria-label={`Update ${row.fullName}`}
                               {...ranges.box(index)}
                             />
                           </TableCell>
-                          <TableCell className="max-w-72 py-2">
-                            <span className="block truncate font-semibold">
+                          <TableCell className="py-2.5">
+                            <span className="block truncate text-[15px] leading-5 font-medium">
                               {row.fullName || match?.fullName || "No name"}
                             </span>
                             <span className="text-muted-foreground block truncate text-xs">
                               {row.company || match?.company}
                             </span>
                           </TableCell>
-                          <TableCell>{match?.campaign || "None"}</TableCell>
-                          <TableCell>
-                            {match ? <StagePill value={match.stage} /> : null}
+                          <TableCell className="text-muted-foreground w-[30%] truncate text-[13px] max-sm:hidden">
+                            {match?.campaign || "No campaign"}
+                          </TableCell>
+                          <TableCell className="w-32 text-[13px] sm:w-[20%]">
+                            {match ? (
+                              <span
+                                className={cn(
+                                  "inline-block rounded-md px-2 py-0.5 leading-[18px]",
+                                  STAGE_LOOK[match.stage],
+                                )}
+                              >
+                                {STAGE_LABEL[match.stage]}
+                              </span>
+                            ) : null}
                           </TableCell>
                         </TableRow>
                       );
                     })}
                   </TableBody>
                 </Table>
-              </ScrollArea>
-            </Panel>
+              </div>
+            </section>
           ) : null}
+
+          {bad.length ? <BadRows rows={bad} /> : null}
         </div>
       )}
 
-      {sent !== null ? (
-        <div className="mt-4">
-          <Progress
-            value={Math.round((sent / Math.max(1, sending)) * 100)}
-            aria-label="Import progress"
-          />
-          <p className="text-muted-foreground mt-1.5 text-xs tabular-nums">
-            {number(sent)} of {number(sending)}
-          </p>
-        </div>
-      ) : null}
-      {problem ? <Problem className="mt-4">{problem}</Problem> : null}
-
       {step > 0 && !result ? (
-        <div className="mt-4 flex flex-wrap items-center justify-end gap-2">
-          {step === 1 && !good.length ? (
-            <p className="mr-auto text-sm text-amber-900">
-              Match a name column and the LinkedIn profile column first.
+        <div className="bg-background/90 border-border sticky bottom-0 z-20 mt-6 border-t py-3 backdrop-blur-md">
+          {problem ? <Problem className="mb-3">{problem}</Problem> : null}
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <p
+              aria-live="polite"
+              className="text-muted-foreground mr-auto text-[13px] tabular-nums"
+            >
+              {sent !== null ? (
+                `${number(sent)} of ${number(sending)} saved`
+              ) : step === 1 ? (
+                good.length ? (
+                  `${number(good.length)} of ${number(rows.length)} rows are ready`
+                ) : (
+                  <span className="text-amber-900">
+                    Match a name and the LinkedIn profile first
+                  </span>
+                )
+              ) : null}
             </p>
+            <Button
+              type="button"
+              variant="ghost"
+              size="lg"
+              disabled={busy}
+              onClick={() => back(step - 1)}
+            >
+              Back
+            </Button>
+            <Button
+              type="button"
+              size="lg"
+              disabled={busy || (step === 1 ? !good.length : !sending)}
+              onClick={() => void (step === 1 ? check() : run())}
+            >
+              {busy ? <Spinner data-icon="inline-start" /> : null}
+              {step === 1
+                ? "Check for duplicates"
+                : importLabel(fresh.length, updating.length)}
+            </Button>
+          </div>
+          {sent !== null ? (
+            <Progress
+              value={Math.round((sent / Math.max(1, sending)) * 100)}
+              aria-label="Import progress"
+              className="mt-3"
+            />
           ) : null}
-          <Button
-            type="button"
-            variant="ghost"
-            size="lg"
-            disabled={busy}
-            onClick={() => (step === 2 ? setKnown(null) : reset())}
-          >
-            Back
-          </Button>
-          <Button
-            type="button"
-            size="lg"
-            disabled={busy || (step === 1 ? !good.length : !sending)}
-            onClick={() => void (step === 1 ? check() : run())}
-          >
-            {busy ? <Spinner /> : null}
-            {step === 1
-              ? "Check for duplicates"
-              : importLabel(fresh.length, updating.length)}
-          </Button>
         </div>
-      ) : null}
-
-      {step === 0 ? (
-        <Panel title="Past imports" className="mt-4">
-          {runs.length ? (
-            <ul className="divide-border -my-1 divide-y">
-              {runs.map((item) => (
-                <li
-                  key={item.id}
-                  className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2.5 text-sm"
-                >
-                  <span className="min-w-0 truncate font-medium">
-                    {item.fileName}
-                  </span>
-                  <span className="text-muted-foreground text-xs tabular-nums">
-                    {number(item.added)} added, {number(item.skipped)} skipped
-                    {item.by ? `, ${item.by}` : ""},{" "}
-                    {formatShortDay(item.createdAt, timezone)}{" "}
-                    {formatTime(item.createdAt, timezone)}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <Nothing>No imports yet.</Nothing>
-          )}
-        </Panel>
       ) : null}
     </div>
+  );
+}
+
+function Steps({
+  here,
+  locked,
+  onBack,
+}: {
+  here: number;
+  locked: boolean;
+  onBack: (index: number) => void;
+}) {
+  return (
+    <ol className="flex flex-wrap items-center gap-x-1 gap-y-1 text-[13px]">
+      {STEPS.map((label, index) => {
+        const done = index < here;
+        const now = index === here;
+        return (
+          <li key={label} aria-current={now ? "step" : undefined}>
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={!done || locked}
+              onClick={() => onBack(index)}
+              className={cn(
+                "gap-2 px-2 text-[13px] disabled:opacity-100",
+                now ? "text-foreground" : "text-muted-foreground font-normal",
+              )}
+            >
+              <span
+                className={cn(
+                  "grid size-5 place-items-center rounded-full text-xs tabular-nums",
+                  done
+                    ? "text-gd-green-ink bg-[#e3f6ea]"
+                    : now
+                      ? "bg-foreground text-background"
+                      : "bg-secondary",
+                )}
+              >
+                {done ? <Check className="size-3" /> : index + 1}
+              </span>
+              {label}
+            </Button>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+function Done({
+  result,
+  left,
+  bad,
+  campaign,
+  onAgain,
+}: {
+  result: Result;
+  left: number;
+  bad: number;
+  campaign: { id: string; name: string } | null;
+  onAgain: () => void;
+}) {
+  const leads = (count: number) =>
+    `${number(count)} ${count === 1 ? "lead" : "leads"}`;
+  const more = [
+    result.added && result.updated ? `${leads(result.updated)} updated` : "",
+    left ? `${leads(left)} left as ${left === 1 ? "it was" : "they were"}` : "",
+    bad ? `${number(bad)} ${bad === 1 ? "row" : "rows"} skipped` : "",
+  ].filter(Boolean);
+  return (
+    <section className="animate-in fade-in-0 slide-in-from-bottom-2 rounded-2xl bg-[#e3f6ea] p-6 duration-300 sm:p-8">
+      <h2 className="text-gd-green-ink text-2xl leading-8 font-semibold tracking-[-0.02em]">
+        {result.added || !result.updated
+          ? `${leads(result.added)} added`
+          : `${leads(result.updated)} updated`}
+      </h2>
+      {more.length ? (
+        <p className="text-gd-green-ink/80 mt-1 text-[15px] leading-6">
+          {more.join(", ")}
+        </p>
+      ) : null}
+      <div className="mt-6 flex flex-wrap gap-2">
+        <Button asChild size="lg">
+          <HoverLink
+            href={
+              campaign ? `/sales/campaigns/${campaign.id}` : "/sales/campaigns"
+            }
+          >
+            {campaign
+              ? `Open ${campaign.name || "the campaign"}`
+              : "See the campaigns"}
+          </HoverLink>
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          size="lg"
+          onClick={onAgain}
+          className="border-transparent bg-white shadow-xs hover:bg-white hover:shadow-md"
+        >
+          Import another file
+        </Button>
+      </div>
+    </section>
+  );
+}
+
+function PastImports({
+  runs,
+  timezone,
+}: {
+  runs: ImportRun[];
+  timezone: string;
+}) {
+  if (!runs.length) return null;
+  return (
+    <section className="mt-8">
+      <h2 className="text-base font-medium">Past imports</h2>
+      <ul className="divide-border mt-1 divide-y">
+        {runs.map((item) => (
+          <li
+            key={item.id}
+            className="text-muted-foreground grid grid-cols-2 gap-x-6 gap-y-0.5 py-3 text-[13px] leading-5 tabular-nums md:grid-cols-[minmax(0,1.6fr)_repeat(4,minmax(0,1fr))]"
+          >
+            <span className="text-foreground col-span-2 truncate text-sm font-medium md:col-span-1">
+              {item.fileName}
+            </span>
+            <span>{number(item.added)} added</span>
+            <span>{number(item.skipped)} skipped</span>
+            <span className="truncate">{item.by}</span>
+            <span className="md:text-right">
+              {formatShortDay(item.createdAt, timezone)},{" "}
+              {formatTime(item.createdAt, timezone)}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function BadRows({ rows }: { rows: Bad[] }) {
+  return (
+    <Collapsible>
+      <CollapsibleTrigger asChild>
+        <Button type="button" variant="ghost" className="group -ml-2.5">
+          <ChevronRight
+            data-icon="inline-start"
+            className="transition-transform duration-150 group-data-[state=open]:rotate-90"
+          />
+          {rows.length === 1
+            ? "1 row with a problem"
+            : `${number(rows.length)} rows with a problem`}
+        </Button>
+      </CollapsibleTrigger>
+      <CollapsibleContent>
+        <ul className="divide-border max-h-60 divide-y overflow-y-auto text-[13px]">
+          {rows.slice(0, 200).map((row) => (
+            <li key={row.line} className="flex justify-between gap-3 py-2">
+              <span className="truncate">
+                Row {row.line}
+                {row.name ? `, ${row.name}` : ""}
+              </span>
+              <span className="shrink-0 text-amber-900">{row.problem}</span>
+            </li>
+          ))}
+        </ul>
+      </CollapsibleContent>
+    </Collapsible>
   );
 }
 
@@ -558,56 +642,174 @@ function importLabel(adding: number, updating: number) {
 
 function Match({
   file,
+  rows,
   fields,
   onField,
 }: {
-  file: { name: string; table: CsvTable };
+  file: Opened;
+  rows: ReadRow[];
   fields: CsvField[];
   onField: (index: number, field: CsvField) => void;
 }) {
-  const { headers, rows } = file.table;
+  const { headers, rows: cells } = file.table;
+  const column = (index: number) => (
+    <Column
+      key={index}
+      header={headers[index]}
+      example={cells.find((row) => row[index])?.[index] ?? ""}
+      field={fields[index]}
+      onField={(field) => onField(index, field)}
+    />
+  );
   return (
-    <Panel
-      title={file.name}
-      action={
-        <span className="text-muted-foreground text-xs tabular-nums">
-          {number(rows.length)} rows
-        </span>
-      }
-    >
-      <Table>
-        <TableHeader>
-          <TableRow className="hover:bg-transparent">
-            {["Column in the file", "Example", "Goes to"].map((head) => (
-              <TableHead key={head}>{head}</TableHead>
-            ))}
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {headers.map((header, index) => (
-            <TableRow
-              key={`${header}-${index}`}
-              className="hover:bg-transparent"
-            >
-              <TableCell className="max-w-40 truncate">{header}</TableCell>
-              <TableCell className="max-w-64 truncate">
-                {rows.find((row) => row[index])?.[index] ?? ""}
-              </TableCell>
-              <TableCell className="w-52">
-                <Choose
-                  label={`${header} goes to`}
-                  value={fields[index]}
-                  onChange={(value) => onField(index, value as CsvField)}
-                  options={Object.entries(CSV_FIELDS).map(([value, label]) => ({
-                    value,
-                    label,
-                  }))}
+    <div className="grid items-start gap-x-8 gap-y-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+      <div className="max-lg:order-last">
+        {file.used.length ? (
+          <ul className="divide-border divide-y">{file.used.map(column)}</ul>
+        ) : null}
+        {file.rest.length ? (
+          <Collapsible defaultOpen={!file.used.length} className="mt-2">
+            <CollapsibleTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                className="group text-muted-foreground -ml-2.5"
+              >
+                <ChevronRight
+                  data-icon="inline-start"
+                  className="transition-transform duration-150 group-data-[state=open]:rotate-90"
                 />
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-    </Panel>
+                {file.rest.length === 1
+                  ? "1 more column, not imported"
+                  : `${number(file.rest.length)} more columns, not imported`}
+              </Button>
+            </CollapsibleTrigger>
+            <CollapsibleContent>
+              <ul className="divide-border divide-y">
+                {file.rest.map(column)}
+              </ul>
+            </CollapsibleContent>
+          </Collapsible>
+        ) : null}
+      </div>
+      <Preview rows={rows} />
+    </div>
+  );
+}
+
+function Column({
+  header,
+  example,
+  field,
+  onField,
+}: {
+  header: string;
+  example: string;
+  field: CsvField;
+  onField: (field: CsvField) => void;
+}) {
+  const off = field === "skip";
+  return (
+    <li className="grid grid-cols-[minmax(0,1fr)_11.5rem] items-center gap-x-6 py-2.5 sm:grid-cols-[minmax(0,1fr)_14rem]">
+      <div className={cn("min-w-0", off && "opacity-60")}>
+        <p className="truncate text-sm leading-5 font-medium">{header}</p>
+        <p className="text-muted-foreground truncate text-[13px] leading-[18px]">
+          {example || "Empty"}
+        </p>
+      </div>
+      <Choose
+        label={`${header} goes to`}
+        value={field}
+        onChange={(value) => onField(value as CsvField)}
+        className={off ? "text-muted-foreground" : undefined}
+        options={Object.entries(CSV_FIELDS).map(([value, label]) => ({
+          value,
+          label,
+        }))}
+      />
+    </li>
+  );
+}
+
+function Preview({ rows }: { rows: ReadRow[] }) {
+  const [at, setAt] = useState(0);
+  const item = rows[Math.min(at, rows.length - 1)];
+  if (!item) return null;
+  const lead = item.ok ? item.row : null;
+  const facts: [string, string][] = lead
+    ? [
+        [
+          "LinkedIn",
+          lead.linkedinUrl.replace(/^https:\/\/www\.linkedin\.com\//, ""),
+        ],
+        ["Email", lead.email],
+        ["Phone", lead.phone],
+        ["Location", lead.location],
+        ["Co. LinkedIn", lead.companyLinkedinUrl],
+        ["Website", lead.companyWebsite],
+        ["Background", lead.background],
+      ]
+    : [];
+  return (
+    <aside
+      aria-label="Preview"
+      className="bg-muted min-w-0 rounded-2xl p-5 lg:sticky lg:top-20"
+    >
+      <div className="text-muted-foreground -mt-1.5 -mr-2 mb-2 flex items-center justify-between text-[13px] tabular-nums">
+        <span>
+          Lead {number(Math.min(at, rows.length - 1) + 1)} of{" "}
+          {number(rows.length)}
+        </span>
+        <span className="flex">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            aria-label="Lead before"
+            disabled={at === 0}
+            onClick={() => setAt(at - 1)}
+            className="hover:bg-white"
+          >
+            <ChevronLeft />
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            aria-label="Lead after"
+            disabled={at >= rows.length - 1}
+            onClick={() => setAt(at + 1)}
+            className="hover:bg-white"
+          >
+            <ChevronRight />
+          </Button>
+        </span>
+      </div>
+      <p className="truncate text-lg leading-6 font-medium tracking-[-0.015em]">
+        {(lead ? lead.fullName : item.ok ? "" : item.name) || "No name"}
+      </p>
+      {lead ? (
+        <>
+          <p className="text-muted-foreground min-h-5 truncate text-sm leading-5">
+            {[lead.jobTitle, lead.company].filter(Boolean).join(", ")}
+          </p>
+          <dl className="mt-3 space-y-1 text-[13px] leading-5">
+            {facts.map(([label, value]) =>
+              value ? (
+                <div
+                  key={label}
+                  className="grid grid-cols-[6rem_minmax(0,1fr)] gap-x-3"
+                >
+                  <dt className="text-muted-foreground">{label}</dt>
+                  <dd className="line-clamp-3 break-words">{value}</dd>
+                </div>
+              ) : null,
+            )}
+          </dl>
+        </>
+      ) : item.ok ? null : (
+        <p className="mt-1 text-sm text-amber-900">{item.problem}</p>
+      )}
+    </aside>
   );
 }

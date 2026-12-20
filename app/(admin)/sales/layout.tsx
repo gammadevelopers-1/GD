@@ -2,6 +2,7 @@ import { forbidden } from "next/navigation";
 import { DatabaseZap } from "lucide-react";
 
 import { EmptyState } from "@/components/admin/empty-state";
+import { SalesNav } from "@/components/admin/sales/nav";
 import { requireViewer } from "@/data/auth";
 import { getSalesAccess } from "@/data/sales";
 
@@ -23,8 +24,8 @@ export default async function SalesLayout({
     );
   if (!access.use) forbidden();
   return (
-    <div data-sales className="contents">
-      {children}
+    <div data-sales="page" className="contents">
+      <SalesNav>{children}</SalesNav>
     </div>
   );
 }

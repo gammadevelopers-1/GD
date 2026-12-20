@@ -238,7 +238,7 @@ export function openCalendar(refreshToken: string, calendarId: string) {
         timeMax: to,
         singleEvents: "true",
         orderBy: "startTime",
-        maxResults: "250",
+        maxResults: "1000",
       });
       const data = await call<{ items?: GoogleListed[] }>(
         "GET",

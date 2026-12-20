@@ -43,7 +43,7 @@ export const BUTTON_DANGER = `inline-flex items-center justify-center gap-1.5 ro
 export const INPUT = `w-full rounded-xl border border-black/[0.09] bg-white px-3 text-sm outline-none transition duration-150 placeholder:text-black/30 hover:border-black/20 focus:border-black/35 focus-visible:ring-0`;
 
 export const INPUT_DARK =
-  "h-12 w-full rounded-xl border border-white/10 bg-white/[0.055] px-4 text-[15px] text-white transition outline-none placeholder:text-white/25 focus:border-brand/60 focus:ring-4 focus:ring-brand/10 disabled:cursor-not-allowed disabled:opacity-40 autofill:bg-clip-padding autofill:caret-white autofill:shadow-[inset_0_0_0_60px_#15181b] autofill:[-webkit-text-fill-color:white]";
+  "h-12 w-full rounded-xl border border-white/10 bg-white/[0.055] px-4 text-[15px] text-white transition outline-none placeholder:text-white/25 focus:border-brand/60 disabled:cursor-not-allowed disabled:opacity-40 autofill:bg-clip-padding autofill:caret-white autofill:shadow-[inset_0_0_0_60px_#15181b] autofill:[-webkit-text-fill-color:white]";
 
 export const INPUT_SMALL = `rounded-lg border border-black/[0.09] bg-white px-2.5 text-xs outline-none transition duration-150 placeholder:text-black/30 hover:border-black/20 focus:border-black/35 focus-visible:ring-0`;
 
@@ -85,3 +85,6 @@ export const TONE_FILL: Record<Tone, string> = {
   info: "bg-blue-700",
   muted: "bg-black/25",
 };
+
+export const SIDEBAR_ITEM =
+  "h-10 gap-3 rounded-xl px-3 text-sm font-medium transition-colors duration-150 max-md:h-11 data-active:bg-white data-active:font-semibold data-active:hover:bg-white data-active:[--color-sidebar-accent-foreground:#17201b] data-active:[&_svg]:text-sidebar-primary group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:gap-0 group-data-[collapsible=icon]:px-0! [&_svg]:size-[18px]";

@@ -1,58 +1,47 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
-import {
-  Building2,
-  CalendarDays,
-  CalendarPlus,
-  ExternalLink,
-  Globe,
-  NotebookPen,
-  Pencil,
-  Plus,
-  Trash2,
-  UserRound,
-  Video,
-} from "lucide-react";
+import { useOptimistic, useState } from "react";
+import { CalendarPlus, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 
 import {
   removePerson,
   saveNotes,
   savePerson,
 } from "@/app/(admin)/sales/actions";
+import { Choose, ConfirmDialog } from "@/components/admin/sales/controls";
 import { DocBox } from "@/components/admin/sales/doc-box";
-import { StarCell } from "@/components/admin/sales/lead-cells";
+import { EditRow, Row } from "@/components/admin/sales/edit-row";
 import {
-  Crumbs,
-  Fact,
-  KindHeader,
+  ProfileCell,
+  StageCell,
+  StarCell,
+  TemperatureCell,
+  type Quick,
+} from "@/components/admin/sales/lead-cells";
+import { LeadWalk } from "@/components/admin/sales/lead-walk";
+import { NextStep } from "@/components/admin/sales/next-step";
+import {
   Nothing,
   Panel,
   Problem,
-  ProfileBadge,
-  RING,
+  profileTint,
+  StatusPill,
 } from "@/components/admin/sales/parts";
-import { PersonForm } from "@/components/admin/sales/person-form";
-import { StatusPill } from "@/components/admin/sales/week-view";
 import { ShareBrief } from "@/components/admin/sales/share-brief";
-import { StageControls } from "@/components/admin/sales/stage-controls";
 import { ActionItems } from "@/components/admin/sales/steps";
+import { useMoveLead } from "@/components/admin/sales/use-move-lead";
 import { useSave } from "@/components/admin/sales/use-save";
+import { HoverLink } from "@/components/admin/link-wait";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { FormDialog, ConfirmButton } from "@/components/admin/sales/controls";
-import { Card, CardContent } from "@/components/ui/card";
-import { Label } from "@/components/ui/label";
 import {
-  Item,
-  ItemActions,
-  ItemContent,
-  ItemDescription,
-} from "@/components/ui/item";
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Input } from "@/components/ui/input";
 import { dayKey, formatShortDay, formatTime } from "@/lib/booking/schedule";
-import type { SalesResult } from "@/data/sales";
 import { notesOf } from "@/lib/sales/brief";
 import { roleText } from "@/lib/sales/stages";
 import { money, shortDay } from "@/lib/sales/status";
@@ -60,7 +49,7 @@ import type { Call, Person, PersonPage, SalesOptions } from "@/lib/sales/types";
 import type { PersonInput } from "@/lib/sales/validate";
 import { cn } from "@/lib/utils";
 
-type Keep = (change: Partial<PersonInput>) => Promise<SalesResult<string>>;
+type Keep = (change: Partial<PersonInput>) => ReturnType<typeof savePerson>;
 
 export function PersonScreen({
   page,
@@ -74,218 +63,318 @@ export function PersonScreen({
   canRemove: boolean;
 }) {
   const { person, meetings, steps, files, notes } = page;
-  const { settings, today, team } = options;
-  const { timezone } = settings;
+  const { today, team } = options;
   const router = useRouter();
-  const [editing, setEditing] = useState(false);
-  const { pending, save } = useSave();
+  const [removing, setRemoving] = useState(false);
+  const { pending, problem, save } = useSave();
+  const { save: saveOne } = useSave();
+  const { move, dialog } = useMoveLead();
+  const quick: Quick = (work, notice, soon) =>
+    saveOne(work, { notice, soon, loud: true });
   const keep: Keep = (change) => savePerson(person.id, change);
 
-  const next = meetings
-    .filter(
-      (call) =>
-        call.status === "booked" && new Date(call.endsAt).getTime() > now,
-    )
-    .at(-1);
-  const others = meetings.filter((call) => call !== next);
   const profile = options.profiles.find((item) => item.id === person.profileId);
+  const booked = meetings.find((call) => call.status === "booked") ?? null;
   const role = [roleText(person), person.company].filter(Boolean).join(", ");
   const name = person.fullName || "No name";
+  const home = person.campaignId
+    ? `/sales/campaigns/${person.campaignId}`
+    : "/sales/campaigns";
 
   return (
-    <div className="mx-auto max-w-[1400px]">
-      <Crumbs
-        items={[
-          { label: "Campaigns", href: "/sales/campaigns" },
-          ...(person.campaignId
-            ? [
-                {
-                  label: person.campaign || "Untitled campaign",
-                  href: `/sales/campaigns/${person.campaignId}`,
-                },
-              ]
-            : []),
-          { label: name },
-        ]}
-      />
+    <div className="mx-auto max-w-6xl">
+      <LeadWalk
+        id={person.id}
+        back={{
+          href: home,
+          label: person.campaignId
+            ? person.campaign || "Untitled campaign"
+            : "Campaigns",
+        }}
+      >
+        <ShareBrief
+          kind="lead"
+          target={person.id}
+          token={person.shareToken ?? null}
+        />
+        {canRemove ? (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                type="button"
+                variant="outline"
+                size="icon-lg"
+                aria-label="More"
+              >
+                <MoreHorizontal />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="min-w-44">
+              <DropdownMenuItem
+                variant="destructive"
+                onSelect={() => setRemoving(true)}
+              >
+                <Trash2 />
+                Remove from Sales
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        ) : null}
+      </LeadWalk>
 
-      <KindHeader kind="person">
-        <div className="min-w-0 flex-1 basis-60">
-          <div className="flex items-start gap-1.5">
-            <h1 className="min-w-0 text-2xl font-semibold tracking-tight break-words tabular-nums">
-              {name}
-            </h1>
+      <header
+        className={cn(
+          "grid gap-x-10 gap-y-5 rounded-2xl p-5 sm:p-6 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center",
+          profile ? profileTint(profile.color) : "bg-muted",
+        )}
+      >
+        <div className="min-w-0">
+          <NameLine
+            name={person.fullName}
+            onSave={(fullName) => keep({ fullName })}
+          >
             <StarCell
               lead={person}
-              quick={(work, notice) => save(work, { notice, loud: true })}
-              className="mt-0.5 size-8 [&_svg]:size-5"
+              quick={quick}
+              className="size-8 [&_svg]:size-5"
             />
-          </div>
-          {role || profile ? (
-            <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-2">
-              {role ? (
-                <span className="text-muted-foreground max-w-3xl text-sm leading-5">
-                  {role}
-                </span>
-              ) : null}
-              {profile ? (
-                <ProfileBadge name={profile.name} color={profile.color} />
-              ) : null}
-            </div>
+          </NameLine>
+          {role ? (
+            <p className="text-muted-foreground mt-0.5 text-[15px] leading-6 break-words">
+              {role}
+            </p>
           ) : null}
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            <StageCell
+              solid
+              lead={person}
+              today={today}
+              quick={quick}
+              onMove={move}
+            />
+            <TemperatureCell solid lead={person} quick={quick} />
+            <ProfileCell solid lead={person} options={options} quick={quick} />
+          </div>
         </div>
+        <NextStep person={person} call={booked} options={options} now={now} />
+      </header>
 
-        <div
-          className={cn(
-            "flex flex-wrap items-center gap-2",
-            pending && "opacity-60",
-          )}
-        >
-          <StageControls person={person} />
-          <ShareBrief
-            kind="lead"
-            target={person.id}
-            token={person.shareToken ?? null}
-          />
-          <Button asChild size="lg">
-            <Link
-              href={
-                next
-                  ? `/sales/meetings/${next.id}`
-                  : `/sales/calendar?person=${person.id}`
-              }
-            >
-              <CalendarPlus data-icon="inline-start" />
-              {next ? "Open meeting" : "Book meeting"}
-            </Link>
-          </Button>
-        </div>
-      </KindHeader>
-
-      <div className="mt-4 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_22rem]">
+      <div className="mt-5 grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_21.5rem]">
         <DocBox
           title="Notes"
           initial={notesOf(notes, person, files)}
           personId={person.id}
           placeholder="What was said on LinkedIn, what they need and what to talk about. Drop files here too."
           onSave={(doc) => saveNotes(person.id, doc)}
-          className="h-[72dvh] min-h-[30rem] lg:h-[calc(100dvh-13.5rem)]"
+          className="h-[70dvh] min-h-[28rem] rounded-2xl lg:sticky lg:top-20 lg:h-[calc(100dvh-6.5rem)]"
         />
 
         <aside className="min-w-0 space-y-4">
-          <Panel title="Meetings">
-            <div className="space-y-3">
-              {next ? (
-                <NextCall call={next} timezone={timezone} />
-              ) : (
-                <Nothing>No meeting booked.</Nothing>
-              )}
-              {others.map((call) => (
-                <CallRow
-                  key={call.id}
-                  call={call}
-                  timezone={timezone}
-                  now={now}
-                />
-              ))}
-            </div>
-          </Panel>
-
+          <Meetings
+            meetings={meetings}
+            personId={person.id}
+            timezone={options.settings.timezone}
+            now={now}
+          />
           <ActionItems
+            soft
             steps={steps}
             personId={person.id}
             meetingId={null}
             team={team}
             today={today}
           />
-
-          <Card className="min-w-0 py-0">
-            <CardContent>
-              <div className="divide-border divide-y">
-                <LinkBox
-                  id="link-person"
-                  label="LinkedIn profile"
-                  icon={UserRound}
-                  value={person.linkedinUrl}
-                  onSave={(linkedinUrl) => keep({ linkedinUrl })}
-                />
-                <LinkBox
-                  id="link-company"
-                  label="Company LinkedIn"
-                  icon={Building2}
-                  value={person.companyLinkedinUrl ?? ""}
-                  onSave={(companyLinkedinUrl) => keep({ companyLinkedinUrl })}
-                />
-                <LinkBox
-                  id="link-website"
-                  label="Company website"
-                  icon={Globe}
-                  value={person.companyWebsite ?? ""}
-                  onSave={(companyWebsite) => keep({ companyWebsite })}
-                />
-              </div>
-            </CardContent>
-          </Card>
-
-          <Panel
-            title="Details"
-            action={
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => setEditing(true)}
-              >
-                <Pencil data-icon="inline-start" />
-                Edit
-              </Button>
-            }
-          >
-            <Details person={person} options={options} />
-          </Panel>
-
-          {canRemove ? (
-            <ConfirmButton
-              variant="ghost"
-              size="lg"
-              className="text-muted-foreground hover:text-destructive"
-              question={`Remove ${name} from Sales?`}
-              confirm="Remove"
-              pending={pending}
-              onConfirm={() =>
-                save(() => removePerson(person.id), {
-                  notice: "Removed",
-                  loud: true,
-                  done: () =>
-                    router.push(
-                      person.campaignId
-                        ? `/sales/campaigns/${person.campaignId}`
-                        : "/sales/campaigns",
-                    ),
-                })
-              }
-            >
-              <Trash2 data-icon="inline-start" />
-              Remove from Sales
-            </ConfirmButton>
-          ) : null}
+          <Details person={person} options={options} keep={keep} />
         </aside>
       </div>
 
-      <FormDialog
-        open={editing}
-        onClose={() => setEditing(false)}
-        title={`Edit ${name}`}
-        wide
-      >
-        <PersonForm
-          person={person}
-          options={options}
-          onDone={() => setEditing(false)}
-          onCancel={() => setEditing(false)}
-        />
-      </FormDialog>
+      {dialog}
+      <ConfirmDialog
+        open={removing}
+        onClose={() => setRemoving(false)}
+        question={`Remove ${name} from Sales?`}
+        confirm="Remove"
+        pending={pending}
+        problem={problem?.message}
+        onConfirm={() =>
+          save(() => removePerson(person.id), {
+            notice: "Removed",
+            done: () => router.push(home),
+          })
+        }
+      />
     </div>
+  );
+}
+
+function NameLine({
+  name,
+  onSave,
+  children,
+}: {
+  name: string;
+  onSave: (name: string) => ReturnType<typeof savePerson>;
+  children: React.ReactNode;
+}) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const { pending, problem, setProblem, save } = useSave();
+  const close = () => {
+    setDraft(null);
+    setProblem(null);
+  };
+
+  if (draft !== null)
+    return (
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (draft.trim() === name) return close();
+          save(() => onSave(draft.trim()), {
+            notice: "Name saved",
+            done: close,
+          });
+        }}
+      >
+        <Input
+          aria-label="Name"
+          value={draft}
+          autoFocus
+          readOnly={pending}
+          maxLength={160}
+          onChange={(event) => setDraft(event.target.value)}
+          onBlur={(event) => event.currentTarget.form?.requestSubmit()}
+          onKeyDown={(event) => {
+            if (event.key === "Escape") close();
+          }}
+          className="h-9 max-w-lg bg-white text-xl font-semibold md:text-xl"
+        />
+        {problem ? (
+          <Problem className="mt-2 max-w-lg">{problem.message}</Problem>
+        ) : null}
+      </form>
+    );
+
+  return (
+    <div className="group/name flex items-center gap-1">
+      <h1 className="min-w-0 text-2xl leading-8 font-semibold tracking-[-0.03em] break-words sm:text-[28px] sm:leading-9">
+        {name || "No name"}
+      </h1>
+      {children}
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon"
+        aria-label="Edit name"
+        onClick={() => setDraft(name)}
+        className="opacity-0 transition-opacity duration-150 group-hover/name:opacity-100 hover:bg-white/70 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
+      >
+        <Pencil />
+      </Button>
+    </div>
+  );
+}
+
+function Meetings({
+  meetings,
+  personId,
+  timezone,
+  now,
+}: {
+  meetings: Call[];
+  personId: string;
+  timezone: string;
+  now: number;
+}) {
+  const open = meetings.some((call) => call.status === "booked");
+  return (
+    <Panel
+      soft
+      title="Meetings"
+      action={
+        open ? null : (
+          <Button asChild variant="ghost" size="sm">
+            <HoverLink href={`/sales/calendar?person=${personId}`}>
+              <CalendarPlus data-icon="inline-start" />
+              Book
+            </HoverLink>
+          </Button>
+        )
+      }
+    >
+      {meetings.length ? (
+        <ul className="-mx-2 -mt-2 -mb-1.5 space-y-0.5">
+          {meetings.map((call) => (
+            <MeetingRow
+              key={call.id}
+              call={call}
+              timezone={timezone}
+              now={now}
+            />
+          ))}
+        </ul>
+      ) : (
+        <Nothing>None yet.</Nothing>
+      )}
+    </Panel>
+  );
+}
+
+function MeetingRow({
+  call,
+  timezone,
+  now,
+}: {
+  call: Call;
+  timezone: string;
+  now: number;
+}) {
+  const coming =
+    call.status === "booked" && new Date(call.endsAt).getTime() > now;
+  const small =
+    "text-muted-foreground hover:text-foreground relative z-10 rounded underline-offset-4 hover:underline";
+  return (
+    <li className="relative rounded-lg px-2 py-2 transition-colors duration-150 hover:bg-white">
+      <div className="flex items-center justify-between gap-3">
+        <HoverLink
+          href={`/sales/meetings/${call.id}`}
+          className="focus-visible:after:ring-gd-green text-sm leading-5 font-medium tabular-nums outline-none! after:absolute after:inset-0 after:rounded-lg focus-visible:after:ring-2"
+        >
+          {formatShortDay(call.startsAt, timezone)},{" "}
+          {formatTime(call.startsAt, timezone)}
+        </HoverLink>
+        <StatusPill call={call} now={now} />
+      </div>
+      {coming ? (
+        <p className="mt-1 flex flex-wrap gap-x-3 text-[13px] leading-5">
+          <HoverLink
+            href={`/sales/calendar?date=${dayKey(call.startsAt, timezone)}`}
+            className={small}
+          >
+            Show on calendar
+          </HoverLink>
+          {call.googleLink ? (
+            <a
+              href={call.googleLink}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={small}
+            >
+              Google Calendar
+            </a>
+          ) : null}
+        </p>
+      ) : null}
+      {coming && call.syncState === "failed" ? (
+        <p className="text-destructive mt-1 text-[13px]">
+          Not on Google Calendar
+        </p>
+      ) : null}
+      {call.cancelReason ? (
+        <p className="text-muted-foreground mt-1 text-[13px]">
+          {call.cancelReason}
+        </p>
+      ) : null}
+    </li>
   );
 }
 
@@ -295,294 +384,121 @@ const shortLink = (url: string) =>
     .replace(/\/+$/, "")
     .replace(/^linkedin\.com\//i, "");
 
-function LinkBox({
-  id,
-  label,
-  icon: Icon,
-  value,
-  onSave,
-}: {
-  id: string;
-  label: string;
-  icon: typeof Globe;
-  value: string;
-  onSave: (value: string) => Promise<SalesResult<string>>;
-}) {
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState(value);
-  const { pending, problem, save } = useSave();
-
-  const commit = () => {
-    if (draft.trim() === value) {
-      setEditing(false);
-      return;
-    }
-    save(() => onSave(draft.trim()), {
-      notice: draft.trim() ? `${label} saved` : `${label} removed`,
-      done: () => setEditing(false),
-    });
-  };
-
-  const tile = (
-    <span
-      aria-hidden
-      className={cn(
-        "grid size-8 shrink-0 place-items-center rounded-lg",
-        value && !editing
-          ? "bg-primary text-primary-foreground"
-          : "bg-muted text-muted-foreground",
-      )}
-    >
-      <Icon className="size-4" />
-    </span>
-  );
-
-  if (value && !editing)
-    return (
-      <div className="group relative flex min-w-0 items-center gap-3 py-2.5">
-        {tile}
-        <div className="min-w-0 flex-1">
-          <p className="text-muted-foreground text-xs">{label}</p>
-          <a
-            href={value}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={cn(
-              "block truncate rounded text-sm font-semibold group-hover:underline group-hover:underline-offset-4 after:absolute after:inset-0",
-              RING,
-            )}
-          >
-            {shortLink(value)}
-          </a>
-        </div>
-        <ExternalLink className="text-muted-foreground size-3.5 shrink-0" />
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          aria-label={`Change ${label}`}
-          onClick={() => {
-            setDraft(value);
-            setEditing(true);
-          }}
-          className="relative z-10 size-7 shrink-0 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
-        >
-          <Pencil />
-        </Button>
-      </div>
-    );
-
-  if (!value && !editing)
-    return (
-      <div className="flex min-w-0 items-center gap-3 py-2.5">
-        {tile}
-        <span className="text-muted-foreground min-w-0 flex-1 truncate text-sm">
-          {label}
-        </span>
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          onClick={() => {
-            setDraft("");
-            setEditing(true);
-          }}
-        >
-          <Plus data-icon="inline-start" />
-          Add
-        </Button>
-      </div>
-    );
-
-  return (
-    <form
-      className={cn(
-        "flex min-w-0 items-center gap-3 py-2.5",
-        pending && "opacity-70",
-      )}
-      onSubmit={(event) => {
-        event.preventDefault();
-        commit();
-      }}
-    >
-      {tile}
-      <div className="min-w-0 flex-1">
-        <Label
-          htmlFor={id}
-          className="text-muted-foreground text-xs font-normal"
-        >
-          {label}
-        </Label>
-        <Input
-          id={id}
-          value={draft}
-          autoFocus={editing}
-          onChange={(event) => setDraft(event.target.value)}
-          onBlur={commit}
-          onKeyDown={(event) => {
-            if (event.key === "Escape") {
-              setDraft(value);
-              setEditing(false);
-            }
-          }}
-          placeholder="Paste the link"
-          inputMode="url"
-          className="mt-0.5 h-8"
-        />
-        {problem ? (
-          <Problem className="mt-1.5">{problem.message}</Problem>
-        ) : null}
-      </div>
-    </form>
-  );
-}
-
 function Details({
   person,
   options,
+  keep,
 }: {
   person: Person;
   options: SalesOptions;
+  keep: Keep;
 }) {
-  const profile = options.profiles.find((item) => item.id === person.profileId);
-  const won =
-    person.stage === "won" && person.wonValue
-      ? `${person.wonService}, ${money(person.wonValue, person.wonCurrency)}`
-      : null;
-  const facts: [string, React.ReactNode][] = [
-    ["Job title", roleText(person)],
-    ["Company", person.company],
-    ["Location", person.location],
-    [
-      "Email",
-      person.email ? (
-        <a
-          key="email"
-          href={`mailto:${person.email}`}
-          className={cn("rounded underline-offset-4 hover:underline", RING)}
-        >
-          {person.email}
-        </a>
-      ) : null,
-    ],
-    ["Phone", person.phone],
-    [
-      "Our LinkedIn profile",
-      profile ? (
-        <ProfileBadge key="profile" name={profile.name} color={profile.color} />
-      ) : null,
-    ],
-    [
-      "Campaign",
-      person.campaignId ? (
-        <Link
-          key="campaign"
-          href={`/sales/campaigns/${person.campaignId}`}
-          className={cn("rounded underline-offset-4 hover:underline", RING)}
-        >
-          {person.campaign || "Untitled campaign"}
-        </Link>
-      ) : null,
-    ],
-    ["Background", person.background],
-    ["Won", won],
-    ["Lost because", person.lostReason],
-    ["Revisit on", person.revisitOn ? shortDay(person.revisitOn) : null],
-  ];
-  const shown = facts.filter(([, value]) => value);
-  if (!shown.length) return <Nothing>No details yet.</Nothing>;
-  return (
-    <dl className="space-y-4">
-      {shown.map(([label, value]) => (
-        <Fact key={label} label={label}>
-          {value}
-        </Fact>
-      ))}
-    </dl>
+  const { save } = useSave();
+  const [campaign, showCampaign] = useOptimistic(person.campaignId);
+  const campaigns = options.campaigns.filter(
+    (item) => !item.archived || item.id === person.campaignId,
   );
-}
-
-function NextCall({ call, timezone }: { call: Call; timezone: string }) {
+  const link = (label: string, key: keyof PersonInput, value: string) => (
+    <EditRow
+      label={label}
+      value={value}
+      shown={shortLink(value)}
+      href={value}
+      inputMode="url"
+      placeholder="Paste the link"
+      onSave={(next) => keep({ [key]: next })}
+    />
+  );
   return (
-    <div className="rounded-lg border border-blue-800/25 bg-blue-600/[0.06] p-3">
-      <p className="text-muted-foreground text-xs">Next meeting</p>
-      <p className="mt-0.5 text-lg font-semibold tabular-nums">
-        {formatShortDay(call.startsAt, timezone)},{" "}
-        {formatTime(call.startsAt, timezone)}
-      </p>
-      {call.host ? (
-        <p className="text-muted-foreground text-xs">With {call.host}</p>
-      ) : null}
-      <div className="mt-3 flex flex-wrap gap-1.5">
-        {call.meetUrl ? (
-          <Button asChild size="sm">
-            <a href={call.meetUrl} target="_blank" rel="noopener noreferrer">
-              <Video data-icon="inline-start" />
-              Join Google Meet
-            </a>
-          </Button>
+    <Panel soft title="Details">
+      <div className="-my-1">
+        <EditRow
+          label="Job title"
+          value={roleText(person)}
+          maxLength={200}
+          onSave={(jobTitle) => keep({ jobTitle })}
+        />
+        <EditRow
+          label="Company"
+          value={person.company}
+          maxLength={200}
+          onSave={(company) => keep({ company })}
+        />
+        <EditRow
+          label="Email"
+          value={person.email ?? ""}
+          href={`mailto:${person.email}`}
+          type="email"
+          placeholder="name@company.com"
+          onSave={(email) => keep({ email })}
+        />
+        <EditRow
+          label="Phone"
+          value={person.phone ?? ""}
+          href={`tel:${(person.phone ?? "").replace(/[^+\d]/g, "")}`}
+          inputMode="tel"
+          maxLength={40}
+          onSave={(phone) => keep({ phone })}
+        />
+        <EditRow
+          label="Location"
+          value={person.location}
+          maxLength={200}
+          onSave={(location) => keep({ location })}
+        />
+        {link("LinkedIn", "linkedinUrl", person.linkedinUrl)}
+        {link(
+          "Co. LinkedIn",
+          "companyLinkedinUrl",
+          person.companyLinkedinUrl ?? "",
+        )}
+        {link("Website", "companyWebsite", person.companyWebsite ?? "")}
+        <EditRow
+          label="Background"
+          value={person.background}
+          long
+          maxLength={8000}
+          onSave={(background) => keep({ background })}
+        />
+        {campaigns.length ? (
+          <Row label="Campaign">
+            <Choose
+              label="Campaign"
+              value={campaign ?? ""}
+              className="h-7! bg-white px-2 text-[13px]"
+              onChange={(campaignId) =>
+                save(() => keep({ campaignId }), {
+                  soon: () => showCampaign(campaignId),
+                  notice: "Campaign changed",
+                  loud: true,
+                })
+              }
+              options={[
+                ...(person.campaignId
+                  ? []
+                  : [{ value: "", label: "No campaign" }]),
+                ...campaigns.map((item) => ({
+                  value: item.id,
+                  label: item.name || "Untitled campaign",
+                })),
+              ]}
+            />
+          </Row>
         ) : null}
-        <Button asChild variant="outline" size="sm">
-          <Link href={`/sales/meetings/${call.id}`}>
-            <NotebookPen data-icon="inline-start" />
-            Open meeting
-          </Link>
-        </Button>
-        <Button asChild variant="outline" size="sm">
-          <Link
-            href={`/sales/calendar?date=${dayKey(call.startsAt, timezone)}`}
-          >
-            <CalendarDays data-icon="inline-start" />
-            Show on calendar
-          </Link>
-        </Button>
-        {call.googleLink ? (
-          <Button asChild variant="outline" size="sm">
-            <a href={call.googleLink} target="_blank" rel="noopener noreferrer">
-              <ExternalLink data-icon="inline-start" />
-              Google Calendar
-            </a>
-          </Button>
+        {person.stage === "won" && person.wonValue ? (
+          <Row label="Won">
+            {[person.wonService, money(person.wonValue, person.wonCurrency)]
+              .filter(Boolean)
+              .join(", ")}
+          </Row>
+        ) : null}
+        {person.lostReason ? (
+          <Row label="Lost because">{person.lostReason}</Row>
+        ) : null}
+        {person.revisitOn ? (
+          <Row label="Revisit on">{shortDay(person.revisitOn)}</Row>
         ) : null}
       </div>
-      {call.syncState === "failed" ? (
-        <p className="text-destructive mt-2 text-xs">Not on Google Calendar</p>
-      ) : null}
-    </div>
-  );
-}
-
-function CallRow({
-  call,
-  timezone,
-  now,
-}: {
-  call: Call;
-  timezone: string;
-  now: number;
-}) {
-  return (
-    <Item variant="outline">
-      <ItemContent className="min-w-0">
-        <Link
-          href={`/sales/meetings/${call.id}`}
-          className={cn(
-            "rounded text-sm font-semibold tabular-nums underline-offset-4 hover:underline",
-            RING,
-          )}
-        >
-          {formatShortDay(call.startsAt, timezone)},{" "}
-          {formatTime(call.startsAt, timezone)}
-        </Link>
-        {call.cancelReason ? (
-          <ItemDescription className="line-clamp-none">
-            {call.cancelReason}
-          </ItemDescription>
-        ) : null}
-      </ItemContent>
-      <ItemActions>
-        <StatusPill call={call} now={now} />
-      </ItemActions>
-    </Item>
+    </Panel>
   );
 }

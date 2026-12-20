@@ -1,7 +1,7 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { FileUp, Upload } from "lucide-react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { FileDown, FileUp } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -18,20 +18,58 @@ export function takeFile() {
   return file;
 }
 
+function usePageDrop(onFile: (file: File) => void) {
+  const [over, setOver] = useState(false);
+  const take = useEffectEvent(onFile);
+  useEffect(() => {
+    let depth = 0;
+    const files = (event: DragEvent) =>
+      event.dataTransfer?.types.includes("Files") ?? false;
+    const enter = (event: DragEvent) => {
+      if (!files(event)) return;
+      depth += 1;
+      setOver(true);
+    };
+    const leave = (event: DragEvent) => {
+      if (!files(event)) return;
+      depth = Math.max(0, depth - 1);
+      if (!depth) setOver(false);
+    };
+    const hold = (event: DragEvent) => {
+      if (files(event)) event.preventDefault();
+    };
+    const drop = (event: DragEvent) => {
+      if (!files(event)) return;
+      event.preventDefault();
+      depth = 0;
+      setOver(false);
+      const picked = event.dataTransfer?.files[0];
+      if (picked) take(picked);
+    };
+    window.addEventListener("dragenter", enter);
+    window.addEventListener("dragleave", leave);
+    window.addEventListener("dragover", hold);
+    window.addEventListener("drop", drop);
+    return () => {
+      window.removeEventListener("dragenter", enter);
+      window.removeEventListener("dragleave", leave);
+      window.removeEventListener("dragover", hold);
+      window.removeEventListener("drop", drop);
+    };
+  }, []);
+  return over;
+}
+
 export function CsvDrop({
   onFile,
-  label = "Drop a CSV here or browse",
-  hint,
   className,
 }: {
   onFile: (file: File) => void;
-  label?: string;
-  hint?: string;
   className?: string;
 }) {
   const input = useRef<HTMLInputElement>(null);
-  const [over, setOver] = useState(false);
-  const Icon = over ? FileUp : Upload;
+  const over = usePageDrop(onFile);
+  const Icon = over ? FileDown : FileUp;
   return (
     <>
       <input
@@ -51,32 +89,26 @@ export function CsvDrop({
         type="button"
         variant="outline"
         onClick={() => input.current?.click()}
-        onDragOver={(event) => {
-          event.preventDefault();
-          setOver(true);
-        }}
-        onDragLeave={() => setOver(false)}
-        onDrop={(event) => {
-          event.preventDefault();
-          setOver(false);
-          const picked = event.dataTransfer.files[0];
-          if (picked) onFile(picked);
-        }}
         className={cn(
-          "h-auto min-h-44 w-full flex-col gap-0 border-dashed text-center whitespace-normal",
-          over && "border-primary bg-muted",
+          "bg-muted hover:bg-secondary border-input h-auto min-h-56 w-full flex-col gap-0 rounded-2xl border-dashed text-center whitespace-normal transition-colors duration-200",
+          over && "border-gd-green bg-[#e3f6ea] hover:bg-[#e3f6ea]",
           className,
         )}
       >
-        <span className="bg-muted grid size-10 place-items-center rounded-lg">
-          <Icon className="size-[18px]" />
+        <span
+          className={cn(
+            "grid size-12 place-items-center rounded-xl bg-white shadow-xs transition-transform duration-200",
+            over && "-translate-y-1 scale-110",
+          )}
+        >
+          <Icon className="text-gd-green-deep size-5" />
         </span>
-        <span className="mt-4 text-sm font-semibold">{label}</span>
-        {hint ? (
-          <span className="text-muted-foreground mt-1.5 text-xs font-normal">
-            {hint}
-          </span>
-        ) : null}
+        <span className="mt-4 text-base font-medium">
+          {over ? "Drop it here" : "Drop a CSV anywhere on this page"}
+        </span>
+        <span className="text-muted-foreground mt-1 text-[13px] font-normal">
+          or click to choose a file
+        </span>
       </Button>
     </>
   );

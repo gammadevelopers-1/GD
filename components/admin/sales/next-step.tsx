@@ -1,0 +1,202 @@
+"use client";
+
+import { useState } from "react";
+import {
+  CalendarPlus,
+  Check,
+  ExternalLink,
+  NotebookPen,
+  Video,
+} from "lucide-react";
+import { toast } from "sonner";
+
+import {
+  finishMeeting,
+  logMessage,
+  markNoShow,
+  moveLead,
+} from "@/app/(admin)/sales/actions";
+import { ON_TINT } from "@/components/admin/sales/parts";
+import { useMoveLead } from "@/components/admin/sales/use-move-lead";
+import { useSave } from "@/components/admin/sales/use-save";
+import { HoverLink, WaitIcon } from "@/components/admin/link-wait";
+import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
+import { formatShortDay, formatTime } from "@/lib/booking/schedule";
+import { cleanLinkedin } from "@/lib/sales/linkedin";
+import { nextStep, type NextAction } from "@/lib/sales/next";
+import { STAGE_LABEL, type Stage } from "@/lib/sales/stages";
+import type { Call, Person, SalesOptions } from "@/lib/sales/types";
+import { cn } from "@/lib/utils";
+
+const MOVES: Partial<Record<NextAction, { stage: Stage; label: string }>> = {
+  request_sent: { stage: "request_sent", label: "Request sent" },
+  connected: { stage: "connected", label: "They accepted" },
+  proposal_sent: { stage: "proposal_sent", label: "Proposal sent" },
+  won: { stage: "won", label: "Won" },
+  lost: { stage: "lost", label: "Lost" },
+};
+
+export function NextStep({
+  person,
+  call,
+  options,
+  now,
+}: {
+  person: Person;
+  call: Call | null;
+  options: SalesOptions;
+  now: number;
+}) {
+  const { today, settings } = options;
+  const { timezone } = settings;
+  const { pending, save } = useSave();
+  const { move, moving, dialog } = useMoveLead();
+  const [pressed, setPressed] = useState<NextAction | null>(null);
+  const busy = pending || moving;
+  const { line, late, main, other } = nextStep(
+    person,
+    call
+      ? {
+          when: `${formatShortDay(call.startsAt, timezone)}, ${formatTime(call.startsAt, timezone)}`,
+          ended: new Date(call.endsAt).getTime() <= now,
+          link: Boolean(call.meetUrl),
+        }
+      : null,
+    today,
+    settings.maxMessages,
+  );
+  const profile = cleanLinkedin(person.linkedinUrl);
+  const number = person.messageNumber + 1;
+
+  const go = (action: NextAction) => {
+    setPressed(action);
+    const change = MOVES[action];
+    if (change) {
+      const before = person.stage;
+      save(() => moveLead(person.id, change.stage), {
+        loud: true,
+        done: () =>
+          toast.success(change.label, {
+            action: {
+              label: "Undo",
+              onClick: () =>
+                save(() => moveLead(person.id, before), {
+                  notice: "Undone",
+                  loud: true,
+                }),
+            },
+          }),
+      });
+    } else if (action === "reply") move(person, "replied");
+    else if (action === "message")
+      save(
+        () =>
+          logMessage(person.id, { direction: "sent", body: "", date: today }),
+        { notice: `Message ${number} sent`, loud: true },
+      );
+    else if (call && action === "held")
+      save(() => finishMeeting(call.id), {
+        notice: "Meeting done",
+        loud: true,
+      });
+    else if (call && action === "no_show")
+      save(() => markNoShow(call.id), {
+        notice: "Marked as no show",
+        loud: true,
+      });
+  };
+
+  const button = (action: NextAction, strong: boolean) => {
+    const look = {
+      size: "lg",
+      variant: strong ? "default" : "outline",
+      className: strong ? "max-sm:order-first max-sm:w-full" : ON_TINT,
+    } as const;
+    if (action === "book")
+      return (
+        <Button key={action} asChild {...look}>
+          <HoverLink href={`/sales/calendar?person=${person.id}`} mark={false}>
+            <WaitIcon icon={CalendarPlus} data-icon="inline-start" />
+            Book meeting
+          </HoverLink>
+        </Button>
+      );
+    if (call && action === "meeting")
+      return (
+        <Button key={action} asChild {...look}>
+          <HoverLink href={`/sales/meetings/${call.id}`} mark={false}>
+            <WaitIcon icon={NotebookPen} data-icon="inline-start" />
+            Open meeting
+          </HoverLink>
+        </Button>
+      );
+    if (call?.meetUrl && action === "join")
+      return (
+        <Button key={action} asChild {...look}>
+          <a href={call.meetUrl} target="_blank" rel="noopener noreferrer">
+            <Video data-icon="inline-start" />
+            Join Google Meet
+          </a>
+        </Button>
+      );
+    const label =
+      action === "message"
+        ? `Message ${number} sent`
+        : action === "reply"
+          ? "They replied"
+          : action === "held"
+            ? "Meeting done"
+            : action === "no_show"
+              ? "No show"
+              : (MOVES[action]?.label ?? "");
+    return (
+      <Button
+        key={action}
+        type="button"
+        {...look}
+        disabled={busy}
+        onClick={() => go(action)}
+      >
+        {busy && pressed === action ? (
+          <Spinner data-icon="inline-start" />
+        ) : strong ? (
+          <Check data-icon="inline-start" />
+        ) : null}
+        {label}
+      </Button>
+    );
+  };
+
+  return (
+    <div className="flex flex-col gap-3 lg:items-end">
+      {line === STAGE_LABEL[person.stage] ? null : (
+        <p
+          key={pressed ? line : "first"}
+          aria-live="polite"
+          className={cn(
+            "text-[15px] leading-5 font-medium",
+            late && "text-destructive",
+            pressed &&
+              "animate-in fade-in-0 slide-in-from-bottom-1 duration-200",
+          )}
+        >
+          {line}
+        </p>
+      )}
+      <div className="flex flex-wrap gap-2 lg:justify-end">
+        {profile ? (
+          <Button asChild variant="outline" size="lg" className={ON_TINT}>
+            <a href={profile} target="_blank" rel="noopener noreferrer">
+              <ExternalLink data-icon="inline-start" />
+              LinkedIn
+            </a>
+          </Button>
+        ) : null}
+        {other ? button(other, false) : null}
+        {main ? button(main, true) : null}
+      </div>
+      {dialog}
+    </div>
+  );
+}

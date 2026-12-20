@@ -1,15 +1,19 @@
-import Link from "next/link";
 import type { ReactNode } from "react";
+import Link from "next/link";
 
+import { MEETING_TINT } from "@/components/admin/sales/parts";
 import { BrandLogo } from "@/components/common/brand-logo";
-import { KindHeader, type PageKind } from "@/components/admin/sales/parts";
 import { DocView } from "@/components/portal/doc-view";
 import { Button } from "@/components/ui/button";
-import { PANEL } from "@/lib/admin-ui";
 import { docIsEmpty, type Doc } from "@/lib/sales/brief";
 import { cn } from "@/lib/utils";
 
 export const HIDDEN = { index: false, follow: false } as const;
+
+const TINT = {
+  meeting: MEETING_TINT,
+  person: "bg-[oklch(0.97_0.014_155)]",
+} as const;
 
 export function SharedPage({
   kind,
@@ -19,7 +23,7 @@ export function SharedPage({
   doc,
   files,
 }: {
-  kind: PageKind;
+  kind: keyof typeof TINT;
   portalHref: string;
   eyebrow: string;
   children: ReactNode;
@@ -27,41 +31,39 @@ export function SharedPage({
   files: number;
 }) {
   return (
-    <main className="bg-gd-light-background min-h-dvh px-4 pt-5 pb-12 sm:px-6 sm:pt-8">
+    <main
+      data-sales="page"
+      className="bg-background text-foreground min-h-dvh px-4 pt-5 pb-12 sm:px-6 sm:pt-8"
+    >
       <div className="mx-auto max-w-[760px]">
         <header className="flex items-center justify-between gap-3">
           <Link href="/" aria-label="Gamma Developers" className="shrink-0">
             <BrandLogo tone="dark" className="h-[18px] w-auto" priority />
           </Link>
-          <Button
-            asChild
-            variant="admin-secondary"
-            size="admin-sm"
-            className="text-[12.5px]"
-          >
+          <Button asChild variant="outline" size="lg">
             <Link href={portalHref}>Open in portal</Link>
           </Button>
         </header>
 
-        <KindHeader kind={kind} className="mt-6 rounded-[20px] sm:mt-9">
-          <div className="min-w-0 flex-1">
-            <p className="font-mono text-[10px] tracking-[0.16em] text-black/55 uppercase">
-              {eyebrow}
-            </p>
-            {children}
-          </div>
-        </KindHeader>
-
-        <article
-          className={cn(PANEL, "mt-4 bg-white px-5 py-6 sm:px-9 sm:py-8")}
+        <section
+          className={cn("mt-6 rounded-2xl p-5 sm:mt-8 sm:p-6", TINT[kind])}
         >
+          <p className="text-muted-foreground text-[13px] leading-5">
+            {eyebrow}
+          </p>
+          {children}
+        </section>
+
+        <article className="mt-8 px-1 sm:px-6">
           {docIsEmpty(doc) ? (
-            <p className="text-[14px] text-black/50">Nothing written yet.</p>
+            <p className="text-muted-foreground text-sm">
+              Nothing written yet.
+            </p>
           ) : (
             <DocView doc={doc} />
           )}
           {files ? (
-            <p className="mt-6 border-t border-black/[0.07] pt-4 text-[13px] text-black/55">
+            <p className="text-muted-foreground border-border mt-6 border-t pt-4 text-[13px]">
               {files === 1 ? "1 file is" : `${files} files are`} in the portal.
             </p>
           ) : null}
@@ -82,13 +84,17 @@ export function SharedTitle({
 }) {
   return (
     <>
-      <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
-        <h1 className="font-display text-gd-light-headline text-[1.85rem] leading-[1.05] font-semibold tracking-[-0.05em] break-words sm:text-[2.5rem]">
+      <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-2">
+        <h1 className="text-2xl leading-8 font-semibold tracking-[-0.03em] break-words sm:text-[28px] sm:leading-9">
           {title}
         </h1>
         {pill}
       </div>
-      {role ? <p className="mt-2 text-[15px] text-black/60">{role}</p> : null}
+      {role ? (
+        <p className="text-muted-foreground mt-0.5 text-[15px] leading-6">
+          {role}
+        </p>
+      ) : null}
     </>
   );
 }
@@ -100,7 +106,7 @@ export function SharedFacts({
 }) {
   if (!items.length) return null;
   return (
-    <ul className="mt-5 space-y-2 text-[14px] text-black/75 tabular-nums">
+    <ul className="mt-4 space-y-1.5 text-sm tabular-nums">
       {items.map((item, index) => (
         <li key={index} className="flex items-start gap-2.5">
           {item.icon}

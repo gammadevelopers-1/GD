@@ -16,12 +16,14 @@ export function useSave() {
       work: () => Promise<SalesResult<T>>,
       options: {
         notice?: string;
+        soon?: () => void;
         done?: (data: T) => void;
         loud?: boolean;
       } = {},
     ) => {
       setProblem(null);
       start(async () => {
+        options.soon?.();
         try {
           const result = await work();
           if (!result.ok) {

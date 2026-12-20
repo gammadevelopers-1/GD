@@ -116,7 +116,11 @@ export function ShareBrief({
               }
               className="hover:text-destructive text-red-700/80 hover:bg-red-50"
             >
-              <Link2Off data-icon="inline-start" />
+              {pending ? (
+                <Spinner data-icon="inline-start" />
+              ) : (
+                <Link2Off data-icon="inline-start" />
+              )}
               Turn off link
             </Button>
             {problem ? <Problem>{problem.message}</Problem> : null}

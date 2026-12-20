@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { CalendarCheck, X } from "lucide-react";
 
@@ -21,6 +20,7 @@ import {
 } from "@/components/admin/sales/person-fields";
 import { PersonPicker } from "@/components/admin/sales/person-picker";
 import { useSave } from "@/components/admin/sales/use-save";
+import { HoverLink } from "@/components/admin/link-wait";
 import { Button } from "@/components/ui/button";
 import {
   Choose,
@@ -332,7 +332,7 @@ function BookForm({
         <div
           aria-busy={formatting}
           className={cn(
-            "border-border bg-card flex h-80 flex-col overflow-hidden rounded-xl border transition-opacity duration-200",
+            "border-border bg-card has-[[contenteditable=true]:focus]:border-ring flex h-80 flex-col overflow-hidden rounded-xl border transition duration-200",
             formatting && "pointer-events-none opacity-55 select-none",
           )}
         >
@@ -356,12 +356,12 @@ function BookForm({
           {problem.existingId ? (
             <>
               {" "}
-              <Link
+              <HoverLink
                 href={`/sales/calendar?person=${problem.existingId}&date=${date}`}
                 className="font-semibold underline underline-offset-4"
               >
                 Book with that lead
-              </Link>
+              </HoverLink>
             </>
           ) : null}
         </Problem>

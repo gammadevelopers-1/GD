@@ -14,8 +14,8 @@ export default async function SalesDashboardPage({
 }: {
   searchParams: Promise<{ range?: string }>;
 }) {
-  await requireSales("review");
-  const [params, { today }] = await Promise.all([
+  const [, params, { today, profiles }] = await Promise.all([
+    requireSales("review"),
     searchParams,
     getSalesOptions(),
   ]);
@@ -24,5 +24,5 @@ export default async function SalesDashboardPage({
     range.days ? addDays(today, -range.days) : null,
   );
 
-  return <DashboardScreen data={data} range={range} />;
+  return <DashboardScreen data={data} range={range} profiles={profiles} />;
 }

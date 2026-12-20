@@ -1,3 +1,11 @@
+@custom-variant dark {
+  @media (prefers-color-scheme: dark) {
+    :where(body:not(:has([data-sales]))) & {
+      @slot;
+    }
+  }
+}
+
 @custom-variant data-open {
   :where(body:has([data-sales]))
     &:where([data-state="open"], [data-open]:not([data-open="false"])),
@@ -91,6 +99,31 @@ body:has([data-sales])
 body:has([data-sales])
   > :is([data-slot$="-content"], [data-radix-popper-content-wrapper]) {
   --color-background: #ffffff;
+}
+
+body:has([data-sales="page"]) .admin-shell {
+  --color-background: #ffffff;
+}
+
+[data-sales="page"],
+body:has([data-sales="page"])
+  > :is([data-slot$="-content"], [data-radix-popper-content-wrapper]) {
+  --color-background: #ffffff;
+  --color-foreground: #17201b;
+  --color-card-foreground: #17201b;
+  --color-popover-foreground: #17201b;
+  --color-muted: #f5f7f6;
+  --color-muted-foreground: #5f6b65;
+  --color-secondary: #eef1ef;
+  --color-secondary-foreground: #17201b;
+  --color-accent: #f5f7f6;
+  --color-accent-foreground: #17201b;
+  --color-border: #e4e8e6;
+  --color-input: #c5cdc9;
+  --color-primary: #2fe85c;
+  --color-gd-panel: #ffffff;
+  --color-primary-foreground: #10251a;
+  color: #17201b;
 }
 
 @layer base {

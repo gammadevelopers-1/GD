@@ -1,7 +1,6 @@
 "use client";
 
-import Link from "next/link";
-import { Fragment, useRef, useState } from "react";
+import { Fragment, useOptimistic, useRef, useState } from "react";
 import {
   CalendarPlus,
   ChevronDown,
@@ -25,7 +24,9 @@ import { TextField } from "@/components/admin/sales/person-fields";
 import { DateField } from "@/components/admin/sales/stage-dialog";
 import { useSave } from "@/components/admin/sales/use-save";
 import { parseDate, serialiseDate } from "@/components/common/form-date-picker";
+import { HoverLink } from "@/components/admin/link-wait";
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import { Calendar } from "@/components/ui/calendar";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -198,13 +199,13 @@ function StepMeta({
         : `${step.name || "The lead"} (lead)`;
   const parts = [
     showPerson ? (
-      <Link
+      <HoverLink
         key="name"
         href={`/sales/people/${step.personId}`}
         className="text-foreground font-medium underline-offset-4 hover:underline"
       >
         {step.name || "No name"}
-      </Link>
+      </HoverLink>
     ) : null,
     isFollowUp(step) && step.title !== followTitle(step) ? (
       <span key="number">{followTitle(step)}</span>
@@ -235,11 +236,10 @@ function StepMeta({
   );
 }
 
-function StepTitle({ step }: { step: Step }) {
+function StepTitle({ step, done }: { step: Step; done: boolean }) {
   const [draft, setDraft] = useState<string | null>(null);
   const dropped = useRef(false);
   const { pending, save } = useSave();
-  const done = Boolean(step.doneAt);
   const follow = isFollowUp(step);
 
   const commit = () => {
@@ -335,16 +335,18 @@ export function StepRow({
 }) {
   const [editing, setEditing] = useState(false);
   const { pending, save } = useSave();
-  const done = Boolean(step.doneAt);
+  const [done, show] = useOptimistic(Boolean(step.doneAt));
   const follow = isFollowUp(step);
 
   const reopen = () =>
     save(() => tickStep(step.id, false), {
+      soon: () => show(false),
       notice: "Opened again",
       loud: true,
     });
   const finish = () =>
     save(() => tickStep(step.id, true), {
+      soon: () => show(true),
       loud: true,
       done: (answer) =>
         toast.success(doneText(answer), {
@@ -355,8 +357,8 @@ export function StepRow({
   return (
     <div
       className={cn(
-        "group flex items-start gap-3 py-2.5",
-        pending && "opacity-60",
+        "group flex items-start gap-3 py-2.5 transition-opacity duration-150",
+        pending && "opacity-70",
       )}
     >
       <Checkbox
@@ -370,7 +372,7 @@ export function StepRow({
       />
       <div className="min-w-0 flex-1">
         <div className="text-sm leading-5">
-          <StepTitle step={step} />
+          <StepTitle step={step} done={done} />
         </div>
         <StepMeta step={step} today={today} showPerson={showPerson} />
       </div>
@@ -531,7 +533,7 @@ function QuickAdd({
         );
       }}
     >
-      <InputGroup className="h-9">
+      <InputGroup className="h-9 bg-white">
         <InputGroupInput
           ref={field}
           aria-label="New action item"
@@ -573,12 +575,12 @@ function QuickAdd({
           </Popover>
           <InputGroupButton
             type="submit"
-            variant="default"
+            variant="secondary"
             size="icon-xs"
             aria-label="Add action item"
             disabled={pending}
           >
-            <Plus />
+            {pending ? <Spinner /> : <Plus />}
           </InputGroupButton>
         </InputGroupAddon>
       </InputGroup>
@@ -588,6 +590,7 @@ function QuickAdd({
 }
 
 export function ActionItems({
+  soft,
   steps,
   personId,
   meetingId,
@@ -599,10 +602,12 @@ export function ActionItems({
   meetingId: string | null;
   team: SalesMember[];
   today: string;
+  soft?: boolean;
 }) {
   const open = steps.filter((step) => !step.doneAt).length;
   return (
     <Panel
+      soft={soft}
       title="Action items"
       action={
         steps.length ? (

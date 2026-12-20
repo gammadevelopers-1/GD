@@ -7,6 +7,7 @@ import { saveFollowDays } from "@/app/(admin)/sales/actions";
 import { Nothing, Problem, Panel } from "@/components/admin/sales/parts";
 import { useSave } from "@/components/admin/sales/use-save";
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import {
   InputGroup,
   InputGroupAddon,
@@ -108,6 +109,7 @@ export function FollowDays({ days }: { days: number[] }) {
               })
             }
           >
+            {pending ? <Spinner data-icon="inline-start" /> : null}
             Save
           </Button>
           <Button

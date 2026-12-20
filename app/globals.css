@@ -54,7 +54,7 @@
   --color-muted-foreground: #4b5148;
   --color-border: rgba(20, 23, 26, 0.08);
   --color-input: rgba(20, 23, 26, 0.09);
-  --color-ring: rgba(22, 163, 74, 0.4);
+  --color-ring: rgba(23, 32, 27, 0.45);
   --color-popover: #ffffff;
   --color-popover-foreground: #14171a;
   --color-primary: #15181b;
@@ -64,14 +64,14 @@
   --color-accent: rgba(20, 23, 26, 0.05);
   --color-accent-foreground: #14171a;
   --color-destructive: #dc2626;
-  --color-sidebar: #15181b;
-  --color-sidebar-foreground: rgba(255, 255, 255, 0.72);
-  --color-sidebar-primary: #2fe85c;
-  --color-sidebar-primary-foreground: #101512;
-  --color-sidebar-accent: rgba(255, 255, 255, 0.1);
+  --color-sidebar: #143223;
+  --color-sidebar-foreground: rgba(255, 255, 255, 0.74);
+  --color-sidebar-primary: #16a34a;
+  --color-sidebar-primary-foreground: #ffffff;
+  --color-sidebar-accent: rgba(255, 255, 255, 0.09);
   --color-sidebar-accent-foreground: #ffffff;
-  --color-sidebar-border: rgba(255, 255, 255, 0.07);
-  --color-sidebar-ring: rgba(47, 232, 92, 0.45);
+  --color-sidebar-border: rgba(255, 255, 255, 0.08);
+  --color-sidebar-ring: rgba(47, 232, 92, 0.6);
 }
 
 @theme {
@@ -322,27 +322,79 @@ summary {
   outline-offset: 2px;
 }
 
-body:has(.admin-shell)
-  :where(
-    input:not([type]),
-    input[type="text"],
-    input[type="email"],
-    input[type="password"],
-    input[type="search"],
-    input[type="tel"],
-    input[type="url"],
-    input[type="number"],
-    input[type="date"],
-    input[type="time"],
-    input[type="datetime-local"],
-    input[type="month"],
-    input[type="week"],
-    textarea,
-    select,
-    [data-slot="select-trigger"]
-  ):focus-visible {
+:where(
+  input:not([type]),
+  input[type="text"],
+  input[type="email"],
+  input[type="password"],
+  input[type="search"],
+  input[type="tel"],
+  input[type="url"],
+  input[type="number"],
+  input[type="date"],
+  input[type="time"],
+  input[type="datetime-local"],
+  input[type="month"],
+  input[type="week"],
+  textarea,
+  select,
+  [data-slot="select-trigger"],
+  [contenteditable="true"]
+):focus-visible {
+  --tw-ring-shadow: 0 0 #0000;
   outline: none;
-  box-shadow: none !important;
+}
+
+body:has(.admin-shell)
+  :is(
+    [data-slot="input-group"],
+    [data-slot="field-label"],
+    [aria-invalid="true"],
+    [data-slot="calendar"] button
+  ) {
+  --tw-ring-shadow: 0 0 #0000;
+}
+
+html:not([data-keys])
+  body:has(.admin-shell)
+  :focus-visible:not([data-slot$="-content"]) {
+  --tw-ring-shadow: 0 0 #0000;
+  outline: none;
+
+  &::after {
+    --tw-ring-shadow: 0 0 #0000;
+  }
+}
+
+html[data-keys]
+  body:has(.admin-shell)
+  :focus-visible:not(
+    :where(
+      [data-slot$="-content"],
+      [data-slot="select-trigger"],
+      [contenteditable="true"],
+      input:not(
+        [type="checkbox"],
+        [type="radio"],
+        [type="range"],
+        [type="file"]
+      ),
+      textarea,
+      select
+    )
+  ) {
+  --tw-ring-shadow: 0 0 #0000;
+  outline: 2px solid rgba(23, 32, 27, 0.6);
+  outline-offset: 1px;
+
+  &::after {
+    --tw-ring-color: rgba(23, 32, 27, 0.6);
+  }
+}
+
+html[data-keys] body:has(.admin-shell) [data-sidebar="sidebar"] :focus-visible {
+  outline-color: rgba(255, 255, 255, 0.85);
+  outline-offset: 1px;
 }
 
 /* In @layer base, not bare. `text-wrap` is a shorthand that writes

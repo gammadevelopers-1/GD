@@ -19,8 +19,7 @@ export default async function SettingsPage({
 }: {
   searchParams: Promise<Record<string, string | undefined>>;
 }) {
-  const viewer = await requireViewer();
-  const params = await searchParams;
+  const [viewer, params] = await Promise.all([requireViewer(), searchParams]);
 
   return (
     <div className="mx-auto max-w-[1000px]">
@@ -50,14 +49,15 @@ async function SettingsBody({
   google: ConnectMessage | null;
 }) {
   const isOwner = viewer.role === "owner";
-  const [profile, sessions, people, access] = await Promise.all([
+  const [profile, sessions, people, sales] = await Promise.all([
     getMyProfile(viewer),
     getMySessions(),
     isOwner ? getAllSessions() : null,
-    getSalesAccess(),
+    getSalesAccess().then((access) =>
+      access.setup ? getSalesOptions().catch(() => null) : null,
+    ),
   ]);
   if (!profile) notFound();
-  const sales = access.setup ? await getSalesOptions().catch(() => null) : null;
 
   return (
     <SettingsWorkspace

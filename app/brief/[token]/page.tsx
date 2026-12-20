@@ -132,15 +132,9 @@ export default async function SharedBriefPage({
         ]}
       />
       {canJoin ? (
-        <Button
-          asChild
-          variant="admin-cta"
-          size="admin-lg"
-          data-button-fill
-          className="mt-6"
-        >
+        <Button asChild size="lg" className="mt-5">
           <a href={brief.meetUrl!} target="_blank" rel="noreferrer">
-            <Video className="size-4" />
+            <Video data-icon="inline-start" />
             Join Google Meet
           </a>
         </Button>

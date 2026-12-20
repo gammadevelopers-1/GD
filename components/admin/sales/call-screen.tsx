@@ -1,16 +1,13 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import {
   CalendarClock,
   CalendarPlus,
-  CalendarX2,
-  CircleCheck,
+  Check,
   RefreshCw,
   UserRound,
-  UserRoundX,
   Video,
 } from "lucide-react";
 
@@ -21,17 +18,27 @@ import {
   saveBrief,
   saveTranscript,
 } from "@/app/(admin)/sales/actions";
+import { HoverLink, WaitIcon } from "@/components/admin/link-wait";
 import { CancelDialog } from "@/components/admin/sales/cancel-dialog";
 import { DocBox } from "@/components/admin/sales/doc-box";
 import { ShareBrief } from "@/components/admin/sales/share-brief";
-import { Crumbs, KindHeader, Panel } from "@/components/admin/sales/parts";
-import { StageControls } from "@/components/admin/sales/stage-controls";
+import {
+  ProfileCell,
+  StageCell,
+  TemperatureCell,
+  type Quick,
+} from "@/components/admin/sales/lead-cells";
+import {
+  BackLink,
+  MEETING_TINT,
+  ON_TINT,
+  Panel,
+} from "@/components/admin/sales/parts";
 import { ActionItems } from "@/components/admin/sales/steps";
+import { useMoveLead } from "@/components/admin/sales/use-move-lead";
 import { useSave } from "@/components/admin/sales/use-save";
-import { StatusPill } from "@/components/admin/sales/week-view";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Alert } from "@/components/ui/alert";
 import { Spinner } from "@/components/ui/spinner";
 import {
   dayKey,
@@ -48,10 +55,11 @@ import {
   readLongDoc,
 } from "@/lib/sales/brief";
 import { roleAtCompany } from "@/lib/sales/stages";
-import type { Call, CallPage, SalesOptions } from "@/lib/sales/types";
+import { untilLabel } from "@/lib/sales/status";
+import type { Call, CallPage, Person, SalesOptions } from "@/lib/sales/types";
 import { cn } from "@/lib/utils";
 
-const BOX = "h-[70dvh] min-h-[28rem]";
+const BOX = "h-[70dvh] min-h-[28rem] rounded-2xl lg:h-[calc(100dvh-6.5rem)]";
 
 export function CallScreen({
   page,
@@ -70,83 +78,73 @@ export function CallScreen({
   const cancelled = call.status === "cancelled";
   const live = call.status === "booked" && !ended;
 
+  const role = roleAtCompany(call.context);
+  const theirs =
+    call.timezone && call.timezone !== timezone ? call.timezone : null;
+
   return (
-    <div className="mx-auto max-w-[1280px]">
-      <Crumbs
-        items={[
-          { label: "Sales", href: "/sales" },
-          { label: "Calendar", href: "/sales/calendar" },
-          { label: call.name || "No name" },
-        ]}
-      />
-
-      <KindHeader kind="meeting">
-        <div className="min-w-0 flex-1 basis-60">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-            <h1 className="min-w-0 text-2xl font-semibold tracking-tight break-words tabular-nums">
-              Meeting with {call.name || "a lead"}
-            </h1>
-            <StatusPill call={call} now={now} />
-          </div>
-          <p className="text-muted-foreground mt-2 flex flex-wrap gap-x-2 gap-y-1 text-sm tabular-nums">
-            {roleAtCompany(call.context) ? (
-              <>
-                <span>{roleAtCompany(call.context)}</span>
-                <span>·</span>
-              </>
-            ) : null}
-            <span className="text-foreground font-medium">
-              {formatShortDay(call.startsAt, timezone)},{" "}
-              {formatRange(call, timezone)} {zoneCity(timezone)}
-            </span>
-            {call.timezone && call.timezone !== timezone ? (
-              <>
-                <span>·</span>
-                <span>
-                  {formatTime(call.startsAt, call.timezone)} in{" "}
-                  {zoneCity(call.timezone)}
-                </span>
-              </>
-            ) : null}
-            <span>·</span>
-            <span>Host: {call.host ?? settings.host}</span>
-          </p>
-        </div>
-
-        <div className="flex flex-wrap gap-2">
+    <div className="mx-auto max-w-6xl">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+        <BackLink
+          href={`/sales/calendar?date=${dayKey(call.startsAt, timezone)}`}
+        >
+          Calendar
+        </BackLink>
+        <div className="flex items-center gap-2">
+          <Button asChild variant="outline" size="lg">
+            <HoverLink href={`/sales/people/${call.personId}`} mark={false}>
+              <WaitIcon icon={UserRound} data-icon="inline-start" />
+              Person page
+            </HoverLink>
+          </Button>
           <ShareBrief
             kind="meeting"
             target={call.id}
             token={call.shareToken ?? null}
           />
-          <Button asChild variant="outline" size="lg">
-            <Link href={`/sales/people/${call.personId}`}>
-              <UserRound className="text-gd-green-edge size-4" />
-              Person page
-            </Link>
-          </Button>
-          {live && call.meetUrl ? (
-            <Button asChild size="lg">
-              <a href={call.meetUrl} target="_blank" rel="noreferrer">
-                <Video data-icon="inline-start" />
-                Join Google Meet
-              </a>
-            </Button>
-          ) : null}
         </div>
-      </KindHeader>
+      </div>
+
+      <header
+        className={cn(
+          "grid gap-x-10 gap-y-5 rounded-2xl p-5 sm:p-6 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center",
+          cancelled ? "bg-muted" : MEETING_TINT,
+        )}
+      >
+        <div className="min-w-0">
+          <h1 className="min-w-0 text-2xl leading-8 font-semibold tracking-[-0.03em] break-words sm:text-[28px] sm:leading-9">
+            Meeting with {call.name || "a lead"}
+          </h1>
+          {role ? (
+            <p className="text-muted-foreground mt-0.5 text-[15px] leading-6 break-words">
+              {role}
+            </p>
+          ) : null}
+          <p className="mt-3 text-[15px] leading-6 font-medium tabular-nums">
+            {formatShortDay(call.startsAt, timezone)},{" "}
+            {formatRange(call, timezone)}
+          </p>
+          <p className="text-muted-foreground text-[13px] leading-5 tabular-nums">
+            {theirs
+              ? `${formatTime(call.startsAt, theirs)} for them in ${zoneCity(theirs)}. `
+              : ""}
+            Host: {call.host ?? settings.host}
+          </p>
+        </div>
+        <MeetingStep call={call} now={now} timezone={timezone} />
+      </header>
 
       {live ? (
         <SyncNotice call={call} connected={Boolean(options.google)} />
       ) : null}
 
-      <div className="mt-4 grid items-start gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+      <div className="mt-5 grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_21.5rem]">
         <MeetingDocs page={page} options={options} started={started} />
 
-        <div className="space-y-4 max-lg:order-first">
-          <MeetingStatus call={call} started={started} ended={ended} />
+        <aside className="min-w-0 space-y-4">
           {cancelled ? null : (
             <ActionItems
+              soft
               steps={steps}
               personId={call.personId}
               meetingId={call.id}
@@ -154,14 +152,39 @@ export function CallScreen({
               today={today}
             />
           )}
-          <Panel title="Lead">
-            <div className="flex flex-wrap gap-2">
-              <StageControls person={person} />
-            </div>
-          </Panel>
-        </div>
+          <LeadPanel person={person} options={options} />
+        </aside>
       </div>
     </div>
+  );
+}
+
+function LeadPanel({
+  person,
+  options,
+}: {
+  person: Person;
+  options: SalesOptions;
+}) {
+  const { save } = useSave();
+  const { move, dialog } = useMoveLead();
+  const quick: Quick = (work, notice, soon) =>
+    save(work, { notice, soon, loud: true });
+  return (
+    <Panel soft title="Lead">
+      <div className="flex flex-wrap gap-2">
+        <StageCell
+          solid
+          lead={person}
+          today={options.today}
+          quick={quick}
+          onMove={move}
+        />
+        <TemperatureCell solid lead={person} quick={quick} />
+        <ProfileCell solid lead={person} options={options} quick={quick} />
+      </div>
+      {dialog}
+    </Panel>
   );
 }
 
@@ -213,7 +236,12 @@ function MeetingDocs({
   if (cancelled) return context;
 
   return (
-    <Tabs ref={box} value={tab} onValueChange={pick} className="min-w-0 gap-0">
+    <Tabs
+      ref={box}
+      value={tab}
+      onValueChange={pick}
+      className="min-w-0 gap-0 lg:sticky lg:top-20"
+    >
       <TabsContent
         value="context"
         forceMount
@@ -254,104 +282,125 @@ function DocTabs() {
   );
 }
 
-function MeetingStatus({
+function MeetingStep({
   call,
-  started,
-  ended,
+  now,
+  timezone,
 }: {
   call: Call;
-  started: boolean;
-  ended: boolean;
+  now: number;
+  timezone: string;
 }) {
   const [cancelling, setCancelling] = useState(false);
+  const [pressed, setPressed] = useState<"held" | "no_show" | null>(null);
   const { pending, save } = useSave();
   const router = useRouter();
+  const started = new Date(call.startsAt).getTime() <= now;
+  const ended = new Date(call.endsAt).getTime() <= now;
+  const canJoin = Boolean(call.meetUrl) && !ended;
 
-  const finish = (label: string, variant: "default" | "ghost" = "default") => (
+  const mark = (kind: "held" | "no_show", label: string, strong: boolean) => (
     <Button
       type="button"
-      variant={variant}
       size="lg"
+      variant={strong ? "default" : "outline"}
+      className={strong ? "max-sm:order-first max-sm:w-full" : ON_TINT}
       disabled={pending}
-      onClick={() =>
-        save(() => finishMeeting(call.id), {
-          notice: "Meeting done",
+      onClick={() => {
+        setPressed(kind);
+        save(() => (kind === "held" ? finishMeeting : markNoShow)(call.id), {
+          notice: kind === "held" ? "Meeting done" : "Marked as no show",
           loud: true,
-        })
-      }
+        });
+      }}
     >
-      <CircleCheck data-icon="inline-start" />
+      {pending && pressed === kind ? (
+        <Spinner data-icon="inline-start" />
+      ) : strong ? (
+        <Check data-icon="inline-start" />
+      ) : null}
       {label}
     </Button>
   );
-  const bookAgain = (
-    <Button asChild variant="outline" size="lg">
-      <Link href={`/sales/calendar?person=${call.personId}`}>
-        <CalendarPlus data-icon="inline-start" />
+  const join = (strong: boolean) => (
+    <Button
+      asChild
+      size="lg"
+      variant={strong ? "default" : "outline"}
+      className={strong ? "max-sm:order-first max-sm:w-full" : ON_TINT}
+    >
+      <a href={call.meetUrl ?? ""} target="_blank" rel="noreferrer">
+        <Video data-icon="inline-start" />
+        Join Google Meet
+      </a>
+    </Button>
+  );
+  const again = (
+    <Button asChild size="lg" className="max-sm:w-full">
+      <HoverLink href={`/sales/calendar?person=${call.personId}`} mark={false}>
+        <WaitIcon icon={CalendarPlus} data-icon="inline-start" />
         Book a new time
-      </Link>
+      </HoverLink>
     </Button>
   );
 
-  let text: string;
+  let line: string;
+  let late = false;
   let buttons: React.ReactNode;
   if (call.status === "done") {
-    text = call.savedBy ? `Done, marked by ${call.savedBy}.` : "Done.";
+    line = call.savedBy ? `Done, marked by ${call.savedBy}` : "Done";
     buttons = null;
   } else if (call.status === "no_show") {
-    text = "They did not join.";
+    line = "They did not join";
     buttons = (
       <>
-        {bookAgain}
-        {finish("They joined after all", "ghost")}
+        {mark("held", "They joined after all", false)}
+        {again}
       </>
     );
   } else if (call.status === "cancelled") {
-    text = call.cancelReason ?? "This meeting was cancelled.";
-    buttons = bookAgain;
+    line = call.cancelReason
+      ? `Cancelled: ${call.cancelReason}`
+      : "This meeting was cancelled";
+    buttons = again;
   } else if (started) {
-    text = ended ? "Was the meeting held?" : "Happening now.";
+    line = ended ? "Was the meeting held?" : "Happening now";
+    late = ended;
     buttons = (
       <>
-        {finish("Meeting done")}
-        <Button
-          type="button"
-          variant="outline"
-          size="lg"
-          disabled={pending}
-          onClick={() =>
-            save(() => markNoShow(call.id), {
-              notice: "Marked as no show",
-              loud: true,
-            })
-          }
-        >
-          <UserRoundX data-icon="inline-start" />
-          No show
-        </Button>
+        {canJoin ? join(false) : null}
+        {mark("no_show", "No show", false)}
+        {mark("held", "Meeting done", true)}
       </>
     );
   } else {
-    text = "Coming up.";
+    line = untilLabel(call.startsAt, now, timezone);
     buttons = (
       <>
-        <Button asChild variant="outline" size="lg">
-          <Link
-            href={`/sales/calendar?move=${call.id}&date=${dayKey(call.startsAt, "UTC")}`}
-          >
-            <CalendarClock data-icon="inline-start" />
-            Reschedule
-          </Link>
-        </Button>
         <Button
           type="button"
           variant="outline"
           size="lg"
+          className={ON_TINT}
           onClick={() => setCancelling(true)}
         >
-          <CalendarX2 data-icon="inline-start" />
           Cancel meeting
         </Button>
+        <Button
+          asChild
+          size="lg"
+          variant={canJoin ? "outline" : "default"}
+          className={canJoin ? ON_TINT : undefined}
+        >
+          <HoverLink
+            href={`/sales/calendar?move=${call.id}&date=${dayKey(call.startsAt, timezone)}`}
+            mark={false}
+          >
+            <WaitIcon icon={CalendarClock} data-icon="inline-start" />
+            Reschedule
+          </HoverLink>
+        </Button>
+        {canJoin ? join(true) : null}
         <CancelDialog
           call={call}
           open={cancelling}
@@ -366,16 +415,20 @@ function MeetingStatus({
   }
 
   return (
-    <Panel title="Meeting">
-      <p className="text-foreground text-sm">{text}</p>
+    <div className="flex flex-col gap-3 lg:items-end">
+      <p
+        aria-live="polite"
+        className={cn(
+          "max-w-sm text-[15px] leading-5 font-medium lg:text-right",
+          late && "text-destructive",
+        )}
+      >
+        {line}
+      </p>
       {buttons ? (
-        <div
-          className={cn("mt-3 flex flex-wrap gap-2", pending && "opacity-60")}
-        >
-          {buttons}
-        </div>
+        <div className="flex flex-wrap gap-2 lg:justify-end">{buttons}</div>
       ) : null}
-    </Panel>
+    </div>
   );
 }
 
@@ -383,7 +436,10 @@ function SyncNotice({ call, connected }: { call: Call; connected: boolean }) {
   const { pending, save } = useSave();
   if (call.syncState === "synced" || !connected) return null;
   return (
-    <Alert className="mt-4 flex flex-wrap items-center justify-between gap-3">
+    <div
+      role="status"
+      className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-amber-50 py-2.5 pr-2.5 pl-4 text-sm"
+    >
       <span>
         This meeting is not in Google Calendar yet.
         {call.syncError ? ` ${call.syncError}` : ""}
@@ -391,6 +447,7 @@ function SyncNotice({ call, connected }: { call: Call; connected: boolean }) {
       <Button
         type="button"
         variant="outline"
+        className="border-transparent"
         disabled={pending}
         onClick={() => save(() => retrySync(call.id), { loud: true })}
       >
@@ -401,6 +458,6 @@ function SyncNotice({ call, connected }: { call: Call; connected: boolean }) {
         )}
         Try again
       </Button>
-    </Alert>
+    </div>
   );
 }

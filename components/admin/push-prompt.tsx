@@ -18,14 +18,20 @@ export function PushSetup({ pushKey }: { pushKey: string | null }) {
   return null;
 }
 
-export function TurnOnPush({ className }: { className?: string }) {
+export function TurnOnPush({
+  soft,
+  className,
+}: {
+  soft?: boolean;
+  className?: string;
+}) {
   const [pending, start] = useTransition();
 
   return (
     <Button
       type="button"
-      variant="admin-primary"
-      size="admin-sm"
+      variant={soft ? "outline" : "admin-primary"}
+      size={soft ? "lg" : "admin-sm"}
       disabled={pending}
       onClick={() =>
         start(async () => {
@@ -36,7 +42,10 @@ export function TurnOnPush({ className }: { className?: string }) {
           else toast.error("Notifications are still off. Try again.");
         })
       }
-      className={cn("text-[13px]!", className)}
+      className={cn(
+        soft ? "border-transparent bg-white shadow-xs" : "text-[13px]!",
+        className,
+      )}
     >
       {pending ? <Loader2 className="size-3.5 animate-spin" /> : null}
       Turn on
@@ -55,16 +64,21 @@ export function PushPrompt({ place }: { place: "bell" | "page" }) {
         "flex items-center gap-3",
         place === "bell"
           ? "border-b border-black/[0.07] px-3.5 py-2.5"
-          : "border-gd-green-edge/35 bg-brand/[0.06] mb-4 rounded-[20px] border px-4 py-3 sm:px-5",
+          : "bg-muted mb-3 rounded-2xl py-2.5 pr-2.5 pl-4 sm:pl-5",
       )}
     >
       <Bell className="text-gd-green-deep size-4 shrink-0" strokeWidth={1.7} />
-      <p className="min-w-0 flex-1 text-[13px] text-black/75">
+      <p
+        className={cn(
+          "min-w-0 flex-1",
+          place === "bell" ? "text-[13px] text-black/75" : "text-sm",
+        )}
+      >
         {state === "install"
           ? "Tap Share, then Add to Home Screen, to get notifications"
           : "Get notifications on this device"}
       </p>
-      {state === "off" ? <TurnOnPush /> : null}
+      {state === "off" ? <TurnOnPush soft={place === "page"} /> : null}
       {place === "page" ? (
         <Button
           type="button"

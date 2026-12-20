@@ -16,6 +16,9 @@ const { cleanLinkedin } = await import("../lib/sales/linkedin.ts");
 const { guessFields, parseCsv, readRows, toCsv } =
   await import("../lib/sales/csv.ts");
 const { placeDay, slotAt, weekOf } = await import("../lib/sales/week.ts");
+const { leadSplit } = await import("../lib/sales/split.ts");
+const { nextStep } = await import("../lib/sales/next.ts");
+const { untilLabel } = await import("../lib/sales/status.ts");
 
 let pass = 0;
 let fail = 0;
@@ -101,6 +104,94 @@ check(
     ["b", 570, 1, 2],
     ["c", 660, 0, 1],
   ],
+);
+
+const leadAt = (stage, more = {}) => ({
+  stage,
+  requestSentOn: null,
+  messageNumber: 0,
+  nextMessageOn: null,
+  wonValue: null,
+  wonCurrency: null,
+  revisitOn: null,
+  ...more,
+});
+const nextOf = (lead, call = null) => {
+  const { line, late, main, other } = nextStep(lead, call, "2026-12-19", 4);
+  return [line, late, main, other];
+};
+const karachi = (clock) => Date.parse(`2026-12-19T${clock}:00+05:00`);
+const until = (startsAt, clock) =>
+  untilLabel(new Date(startsAt).toISOString(), karachi(clock), "Asia/Karachi");
+check(
+  "how long until a meeting",
+  [
+    until("2026-12-19T20:00:00+05:00", "19:35"),
+    until("2026-12-19T20:00:00+05:00", "19:59"),
+    until("2026-12-19T20:00:00+05:00", "17:00"),
+    until("2026-12-20T00:30:00+05:00", "20:00"),
+    until("2026-12-24T20:00:00+05:00", "23:00"),
+    until("2026-12-19T20:00:00+05:00", "20:05"),
+  ],
+  [
+    "In 25 minutes",
+    "In 1 minute",
+    "In 3 hours",
+    "Tomorrow",
+    "In 5 days",
+    "Now",
+  ],
+);
+check("a new lead needs a request", nextOf(leadAt("sourced")), [
+  "Send a connection request",
+  false,
+  "request_sent",
+  null,
+]);
+check(
+  "a late message comes first",
+  nextOf(leadAt("messaged", { messageNumber: 1, nextMessageOn: "2026-12-18" })),
+  ["Message 2 due yesterday", true, "message", "reply"],
+);
+check(
+  "a message for later does not push",
+  nextOf(leadAt("messaged", { messageNumber: 1, nextMessageOn: "2026-12-22" })),
+  ["Message 2 due 22 Dec", false, "reply", "message"],
+);
+check(
+  "no more messages after the last one",
+  nextOf(leadAt("messaged", { messageNumber: 4 })),
+  ["Message 4 sent", false, "reply", null],
+);
+check(
+  "moved back to connected, the number goes on",
+  nextOf(leadAt("connected", { messageNumber: 1 })),
+  ["Connected, send message 2", false, "message", "reply"],
+);
+check("a reply leads to a meeting", nextOf(leadAt("replied")), [
+  "They replied, book a meeting",
+  false,
+  "book",
+  null,
+]);
+check(
+  "a booked meeting wins over the stage",
+  nextOf(leadAt("replied"), {
+    when: "Sun 20 Dec, 8:00 PM",
+    ended: false,
+    link: false,
+  }),
+  ["Meeting Sun 20 Dec, 8:00 PM", false, "meeting", null],
+);
+check(
+  "an ended meeting asks if it was held",
+  nextOf(leadAt("meeting_booked"), { when: "", ended: true, link: true }),
+  ["Was the meeting held?", true, "held", "no_show"],
+);
+check(
+  "every lead is in one part only",
+  leadSplit({ leads: 34, contacted: 25, replied: 8 }),
+  { replied: 8, quiet: 17, waiting: 9 },
 );
 
 const { db } = await openPortalDb("memory://");

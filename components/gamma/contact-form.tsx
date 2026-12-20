@@ -21,7 +21,7 @@ import { cn } from "@/lib/utils";
 const { form } = contactPage;
 
 const FIELD =
-  "h-[52px] w-full rounded-[12px] border bg-white px-4 text-[15px] text-ink outline-none transition-[border-color,box-shadow] duration-200 ease-out placeholder:text-faint hover:border-line-strong focus:border-[rgba(13,119,40,0.55)] focus:shadow-[0_0_0_3px_rgba(47,232,92,0.13)]";
+  "h-[52px] w-full rounded-[12px] border bg-white px-4 text-[15px] text-ink outline-none transition-colors duration-200 ease-out placeholder:text-faint hover:border-line-strong focus:border-[rgba(13,119,40,0.55)]";
 
 const LABEL = "t-meta text-ink-soft mb-2 block font-medium";
 

@@ -1,14 +1,7 @@
 "use client";
 
-import Link from "next/link";
-import {
-  CalendarCheck,
-  CalendarPlus,
-  Check,
-  ChevronDown,
-  Send,
-  Star,
-} from "lucide-react";
+import { useOptimistic } from "react";
+import { Check, ChevronDown, Send, Star } from "lucide-react";
 
 import {
   changeLeads,
@@ -17,12 +10,13 @@ import {
   setTemperature,
 } from "@/app/(admin)/sales/actions";
 import {
-  ProfileBadge,
+  HEAT,
   profileTile,
-  StagePill,
-  TemperaturePill,
   RING,
+  STAGE_DOT,
+  STAGE_LOOK,
 } from "@/components/admin/sales/parts";
+import { HoverLink } from "@/components/admin/link-wait";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -47,19 +41,22 @@ import { cn } from "@/lib/utils";
 export type Quick = (
   work: () => Promise<SalesResult<unknown>>,
   notice: string,
+  soon?: () => void,
 ) => void;
 
-export type Move = (lead: Person, stage: Stage) => void;
+export type Move = (lead: Person, stage: Stage, soon?: () => void) => void;
 
 function CellMenu({
   label,
   trigger,
   wide,
+  solid,
   children,
 }: {
   label: string;
   trigger: React.ReactNode;
   wide?: boolean;
+  solid?: boolean;
   children: React.ReactNode;
 }) {
   return (
@@ -70,12 +67,20 @@ function CellMenu({
           variant="ghost"
           aria-label={label}
           className={cn(
-            "group/cell -mx-1.5 max-w-full min-w-12 justify-start gap-1 px-1.5 font-normal",
+            "group/cell -mx-1.5 h-7 max-w-full min-w-12 justify-start gap-1 px-1.5 text-[13px] font-normal",
             wide && "min-w-24",
+            solid &&
+              "mx-0 h-8 bg-white px-2 shadow-xs hover:bg-white hover:shadow-md aria-expanded:bg-white",
           )}
         >
           <span className="min-w-0 truncate">{trigger}</span>
-          <ChevronDown className="text-muted-foreground size-3 shrink-0 opacity-0 transition-opacity duration-150 group-hover/cell:opacity-100 group-focus-visible/cell:opacity-100 group-data-[state=open]/cell:opacity-100 [@media(hover:none)]:opacity-100" />
+          <ChevronDown
+            className={cn(
+              "text-muted-foreground size-3 shrink-0",
+              !solid &&
+                "opacity-0 transition-opacity duration-150 group-hover/cell:opacity-100 group-focus-visible/cell:opacity-100 group-data-[state=open]/cell:opacity-100 [@media(hover:none)]:opacity-100",
+            )}
+          />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent
@@ -126,7 +131,7 @@ export function StarButton({
         "size-7 min-w-7 shrink-0 px-0 aria-pressed:bg-transparent data-[state=on]:bg-transparent",
         on
           ? "text-amber-600 hover:text-amber-700"
-          : "text-muted-foreground hover:text-foreground",
+          : "text-[#b9c4be] hover:text-amber-600",
         className,
       )}
       {...props}
@@ -145,14 +150,18 @@ export function StarCell({
   quick: Quick;
   className?: string;
 }) {
-  const on = Boolean(lead.starred);
+  const [on, show] = useOptimistic(Boolean(lead.starred));
   return (
     <StarButton
       on={on}
       name={named(lead)}
       className={className}
       onClick={() =>
-        quick(() => setStar(lead.id, !on), on ? "Unstarred" : "Starred")
+        quick(
+          () => setStar(lead.id, !on),
+          on ? "Unstarred" : "Starred",
+          () => show(!on),
+        )
       }
     />
   );
@@ -161,29 +170,50 @@ export function StarCell({
 const CAN_SEND: readonly Stage[] = ["connected", "messaged", "replied"];
 
 export function StageCell({
+  solid,
   lead,
   today,
   quick,
   onMove,
 }: {
+  solid?: boolean;
   lead: Person;
   today: string;
   quick: Quick;
   onMove: Move;
 }) {
+  const [shown, show] = useOptimistic({
+    stage: lead.stage,
+    number: lead.messageNumber,
+  });
   const next = lead.messageNumber + 1;
+  const text =
+    shown.stage === "messaged" && shown.number > 0
+      ? `Msg ${shown.number} sent`
+      : STAGE_LABEL[shown.stage];
   return (
     <CellMenu
+      solid={solid}
       label={`Change stage of ${named(lead)}`}
       trigger={
-        <StagePill
-          value={lead.stage}
-          label={
-            lead.stage === "messaged" && lead.messageNumber > 0
-              ? `Msg ${lead.messageNumber} sent`
-              : undefined
-          }
-        />
+        solid ? (
+          <span className="flex items-center gap-2 font-medium">
+            <span
+              aria-hidden
+              className={cn("size-2 rounded-full", STAGE_DOT[shown.stage])}
+            />
+            {text}
+          </span>
+        ) : (
+          <span
+            className={cn(
+              "inline-block rounded-md px-2 py-0.5 leading-[18px]",
+              STAGE_LOOK[shown.stage],
+            )}
+          >
+            {text}
+          </span>
+        )
       }
     >
       {CAN_SEND.includes(lead.stage) ? (
@@ -197,7 +227,8 @@ export function StageCell({
                     body: "",
                     date: today,
                   }),
-                `Message ${next} logged`,
+                `Message ${next} sent`,
+                () => show({ stage: "messaged", number: next }),
               )
             }
           >
@@ -210,8 +241,12 @@ export function StageCell({
       {STAGES.map((stage) => (
         <Choice
           key={stage}
-          on={stage === lead.stage}
-          onSelect={() => onMove(lead, stage)}
+          on={stage === shown.stage}
+          onSelect={() =>
+            onMove(lead, stage, () =>
+              show({ stage, number: lead.messageNumber }),
+            )
+          }
         >
           {STAGE_LABEL[stage]}
         </Choice>
@@ -227,51 +262,63 @@ export function MeetingCell({
   lead: Person;
   timezone: string;
 }) {
+  const look = cn(
+    "hover:text-foreground text-muted-foreground rounded text-[13px] leading-[18px] whitespace-nowrap tabular-nums underline-offset-4 hover:underline",
+    RING,
+  );
   if (lead.meeting)
     return (
-      <Link
-        href={`/sales/meetings/${lead.meeting.id}`}
-        className={cn(
-          "text-foreground hover:bg-muted inline-flex items-center gap-1.5 rounded-lg px-1.5 py-1 text-sm font-medium whitespace-nowrap tabular-nums transition-colors",
-          RING,
-        )}
-      >
-        <CalendarCheck className="size-3.5 text-blue-700" />
+      <HoverLink href={`/sales/meetings/${lead.meeting.id}`} className={look}>
         {formatShortDay(lead.meeting.startsAt, timezone)},{" "}
         {formatTime(lead.meeting.startsAt, timezone)}
-      </Link>
+      </HoverLink>
     );
   if (lead.stage !== "meeting_booked") return null;
   return (
-    <Button asChild variant="outline" size="sm">
-      <Link href={`/sales/calendar?person=${lead.id}`}>
-        <CalendarPlus data-icon="inline-start" />
-        Book meeting
-      </Link>
-    </Button>
+    <HoverLink href={`/sales/calendar?person=${lead.id}`} className={look}>
+      Book meeting
+    </HoverLink>
   );
 }
 
 export function TemperatureCell({
+  solid,
   lead,
   quick,
 }: {
+  solid?: boolean;
   lead: Person;
   quick: Quick;
 }) {
+  const [shown, show] = useOptimistic(lead.temperature);
   return (
     <CellMenu
+      solid={solid}
       label={`Change temperature of ${named(lead)}`}
-      trigger={<TemperaturePill value={lead.temperature} />}
+      trigger={
+        <span
+          className={cn(
+            "flex items-center gap-2",
+            shown === "cold" ? "text-muted-foreground" : "font-medium",
+          )}
+        >
+          <span
+            aria-hidden
+            className={cn("size-2 rounded-full", HEAT[shown])}
+          />
+          {TEMPERATURE_LABEL[shown]}
+        </span>
+      }
     >
       {TEMPERATURES.map((value) => (
         <Choice
           key={value}
-          on={value === lead.temperature}
+          on={value === shown}
           onSelect={() =>
             quick(
               () => setTemperature(lead.id, value),
               `Marked ${TEMPERATURE_LABEL[value].toLowerCase()}`,
+              () => show(value),
             )
           }
         >
@@ -283,10 +330,12 @@ export function TemperatureCell({
 }
 
 export function ProfileCell({
+  solid,
   lead,
   options,
   quick,
 }: {
+  solid?: boolean;
   lead: Person;
   options: SalesOptions;
   quick: Quick;
@@ -294,29 +343,45 @@ export function ProfileCell({
   const profiles = options.profiles.filter(
     (item) => !item.archived || item.id === lead.profileId,
   );
-  const current = options.profiles.find((item) => item.id === lead.profileId);
+  const [shown, show] = useOptimistic(lead.profileId);
+  const current = options.profiles.find((item) => item.id === shown);
   const badge = current ? (
-    <ProfileBadge name={current.name} color={current.color} />
+    <span className="text-muted-foreground flex min-w-0 items-center gap-2 text-[13px]">
+      <span
+        aria-hidden
+        className={cn(
+          "size-2 shrink-0 rounded-full",
+          profileTile(current.color),
+        )}
+      />
+      <span className="truncate">{current.name}</span>
+    </span>
   ) : (
-    <span className="text-muted-foreground text-xs">None</span>
+    <span className="text-muted-foreground text-[13px]">No profile</span>
   );
   if (!profiles.length) return badge;
   return (
-    <CellMenu label={`Change profile of ${named(lead)}`} wide trigger={badge}>
+    <CellMenu
+      solid={solid}
+      label={`Change profile of ${named(lead)}`}
+      wide
+      trigger={badge}
+    >
       {profiles.map((item) => (
         <Choice
           key={item.id}
-          on={item.id === lead.profileId}
+          on={item.id === shown}
           onSelect={() =>
             quick(
               () => changeLeads([lead.id], { kind: "profile", value: item.id }),
               `Moved to ${item.name}`,
+              () => show(item.id),
             )
           }
         >
           <span
             aria-hidden
-            className={cn("size-2.5 rounded-[3px]", profileTile(item.color))}
+            className={cn("size-2 rounded-full", profileTile(item.color))}
           />
           {item.name}
         </Choice>

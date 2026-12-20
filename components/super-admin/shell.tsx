@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   CalendarCog,
@@ -10,6 +9,9 @@ import {
   LockOpen,
 } from "lucide-react";
 
+import { WaitIcon } from "@/components/admin/link-wait";
+import { KeyFocus } from "@/components/admin/key-focus";
+import { SidebarLink } from "@/components/admin/sidebar-link";
 import { BrandLogo } from "@/components/common/brand-logo";
 import { Mark } from "@/components/layout/mark";
 import {
@@ -28,7 +30,7 @@ import {
   SidebarTrigger,
 } from "@/components/ui/sidebar";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { TONE_SOFT } from "@/lib/admin-ui";
+import { SIDEBAR_ITEM, TONE_SOFT } from "@/lib/admin-ui";
 import { cn } from "@/lib/utils";
 
 const NAV = [
@@ -40,9 +42,6 @@ const NAV = [
     icon: CalendarCog,
   },
 ] as const;
-
-const ITEM =
-  "data-active:bg-brand/10 data-active:text-brand data-active:hover:bg-brand/16 data-active:hover:text-brand gap-3 px-3 text-[13.5px] font-medium transition-colors duration-150 group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:gap-0 group-data-[collapsible=icon]:px-0! data-active:font-semibold [&_svg]:size-[18px]";
 
 export function SuperAdminShell({
   loginOff,
@@ -57,33 +56,34 @@ export function SuperAdminShell({
 
   return (
     <TooltipProvider>
+      <KeyFocus />
       <SidebarProvider
         defaultOpen={defaultOpen}
         className="admin-shell bg-background"
-        style={{ "--sidebar-width": "17rem" } as React.CSSProperties}
+        style={{ "--sidebar-width": "15rem" } as React.CSSProperties}
       >
         <Sidebar
           collapsible="icon"
           className="group-data-[collapsible=icon]:[&_[data-sidebar=sidebar]]:overflow-hidden"
         >
-          <SidebarHeader className="group-data-[collapsible=icon]:items-center group-data-[collapsible=icon]:p-1">
+          <SidebarHeader className="h-14 justify-center group-data-[collapsible=icon]:items-center group-data-[collapsible=icon]:p-1">
             <SidebarMenu>
               <SidebarMenuItem>
                 <SidebarMenuButton
                   asChild
                   size="lg"
                   tooltip="Super admin"
-                  className="group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0!"
+                  className="h-10 rounded-xl px-3 group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0! hover:bg-transparent active:bg-transparent"
                 >
-                  <Link href="/super-admin">
+                  <SidebarLink href="/super-admin">
                     <span className="hidden group-data-[collapsible=icon]:block">
-                      <Mark className="size-8 rounded-[9px] border border-white/10" />
+                      <Mark className="size-8 rounded-[9px]" />
                     </span>
                     <BrandLogo
                       tone="light"
-                      className="h-[21px] group-data-[collapsible=icon]:hidden"
+                      className="h-[19px] group-data-[collapsible=icon]:hidden"
                     />
-                  </Link>
+                  </SidebarLink>
                 </SidebarMenuButton>
               </SidebarMenuItem>
             </SidebarMenu>
@@ -92,7 +92,7 @@ export function SuperAdminShell({
           <SidebarContent>
             <SidebarGroup className="group-data-[collapsible=icon]:p-1">
               <SidebarGroupContent>
-                <SidebarMenu className="gap-1.5">
+                <SidebarMenu className="gap-0.5">
                   {NAV.map((item) => (
                     <SidebarMenuItem key={item.href}>
                       <SidebarMenuButton
@@ -100,14 +100,14 @@ export function SuperAdminShell({
                         size="lg"
                         tooltip={item.label}
                         isActive={pathname === item.href}
-                        className={ITEM}
+                        className={SIDEBAR_ITEM}
                       >
-                        <Link href={item.href}>
-                          <item.icon />
+                        <SidebarLink href={item.href}>
+                          <WaitIcon icon={item.icon} />
                           <span className="group-data-[collapsible=icon]:hidden">
                             {item.label}
                           </span>
-                        </Link>
+                        </SidebarLink>
                       </SidebarMenuButton>
                     </SidebarMenuItem>
                   ))}
@@ -116,14 +116,14 @@ export function SuperAdminShell({
             </SidebarGroup>
           </SidebarContent>
 
-          <SidebarFooter className="group-data-[collapsible=icon]:p-1">
+          <SidebarFooter className="pb-3 group-data-[collapsible=icon]:p-1">
             <SidebarMenu>
               <SidebarMenuItem>
                 <SidebarMenuButton
                   asChild
                   size="lg"
                   tooltip="Open booking page"
-                  className={ITEM}
+                  className={SIDEBAR_ITEM}
                 >
                   <a href="/book" target="_blank" rel="noreferrer">
                     <ExternalLink />

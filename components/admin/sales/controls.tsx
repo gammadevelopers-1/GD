@@ -47,7 +47,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { clockAt, clockLabel } from "@/lib/sales/week";
 import { cn } from "@/lib/utils";
 
@@ -254,38 +253,6 @@ function TimeList({
   );
 }
 
-export function Segments({
-  label,
-  value,
-  onChange,
-  options,
-  className,
-}: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  options: Option[];
-  className?: string;
-}) {
-  return (
-    <ToggleGroup
-      type="single"
-      variant="outline"
-      size="lg"
-      aria-label={label}
-      value={value}
-      onValueChange={onChange}
-      className={cn("flex-wrap", className)}
-    >
-      {options.map((option) => (
-        <ToggleGroupItem key={option.value} value={option.value}>
-          {option.label}
-        </ToggleGroupItem>
-      ))}
-    </ToggleGroup>
-  );
-}
-
 function findOpener() {
   const at = document.activeElement;
   const layer = at?.closest('[role="menu"], [data-slot="popover-content"]');
@@ -332,12 +299,15 @@ export function FormDialog({
         onCloseAutoFocus={focusBack}
         aria-describedby={undefined}
         className={cn(
-          "max-h-[calc(100dvh-2rem)] grid-cols-[minmax(0,1fr)] overflow-y-auto",
+          "max-h-[calc(100dvh-2rem)] grid-cols-[minmax(0,1fr)] gap-5 overflow-y-auto rounded-2xl p-5 sm:p-6",
+          "**:data-[slot=dialog-footer]:m-0 **:data-[slot=dialog-footer]:rounded-none **:data-[slot=dialog-footer]:border-0 **:data-[slot=dialog-footer]:bg-transparent **:data-[slot=dialog-footer]:p-0 **:data-[slot=dialog-footer]:pt-1",
           wide ? "sm:max-w-3xl" : "sm:max-w-lg",
         )}
       >
         <DialogHeader className="pr-8">
-          <DialogTitle className="leading-snug">{title}</DialogTitle>
+          <DialogTitle className="text-lg leading-snug font-semibold tracking-[-0.015em]">
+            {title}
+          </DialogTitle>
         </DialogHeader>
         {children}
       </DialogContent>
@@ -371,6 +341,7 @@ export function ConfirmDialog({
     <AlertDialog open={open} onOpenChange={(next) => (next ? null : onClose())}>
       <AlertDialogContent
         onCloseAutoFocus={focusBack}
+        className="rounded-2xl **:data-[slot=alert-dialog-footer]:border-0 **:data-[slot=alert-dialog-footer]:bg-transparent **:data-[slot=alert-dialog-footer]:pt-0"
         size="sm"
         {...(note ? null : { "aria-describedby": undefined })}
       >
@@ -423,8 +394,13 @@ export function ConfirmButton({
         type="button"
         disabled={pending}
         {...button}
+        className={cn(
+          pending && "[&>svg:not([role=status])]:hidden",
+          button.className,
+        )}
         onClick={() => setAsking(true)}
       >
+        {pending ? <Spinner data-icon="inline-start" /> : null}
         {children}
       </Button>
       <ConfirmDialog

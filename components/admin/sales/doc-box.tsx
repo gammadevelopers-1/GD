@@ -18,6 +18,25 @@ import type { Doc } from "@/lib/sales/brief";
 import type { SalesResult } from "@/data/sales";
 import { cn } from "@/lib/utils";
 
+const RECENT = 60_000;
+const kept = new Map<string, { doc: Doc; at: number; saved: boolean }>();
+
+function recent(key: string) {
+  const last = kept.get(key);
+  return last && (!last.saved || Date.now() - last.at < RECENT)
+    ? last.doc
+    : null;
+}
+
+const plain = (value: unknown) =>
+  JSON.stringify(value, (_, item: unknown) =>
+    item && typeof item === "object" && !Array.isArray(item)
+      ? Object.fromEntries(
+          Object.entries(item).sort(([a], [b]) => (a < b ? -1 : 1)),
+        )
+      : item,
+  );
+
 export function DocBox({
   title,
   heading,
@@ -37,7 +56,10 @@ export function DocBox({
   onSave: (doc: unknown) => Promise<SalesResult>;
   className?: string;
 }) {
-  const [start] = useState(initial);
+  const key = [personId, meetingId, title].join();
+  const [start, setStart] = useState<Doc>(() => recent(key) ?? initial);
+  const [seen, setSeen] = useState(initial);
+  const [round, setRound] = useState(0);
   const editor = useRef<IdeaEditorHandle>(null);
   const picker = useRef<HTMLInputElement>(null);
   const latest = useRef<unknown>(start);
@@ -50,22 +72,43 @@ export function DocBox({
   const [formatting, setFormatting] = useState(false);
   const { pending, problem, save } = useSave();
 
+  if (initial !== seen) {
+    setSeen(initial);
+    if (state === "idle" && !recent(key) && plain(initial) !== plain(start)) {
+      setStart(initial);
+      setRound((count) => count + 1);
+    }
+  }
+
+  useEffect(() => {
+    latest.current = start;
+    stored.current =
+      kept.get(key)?.saved === false ? "" : JSON.stringify(start);
+  }, [start, key]);
+
   useEffect(() => {
     keep.current = onSave;
   }, [onSave]);
 
-  const commit = useCallback(() => {
-    if (timer.current) window.clearTimeout(timer.current);
-    const text = JSON.stringify(latest.current);
-    if (text === stored.current) return;
-    const doc: unknown = JSON.parse(text);
-    save(() => keep.current(doc), {
-      done: () => {
-        stored.current = text;
-        setState("saved");
-      },
-    });
-  }, [save]);
+  const commit = useCallback(
+    (leaving = false) => {
+      if (timer.current) window.clearTimeout(timer.current);
+      const text = JSON.stringify(latest.current);
+      if (text === stored.current) return;
+      const doc = JSON.parse(text) as Doc;
+      const entry = { doc, at: Date.now(), saved: false };
+      kept.set(key, entry);
+      save(() => keep.current(doc), {
+        loud: leaving,
+        done: () => {
+          entry.saved = true;
+          stored.current = text;
+          setState("saved");
+        },
+      });
+    },
+    [save, key],
+  );
 
   useEffect(() => {
     const onHidden = () => {
@@ -79,12 +122,13 @@ export function DocBox({
     };
     document.addEventListener("visibilitychange", onHidden);
     window.addEventListener("beforeunload", onLeave);
-    window.addEventListener("pagehide", commit);
+    const onHide = () => commit();
+    window.addEventListener("pagehide", onHide);
     return () => {
       document.removeEventListener("visibilitychange", onHidden);
       window.removeEventListener("beforeunload", onLeave);
-      window.removeEventListener("pagehide", commit);
-      commit();
+      window.removeEventListener("pagehide", onHide);
+      commit(true);
     };
   }, [commit]);
 
@@ -144,7 +188,12 @@ export function DocBox({
         : "";
 
   return (
-    <Card className={cn("min-w-0 gap-0 py-0", className)}>
+    <Card
+      className={cn(
+        "has-[[contenteditable=true]:focus]:ring-foreground/30 min-w-0 gap-0 py-0 transition-shadow duration-150",
+        className,
+      )}
+    >
       <div className="border-border flex min-h-12 items-center justify-between gap-2 border-b px-4 sm:gap-3 sm:px-5">
         {heading ?? (
           <h2 className="text-sm font-semibold tracking-[-0.02em]">{title}</h2>
@@ -186,6 +235,7 @@ export function DocBox({
         )}
       >
         <IdeaEditor
+          key={round}
           ref={editor}
           initialDoc={start}
           editable
@@ -199,7 +249,7 @@ export function DocBox({
             latest.current = doc;
             setState("typing");
             if (timer.current) window.clearTimeout(timer.current);
-            timer.current = window.setTimeout(commit, 1200);
+            timer.current = window.setTimeout(() => commit(), 1200);
           }}
         />
       </div>

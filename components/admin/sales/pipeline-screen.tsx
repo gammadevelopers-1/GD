@@ -1,15 +1,18 @@
 "use client";
 
-import Link from "next/link";
-import { useState } from "react";
+import { memo, useOptimistic, useState } from "react";
 import { FileUp, MoreHorizontal } from "lucide-react";
 
+import { HoverLink, WaitIcon } from "@/components/admin/link-wait";
 import { FilterBar } from "@/components/admin/sales/filter-bar";
+import { WaitArea } from "@/components/admin/sales/nav";
 import {
-  Crumbs,
+  HEAT,
+  profileTile,
   SalesHeading,
-  TemperaturePill,
+  STAGE_DOT,
 } from "@/components/admin/sales/parts";
+import { BoardSkeleton } from "@/components/admin/sales/skeletons";
 import { useMoveLead } from "@/components/admin/sales/use-move-lead";
 import { Button } from "@/components/ui/button";
 import {
@@ -21,13 +24,39 @@ import {
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { TONE_INK } from "@/lib/admin-ui";
 import type { LeadFilters } from "@/lib/sales/filters";
-import { STAGE_LABEL, STAGES, type Stage } from "@/lib/sales/stages";
+import {
+  STAGE_LABEL,
+  STAGES,
+  TEMPERATURE_LABEL,
+  type Stage,
+} from "@/lib/sales/stages";
 import { leadStatus } from "@/lib/sales/status";
 import type { Board, LeadCard, SalesOptions } from "@/lib/sales/types";
 import { cn } from "@/lib/utils";
 
+const PATH = "/sales/pipeline";
+
+function moveCard(
+  board: Board,
+  { lead, stage }: { lead: LeadCard; stage: Stage },
+): Board {
+  const from = board[lead.stage];
+  const to = board[stage] ?? { total: 0, cards: [] };
+  return {
+    ...board,
+    [lead.stage]: {
+      total: Math.max(0, (from?.total ?? 1) - 1),
+      cards: from?.cards.filter((card) => card.id !== lead.id) ?? [],
+    },
+    [stage]: {
+      total: to.total + 1,
+      cards: [{ ...lead, stage }, ...to.cards],
+    },
+  };
+}
+
 export function PipelineScreen({
-  board,
+  board: saved,
   filters,
   options,
   now,
@@ -39,124 +68,129 @@ export function PipelineScreen({
   now: number;
   canImport: boolean;
 }) {
-  const { move, moving, dialog } = useMoveLead();
+  const { move, dialog } = useMoveLead();
+  const [board, shift] = useOptimistic(saved, moveCard);
   const [dragged, setDragged] = useState<LeadCard | null>(null);
   const [over, setOver] = useState<Stage | null>(null);
+  const send = (lead: LeadCard, stage: Stage) =>
+    move(lead, stage, () => shift({ lead, stage }));
 
   return (
     <div>
-      <Crumbs
-        items={[{ label: "Sales", href: "/sales" }, { label: "Pipeline" }]}
-      />
       <SalesHeading title="Pipeline">
         {canImport ? (
           <Button asChild variant="outline" size="lg">
-            <Link href="/sales/import">
-              <FileUp data-icon="inline-start" />
+            <HoverLink href="/sales/import" mark={false}>
+              <WaitIcon icon={FileUp} data-icon="inline-start" />
               Import CSV
-            </Link>
+            </HoverLink>
           </Button>
         ) : null}
       </SalesHeading>
-      <FilterBar path="/sales/pipeline" filters={filters} options={options} />
+      <FilterBar path={PATH} filters={filters} options={options} />
 
-      <ScrollArea
-        className={cn("-mx-1 transition-opacity", moving && "opacity-60")}
-      >
-        <div className="flex gap-3 px-1 pb-4">
-          {STAGES.map((stage) => {
-            const column = board[stage];
-            const cards = column?.cards ?? [];
-            const total = column?.total ?? 0;
-            const allowed = dragged !== null && dragged.stage !== stage;
-            return (
-              <section
-                key={stage}
-                aria-label={STAGE_LABEL[stage]}
-                onDragOver={(event) => {
-                  if (!allowed) return;
-                  event.preventDefault();
-                  event.dataTransfer.dropEffect = "move";
-                  if (over !== stage) setOver(stage);
-                }}
-                onDragLeave={(event) => {
-                  if (
-                    !event.currentTarget.contains(event.relatedTarget as Node)
-                  )
-                    setOver((before) => (before === stage ? null : before));
-                }}
-                onDrop={(event) => {
-                  event.preventDefault();
-                  setOver(null);
-                  if (dragged) move(dragged, stage);
-                  setDragged(null);
-                }}
-                className={cn(
-                  "bg-muted flex w-[236px] shrink-0 flex-col rounded-xl border transition-colors duration-150",
-                  over === stage
-                    ? "border-gd-green-edge/50 bg-gd-green/[0.08]"
-                    : "border-border",
-                )}
-              >
-                <h2 className="flex items-center justify-between gap-2 px-3.5 pt-3 pb-2 text-sm font-semibold tracking-[-0.01em]">
-                  {STAGE_LABEL[stage]}
-                  <span className="text-muted-foreground text-xs font-medium tabular-nums">
-                    {total.toLocaleString("en-US")}
-                  </span>
-                </h2>
-                <ScrollArea viewportClassName="h-[calc(100dvh-19rem)] min-h-72">
-                  <ul className="space-y-2 px-2 pb-2">
-                    {cards.map((lead) => (
-                      <Card
-                        key={lead.id}
-                        lead={lead}
-                        today={options.today}
-                        now={now}
-                        lifted={dragged?.id === lead.id}
-                        onLift={setDragged}
-                        onDropped={() => {
-                          setDragged(null);
-                          setOver(null);
-                        }}
-                        onMove={(to) => move(lead, to)}
-                      />
-                    ))}
-                  </ul>
-                  {total > cards.length ? (
-                    <p className="text-muted-foreground mx-2 mb-2 py-2 text-center text-xs">
-                      Showing {cards.length} of {total.toLocaleString("en-US")}
-                    </p>
-                  ) : null}
-                </ScrollArea>
-              </section>
-            );
-          })}
-        </div>
-        <ScrollBar orientation="horizontal" />
-      </ScrollArea>
+      <WaitArea path={PATH} fallback={<BoardSkeleton />}>
+        <ScrollArea className="-mx-1">
+          <div className="flex gap-3 px-1 pb-4">
+            {STAGES.map((stage) => {
+              const column = board[stage];
+              const cards = column?.cards ?? [];
+              const total = column?.total ?? 0;
+              const allowed = dragged !== null && dragged.stage !== stage;
+              return (
+                <section
+                  key={stage}
+                  aria-label={STAGE_LABEL[stage]}
+                  onDragOver={(event) => {
+                    if (!allowed) return;
+                    event.preventDefault();
+                    event.dataTransfer.dropEffect = "move";
+                    if (over !== stage) setOver(stage);
+                  }}
+                  onDragLeave={(event) => {
+                    if (
+                      !event.currentTarget.contains(event.relatedTarget as Node)
+                    )
+                      setOver((before) => (before === stage ? null : before));
+                  }}
+                  onDrop={(event) => {
+                    event.preventDefault();
+                    setOver(null);
+                    if (dragged) send(dragged, stage);
+                    setDragged(null);
+                  }}
+                  className={cn(
+                    "flex w-[236px] shrink-0 flex-col rounded-2xl transition-colors duration-150",
+                    over === stage ? "bg-[#e3f6ea]" : "bg-muted",
+                  )}
+                >
+                  <h2 className="flex items-center gap-2 px-4 pt-3.5 pb-2.5 text-sm font-semibold tracking-[-0.01em]">
+                    <span
+                      aria-hidden
+                      className={cn("size-2 rounded-full", STAGE_DOT[stage])}
+                    />
+                    {STAGE_LABEL[stage]}
+                    <span className="text-muted-foreground ml-auto text-[13px] font-normal tabular-nums">
+                      {total.toLocaleString("en-US")}
+                    </span>
+                  </h2>
+                  <ScrollArea viewportClassName="h-[calc(100dvh-17rem)] min-h-72 [&>div]:block!">
+                    <ul className="space-y-2 px-2 pb-2">
+                      {cards.map((lead) => (
+                        <Card
+                          key={lead.id}
+                          lead={lead}
+                          options={options}
+                          now={now}
+                          lifted={dragged?.id === lead.id}
+                          onLift={setDragged}
+                          onDropped={() => {
+                            setDragged(null);
+                            setOver(null);
+                          }}
+                          onMove={send}
+                        />
+                      ))}
+                    </ul>
+                    {total > cards.length && cards.length ? (
+                      <p className="text-muted-foreground px-2 pt-1 pb-3 text-center text-[13px]">
+                        {cards.length} of {total.toLocaleString("en-US")}
+                      </p>
+                    ) : null}
+                  </ScrollArea>
+                </section>
+              );
+            })}
+          </div>
+          <ScrollBar orientation="horizontal" />
+        </ScrollArea>
+      </WaitArea>
       {dialog}
     </div>
   );
 }
 
-function Card({
+type CardProps = {
+  lead: LeadCard;
+  options: SalesOptions;
+  now: number;
+  lifted: boolean;
+  onLift: (lead: LeadCard) => void;
+  onDropped: () => void;
+  onMove: (lead: LeadCard, stage: Stage) => void;
+};
+
+const Card = memo(function Card({
   lead,
-  today,
+  options,
   now,
   lifted,
   onLift,
   onDropped,
   onMove,
-}: {
-  lead: LeadCard;
-  today: string;
-  now: number;
-  lifted: boolean;
-  onLift: (lead: LeadCard) => void;
-  onDropped: () => void;
-  onMove: (stage: Stage) => void;
-}) {
-  const status = leadStatus(lead, today, now);
+}: CardProps) {
+  const status = leadStatus(lead, options.today, now);
+  const profile = options.profiles.find((item) => item.name === lead.profile);
   return (
     <li
       draggable
@@ -167,59 +201,109 @@ function Card({
       }}
       onDragEnd={onDropped}
       className={cn(
-        "bg-card relative cursor-grab rounded-xl border p-3 transition duration-150 hover:border-black/20 active:cursor-grabbing",
-        status?.overdue ? "border-red-700/35" : "border-border",
+        "bg-card relative cursor-grab rounded-xl p-3 shadow-xs transition-shadow duration-150 [contain-intrinsic-size:auto_86px] [content-visibility:auto] hover:shadow-md active:cursor-grabbing",
         lifted && "opacity-45",
       )}
     >
       <div className="flex items-start gap-1">
         <div className="min-w-0 flex-1">
-          <Link
+          <HoverLink
             href={`/sales/people/${lead.id}`}
             draggable={false}
-            className="focus-visible:after:ring-ring/50 block truncate text-sm leading-5 font-semibold outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:ring-2"
+            className="focus-visible:after:ring-ring/50 block truncate text-sm leading-5 font-medium outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:ring-2"
           >
-            {lead.fullName}
-          </Link>
-          <p className="text-muted-foreground truncate text-xs">
+            {lead.fullName || "No name"}
+          </HoverLink>
+          <p className="text-muted-foreground truncate text-[13px] leading-[18px]">
             {lead.company || "No company"}
           </p>
         </div>
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              aria-label={`Move ${lead.fullName}`}
-              className="relative z-1 -mt-1 -mr-1.5"
-            >
-              <MoreHorizontal />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent className="max-h-(--radix-dropdown-menu-content-available-height) overflow-y-auto">
-            {STAGES.filter((stage) => stage !== lead.stage).map((stage) => (
-              <DropdownMenuItem key={stage} onSelect={() => onMove(stage)}>
-                {STAGE_LABEL[stage]}
-              </DropdownMenuItem>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <MoveMenu lead={lead} onMove={onMove} />
       </div>
-      <div className="mt-2 flex items-center justify-between gap-2">
-        <TemperaturePill value={lead.temperature} />
+      <div className="mt-2 flex items-center gap-2 text-xs">
+        <span
+          aria-hidden
+          title={TEMPERATURE_LABEL[lead.temperature]}
+          className={cn("size-2 shrink-0 rounded-full", HEAT[lead.temperature])}
+        />
+        <span
+          className={cn(
+            lead.temperature === "cold"
+              ? "text-muted-foreground"
+              : "font-medium",
+          )}
+        >
+          {TEMPERATURE_LABEL[lead.temperature]}
+        </span>
         {status ? (
           <span
             className={cn(
-              "truncate text-xs tabular-nums",
-              TONE_INK[status.tone],
-              status.overdue && "font-semibold",
+              "ml-auto truncate tabular-nums",
+              status.tone === "muted"
+                ? "text-muted-foreground"
+                : TONE_INK[status.tone],
+              status.overdue && "font-medium",
             )}
           >
             {status.label}
           </span>
+        ) : profile ? (
+          <span className="text-muted-foreground ml-auto flex min-w-0 items-center gap-1.5">
+            <span
+              aria-hidden
+              className={cn(
+                "size-2 shrink-0 rounded-full",
+                profileTile(profile.color),
+              )}
+            />
+            <span className="truncate">{profile.name}</span>
+          </span>
         ) : null}
       </div>
     </li>
+  );
+}, sameCard);
+
+function sameCard(before: CardProps, after: CardProps) {
+  return (
+    before.lead === after.lead &&
+    before.lifted === after.lifted &&
+    before.options === after.options &&
+    before.now === after.now
+  );
+}
+
+function MoveMenu({
+  lead,
+  onMove,
+}: {
+  lead: LeadCard;
+  onMove: (lead: LeadCard, stage: Stage) => void;
+}) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          aria-label={`Move ${lead.fullName}`}
+          className="text-muted-foreground relative z-1 -mt-1 -mr-1.5"
+        >
+          <MoreHorizontal />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent className="max-h-(--radix-dropdown-menu-content-available-height) min-w-44 overflow-y-auto">
+        {STAGES.filter((stage) => stage !== lead.stage).map((stage) => (
+          <DropdownMenuItem key={stage} onSelect={() => onMove(lead, stage)}>
+            <span
+              aria-hidden
+              className={cn("size-2 rounded-full", STAGE_DOT[stage])}
+            />
+            {STAGE_LABEL[stage]}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

@@ -7,6 +7,7 @@ import { saveMeetingEmails } from "@/app/(admin)/sales/actions";
 import { Problem, Panel } from "@/components/admin/sales/parts";
 import { useSave } from "@/components/admin/sales/use-save";
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import {
   InputGroup,
   InputGroupAddon,
@@ -105,6 +106,7 @@ export function MeetingEmails({ emails }: { emails: string[] }) {
               })
             }
           >
+            {pending ? <Spinner data-icon="inline-start" /> : null}
             Save
           </Button>
           <Button

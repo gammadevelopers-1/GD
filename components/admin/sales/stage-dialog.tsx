@@ -61,7 +61,7 @@ export function StageDialog({
     <FormDialog
       open={Boolean(lead && stage)}
       onClose={onClose}
-      title={lead && stage ? `${lead.fullName} to ${STAGE_LABEL[stage]}` : ""}
+      title={lead && stage ? `${lead.fullName || "This lead"} replied` : ""}
     >
       {lead && stage ? (
         <StageForm
@@ -113,7 +113,7 @@ function StageForm({
         <Button type="button" variant="ghost" size="lg" onClick={onClose}>
           Cancel
         </Button>
-        <SubmitButton pending={pending}>Move</SubmitButton>
+        <SubmitButton pending={pending}>Save</SubmitButton>
       </DialogFooter>
     </form>
   );

@@ -1,14 +1,13 @@
 "use client";
 
-import Link from "next/link";
 import { CalendarCheck, CalendarX2, Settings, Unplug } from "lucide-react";
 
 import { disconnectGoogle } from "@/app/(admin)/sales/actions";
 import { Problem, ToneBadge, Panel } from "@/components/admin/sales/parts";
 import { useSave } from "@/components/admin/sales/use-save";
+import { HoverLink, WaitIcon } from "@/components/admin/link-wait";
 import { Button } from "@/components/ui/button";
 import { ConfirmButton } from "@/components/admin/sales/controls";
-import { Alert } from "@/components/ui/alert";
 import { formatShortDay, formatTime } from "@/lib/booking/schedule";
 import { CONNECT_MESSAGES, type ConnectMessage } from "@/lib/sales/connect";
 import type { SalesOptions } from "@/lib/sales/types";
@@ -24,9 +23,13 @@ export function GoogleGear({ options }: { options: SalesOptions }) {
       className="size-9"
       title="Google Calendar settings"
     >
-      <Link href="/settings?tab=google" aria-label="Google Calendar settings">
-        <Settings className="size-4.5" />
-      </Link>
+      <HoverLink
+        href="/settings?tab=google"
+        aria-label="Google Calendar settings"
+        mark={false}
+      >
+        <WaitIcon icon={Settings} className="size-4.5" />
+      </HoverLink>
     </Button>
   );
 }
@@ -43,10 +46,12 @@ export function GoogleBar({
   const broken = Boolean(google);
 
   return (
-    <Alert
+    <div
       role="status"
-      variant={broken ? "destructive" : "default"}
-      className="mb-3 flex flex-wrap items-center justify-between gap-3"
+      className={cn(
+        "mb-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl py-2.5 pr-2.5 pl-4 text-sm",
+        broken ? "bg-[#fdeceb] text-red-800" : "bg-muted",
+      )}
     >
       <span className="flex min-w-0 items-center gap-2">
         <CalendarX2 className="size-4 shrink-0" />
@@ -58,14 +63,14 @@ export function GoogleBar({
         </span>
       </span>
       {canSetUp ? (
-        <Button asChild>
+        <Button asChild variant="outline">
           <a href="/api/sales/google/connect">
             <CalendarCheck data-icon="inline-start" />
             {broken ? "Connect again" : "Connect Google Calendar"}
           </a>
         </Button>
       ) : null}
-    </Alert>
+    </div>
   );
 }
 
