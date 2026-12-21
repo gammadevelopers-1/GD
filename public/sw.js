@@ -18,7 +18,7 @@ self.addEventListener("push", (event) => {
   }
   event.waitUntil(
     Promise.all([
-      self.registration.showNotification(news.title || "Gamma Sales", {
+      self.registration.showNotification(news.title || "Gamma Developers", {
         body: news.body || "",
         icon: "/pwa/icon-192.png",
         badge: "/pwa/badge-96.png",

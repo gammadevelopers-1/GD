@@ -1,10 +1,17 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { requireRole, requireViewer } from "@/data/auth";
+import { MESSAGE_COLUMNS, toMessage } from "@/data/work";
+import { pushNews } from "@/lib/notifications/push";
 import { createClient } from "@/lib/supabase/server";
 import { isUuid } from "@/lib/projects/validation";
-import { isTaskStatus, type TaskStatus } from "@/lib/work/tasks";
+import {
+  isTaskStatus,
+  type TaskMessage,
+  type TaskStatus,
+} from "@/lib/work/tasks";
 
 export type ActionResult<T = undefined> =
   | ({ ok: true } & (T extends undefined ? object : { data: T }))
@@ -38,6 +45,8 @@ export type TaskInput = {
   title: string;
   projectId: string | null;
   personId: string | null;
+  managerId?: string | null;
+  extraIds?: string[];
   date: string;
   status: TaskStatus;
   description?: string;
@@ -57,6 +66,9 @@ function parseTask(input: TaskInput) {
       title,
       project_id: optionalId(input.projectId),
       person_id: optionalId(input.personId),
+      ...(input.managerId !== undefined
+        ? { manager_id: optionalId(input.managerId) }
+        : null),
       task_date: date,
       status: input.status,
       description: String(input.description ?? "").slice(0, 20000),
@@ -103,7 +115,113 @@ export async function updateTask(
     .maybeSingle();
 
   if (error || !data) return fail("The task could not be saved.");
+  if (input.extraIds) {
+    const saved = await saveExtraPeople(id, input.extraIds);
+    if (!saved) return fail("The people in the chat could not be saved.");
+  }
   refresh([`/tasks/${data.number}`]);
+  return { ok: true };
+}
+
+async function saveExtraPeople(taskId: string, ids: string[]) {
+  const wanted = [...new Set(ids.filter(isUuid))].slice(0, 30);
+  const supabase = await createClient();
+  let remove = supabase
+    .from("app_work_task_people")
+    .delete()
+    .eq("task_id", taskId);
+  if (wanted.length)
+    remove = remove.not("person_id", "in", `(${wanted.join(",")})`);
+  const { error: removeError } = await remove;
+  if (removeError) return false;
+  if (!wanted.length) return true;
+  const { error } = await supabase.from("app_work_task_people").upsert(
+    wanted.map((personId) => ({ task_id: taskId, person_id: personId })),
+    { onConflict: "task_id,person_id", ignoreDuplicates: true },
+  );
+  return !error;
+}
+
+export async function sendTaskMessage(
+  taskId: string,
+  body: string,
+): Promise<ActionResult<{ message: TaskMessage }>> {
+  await requireViewer();
+  if (!isUuid(taskId)) return fail("That task was not found.");
+  const text = String(body ?? "").trim();
+  if (!text) return fail("Write a message first.");
+  if (text.length > 4000) return fail("That message is too long.");
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("app_work_task_messages")
+    .insert({ task_id: taskId, body: text })
+    .select(MESSAGE_COLUMNS)
+    .single();
+
+  if (error || !data) return fail("The message was not sent. Try again.");
+  after(pushNews);
+  return { ok: true, data: { message: toMessage(data) } };
+}
+
+export async function loadTaskMessages(
+  taskId: string,
+  since: string | null,
+): Promise<TaskMessage[]> {
+  await requireViewer();
+  if (!isUuid(taskId)) return [];
+  const supabase = await createClient();
+  let query = supabase
+    .from("app_work_task_messages")
+    .select(MESSAGE_COLUMNS)
+    .eq("task_id", taskId)
+    .order("created_at", { ascending: true })
+    .limit(200);
+  if (since && !Number.isNaN(Date.parse(since)))
+    query = query.gt("created_at", since);
+  const { data } = await query;
+  return (data ?? []).map((row) => toMessage(row));
+}
+
+export async function markTaskChatRead(number: number): Promise<number> {
+  const viewer = await requireViewer();
+  if (!Number.isInteger(number) || number < 1) return 0;
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("app_notifications")
+    .select("id")
+    .eq("profile_id", viewer.id)
+    .eq("kind", "task_chat")
+    .eq("href", `/tasks/${number}`)
+    .is("read_at", null)
+    .limit(200);
+  const ids = (data ?? []).map((row) => String(row.id));
+  if (!ids.length) return 0;
+  const { error } = await supabase.rpc("app_mark_notifications_read", {
+    target_ids: ids,
+  });
+  return error ? 0 : ids.length;
+}
+
+export async function linkPerson(
+  personId: string,
+  profileId: string | null,
+): Promise<ActionResult> {
+  await requireRole(["owner"]);
+  if (!isUuid(personId)) return fail("That name was not found.");
+  if (profileId !== null && !isUuid(profileId))
+    return fail("That account was not found.");
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("app_work_person_link", {
+    person: personId,
+    profile: profileId,
+  });
+  if (error)
+    return fail(
+      error.code === "P0001" ? error.message : "That could not be saved.",
+    );
+  refresh();
   return { ok: true };
 }
 
@@ -157,7 +275,8 @@ export async function createProject(
     .select("id, name")
     .single();
 
-  if (error?.code === "23505") return fail("There is already a project with that name.");
+  if (error?.code === "23505")
+    return fail("There is already a project with that name.");
   if (error || !data) return fail("The project could not be added.");
   refresh();
   return { ok: true, data: { id: String(data.id), name: String(data.name) } };
@@ -179,7 +298,8 @@ export async function renameProject(
     .eq("id", id)
     .select("id");
 
-  if (error?.code === "23505") return fail("There is already a project with that name.");
+  if (error?.code === "23505")
+    return fail("There is already a project with that name.");
   if (error || !data?.length) return fail("The name could not be saved.");
   refresh([`/tasks/projects/${id}`]);
   return { ok: true };
@@ -209,7 +329,8 @@ export async function saveSecret(
 ): Promise<ActionResult> {
   await requireViewer();
   if (!isUuid(projectId)) return fail("That project was not found.");
-  if (secretId !== null && !isUuid(secretId)) return fail("That key was not found.");
+  if (secretId !== null && !isUuid(secretId))
+    return fail("That key was not found.");
 
   const supabase = await createClient();
   const { error } = await supabase.rpc("app_work_secret_save", {
@@ -219,7 +340,10 @@ export async function saveSecret(
     new_value: value,
   });
 
-  if (error) return fail(error.code === "P0001" ? error.message : "That could not be saved.");
+  if (error)
+    return fail(
+      error.code === "P0001" ? error.message : "That could not be saved.",
+    );
   revalidatePath(`/tasks/projects/${projectId}`);
   return { ok: true };
 }
@@ -235,7 +359,8 @@ export async function revealSecret(
     target: secretId,
   });
 
-  if (error || typeof data !== "string") return fail("The value could not be read.");
+  if (error || typeof data !== "string")
+    return fail("The value could not be read.");
   return { ok: true, data: { value: data } };
 }
 

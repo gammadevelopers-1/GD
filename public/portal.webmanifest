@@ -1,8 +1,8 @@
 {
   "id": "/sales",
-  "name": "Gamma Sales",
-  "short_name": "Gamma Sales",
-  "description": "Leads, meetings and follow ups for the Gamma Developers sales team.",
+  "name": "Gamma Developers",
+  "short_name": "Gamma Developers",
+  "description": "Tasks, chats, leads and meetings for the Gamma Developers team.",
   "start_url": "/sales",
   "scope": "/",
   "display": "standalone",
@@ -19,6 +19,7 @@
     }
   ],
   "shortcuts": [
+    { "name": "Tasks", "url": "/tasks" },
     { "name": "Today", "url": "/sales" },
     { "name": "Calendar", "url": "/sales/calendar" }
   ]

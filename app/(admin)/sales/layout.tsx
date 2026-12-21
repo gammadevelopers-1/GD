@@ -1,4 +1,4 @@
-import { forbidden } from "next/navigation";
+import { redirect } from "next/navigation";
 import { DatabaseZap } from "lucide-react";
 
 import { EmptyState } from "@/components/admin/empty-state";
@@ -22,7 +22,7 @@ export default async function SalesLayout({
         description="Run supabase/migrations/202612140001_sales.sql in the Supabase SQL editor, then reload this page."
       />
     );
-  if (!access.use) forbidden();
+  if (!access.use) redirect("/tasks");
   return (
     <div data-sales="page" className="contents">
       <SalesNav>{children}</SalesNav>

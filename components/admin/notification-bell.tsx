@@ -7,6 +7,7 @@ import {
   Bell,
   CalendarCheck,
   ListChecks,
+  MessageCircle,
   NotebookPen,
   Repeat2,
 } from "lucide-react";
@@ -30,6 +31,7 @@ const ICONS: Record<NotificationKind, typeof Bell> = {
   sales_notes_due: NotebookPen,
   sales_step: ListChecks,
   sales_follow_up: Repeat2,
+  task_chat: MessageCircle,
 };
 
 export function NotificationBell({ inbox }: { inbox: Inbox }) {

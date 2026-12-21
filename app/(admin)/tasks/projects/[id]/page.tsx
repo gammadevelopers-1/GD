@@ -39,7 +39,7 @@ export default async function WorkProjectPage({ params }: Props) {
   const recent = tasks.slice(0, 15);
 
   return (
-    <div className="mx-auto max-w-[1000px] space-y-6">
+    <div className="space-y-6">
       <ProjectHeader
         key={project.name}
         id={project.id}

@@ -2,7 +2,12 @@ import type { Metadata } from "next";
 
 import { TasksScreen } from "@/components/admin/work/tasks-screen";
 import { requireViewer } from "@/data/auth";
-import { getTasks, getWorkPeople, getWorkProjects } from "@/data/work";
+import {
+  getAccounts,
+  getTasks,
+  getWorkPeople,
+  getWorkProjects,
+} from "@/data/work";
 import { isUuid } from "@/lib/projects/validation";
 import {
   isTaskStatus,
@@ -25,7 +30,7 @@ export default async function TasksPage({
 }: {
   searchParams: Promise<Params>;
 }) {
-  await requireViewer();
+  const viewer = await requireViewer();
   const params = await searchParams;
 
   const today = todayDay();
@@ -42,7 +47,7 @@ export default async function TasksPage({
   const status = isTaskStatus(one(params.status)) ? one(params.status) : "";
   const q = one(params.q).slice(0, 100);
 
-  const [tasks, people, projects] = await Promise.all([
+  const [tasks, people, projects, accounts] = await Promise.all([
     getTasks({
       week: week === "all" ? null : week,
       personId: person || null,
@@ -52,10 +57,11 @@ export default async function TasksPage({
     }),
     getWorkPeople(),
     getWorkProjects(),
+    viewer.role === "owner" ? getAccounts() : null,
   ]);
 
   return (
-    <div className="mx-auto max-w-[1200px]">
+    <div>
       <TasksScreen
         tasks={tasks}
         people={people}
@@ -64,6 +70,8 @@ export default async function TasksPage({
         thisWeek={thisWeek}
         today={today}
         filters={{ week, person, project, status, q }}
+        me={people.find((item) => item.profileId === viewer.id)?.id ?? null}
+        accounts={accounts}
       />
     </div>
   );

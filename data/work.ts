@@ -4,6 +4,8 @@ import { createClient } from "@/lib/supabase/server";
 import {
   isTaskStatus,
   weekRange,
+  type Account,
+  type TaskMessage,
   type TaskStatus,
   type WorkPerson,
   type WorkProject,
@@ -11,7 +13,7 @@ import {
 } from "@/lib/work/tasks";
 
 const TASK_COLUMNS =
-  "id, number, title, project_id, person_id, task_date, status, description, video_url, links, updated_at, project:app_work_projects(name), person:app_work_people(name)";
+  "id, number, title, project_id, person_id, manager_id, task_date, status, description, video_url, links, updated_at, project:app_work_projects(name), person:person_id(name), manager:manager_id(name)";
 
 type Row = Record<string, unknown>;
 
@@ -31,6 +33,8 @@ function toTask(row: Row): WorkTask {
     projectName: nameOf(row.project),
     personId: row.person_id ? String(row.person_id) : null,
     personName: nameOf(row.person),
+    managerId: row.manager_id ? String(row.manager_id) : null,
+    managerName: nameOf(row.manager),
     date: String(row.task_date),
     status: isTaskStatus(row.status) ? row.status : "todo",
     description: String(row.description ?? ""),
@@ -44,13 +48,14 @@ export async function getWorkPeople(): Promise<WorkPerson[]> {
   const supabase = await createClient();
   const { data } = await supabase
     .from("app_work_people")
-    .select("id, name")
+    .select("id, name, profile_id")
     .eq("is_active", true)
     .order("sort")
     .order("name");
   return (data ?? []).map((row) => ({
     id: String(row.id),
     name: String(row.name),
+    profileId: row.profile_id ? String(row.profile_id) : null,
   }));
 }
 
@@ -84,7 +89,8 @@ export async function getTasks(filters: TaskFilters): Promise<WorkTask[]> {
     .limit(1000);
 
   const range = filters.week ? weekRange(filters.week) : null;
-  if (range) query = query.gte("task_date", range.from).lte("task_date", range.to);
+  if (range)
+    query = query.gte("task_date", range.from).lte("task_date", range.to);
   if (filters.personId) query = query.eq("person_id", filters.personId);
   if (filters.projectId) query = query.eq("project_id", filters.projectId);
   if (filters.status) query = query.eq("status", filters.status);
@@ -139,7 +145,9 @@ export type ProjectSecret = {
   updatedBy: string | null;
 };
 
-export async function getProjectSecrets(projectId: string): Promise<ProjectSecret[]> {
+export async function getProjectSecrets(
+  projectId: string,
+): Promise<ProjectSecret[]> {
   const supabase = await createClient();
   const { data } = await supabase.rpc("app_work_secret_list", {
     project: projectId,
@@ -170,5 +178,52 @@ export async function getProjectCounts() {
     ...project,
     open: counts.get(project.id)?.open ?? 0,
     done: counts.get(project.id)?.done ?? 0,
+  }));
+}
+
+export async function getTaskExtraPeople(taskId: string): Promise<string[]> {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("app_work_task_people")
+    .select("person_id")
+    .eq("task_id", taskId)
+    .order("added_at");
+  return (data ?? []).map((row) => String(row.person_id));
+}
+
+export function toMessage(row: Row): TaskMessage {
+  return {
+    id: String(row.id),
+    authorId: row.author_id ? String(row.author_id) : null,
+    authorName: String(row.author_name || "Someone"),
+    body: String(row.body ?? ""),
+    createdAt: String(row.created_at),
+  };
+}
+
+export const MESSAGE_COLUMNS = "id, author_id, author_name, body, created_at";
+
+export async function getTaskMessages(taskId: string): Promise<TaskMessage[]> {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("app_work_task_messages")
+    .select(MESSAGE_COLUMNS)
+    .eq("task_id", taskId)
+    .order("created_at", { ascending: false })
+    .limit(300);
+  return (data ?? []).reverse().map((row) => toMessage(row as Row));
+}
+
+export async function getAccounts(): Promise<Account[]> {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("app_profiles")
+    .select("id, full_name, display_name")
+    .eq("is_active", true)
+    .is("archived_at", null)
+    .order("full_name");
+  return (data ?? []).map((row) => ({
+    id: String(row.id),
+    name: String(row.display_name || row.full_name),
   }));
 }

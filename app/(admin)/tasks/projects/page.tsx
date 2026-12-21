@@ -16,7 +16,7 @@ export default async function WorkProjectsPage() {
   const projects = await getProjectCounts();
 
   return (
-    <div className="mx-auto max-w-[900px] space-y-5">
+    <div className="space-y-5">
       <Link
         href="/tasks"
         className="inline-flex items-center gap-1.5 text-xs font-medium text-black/50 hover:text-black"

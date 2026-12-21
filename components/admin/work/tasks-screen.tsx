@@ -8,6 +8,7 @@ import { toast } from "sonner";
 
 import { createTask, setTaskStatus } from "@/app/(admin)/tasks/actions";
 import { EmptyState } from "@/components/admin/empty-state";
+import { PeopleAccounts } from "@/components/admin/work/people-accounts";
 import {
   Field,
   PersonSelect,
@@ -39,6 +40,7 @@ import {
   dayLabel,
   taskCode,
   weekLabel,
+  type Account,
   type TaskStatus,
   type WorkPerson,
   type WorkProject,
@@ -55,10 +57,14 @@ export function TasksScreen({
   thisWeek,
   today,
   filters,
+  me,
+  accounts,
 }: {
   tasks: WorkTask[];
   people: WorkPerson[];
   projects: WorkProject[];
+  me: string | null;
+  accounts: Account[] | null;
   weeks: WeekOption[];
   thisWeek: string;
   today: string;
@@ -82,7 +88,10 @@ export function TasksScreen({
         <h1 className="font-display text-[2rem] leading-none font-semibold tracking-[-0.05em] text-[#14171a] sm:text-[2.5rem]">
           Tasks
         </h1>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          {accounts ? (
+            <PeopleAccounts people={people} accounts={accounts} />
+          ) : null}
           <Link href="/tasks/projects" className={cn(BUTTON_SECONDARY, "h-10")}>
             <FolderKanban className="size-4" />
             Projects
@@ -133,6 +142,7 @@ export function TasksScreen({
         today={today}
         defaults={{
           personId: filters.person || null,
+          managerId: me,
           projectId: filters.project || null,
         }}
       />
@@ -189,7 +199,9 @@ function Filters({
   const weekKnown = weeks.some((week) => week.key === filters.week);
 
   return (
-    <div className={cn(PANEL, "grid gap-2 p-2.5 sm:grid-cols-2 lg:grid-cols-5")}>
+    <div
+      className={cn(PANEL, "grid gap-2 p-2.5 sm:grid-cols-2 lg:grid-cols-5")}
+    >
       <SelectShell>
         <select
           aria-label="Week"
@@ -204,7 +216,9 @@ function Filters({
           {weeks.map((week) => (
             <option key={week.key} value={week.key}>
               {week.label}
-              {week.key === thisWeek ? " · this week" : ` · from ${dayLabel(week.from)}`}
+              {week.key === thisWeek
+                ? " · this week"
+                : ` · from ${dayLabel(week.from)}`}
             </option>
           ))}
         </select>
@@ -417,13 +431,18 @@ function NewTaskDialog({
   people: WorkPerson[];
   projects: WorkProject[];
   today: string;
-  defaults: { personId: string | null; projectId: string | null };
+  defaults: {
+    personId: string | null;
+    managerId: string | null;
+    projectId: string | null;
+  };
 }) {
   const router = useRouter();
   const [projects, setProjects] = useState(initialProjects);
   const [title, setTitle] = useState("");
   const [projectId, setProjectId] = useState<string | null>(defaults.projectId);
   const [personId, setPersonId] = useState<string | null>(defaults.personId);
+  const [managerId, setManagerId] = useState<string | null>(defaults.managerId);
   const [date, setDate] = useState(today);
   const [status, setStatus] = useState<TaskStatus>("todo");
   const [pending, startTransition] = useTransition();
@@ -435,6 +454,7 @@ function NewTaskDialog({
     setTitle("");
     setProjectId(defaults.projectId);
     setPersonId(defaults.personId);
+    setManagerId(defaults.managerId);
     setDate(today);
     setStatus("todo");
     // Reset only when the dialog opens.
@@ -447,6 +467,7 @@ function NewTaskDialog({
         title,
         projectId,
         personId,
+        managerId,
         date,
         status,
       });
@@ -491,6 +512,22 @@ function NewTaskDialog({
           </Field>
 
           <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Assigned to" htmlFor="new-task-person">
+              <PersonSelect
+                id="new-task-person"
+                people={people}
+                value={personId}
+                onChange={setPersonId}
+              />
+            </Field>
+            <Field label="Manager" htmlFor="new-task-manager">
+              <PersonSelect
+                id="new-task-manager"
+                people={people}
+                value={managerId}
+                onChange={setManagerId}
+              />
+            </Field>
             <Field label="Project" htmlFor="new-task-project">
               <ProjectSelect
                 id="new-task-project"
@@ -504,14 +541,6 @@ function NewTaskDialog({
                     ),
                   )
                 }
-              />
-            </Field>
-            <Field label="Person" htmlFor="new-task-person">
-              <PersonSelect
-                id="new-task-person"
-                people={people}
-                value={personId}
-                onChange={setPersonId}
               />
             </Field>
             <Field label="Date" htmlFor="new-task-date">

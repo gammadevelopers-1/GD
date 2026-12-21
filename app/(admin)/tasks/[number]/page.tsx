@@ -3,7 +3,13 @@ import { notFound } from "next/navigation";
 
 import { TaskEditor } from "@/components/admin/work/task-editor";
 import { requireViewer } from "@/data/auth";
-import { getTaskByNumber, getWorkPeople, getWorkProjects } from "@/data/work";
+import {
+  getTaskByNumber,
+  getTaskExtraPeople,
+  getTaskMessages,
+  getWorkPeople,
+  getWorkProjects,
+} from "@/data/work";
 import { taskCode } from "@/lib/work/tasks";
 
 type Props = { params: Promise<{ number: string }> };
@@ -30,12 +36,33 @@ export default async function TaskPage({ params }: Props) {
   ]);
   if (!task) notFound();
 
+  const [extraIds, messages] = await Promise.all([
+    getTaskExtraPeople(task.id),
+    getTaskMessages(task.id),
+  ]);
+  const mine = people.find((person) => person.profileId === viewer.id);
+  const onTask =
+    viewer.role === "owner" ||
+    Boolean(
+      mine &&
+      (task.personId === mine.id ||
+        task.managerId === mine.id ||
+        extraIds.includes(mine.id)),
+    );
+
   return (
     <TaskEditor
       task={task}
+      extraIds={extraIds}
       people={people}
       projects={projects}
       canDelete={viewer.role === "owner"}
+      chat={{
+        me: viewer.id,
+        onTask,
+        linked: Boolean(mine),
+        messages: onTask ? messages : [],
+      }}
     />
   );
 }

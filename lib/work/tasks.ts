@@ -30,7 +30,7 @@ export function isTaskStatus(value: unknown): value is TaskStatus {
   return TASK_STATUSES.includes(value as TaskStatus);
 }
 
-export type WorkPerson = { id: string; name: string };
+export type WorkPerson = { id: string; name: string; profileId: string | null };
 export type WorkProject = { id: string; name: string };
 
 export type WorkTask = {
@@ -41,6 +41,8 @@ export type WorkTask = {
   projectName: string | null;
   personId: string | null;
   personName: string | null;
+  managerId: string | null;
+  managerName: string | null;
   date: string;
   status: TaskStatus;
   description: string;
@@ -48,6 +50,16 @@ export type WorkTask = {
   links: string;
   updatedAt: string;
 };
+
+export type TaskMessage = {
+  id: string;
+  authorId: string | null;
+  authorName: string;
+  body: string;
+  createdAt: string;
+};
+
+export type Account = { id: string; name: string };
 
 export function taskCode(number: number) {
   return `T-${number}`;
