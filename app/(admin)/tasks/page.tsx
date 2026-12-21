@@ -78,6 +78,7 @@ export default async function TasksPage({
         today={today}
         filters={{ range, person, project, status, q }}
         me={people.find((item) => item.profileId === viewer.id)?.id ?? null}
+        viewer={{ id: viewer.id, owner: viewer.role === "owner" }}
         accounts={accounts}
       />
     </div>

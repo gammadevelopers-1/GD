@@ -48,6 +48,7 @@ export type WorkTask = {
   description: string;
   videoUrl: string | null;
   links: string;
+  createdBy: string | null;
   updatedAt: string;
 };
 

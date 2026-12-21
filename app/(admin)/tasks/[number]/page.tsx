@@ -56,7 +56,7 @@ export default async function TaskPage({ params }: Props) {
       extraIds={extraIds}
       people={people}
       projects={projects}
-      canDelete={viewer.role === "owner"}
+      canDelete={viewer.role === "owner" || task.createdBy === viewer.id}
       chat={{
         me: viewer.id,
         onTask,

@@ -248,7 +248,7 @@ export async function setTaskStatus(
 }
 
 export async function deleteTask(id: string): Promise<ActionResult> {
-  await requireRole(["owner"]);
+  await requireViewer();
   if (!isUuid(id)) return fail("That task was not found.");
 
   const supabase = await createClient();
@@ -258,7 +258,11 @@ export async function deleteTask(id: string): Promise<ActionResult> {
     .eq("id", id)
     .select("id");
 
-  if (error || !data?.length) return fail("The task could not be deleted.");
+  if (error) return fail("The task could not be deleted.");
+  if (!data?.length)
+    return fail(
+      "Only an owner or the person who made it can delete this task.",
+    );
   refresh();
   return { ok: true };
 }

@@ -3,12 +3,23 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
-import { FolderKanban, ListChecks, Plus, Search, X } from "lucide-react";
+import {
+  FolderKanban,
+  ListChecks,
+  Plus,
+  Search,
+  Trash2,
+  X,
+} from "lucide-react";
 import { toast } from "sonner";
 
-import { createTask, setTaskStatus } from "@/app/(admin)/tasks/actions";
+import {
+  createTask,
+  deleteTask,
+  setTaskStatus,
+} from "@/app/(admin)/tasks/actions";
 import { EmptyState } from "@/components/admin/empty-state";
-import { Choose } from "@/components/admin/sales/controls";
+import { Choose, ConfirmDialog } from "@/components/admin/sales/controls";
 import {
   DateRangePicker,
   same,
@@ -75,12 +86,14 @@ export function TasksScreen({
   today,
   filters,
   me,
+  viewer,
   accounts,
 }: {
   tasks: WorkTask[];
   people: WorkPerson[];
   projects: WorkProject[];
   me: string | null;
+  viewer: { id: string; owner: boolean };
   accounts: Account[] | null;
   today: string;
   filters: FilterValues;
@@ -133,7 +146,10 @@ export function TasksScreen({
       </p>
 
       {tasks.length ? (
-        <TaskTable tasks={tasks} />
+        <TaskTable
+          tasks={tasks}
+          canDelete={(task) => viewer.owner || task.createdBy === viewer.id}
+        />
       ) : (
         <EmptyState
           icon={ListChecks}
@@ -302,8 +318,37 @@ function Filters({
   );
 }
 
-function TaskTable({ tasks }: { tasks: WorkTask[] }) {
+function TaskTable({
+  tasks,
+  canDelete,
+}: {
+  tasks: WorkTask[];
+  canDelete: (task: WorkTask) => boolean;
+}) {
   const router = useRouter();
+  const [target, setTarget] = useState<WorkTask | null>(null);
+  const [deleting, setDeleting] = useState(false);
+
+  function remove() {
+    if (!target) return;
+    const code = taskCode(target.number);
+    setDeleting(true);
+    deleteTask(target.id)
+      .then((result) => {
+        setDeleting(false);
+        if (!result.ok) {
+          toast.error(result.error);
+          return;
+        }
+        setTarget(null);
+        toast.success(`${code} deleted`);
+        router.refresh();
+      })
+      .catch(() => {
+        setDeleting(false);
+        toast.error("The task was not deleted. Try again.");
+      });
+  }
 
   return (
     <div className={cn(PANEL, "overflow-hidden bg-white")}>
@@ -318,6 +363,9 @@ function TaskTable({ tasks }: { tasks: WorkTask[] }) {
               <th className="px-3 py-3 font-medium">Date</th>
               <th className="px-3 py-3 font-medium">Week</th>
               <th className="px-4 py-3 font-medium">Status</th>
+              <th className="w-12 py-3 pr-3">
+                <span className="sr-only">Delete</span>
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -325,7 +373,7 @@ function TaskTable({ tasks }: { tasks: WorkTask[] }) {
               <tr
                 key={task.id}
                 onClick={() => router.push(`/tasks/${task.number}`)}
-                className="cursor-pointer border-b border-black/[0.05] transition-colors duration-150 last:border-0 hover:bg-black/[0.025]"
+                className="group cursor-pointer border-b border-black/[0.05] transition-colors duration-150 last:border-0 hover:bg-black/[0.025]"
               >
                 <td className="px-4 py-3 font-mono text-xs whitespace-nowrap text-black/50">
                   {taskCode(task.number)}
@@ -367,11 +415,40 @@ function TaskTable({ tasks }: { tasks: WorkTask[] }) {
                 >
                   <InlineStatus task={task} />
                 </td>
+                <td
+                  className="py-2.5 pr-3 text-right"
+                  onClick={(event) => event.stopPropagation()}
+                >
+                  {canDelete(task) ? (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label={`Delete ${taskCode(task.number)}`}
+                      title="Delete task"
+                      className="hover:bg-destructive/10 hover:text-destructive text-black/45"
+                      onClick={() => setTarget(task)}
+                    >
+                      <Trash2 />
+                    </Button>
+                  ) : null}
+                </td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
+      <ConfirmDialog
+        open={target !== null}
+        onClose={() => (deleting ? null : setTarget(null))}
+        question={
+          target ? `Delete ${taskCode(target.number)}?` : "Delete task?"
+        }
+        note={target?.title}
+        confirm="Delete"
+        pending={deleting}
+        onConfirm={remove}
+      />
     </div>
   );
 }

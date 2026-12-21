@@ -12,7 +12,7 @@ import {
 } from "@/lib/work/tasks";
 
 const TASK_COLUMNS =
-  "id, number, title, project_id, person_id, manager_id, task_date, status, description, video_url, links, updated_at, project:app_work_projects(name), person:person_id(name), manager:manager_id(name)";
+  "id, number, title, project_id, person_id, manager_id, task_date, status, description, video_url, links, created_by, updated_at, project:app_work_projects(name), person:person_id(name), manager:manager_id(name)";
 
 type Row = Record<string, unknown>;
 
@@ -39,6 +39,7 @@ function toTask(row: Row): WorkTask {
     description: String(row.description ?? ""),
     videoUrl: row.video_url ? String(row.video_url) : null,
     links: String(row.links ?? ""),
+    createdBy: row.created_by ? String(row.created_by) : null,
     updatedAt: String(row.updated_at),
   };
 }

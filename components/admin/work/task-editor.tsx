@@ -10,7 +10,6 @@ import {
   ExternalLink,
   FolderKanban,
   Link2,
-  MoreHorizontal,
   Plus,
   Trash2,
   Video,
@@ -42,7 +41,6 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
@@ -59,6 +57,11 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import {
   TASK_STATUSES,
@@ -276,20 +279,14 @@ export function TaskEditor({
         dirty={dirty}
         onRetry={() => setRetry((count) => count + 1)}
       />
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
+      <Tooltip>
+        <TooltipTrigger asChild>
           <Button
             type="button"
             variant="ghost"
             size="icon-lg"
-            aria-label="More"
-          >
-            <MoreHorizontal />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="min-w-44">
-          <DropdownMenuItem
-            onSelect={() =>
+            aria-label="Copy link"
+            onClick={() =>
               navigator.clipboard
                 .writeText(window.location.href)
                 .then(() => toast.success("Link copied"))
@@ -297,22 +294,27 @@ export function TaskEditor({
             }
           >
             <Copy />
-            Copy link
-          </DropdownMenuItem>
-          {canDelete ? (
-            <>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem
-                variant="destructive"
-                onSelect={() => setRemoving(true)}
-              >
-                <Trash2 />
-                Delete task
-              </DropdownMenuItem>
-            </>
-          ) : null}
-        </DropdownMenuContent>
-      </DropdownMenu>
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent>Copy link</TooltipContent>
+      </Tooltip>
+      {canDelete ? (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-lg"
+              aria-label="Delete task"
+              className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+              onClick={() => setRemoving(true)}
+            >
+              <Trash2 />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>Delete task</TooltipContent>
+        </Tooltip>
+      ) : null}
     </div>
   );
 
