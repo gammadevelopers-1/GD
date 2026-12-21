@@ -41,6 +41,9 @@ import {
 } from "@/lib/sales/filters";
 import {
   dropCall,
+  eventId,
+  eventsToLink,
+  eventToLink,
   findEvent,
   googleBusy,
   problemOf,
@@ -59,6 +62,7 @@ import { isStage, isTemperature } from "@/lib/sales/stages";
 import type {
   Call,
   ImportMatch,
+  LinkOption,
   PersonPage,
   SalesFile,
   SalesSettings,
@@ -414,6 +418,10 @@ export async function rescheduleCall(
     ),
   );
   if (!slot) return wrong("Pick a time on the calendar.");
+  if (page.meeting.linked) {
+    const event = await findEvent(eventId(page.meeting));
+    if (!event.ok) return wrong(event.problem);
+  }
   const clash = await checkGoogle(
     slot.startsAt,
     slot.endsAt,
@@ -509,6 +517,89 @@ export async function moveGoogleEvent(
   }
   revalidatePath("/sales", "layout");
   return { ok: true, data: null };
+}
+
+const DAY = 86_400_000;
+const COMMON = new Set(
+  "the and for with ltd llc inc plc com net org www gmail outlook hotmail yahoo meeting call group company".split(
+    " ",
+  ),
+);
+const words = (text: string) =>
+  text
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((word) => word.length > 2 && !COMMON.has(word));
+
+export async function calendarEvents(
+  personId: string,
+): Promise<SalesResult<LinkOption[]>> {
+  if (!isUuid(personId)) return GONE;
+  const access = await getSalesAccess();
+  if (!access.use) return wrong("You do not have access to Sales.");
+  const now = Date.now();
+  const [page, found] = await Promise.all([
+    getPerson(personId),
+    eventsToLink(
+      new Date(now - 30 * DAY).toISOString(),
+      new Date(now + 90 * DAY).toISOString(),
+    ),
+  ]);
+  if (!page) return GONE;
+  if (!found.ok) return wrong(found.problem);
+
+  const linked = await write<string[]>("app_sales_linked_events", {
+    ids: found.events.map((event) => event.id),
+  });
+  if (!linked.ok) return linked;
+  const taken = new Set(linked.data);
+
+  // Their name, company or email in the title or guest list puts the event on top.
+  const { person } = page;
+  const email = person.email?.toLowerCase() ?? "";
+  const hints = new Set(words(`${person.fullName} ${person.company}`));
+  const matches = (event: { title: string; guests?: string[] }) => {
+    const guests = event.guests ?? [];
+    if (email && guests.includes(email)) return true;
+    return words(`${event.title} ${guests.join(" ")}`).some((word) =>
+      hints.has(word),
+    );
+  };
+
+  const options = found.events
+    .filter((event) => !taken.has(event.id))
+    .map((event) => ({
+      id: event.id,
+      title: event.title,
+      startsAt: event.startsAt,
+      endsAt: event.endsAt,
+      guests: event.guests ?? [],
+      match: matches(event),
+    }));
+  return { ok: true, data: options.slice(0, 300) };
+}
+
+export async function linkEvent(
+  personId: string,
+  id: string,
+): Promise<SalesResult<{ id: string }>> {
+  if (!isUuid(personId) || !/^\w{5,1024}$/.test(id)) return GONE;
+  const access = await getSalesAccess();
+  if (!access.use) return wrong("You do not have access to Sales.");
+  const found = await eventToLink(id);
+  if (!found.ok) return wrong(found.problem);
+  const linked = await write<Call>("app_sales_link_event", {
+    target: personId,
+    payload: found.event,
+  });
+  if (!linked.ok) return linked;
+  revalidatePath("/sales", "layout");
+  return { ok: true, data: { id: linked.data.id } };
+}
+
+export async function unlinkEvent(id: string): Promise<SalesResult<string>> {
+  if (!isUuid(id)) return GONE;
+  return save<string>("app_sales_unlink_event", { target: id });
 }
 
 export async function cancelCall(

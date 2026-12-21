@@ -172,6 +172,9 @@ export type Call = Interval & {
   cancelReason: string | null;
   meetUrl: string | null;
   googleLink: string | null;
+  googleEventId?: string | null;
+  // Booked in Google Calendar first, then linked to the lead.
+  linked?: boolean;
   syncState: "off" | "synced" | "failed";
   syncError: string | null;
   shareToken?: string | null;
@@ -334,4 +337,15 @@ export type GoogleItem = {
   link: string | null;
   meetUrl: string | null;
   canMove: boolean;
+  hidden?: boolean;
+  guests?: string[];
+};
+
+export type LinkOption = {
+  id: string;
+  title: string;
+  startsAt: string;
+  endsAt: string;
+  guests: string[];
+  match: boolean;
 };

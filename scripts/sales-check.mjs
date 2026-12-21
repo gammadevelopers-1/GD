@@ -2910,6 +2910,107 @@ check(
   0,
 );
 
+console.log("\n29. Linking a Google Calendar booking to a lead");
+const lina = await call(SELLER, "app_sales_save_person", {
+  target: null,
+  payload: { fullName: "Lina", linkedinUrl: "" },
+});
+await call(SELLER, "app_sales_move", {
+  target: lina,
+  to_stage: "replied",
+  fields: {},
+});
+const event = (id, start) => ({
+  eventId: id,
+  startsAt: slot(start).slot_start,
+  endsAt: slot(start).slot_end,
+  link: "https://calendar.google.com/event?eid=x",
+  meetUrl: "https://meet.google.com/abc-defg-hij",
+});
+const linaMeeting = await call(SELLER, "app_sales_link_event", {
+  target: lina,
+  payload: event("googlemadeit123", at(6, 10)),
+});
+check(
+  "a linked meeting keeps the Google event",
+  [
+    linaMeeting.linked,
+    linaMeeting.googleEventId,
+    linaMeeting.status,
+    linaMeeting.syncState,
+  ],
+  [true, "googlemadeit123", "booked", "synced"],
+);
+check("linking moves to Meeting", await stageOf(lina), "meeting_booked");
+check(
+  "no confirmed email for a linked meeting",
+  await call("server", "app_sales_claim_email", {
+    target: linaMeeting.id,
+    kind: "confirmed",
+  }),
+  null,
+);
+check(
+  "linked events are left out of the picker",
+  await call(SELLER, "app_sales_linked_events", {
+    ids: ["googlemadeit123", "other123"],
+  }),
+  ["googlemadeit123"],
+);
+const omar = await call(SELLER, "app_sales_save_person", {
+  target: null,
+  payload: { fullName: "Omar", linkedinUrl: "" },
+});
+check(
+  "one event goes to one lead",
+  await refused(SELLER, "app_sales_link_event", {
+    target: omar,
+    payload: event("googlemadeit123", at(6, 10)),
+  }),
+  "That event is already linked to Lina.",
+);
+check(
+  "one upcoming meeting per lead",
+  await refused(SELLER, "app_sales_link_event", {
+    target: lina,
+    payload: event("anotherevent1", at(7, 10)),
+  }),
+  "Lina already has a meeting booked.",
+);
+check(
+  "a bad event id is refused",
+  await refused(SELLER, "app_sales_link_event", {
+    target: omar,
+    payload: event("bad/id", at(7, 10)),
+  }),
+  "That event is no longer in Google Calendar.",
+);
+check(
+  "people outside Sales cannot link",
+  (await refused(MEMBER, "app_sales_link_event", {
+    target: omar,
+    payload: event("anotherevent1", at(7, 10)),
+  })) !== "allowed",
+  true,
+);
+const omarBooked = await call(SELLER, "app_sales_book", {
+  target: omar,
+  person: { fullName: "Omar" },
+  ...slot(at(6, 12)),
+});
+check(
+  "a meeting booked here cannot be unlinked",
+  await refused(SELLER, "app_sales_unlink_event", { target: omarBooked.id }),
+  "Only a meeting linked from Google Calendar can be unlinked.",
+);
+await call(SELLER, "app_sales_unlink_event", { target: linaMeeting.id });
+check("unlink puts Replied back", await stageOf(lina), "replied");
+check(
+  "and the meeting is gone",
+  (await call(OWNER, "app_sales_person", { target: lina })).meetings.length,
+  0,
+);
+
 await db.close();
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

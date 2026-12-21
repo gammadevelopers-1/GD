@@ -5,6 +5,7 @@ import {
   CalendarPlus,
   Check,
   ExternalLink,
+  Link2,
   NotebookPen,
   Video,
 } from "lucide-react";
@@ -42,11 +43,13 @@ export function NextStep({
   call,
   options,
   now,
+  onLink,
 }: {
   person: Person;
   call: Call | null;
   options: SalesOptions;
   now: number;
+  onLink?: () => void;
 }) {
   const { today, settings } = options;
   const { timezone } = settings;
@@ -122,6 +125,13 @@ export function NextStep({
           </HoverLink>
         </Button>
       );
+    if (action === "link")
+      return onLink ? (
+        <Button key={action} type="button" {...look} onClick={onLink}>
+          <Link2 data-icon="inline-start" />
+          Link booking
+        </Button>
+      ) : null;
     if (call && action === "meeting")
       return (
         <Button key={action} asChild {...look}>

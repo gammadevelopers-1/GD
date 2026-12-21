@@ -2,7 +2,13 @@
 
 import { useRouter } from "next/navigation";
 import { useOptimistic, useState } from "react";
-import { CalendarPlus, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
+import {
+  CalendarPlus,
+  Link2,
+  MoreHorizontal,
+  Pencil,
+  Trash2,
+} from "lucide-react";
 
 import {
   removePerson,
@@ -20,6 +26,7 @@ import {
   type Quick,
 } from "@/components/admin/sales/lead-cells";
 import { LeadWalk } from "@/components/admin/sales/lead-walk";
+import { LinkEventDialog } from "@/components/admin/sales/link-event";
 import { NextStep } from "@/components/admin/sales/next-step";
 import {
   Nothing,
@@ -66,6 +73,8 @@ export function PersonScreen({
   const { today, team } = options;
   const router = useRouter();
   const [removing, setRemoving] = useState(false);
+  const [linking, setLinking] = useState(false);
+  const onLink = options.google ? () => setLinking(true) : undefined;
   const { pending, problem, save } = useSave();
   const { save: saveOne } = useSave();
   const { move, dialog } = useMoveLead();
@@ -156,7 +165,13 @@ export function PersonScreen({
             <ProfileCell solid lead={person} options={options} quick={quick} />
           </div>
         </div>
-        <NextStep person={person} call={booked} options={options} now={now} />
+        <NextStep
+          person={person}
+          call={booked}
+          options={options}
+          now={now}
+          onLink={onLink}
+        />
       </header>
 
       <div className="mt-5 grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_21.5rem]">
@@ -175,6 +190,7 @@ export function PersonScreen({
             personId={person.id}
             timezone={options.settings.timezone}
             now={now}
+            onLink={onLink}
           />
           <ActionItems
             soft
@@ -189,6 +205,13 @@ export function PersonScreen({
       </div>
 
       {dialog}
+      <LinkEventDialog
+        open={linking}
+        onClose={() => setLinking(false)}
+        personId={person.id}
+        timezone={options.settings.timezone}
+        now={now}
+      />
       <ConfirmDialog
         open={removing}
         onClose={() => setRemoving(false)}
@@ -279,11 +302,13 @@ function Meetings({
   personId,
   timezone,
   now,
+  onLink,
 }: {
   meetings: Call[];
   personId: string;
   timezone: string;
   now: number;
+  onLink?: () => void;
 }) {
   const open = meetings.some((call) => call.status === "booked");
   return (
@@ -292,12 +317,20 @@ function Meetings({
       title="Meetings"
       action={
         open ? null : (
-          <Button asChild variant="ghost" size="sm">
-            <HoverLink href={`/sales/calendar?person=${personId}`}>
-              <CalendarPlus data-icon="inline-start" />
-              Book
-            </HoverLink>
-          </Button>
+          <div className="flex gap-1">
+            {onLink ? (
+              <Button type="button" variant="ghost" size="sm" onClick={onLink}>
+                <Link2 data-icon="inline-start" />
+                Link booking
+              </Button>
+            ) : null}
+            <Button asChild variant="ghost" size="sm">
+              <HoverLink href={`/sales/calendar?person=${personId}`}>
+                <CalendarPlus data-icon="inline-start" />
+                Book
+              </HoverLink>
+            </Button>
+          </div>
         )
       }
     >

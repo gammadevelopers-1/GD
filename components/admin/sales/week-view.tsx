@@ -1,9 +1,20 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CalendarClock, CalendarX2, ExternalLink, Video } from "lucide-react";
+import {
+  ArrowLeft,
+  CalendarClock,
+  CalendarX2,
+  ExternalLink,
+  Link2,
+  Video,
+} from "lucide-react";
+
+import { linkEvent } from "@/app/(admin)/sales/actions";
 
 import { HoverLink } from "@/components/admin/link-wait";
+import { sayLinked } from "@/components/admin/sales/link-event";
+import { PeopleSearch } from "@/components/admin/sales/person-picker";
 import { DayWait } from "@/components/admin/sales/skeletons";
 import { StepRow } from "@/components/admin/sales/steps";
 import { Button } from "@/components/ui/button";
@@ -12,7 +23,14 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { RING, StatusPill, ToneBadge } from "@/components/admin/sales/parts";
+import {
+  Problem,
+  RING,
+  StatusPill,
+  ToneBadge,
+} from "@/components/admin/sales/parts";
+import { useSave } from "@/components/admin/sales/use-save";
+import { Spinner } from "@/components/ui/spinner";
 import {
   addDays,
   clockOf,
@@ -619,65 +637,147 @@ function GooglePopover({
   children: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
+  const [linking, setLinking] = useState(false);
+  const { pending, problem, setProblem, save } = useSave();
   const lastDay = event.allDay ? addDays(event.endsAt, -1) : event.endsAt;
   const over = !event.allDay && new Date(event.endsAt).getTime() <= now;
+  const canLink = !event.allDay && !event.hidden && Boolean(event.link);
+  const toggle = (next: boolean) => {
+    setOpen(next);
+    if (!next) {
+      setLinking(false);
+      setProblem(null);
+    }
+  };
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover open={open} onOpenChange={toggle}>
       <PopoverTrigger asChild>{children}</PopoverTrigger>
       <PopoverContent
         align="start"
         collisionPadding={12}
-        className="w-80 rounded-2xl p-4"
+        className={cn("w-80 rounded-2xl p-4", linking && "p-1")}
       >
-        <div className="flex items-start justify-between gap-3">
-          <p className="min-w-0 text-[17px] leading-6 font-semibold tracking-[-0.015em] break-words">
-            {event.title}
-          </p>
-          <ToneBadge tone="muted">
-            {over ? "Ended" : "Google Calendar"}
-          </ToneBadge>
-        </div>
-        <p className="mt-2 text-[13px] tabular-nums">
-          {event.allDay
-            ? lastDay > event.startsAt
-              ? `${formatDateKey(event.startsAt)} to ${formatDateKey(lastDay)}`
-              : formatDateKey(event.startsAt)
-            : `${formatShortDay(event.startsAt, timezone)}, ${formatRange(event, timezone)}`}
-        </p>
-        <div className="mt-4 flex flex-wrap gap-2">
-          {event.link ? (
-            <Button asChild>
-              <a href={event.link} target="_blank" rel="noreferrer">
-                <ExternalLink data-icon="inline-start" />
-                Open in Google
-              </a>
-            </Button>
-          ) : null}
-          {event.meetUrl && !over ? (
-            <Button asChild variant="outline">
-              <a href={event.meetUrl} target="_blank" rel="noreferrer">
-                <Video data-icon="inline-start" />
-                Join Meet
-              </a>
-            </Button>
-          ) : null}
-          {event.canMove && onMove && !over ? (
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => {
-                setOpen(false);
-                onMove(event);
-              }}
-            >
-              <CalendarClock data-icon="inline-start" />
-              Reschedule
-            </Button>
-          ) : null}
-        </div>
+        {linking ? (
+          <>
+            <div className="flex items-center gap-1 px-1 pt-1 pb-0.5">
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                aria-label="Back"
+                onClick={() => {
+                  setLinking(false);
+                  setProblem(null);
+                }}
+              >
+                <ArrowLeft />
+              </Button>
+              <p className="min-w-0 flex-1 truncate text-sm font-semibold">
+                Link to a lead
+              </p>
+              {pending ? <Spinner className="mr-2" /> : null}
+            </div>
+            {problem ? (
+              <Problem className="mx-1 my-1 w-auto">{problem.message}</Problem>
+            ) : null}
+            <PeopleSearch
+              disabled={pending}
+              onPick={(person) =>
+                save(() => linkEvent(person.id, event.id), {
+                  done: (data) => {
+                    toggle(false);
+                    sayLinked(data.id);
+                  },
+                })
+              }
+            />
+          </>
+        ) : (
+          <GoogleDetails
+            event={event}
+            timezone={timezone}
+            over={over}
+            lastDay={lastDay}
+          >
+            {canLink ? (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setLinking(true)}
+              >
+                <Link2 data-icon="inline-start" />
+                Link to a lead
+              </Button>
+            ) : null}
+            {event.canMove && onMove && !over ? (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  toggle(false);
+                  onMove(event);
+                }}
+              >
+                <CalendarClock data-icon="inline-start" />
+                Reschedule
+              </Button>
+            ) : null}
+          </GoogleDetails>
+        )}
       </PopoverContent>
     </Popover>
+  );
+}
+
+function GoogleDetails({
+  event,
+  timezone,
+  over,
+  lastDay,
+  children,
+}: {
+  event: GoogleItem;
+  timezone: string;
+  over: boolean;
+  lastDay: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <>
+      <div className="flex items-start justify-between gap-3">
+        <p className="min-w-0 text-[17px] leading-6 font-semibold tracking-[-0.015em] break-words">
+          {event.title}
+        </p>
+        <ToneBadge tone="muted">{over ? "Ended" : "Google Calendar"}</ToneBadge>
+      </div>
+      <p className="mt-2 text-[13px] tabular-nums">
+        {event.allDay
+          ? lastDay > event.startsAt
+            ? `${formatDateKey(event.startsAt)} to ${formatDateKey(lastDay)}`
+            : formatDateKey(event.startsAt)
+          : `${formatShortDay(event.startsAt, timezone)}, ${formatRange(event, timezone)}`}
+      </p>
+      <div className="mt-4 flex flex-wrap gap-2">
+        {event.link ? (
+          <Button asChild>
+            <a href={event.link} target="_blank" rel="noreferrer">
+              <ExternalLink data-icon="inline-start" />
+              Open in Google
+            </a>
+          </Button>
+        ) : null}
+        {event.meetUrl && !over ? (
+          <Button asChild variant="outline">
+            <a href={event.meetUrl} target="_blank" rel="noreferrer">
+              <Video data-icon="inline-start" />
+              Join Meet
+            </a>
+          </Button>
+        ) : null}
+        {children}
+      </div>
+    </>
   );
 }
 
