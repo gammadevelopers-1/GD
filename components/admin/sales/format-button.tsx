@@ -19,30 +19,40 @@ import {
   InputGroupInput,
 } from "@/components/ui/input-group";
 import type { FormatOutcome } from "@/lib/projects/format-doc";
-import { ASK_LIMIT, FORMAT_LIMIT } from "@/lib/sales/format-rules";
+import {
+  ASK_LIMIT,
+  FORMAT_LIMIT,
+  LINE_LIMIT,
+  readPlan,
+  type FormatPlan,
+} from "@/lib/sales/format-rules";
 
 const TOO_LONG =
   "This is too long to format at once. Select a part and format that.";
 
 const NOT_DONE: Record<Exclude<FormatOutcome, "done">, string> = {
   changed: "The notes changed while formatting, so nothing was replaced.",
-  words: "It tried to change some words, so nothing was replaced. Try again.",
-  files: "A file would have been lost, so nothing was replaced. Try again.",
+  words: "Something went wrong, so nothing was replaced. Try again.",
   empty: "Nothing came back. Try again.",
 };
 
-async function ask(html: string, request: string, signal: AbortSignal) {
+async function ask(
+  lines: string[],
+  request: string,
+  signal: AbortSignal,
+): Promise<FormatPlan> {
   const response = await fetch("/api/sales/format", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ html, ask: request }),
+    body: JSON.stringify({ lines, ask: request }),
     signal,
   });
   const data = (await response.json().catch(() => null)) as {
-    html?: unknown;
+    plan?: unknown;
     error?: unknown;
   } | null;
-  if (response.ok && typeof data?.html === "string") return data.html;
+  const plan = response.ok ? readPlan(data?.plan) : null;
+  if (plan) return plan;
   throw new Error(
     typeof data?.error === "string"
       ? data.error
@@ -74,7 +84,10 @@ export function FormatButton({
       toast("Nothing to format yet");
       return;
     }
-    if (job.html.length > FORMAT_LIMIT) {
+    if (
+      job.text.length > LINE_LIMIT ||
+      job.text.reduce((sum, line) => sum + line.length, 0) > FORMAT_LIMIT
+    ) {
       toast.error(TOO_LONG);
       return;
     }
@@ -83,17 +96,10 @@ export function FormatButton({
     setBusy(true);
     onBusy?.(true);
     try {
-      let outcome: FormatOutcome = "words";
-      for (
-        let tries = 0;
-        tries < 2 && (outcome === "words" || outcome === "files");
-        tries++
-      ) {
-        outcome = handle.finishFormat(
-          job,
-          await ask(job.html, wanted, control.signal),
-        );
-      }
+      const outcome: FormatOutcome = handle.finishFormat(
+        job,
+        await ask(job.text, wanted, control.signal),
+      );
       if (outcome === "done") {
         setRequest("");
         toast.success("Formatted", {
