@@ -84,7 +84,6 @@ export async function getTasks(filters: TaskFilters): Promise<WorkTask[]> {
   let query = supabase
     .from("app_work_tasks")
     .select(TASK_COLUMNS)
-    .order("task_date", { ascending: false })
     .order("number", { ascending: false })
     .limit(1000);
 
@@ -123,7 +122,6 @@ export async function getProjectTasks(projectId: string) {
     .from("app_work_tasks")
     .select(TASK_COLUMNS)
     .eq("project_id", projectId)
-    .order("task_date", { ascending: false })
     .order("number", { ascending: false })
     .limit(200);
   return (data ?? []).map((row) => toTask(row as Row));
