@@ -628,8 +628,8 @@ const PUSH_COPY: Partial<Record<PushState, string>> = {
   install: "Tap Share, then Add to Home Screen, and open it from there.",
   blocked:
     "Allow them for this site in the browser. On a phone, also turn them on for Chrome in the phone's settings.",
-  off: "Meetings, follow ups and action items that need you.",
-  on: "Meetings, follow ups and action items that need you.",
+  off: "Tasks, chats, meetings and follow ups that need you.",
+  on: "Tasks, chats, meetings and follow ups that need you.",
 };
 
 function PushPanel() {

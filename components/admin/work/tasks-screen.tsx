@@ -19,6 +19,7 @@ import {
   setTaskStatus,
 } from "@/app/(admin)/tasks/actions";
 import { EmptyState } from "@/components/admin/empty-state";
+import { PushPrompt } from "@/components/admin/push-prompt";
 import { Choose, ConfirmDialog } from "@/components/admin/sales/controls";
 import {
   DateRangePicker,
@@ -131,6 +132,10 @@ export function TasksScreen({
             New task
           </button>
         </div>
+      </div>
+
+      <div data-sales className="*:mb-0 empty:hidden">
+        <PushPrompt place="page" />
       </div>
 
       <Filters

@@ -157,7 +157,7 @@ export async function pushTest(profileId: string, endpoint: string) {
         id: null,
         kind: "sales_follow_up",
         title: "Notifications work",
-        body: "Follow ups and meetings will show up like this.",
+        body: "Tasks, chats and meetings will show up like this.",
         href: "/sales",
       },
     },

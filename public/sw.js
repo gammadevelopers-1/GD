@@ -9,6 +9,30 @@ async function tellOpenPages() {
   for (const page of pages) page.postMessage({ type: "news" });
 }
 
+async function lookingAt(href) {
+  const path = new URL(href, self.location.origin).pathname;
+  const pages = await self.clients.matchAll({ type: "window" });
+  return pages.some(
+    (page) =>
+      page.focused &&
+      page.visibilityState === "visible" &&
+      new URL(page.url).pathname === path,
+  );
+}
+
+async function showNews(news) {
+  const href = news.href || "/sales";
+  if (!(await lookingAt(href)))
+    await self.registration.showNotification(news.title || "Gamma Developers", {
+      body: news.body || "",
+      icon: "/pwa/icon-192.png",
+      badge: "/pwa/badge-96.png",
+      tag: news.id || undefined,
+      data: { id: news.id || null, href },
+    });
+  await tellOpenPages();
+}
+
 self.addEventListener("push", (event) => {
   let news = {};
   try {
@@ -16,18 +40,7 @@ self.addEventListener("push", (event) => {
   } catch {
     news = {};
   }
-  event.waitUntil(
-    Promise.all([
-      self.registration.showNotification(news.title || "Gamma Developers", {
-        body: news.body || "",
-        icon: "/pwa/icon-192.png",
-        badge: "/pwa/badge-96.png",
-        tag: news.id || undefined,
-        data: { id: news.id || null, href: news.href || "/sales" },
-      }),
-      tellOpenPages(),
-    ]),
-  );
+  event.waitUntil(showNews(news));
 });
 
 async function openNews({ id, href }) {
