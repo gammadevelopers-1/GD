@@ -717,6 +717,10 @@ export async function importLeads(input: {
               cleanLinkedinId(row.linkedinId) || linkedinIdOf(linkedinUrl),
             companyLinkedinUrl: cleanLink(row.companyLinkedinUrl) ?? "",
             companyWebsite: cleanLink(row.companyWebsite) ?? "",
+            line:
+              Number.isInteger(row.line) && row.line > 0 && row.line < 1e6
+                ? row.line
+                : null,
             update: row.update === true,
           },
         ]

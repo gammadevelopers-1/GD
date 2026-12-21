@@ -142,6 +142,7 @@ export function guessFields(
 }
 
 export type ImportRow = {
+  line: number;
   fullName: string;
   linkedinUrl: string;
   linkedinId: string;
@@ -208,6 +209,7 @@ export function readRows(table: CsvTable, fields: CsvField[]): ReadRow[] {
       ok: true,
       line,
       row: {
+        line,
         fullName,
         linkedinUrl,
         linkedinId,
