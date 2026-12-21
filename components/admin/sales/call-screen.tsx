@@ -21,6 +21,7 @@ import {
 import { HoverLink, WaitIcon } from "@/components/admin/link-wait";
 import { CancelDialog } from "@/components/admin/sales/cancel-dialog";
 import { DocBox } from "@/components/admin/sales/doc-box";
+import { UnlinkButton } from "@/components/admin/sales/link-event";
 import { ShareBrief } from "@/components/admin/sales/share-brief";
 import {
   ProfileCell,
@@ -129,6 +130,11 @@ export function CallScreen({
               ? `${formatTime(call.startsAt, theirs)} for them in ${zoneCity(theirs)}. `
               : ""}
             Host: {call.host ?? settings.host}
+            {call.linked ? (
+              <>
+                . Linked from Google Calendar. <UnlinkButton call={call} />
+              </>
+            ) : null}
           </p>
         </div>
         <MeetingStep call={call} now={now} timezone={timezone} />

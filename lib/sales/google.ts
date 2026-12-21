@@ -7,6 +7,7 @@ import {
   canMoveEvent,
   GoogleError,
   googleConfigured,
+  isHidden,
   openCalendar,
   revokeSignIn,
   type GoogleCalendar,
@@ -110,7 +111,11 @@ export async function googleEvents(from: string, to: string) {
   }
 }
 
-export const eventId = (call: Pick<Call, "id">) => call.id.replaceAll("-", "");
+const ownId = (call: Pick<Call, "id">) => call.id.replaceAll("-", "");
+
+// A linked meeting keeps the id Google gave its event.
+export const eventId = (call: Pick<Call, "id" | "googleEventId">) =>
+  call.googleEventId ?? ownId(call);
 
 function eventFor(
   call: Call,
@@ -185,10 +190,34 @@ export async function pushCall(
       problem: NOT_CONNECTED,
       refused: null,
     };
-  const id = eventId(call);
+  let id = eventId(call);
 
   try {
-    const there = await calendar.find(id);
+    let there = await calendar.find(id);
+    if (call.linked && there && there.status !== "cancelled") {
+      // Only the time changes, the rest of their event stays.
+      const saved = await calendar.change(id, {
+        start: {
+          dateTime: call.startsAt,
+          timeZone: there.start?.timeZone ?? timezone,
+        },
+        end: {
+          dateTime: call.endsAt,
+          timeZone: there.end?.timeZone ?? timezone,
+        },
+      });
+      await saveSync(call, { state: "synced", event: saved });
+      return {
+        ok: true,
+        meetUrl: saved.hangoutLink ?? call.meetUrl,
+        problem: null,
+        refused: null,
+      };
+    }
+    if (call.linked) {
+      id = ownId(call);
+      there = await calendar.find(id);
+    }
     const guests = there?.attendees ?? [];
     const adding = Boolean(
       call.email &&
@@ -259,6 +288,51 @@ export async function dropCall(
 
 const EVENT_GONE = "That event is no longer in Google Calendar.";
 
+export async function eventsToLink(from: string, to: string) {
+  const calendar = await hostCalendar();
+  if (!calendar) return { ok: false as const, problem: NOT_CONNECTED };
+  try {
+    const events = await calendar.list(from, to);
+    return {
+      ok: true as const,
+      events: events.filter(
+        (event) => !event.allDay && !event.hidden && event.link,
+      ),
+    };
+  } catch (error) {
+    return { ok: false as const, problem: problemOf(error) };
+  }
+}
+
+export async function eventToLink(id: string) {
+  const calendar = await hostCalendar();
+  if (!calendar) return { ok: false as const, problem: NOT_CONNECTED };
+  try {
+    const event = await calendar.find(id);
+    const startsAt = event?.start?.dateTime;
+    const endsAt = event?.end?.dateTime;
+    if (!event || event.status === "cancelled" || !startsAt || !endsAt)
+      return { ok: false as const, problem: EVENT_GONE };
+    if (isHidden(event))
+      return {
+        ok: false as const,
+        problem: "That event is private, so it can't be linked.",
+      };
+    return {
+      ok: true as const,
+      event: {
+        eventId: event.id,
+        startsAt: new Date(startsAt).toISOString(),
+        endsAt: new Date(endsAt).toISOString(),
+        link: event.htmlLink ?? null,
+        meetUrl: event.hangoutLink ?? null,
+      },
+    };
+  } catch (error) {
+    return { ok: false as const, problem: problemOf(error) };
+  }
+}
+
 export async function findEvent(id: string) {
   const calendar = await hostCalendar();
   if (!calendar) return { ok: false as const, problem: NOT_CONNECTED };
@@ -321,15 +395,15 @@ export async function syncCalls(
     for (const call of calls.slice(0, 60)) {
       const event =
         call.syncState === "synced" ? await calendar.find(eventId(call)) : null;
-      if (!event) {
+      if (!event && !call.linked) {
         const result = await pushCall(call, origin, timezone, calendar);
         await tell?.(call, { kind: "pushed", result }, timezone);
         summary.pushed += 1;
         continue;
       }
-      const deleted = event.status === "cancelled";
-      const start = event.start?.dateTime;
-      const end = event.end?.dateTime;
+      const deleted = !event || event.status === "cancelled";
+      const start = event?.start?.dateTime;
+      const end = event?.end?.dateTime;
       if (
         !deleted &&
         (!start ||

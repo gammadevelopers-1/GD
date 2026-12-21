@@ -63,7 +63,10 @@ import {
   type FormatJob,
   type FormatOutcome,
 } from "@/lib/projects/format-doc";
+import { looksLikeChat, tidyNodes } from "@/lib/projects/tidy-doc";
+import type { FormatPlan } from "@/lib/sales/format-rules";
 import type { JSONContent } from "@tiptap/core";
+import { Fragment, Slice } from "@tiptap/pm/model";
 import { FormSelect } from "@/components/common/form-select";
 import { TEXT_COLORS, HIGHLIGHT_COLORS } from "@/lib/projects/idea-doc";
 import type { IdeaDoc } from "@/lib/projects/idea-doc";
@@ -82,7 +85,7 @@ export type IdeaEditorHandle = {
   getDoc: () => IdeaDoc | null;
   copyText: () => Promise<boolean>;
   startFormat: () => FormatJob | null;
-  finishFormat: (job: FormatJob, html: string) => FormatOutcome;
+  finishFormat: (job: FormatJob, plan: FormatPlan) => FormatOutcome;
   hasSelection: () => boolean;
   undo: () => void;
   focus: () => void;
@@ -563,6 +566,18 @@ export function IdeaEditor({
     immediatelyRender: false,
     editorProps: {
       attributes: { class: "idea-prose", spellcheck: "true" },
+      transformPasted(slice, view) {
+        // A chat copied from LinkedIn comes in without its screen reader lines.
+        const nodes = (slice.content.toJSON() ?? []) as JSONContent[];
+        if (!looksLikeChat(nodes)) return slice;
+        const clean = tidyNodes(nodes);
+        if (!clean.length) return slice;
+        try {
+          return new Slice(Fragment.fromJSON(view.state.schema, clean), 0, 0);
+        } catch {
+          return slice;
+        }
+      },
       clipboardTextSerializer(slice) {
         return docText((slice.content.toJSON() ?? []) as JSONContent[]);
       },
@@ -660,8 +675,8 @@ export function IdeaEditor({
       startFormat() {
         return editor ? startFormat(editor) : null;
       },
-      finishFormat(job, html) {
-        return editor ? finishFormat(editor, job, html) : "changed";
+      finishFormat(job, plan) {
+        return editor ? finishFormat(editor, job, plan) : "changed";
       },
       hasSelection() {
         return editor ? !editor.state.selection.empty : false;

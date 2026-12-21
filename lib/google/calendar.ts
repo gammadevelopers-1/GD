@@ -40,6 +40,7 @@ type GoogleListed = {
   guestsCanModify?: boolean;
   start?: { dateTime?: string; date?: string };
   end?: { dateTime?: string; date?: string };
+  attendees?: { email?: string; self?: boolean; resource?: boolean }[];
 };
 
 export type GoogleEvent = {
@@ -55,7 +56,7 @@ export type GoogleEvent = {
   attendees?: { email?: string }[];
 };
 
-const isHidden = (event: { visibility?: string }) =>
+export const isHidden = (event: { visibility?: string }) =>
   event.visibility === "private" || event.visibility === "confidential";
 
 export const canMoveEvent = (
@@ -261,6 +262,14 @@ export function openCalendar(refreshToken: string, calendarId: string) {
             link: item.htmlLink ?? null,
             meetUrl: (!hidden && item.hangoutLink) || null,
             canMove: canMoveEvent(item),
+            hidden,
+            guests: hidden
+              ? []
+              : (item.attendees ?? []).flatMap((guest) =>
+                  guest.email && !guest.self && !guest.resource
+                    ? [guest.email.toLowerCase()]
+                    : [],
+                ),
           },
         ];
       });

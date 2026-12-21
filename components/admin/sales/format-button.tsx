@@ -18,101 +18,207 @@ import {
   InputGroupButton,
   InputGroupInput,
 } from "@/components/ui/input-group";
+import { Progress } from "@/components/ui/progress";
 import type { FormatOutcome } from "@/lib/projects/format-doc";
-import { ASK_LIMIT, FORMAT_LIMIT } from "@/lib/sales/format-rules";
+import { mergePlans, splitParts } from "@/lib/projects/format-plan";
+import {
+  ASK_LIMIT,
+  FORMAT_DEADLINE,
+  FORMAT_LIMIT,
+  LINE_LIMIT,
+  readPlan,
+  type FormatPlan,
+} from "@/lib/sales/format-rules";
 
 const TOO_LONG =
   "This is too long to format at once. Select a part and format that.";
+const FAILED = "The formatter is not working right now. Try again.";
+const PARALLEL = 4;
 
-const NOT_DONE: Record<Exclude<FormatOutcome, "done">, string> = {
+const NOT_DONE: Record<Exclude<FormatOutcome, "done" | "same">, string> = {
   changed: "The notes changed while formatting, so nothing was replaced.",
-  words: "It tried to change some words, so nothing was replaced. Try again.",
-  files: "A file would have been lost, so nothing was replaced. Try again.",
+  words: "Something went wrong, so nothing was replaced. Try again.",
   empty: "Nothing came back. Try again.",
 };
 
-async function ask(html: string, request: string, signal: AbortSignal) {
+export type FormatState = { percent: number; step: string };
+
+async function ask(
+  lines: string[],
+  request: string,
+  signal: AbortSignal,
+): Promise<FormatPlan> {
   const response = await fetch("/api/sales/format", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ html, ask: request }),
+    body: JSON.stringify({ lines, ask: request }),
     signal,
   });
   const data = (await response.json().catch(() => null)) as {
-    html?: unknown;
+    plan?: unknown;
     error?: unknown;
   } | null;
-  if (response.ok && typeof data?.html === "string") return data.html;
-  throw new Error(
-    typeof data?.error === "string"
-      ? data.error
-      : "The formatter is not working right now. Try again.",
+  const plan = response.ok ? readPlan(data?.plan) : null;
+  if (plan) return plan;
+  throw new Error(typeof data?.error === "string" ? data.error : FAILED);
+}
+
+// Shown over the notes while they are formatted.
+export function FormatOverlay({ state }: { state: FormatState | null }) {
+  if (!state) return null;
+  return (
+    <div className="pointer-events-none absolute inset-x-0 top-[min(30%,9rem)] z-10 flex justify-center px-4">
+      <div
+        role="status"
+        aria-live="polite"
+        className="bg-card w-full max-w-72 rounded-lg border px-3.5 py-3 shadow-md"
+      >
+        <div className="mb-2 flex items-center justify-between gap-3 text-xs">
+          <span className="font-medium">{state.step}</span>
+          <span className="text-muted-foreground tabular-nums">
+            {state.percent}%
+          </span>
+        </div>
+        <Progress value={state.percent} className="h-1.5" />
+      </div>
+    </div>
   );
 }
 
 export function FormatButton({
   editor,
-  onBusy,
+  onProgress,
 }: {
   editor: RefObject<IdeaEditorHandle | null>;
-  onBusy?: (busy: boolean) => void;
+  onProgress?: (state: FormatState | null) => void;
 }) {
   const [open, setOpen] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [state, setState] = useState<FormatState | null>(null);
   const [selected, setSelected] = useState(false);
   const [request, setRequest] = useState("");
   const stop = useRef<AbortController | null>(null);
+  const gone = useRef(false);
+  const busy = state !== null;
 
-  useEffect(() => () => stop.current?.abort(), []);
+  useEffect(() => {
+    gone.current = false;
+    return () => {
+      gone.current = true;
+      stop.current?.abort();
+    };
+  }, []);
+
+  const show = (next: FormatState | null) => {
+    setState(next);
+    onProgress?.(next);
+  };
 
   const run = async (wanted: string) => {
     const handle = editor.current;
     if (!handle || busy) return;
-    const job = handle.startFormat();
     setOpen(false);
+    const job = handle.startFormat();
     if (!job) {
       toast("Nothing to format yet");
       return;
     }
-    if (job.html.length > FORMAT_LIMIT) {
+    if (
+      job.text.length > LINE_LIMIT ||
+      job.text.reduce((sum, line) => sum + line.length, 0) > FORMAT_LIMIT
+    ) {
       toast.error(TOO_LONG);
       return;
     }
+
+    const parts = splitParts(job.lines, job.text);
+    const plans: (FormatPlan | null)[] = parts.map(() => null);
+    const begun = parts.map(() => 0);
+    const ended = parts.map(() => false);
+    const problems: string[] = [];
     const control = new AbortController();
     stop.current = control;
-    setBusy(true);
-    onBusy?.(true);
+    let late = false;
+    let step = "Cleaning up";
+    show({ percent: 4, step });
+
+    const deadline = window.setTimeout(() => {
+      late = true;
+      control.abort();
+    }, FORMAT_DEADLINE);
+    // Finished parts count fully, running parts move towards done on a curve.
+    const tick = window.setInterval(() => {
+      const now = performance.now();
+      const share =
+        parts.reduce((sum, part, index) => {
+          if (ended[index]) return sum + 1;
+          if (!begun[index]) return sum;
+          const expected = 1_500 + 30 * (part.end - part.start);
+          return sum + 0.95 * (1 - Math.exp(-(now - begun[index]) / expected));
+        }, 0) / parts.length;
+      const done = ended.filter(Boolean).length;
+      step =
+        parts.length > 1
+          ? `${done} of ${parts.length} parts done`
+          : "Formatting";
+      show({ percent: Math.max(4, Math.round(4 + 91 * share)), step });
+    }, 150);
+
+    let next = 0;
+    const work = async () => {
+      while (next < parts.length && !control.signal.aborted) {
+        const index = next++;
+        const part = parts[index];
+        begun[index] = performance.now();
+        try {
+          plans[index] = await ask(
+            job.text.slice(part.start, part.end),
+            wanted,
+            control.signal,
+          );
+        } catch (error) {
+          if (!control.signal.aborted)
+            problems.push(error instanceof Error ? error.message : FAILED);
+        } finally {
+          ended[index] = true;
+        }
+      }
+    };
+
     try {
-      let outcome: FormatOutcome = "words";
-      for (
-        let tries = 0;
-        tries < 2 && (outcome === "words" || outcome === "files");
-        tries++
-      ) {
-        outcome = handle.finishFormat(
-          job,
-          await ask(job.html, wanted, control.signal),
-        );
-      }
-      if (outcome === "done") {
-        setRequest("");
-        toast.success("Formatted", {
-          action: { label: "Undo", onClick: () => handle.undo() },
-        });
-      } else {
-        toast.error(NOT_DONE[outcome]);
-      }
-    } catch (error) {
-      if (!control.signal.aborted)
-        toast.error(
-          error instanceof Error
-            ? error.message
-            : "The formatter is not working right now. Try again.",
-        );
+      await Promise.all(
+        Array.from({ length: Math.min(PARALLEL, parts.length) }, work),
+      );
     } finally {
+      window.clearTimeout(deadline);
+      window.clearInterval(tick);
       if (stop.current === control) stop.current = null;
-      setBusy(false);
-      onBusy?.(false);
+    }
+    if (gone.current) return;
+
+    show({ percent: 100, step: "Applying" });
+    const missing = plans.filter((plan) => !plan).length;
+    const why = late ? "The formatter took too long." : (problems[0] ?? FAILED);
+    const undo = { label: "Undo", onClick: () => handle.undo() };
+    const outcome = handle.finishFormat(job, mergePlans(parts, plans));
+    show(null);
+
+    if (outcome === "done") {
+      setRequest("");
+      if (!missing) toast.success("Formatted", { action: undo });
+      else if (missing === parts.length)
+        toast("Cleaned up only", { description: why, action: undo });
+      else
+        toast.success("Formatted", {
+          description: late
+            ? "A part took too long, so it was only cleaned up."
+            : "A part was only cleaned up.",
+          action: undo,
+        });
+    } else if (outcome === "same") {
+      if (missing === parts.length) toast.error(why);
+      else toast("Already looks good");
+    } else {
+      toast.error(NOT_DONE[outcome]);
     }
   };
 
@@ -134,7 +240,11 @@ export function FormatButton({
           className="shrink-0"
         >
           {busy ? <Spinner /> : <WandSparkles data-icon="inline-start" />}
-          {busy ? "Formatting" : "Format"}
+          {busy ? (
+            <span className="tabular-nums">Formatting {state.percent}%</span>
+          ) : (
+            "Format"
+          )}
         </Button>
       </PopoverTrigger>
       <PopoverContent

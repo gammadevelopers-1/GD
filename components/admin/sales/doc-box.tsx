@@ -9,7 +9,11 @@ import {
   IdeaEditor,
   type IdeaEditorHandle,
 } from "@/components/admin/projects/idea-editor";
-import { FormatButton } from "@/components/admin/sales/format-button";
+import {
+  FormatButton,
+  FormatOverlay,
+  type FormatState,
+} from "@/components/admin/sales/format-button";
 import { Problem } from "@/components/admin/sales/parts";
 import { Button } from "@/components/ui/button";
 import { useSave } from "@/components/admin/sales/use-save";
@@ -69,7 +73,7 @@ export function DocBox({
   const [state, setState] = useState<"idle" | "typing" | "saved">("idle");
   const [uploading, setUploading] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
-  const [formatting, setFormatting] = useState(false);
+  const [formatting, setFormatting] = useState<FormatState | null>(null);
   const { pending, problem, save } = useSave();
 
   if (initial !== seen) {
@@ -205,7 +209,7 @@ export function DocBox({
           >
             {status}
           </span>
-          <FormatButton editor={editor} onBusy={setFormatting} />
+          <FormatButton editor={editor} onProgress={setFormatting} />
           <Button
             type="button"
             variant="ghost"
@@ -227,31 +231,34 @@ export function DocBox({
           {failed ?? problem?.message}
         </Problem>
       ) : null}
-      <div
-        aria-busy={formatting}
-        className={cn(
-          "flex min-h-0 flex-1 flex-col transition-opacity duration-200",
-          formatting && "pointer-events-none opacity-55 select-none",
-        )}
-      >
-        <IdeaEditor
-          key={round}
-          ref={editor}
-          initialDoc={start}
-          editable
-          placeholder={placeholder}
-          attachEndpoint="/api/sales/attachment"
-          onAttach={() => picker.current?.click()}
-          attaching={Boolean(uploading)}
-          onFiles={upload}
-          contentClassName="mx-auto max-w-[46rem] px-2 sm:px-4"
-          onChange={(doc) => {
-            latest.current = doc;
-            setState("typing");
-            if (timer.current) window.clearTimeout(timer.current);
-            timer.current = window.setTimeout(() => commit(), 1200);
-          }}
-        />
+      <div className="relative flex min-h-0 flex-1 flex-col">
+        <div
+          aria-busy={Boolean(formatting)}
+          className={cn(
+            "flex min-h-0 flex-1 flex-col transition-opacity duration-200",
+            formatting && "pointer-events-none opacity-55 select-none",
+          )}
+        >
+          <IdeaEditor
+            key={round}
+            ref={editor}
+            initialDoc={start}
+            editable
+            placeholder={placeholder}
+            attachEndpoint="/api/sales/attachment"
+            onAttach={() => picker.current?.click()}
+            attaching={Boolean(uploading)}
+            onFiles={upload}
+            contentClassName="mx-auto max-w-[46rem] px-2 sm:px-4"
+            onChange={(doc) => {
+              latest.current = doc;
+              setState("typing");
+              if (timer.current) window.clearTimeout(timer.current);
+              timer.current = window.setTimeout(() => commit(), 1200);
+            }}
+          />
+        </div>
+        <FormatOverlay state={formatting} />
       </div>
       <input
         ref={picker}
