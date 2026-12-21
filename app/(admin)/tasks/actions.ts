@@ -93,6 +93,7 @@ export async function createTask(
     .single();
 
   if (error || !data) return fail("The task could not be saved.");
+  after(pushNews);
   refresh();
   return { ok: true, data: { number: Number(data.number) } };
 }
@@ -119,6 +120,7 @@ export async function updateTask(
     const saved = await saveExtraPeople(id, input.extraIds);
     if (!saved) return fail("The people in the chat could not be saved.");
   }
+  after(pushNews);
   refresh([`/tasks/${data.number}`]);
   return { ok: true };
 }

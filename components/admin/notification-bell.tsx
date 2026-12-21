@@ -10,6 +10,7 @@ import {
   MessageCircle,
   NotebookPen,
   Repeat2,
+  UserPlus,
 } from "lucide-react";
 import { markNotificationsRead } from "@/app/(admin)/notifications/actions";
 import {
@@ -32,6 +33,7 @@ const ICONS: Record<NotificationKind, typeof Bell> = {
   sales_step: ListChecks,
   sales_follow_up: Repeat2,
   task_chat: MessageCircle,
+  task_people: UserPlus,
 };
 
 export function NotificationBell({ inbox }: { inbox: Inbox }) {
