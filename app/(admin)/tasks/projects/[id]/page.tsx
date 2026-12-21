@@ -96,7 +96,7 @@ export default async function WorkProjectPage({ params }: Props) {
         {tasks.length > recent.length ? (
           <div className="border-t border-black/[0.07] px-5 py-2.5 text-right">
             <Link
-              href={`/tasks?project=${project.id}&week=all`}
+              href={`/tasks?project=${project.id}&dates=all`}
               className="text-xs font-medium text-black/55 hover:text-black"
             >
               See all {tasks.length} →

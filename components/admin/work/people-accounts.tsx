@@ -48,10 +48,12 @@ export function PeopleAccounts({
         type="button"
         variant="admin-secondary"
         size="admin-lg"
+        aria-label="Accounts"
+        className="max-sm:px-3"
         onClick={() => setOpen(true)}
       >
         <Link2 className="size-4" />
-        Accounts
+        <span className="max-sm:sr-only">Accounts</span>
       </Button>
 
       <Dialog open={open} onOpenChange={setOpen}>

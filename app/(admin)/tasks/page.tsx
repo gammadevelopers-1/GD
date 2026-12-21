@@ -14,7 +14,7 @@ import {
   parseWeekKey,
   todayDay,
   weekKey,
-  weekOptions,
+  weekRange,
 } from "@/lib/work/tasks";
 
 export const metadata: Metadata = { title: "Tasks" };
@@ -23,6 +23,22 @@ type Params = Record<string, string | string[] | undefined>;
 
 function one(value: string | string[] | undefined) {
   return (Array.isArray(value) ? value[0] : value)?.trim() ?? "";
+}
+
+function day(value: string) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value))
+    ? value
+    : null;
+}
+
+function readRange(params: Params, today: string) {
+  if (one(params.dates) === "all" || one(params.week) === "all") return null;
+  const from = day(one(params.from));
+  const to = day(one(params.to)) ?? from;
+  if (from && to) return from <= to ? { from, to } : { from: to, to: from };
+  const week = one(params.week);
+  if (week && parseWeekKey(week)) return weekRange(week);
+  return weekRange(weekKey(today));
 }
 
 export default async function TasksPage({
@@ -34,14 +50,7 @@ export default async function TasksPage({
   const params = await searchParams;
 
   const today = todayDay();
-  const thisWeek = weekKey(today);
-  const weekParam = one(params.week);
-  const week =
-    weekParam === "all"
-      ? "all"
-      : weekParam && parseWeekKey(weekParam)
-        ? weekParam
-        : thisWeek;
+  const range = readRange(params, today);
   const person = isUuid(one(params.person)) ? one(params.person) : "";
   const project = isUuid(one(params.project)) ? one(params.project) : "";
   const status = isTaskStatus(one(params.status)) ? one(params.status) : "";
@@ -49,7 +58,7 @@ export default async function TasksPage({
 
   const [tasks, people, projects, accounts] = await Promise.all([
     getTasks({
-      week: week === "all" ? null : week,
+      range,
       personId: person || null,
       projectId: project || null,
       status: isTaskStatus(status) ? status : null,
@@ -66,10 +75,8 @@ export default async function TasksPage({
         tasks={tasks}
         people={people}
         projects={projects}
-        weeks={weekOptions(today)}
-        thisWeek={thisWeek}
         today={today}
-        filters={{ week, person, project, status, q }}
+        filters={{ range, person, project, status, q }}
         me={people.find((item) => item.profileId === viewer.id)?.id ?? null}
         accounts={accounts}
       />

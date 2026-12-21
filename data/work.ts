@@ -3,7 +3,6 @@ import "server-only";
 import { createClient } from "@/lib/supabase/server";
 import {
   isTaskStatus,
-  weekRange,
   type Account,
   type TaskMessage,
   type TaskStatus,
@@ -72,7 +71,7 @@ export async function getWorkProjects(): Promise<WorkProject[]> {
 }
 
 export type TaskFilters = {
-  week: string | null;
+  range: { from: string; to: string } | null;
   personId: string | null;
   projectId: string | null;
   status: TaskStatus | null;
@@ -88,9 +87,10 @@ export async function getTasks(filters: TaskFilters): Promise<WorkTask[]> {
     .order("number", { ascending: false })
     .limit(1000);
 
-  const range = filters.week ? weekRange(filters.week) : null;
-  if (range)
-    query = query.gte("task_date", range.from).lte("task_date", range.to);
+  if (filters.range)
+    query = query
+      .gte("task_date", filters.range.from)
+      .lte("task_date", filters.range.to);
   if (filters.personId) query = query.eq("person_id", filters.personId);
   if (filters.projectId) query = query.eq("project_id", filters.projectId);
   if (filters.status) query = query.eq("status", filters.status);

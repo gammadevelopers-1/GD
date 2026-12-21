@@ -93,7 +93,7 @@ export function ProjectHeader({
         />
         <div className="flex shrink-0 gap-2">
           <Link
-            href={`/tasks?project=${id}&week=all`}
+            href={`/tasks?project=${id}&dates=all`}
             className={cn(BUTTON_SECONDARY, "h-10")}
           >
             All its tasks

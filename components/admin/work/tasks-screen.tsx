@@ -1,20 +1,24 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
-import { FolderKanban, ListChecks, Plus, Search } from "lucide-react";
+import { FolderKanban, ListChecks, Plus, Search, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { createTask, setTaskStatus } from "@/app/(admin)/tasks/actions";
 import { EmptyState } from "@/components/admin/empty-state";
+import { Choose } from "@/components/admin/sales/controls";
+import {
+  DateRangePicker,
+  same,
+  type DayRange,
+} from "@/components/admin/work/date-range";
 import { PeopleAccounts } from "@/components/admin/work/people-accounts";
 import {
   Field,
   PersonSelect,
   ProjectSelect,
-  SELECT,
-  SelectShell,
   StatusSelect,
 } from "@/components/admin/work/fields";
 import {
@@ -25,6 +29,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+} from "@/components/ui/input-group";
+import { Spinner } from "@/components/ui/spinner";
 import {
   BUTTON_PRIMARY,
   BUTTON_SECONDARY,
@@ -45,16 +56,22 @@ import {
   type WorkPerson,
   type WorkProject,
   type WorkTask,
+  weekKey,
+  weekRange,
 } from "@/lib/work/tasks";
 
-type WeekOption = { key: string; label: string; from: string };
+type FilterValues = {
+  range: DayRange;
+  person: string;
+  project: string;
+  status: string;
+  q: string;
+};
 
 export function TasksScreen({
   tasks,
   people,
   projects,
-  weeks,
-  thisWeek,
   today,
   filters,
   me,
@@ -65,21 +82,13 @@ export function TasksScreen({
   projects: WorkProject[];
   me: string | null;
   accounts: Account[] | null;
-  weeks: WeekOption[];
-  thisWeek: string;
   today: string;
-  filters: {
-    week: string;
-    person: string;
-    project: string;
-    status: string;
-    q: string;
-  };
+  filters: FilterValues;
 }) {
   const [creating, setCreating] = useState(false);
   const done = tasks.filter((task) => task.status === "done").length;
   const filtered =
-    filters.week !== "all" ||
+    filters.range !== null ||
     Boolean(filters.person || filters.project || filters.status || filters.q);
 
   return (
@@ -88,13 +97,17 @@ export function TasksScreen({
         <h1 className="font-display text-[2rem] leading-none font-semibold tracking-[-0.05em] text-[#14171a] sm:text-[2.5rem]">
           Tasks
         </h1>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex gap-2">
           {accounts ? (
             <PeopleAccounts people={people} accounts={accounts} />
           ) : null}
-          <Link href="/tasks/projects" className={cn(BUTTON_SECONDARY, "h-10")}>
+          <Link
+            href="/tasks/projects"
+            aria-label="Projects"
+            className={cn(BUTTON_SECONDARY, "h-10 max-sm:px-3")}
+          >
             <FolderKanban className="size-4" />
-            Projects
+            <span className="max-sm:sr-only">Projects</span>
           </Link>
           <button
             type="button"
@@ -110,8 +123,7 @@ export function TasksScreen({
       <Filters
         people={people}
         projects={projects}
-        weeks={weeks}
-        thisWeek={thisWeek}
+        today={today}
         filters={filters}
       />
 
@@ -128,7 +140,7 @@ export function TasksScreen({
           title={filtered ? "No tasks match" : "No tasks yet"}
           description={
             filtered
-              ? "Try another week, person, project or status."
+              ? "Try other dates, person, project or status."
               : "Add the first one with New task."
           }
         />
@@ -153,33 +165,27 @@ export function TasksScreen({
 function Filters({
   people,
   projects,
-  weeks,
-  thisWeek,
+  today,
   filters,
 }: {
   people: WorkPerson[];
   projects: WorkProject[];
-  weeks: WeekOption[];
-  thisWeek: string;
-  filters: {
-    week: string;
-    person: string;
-    project: string;
-    status: string;
-    q: string;
-  };
+  today: string;
+  filters: FilterValues;
 }) {
   const router = useRouter();
   const pathname = usePathname();
-  const searchParams = useSearchParams();
   const [search, setSearch] = useState(filters.q);
-  const [, startTransition] = useTransition();
+  const [pending, startTransition] = useTransition();
+  const thisWeek = weekRange(weekKey(today));
 
-  function set(name: string, value: string) {
-    const next = new URLSearchParams(searchParams.toString());
-    if (value) next.set(name, value);
-    else next.delete(name);
-    if (name === "week" && value === thisWeek) next.delete("week");
+  function go(change: Record<string, string | null>) {
+    const next = new URLSearchParams(window.location.search);
+    next.delete("week");
+    for (const [name, value] of Object.entries(change)) {
+      if (value) next.set(name, value);
+      else next.delete(name);
+    }
     const query = next.toString();
     startTransition(() => {
       router.replace(query ? `${pathname}?${query}` : pathname, {
@@ -188,102 +194,111 @@ function Filters({
     });
   }
 
+  function setRange(range: DayRange) {
+    const usual = same(range, thisWeek);
+    go({
+      dates: range ? null : "all",
+      from: range && !usual ? range.from : null,
+      to: range && !usual ? range.to : null,
+    });
+  }
+
   useEffect(() => {
     if (search === filters.q) return;
-    const timer = setTimeout(() => set("q", search.trim()), 300);
+    const timer = setTimeout(() => go({ q: search.trim() || null }), 300);
     return () => clearTimeout(timer);
-    // set() only reads the current URL; re-running on it would loop.
+    // go() only reads the current URL; re-running on it would loop.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [search]);
 
-  const weekKnown = weeks.some((week) => week.key === filters.week);
+  const active =
+    !same(filters.range, thisWeek) ||
+    Boolean(filters.person || filters.project || filters.status || filters.q);
 
   return (
-    <div
-      className={cn(PANEL, "grid gap-2 p-2.5 sm:grid-cols-2 lg:grid-cols-5")}
+    <section
+      data-sales
+      aria-label="Filters"
+      aria-busy={pending}
+      className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center"
     >
-      <SelectShell>
-        <select
-          aria-label="Week"
-          className={SELECT}
-          value={filters.week}
-          onChange={(event) => set("week", event.target.value)}
+      <DateRangePicker
+        className="col-span-2 h-9 sm:w-auto"
+        range={filters.range}
+        today={today}
+        onChange={setRange}
+      />
+      <Choose
+        label="Person"
+        className="sm:w-auto"
+        value={filters.person}
+        onChange={(person) => go({ person: person || null })}
+        options={[
+          { value: "", label: "Everyone" },
+          ...people.map((person) => ({ value: person.id, label: person.name })),
+        ]}
+      />
+      <Choose
+        label="Project"
+        className="sm:w-auto"
+        value={filters.project}
+        onChange={(project) => go({ project: project || null })}
+        options={[
+          { value: "", label: "All projects" },
+          ...projects.map((project) => ({
+            value: project.id,
+            label: project.name,
+          })),
+        ]}
+      />
+      <Choose
+        label="Status"
+        className="sm:w-auto"
+        value={filters.status}
+        onChange={(status) => go({ status: status || null })}
+        options={[
+          { value: "", label: "Any status" },
+          ...TASK_STATUSES.map((status) => ({
+            value: status,
+            label: TASK_STATUS_LABEL[status],
+          })),
+        ]}
+      />
+      {active ? (
+        <Button
+          type="button"
+          variant="ghost"
+          size="lg"
+          className="max-sm:justify-self-start"
+          onClick={() => {
+            setSearch("");
+            go({
+              dates: null,
+              from: null,
+              to: null,
+              person: null,
+              project: null,
+              status: null,
+              q: null,
+            });
+          }}
         >
-          <option value="all">All weeks</option>
-          {!weekKnown && filters.week !== "all" ? (
-            <option value={filters.week}>{filters.week}</option>
-          ) : null}
-          {weeks.map((week) => (
-            <option key={week.key} value={week.key}>
-              {week.label}
-              {week.key === thisWeek
-                ? " · this week"
-                : ` · from ${dayLabel(week.from)}`}
-            </option>
-          ))}
-        </select>
-      </SelectShell>
-
-      <SelectShell>
-        <select
-          aria-label="Person"
-          className={SELECT}
-          value={filters.person}
-          onChange={(event) => set("person", event.target.value)}
-        >
-          <option value="">Everyone</option>
-          {people.map((person) => (
-            <option key={person.id} value={person.id}>
-              {person.name}
-            </option>
-          ))}
-        </select>
-      </SelectShell>
-
-      <SelectShell>
-        <select
-          aria-label="Project"
-          className={SELECT}
-          value={filters.project}
-          onChange={(event) => set("project", event.target.value)}
-        >
-          <option value="">All projects</option>
-          {projects.map((project) => (
-            <option key={project.id} value={project.id}>
-              {project.name}
-            </option>
-          ))}
-        </select>
-      </SelectShell>
-
-      <SelectShell>
-        <select
-          aria-label="Status"
-          className={SELECT}
-          value={filters.status}
-          onChange={(event) => set("status", event.target.value)}
-        >
-          <option value="">Any status</option>
-          {TASK_STATUSES.map((status) => (
-            <option key={status} value={status}>
-              {TASK_STATUS_LABEL[status]}
-            </option>
-          ))}
-        </select>
-      </SelectShell>
-
-      <div className="relative">
-        <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-black/35" />
-        <input
+          <X className="size-3.5" />
+          Clear
+        </Button>
+      ) : null}
+      <InputGroup className="col-span-2 h-9 sm:ml-auto sm:w-64 xl:w-80">
+        <InputGroupAddon>{pending ? <Spinner /> : <Search />}</InputGroupAddon>
+        <InputGroupInput
           type="search"
-          aria-label="Search tasks"
-          className={cn(INPUT, "h-10 pl-9")}
-          placeholder="Search title or T-12"
           value={search}
+          maxLength={100}
+          placeholder="Search title or T-12"
+          aria-label="Search tasks"
           onChange={(event) => setSearch(event.target.value)}
         />
-      </div>
-    </div>
+      </InputGroup>
+    </section>
   );
 }
 
