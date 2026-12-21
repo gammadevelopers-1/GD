@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import {
   useActionState,
@@ -41,6 +42,12 @@ import { TurnOnPush } from "@/components/admin/push-prompt";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { PasswordInput } from "@/components/ui/password-input";
 import { Switch } from "@/components/ui/switch";
@@ -65,6 +72,8 @@ import {
 } from "@/components/ui/collapsible";
 import { toast } from "@/components/ui/sonner";
 import {
+  type DeviceKind,
+  deviceKind,
   installApp,
   type PushState,
   testPush,
@@ -78,6 +87,7 @@ const SECTIONS = [
   { value: "account", label: "Account", icon: UserRound },
   { value: "security", label: "Security", icon: ShieldCheck },
   { value: "notifications", label: "Notifications", icon: Bell },
+  { value: "app", label: "App", icon: Smartphone },
   { value: "sessions", label: "My sessions", icon: Monitor },
 ] as const;
 
@@ -206,6 +216,9 @@ export function SettingsWorkspace({
         </TabsContent>
         <TabsContent value="notifications" className="max-w-[680px]">
           <NotificationsPanel profile={profile} />
+        </TabsContent>
+        <TabsContent value="app" className="max-w-[680px]">
+          <AppPanel />
         </TabsContent>
         <TabsContent value="sessions" className="max-w-[680px]">
           <SessionsPanel sessions={sessions} />
@@ -633,7 +646,7 @@ const PUSH_COPY: Partial<Record<PushState, string>> = {
 };
 
 function PushPanel() {
-  const { state, canInstall } = usePush();
+  const { state } = usePush();
   const [testing, startTest] = useTransition();
   const [stopping, startStop] = useTransition();
   const small = cn(BUTTON_SECONDARY, "h-9 px-3.5 text-xs");
@@ -708,20 +721,121 @@ function PushPanel() {
                 </Button>
               </>
             ) : null}
-            {canInstall ? (
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => void installApp()}
-                className={small}
-              >
-                <Download className="size-3.5" />
-                Install app
-              </Button>
-            ) : null}
           </div>
         </div>
       </div>
+    </Panel>
+  );
+}
+
+const INSTALL_STEPS: Record<DeviceKind, string[]> = {
+  apple: ["Tap the Share button.", "Tap Add to Home Screen.", "Tap Add."],
+  android: [
+    "Tap ⋮ at the top right of Chrome.",
+    "Tap Install app or Add to home screen.",
+    "Tap Install.",
+  ],
+  computer: [
+    "Open this page in Chrome or Edge.",
+    "Click the install icon at the right end of the address bar.",
+    "Click Install.",
+  ],
+};
+
+function AppPanel() {
+  const { installed, canInstall } = usePush();
+  const [device, setDevice] = useState<DeviceKind | null>(null);
+  const [pending, start] = useTransition();
+
+  function install() {
+    start(async () => {
+      if (canInstall) {
+        if (await installApp()) toast.success("App installed");
+        return;
+      }
+      setDevice(deviceKind());
+    });
+  }
+
+  return (
+    <Panel title="App">
+      <div
+        className={cn(
+          "flex items-start gap-3.5 rounded-[14px] border p-4",
+          installed
+            ? "border-gd-green-edge/35 bg-brand/[0.06]"
+            : "border-black/10 bg-white",
+        )}
+      >
+        <Image
+          src="/pwa/icon-192.png"
+          alt=""
+          width={42}
+          height={42}
+          className="size-10.5 shrink-0 rounded-xl"
+        />
+
+        <div className="min-w-0 flex-1">
+          <p className="flex flex-wrap items-center gap-2 text-[13.5px] font-semibold text-black/85">
+            Gamma Developers
+            <Badge
+              variant="outline"
+              className={cn(
+                "rounded-full font-semibold",
+                installed ? TONE_SOFT.ok : TONE_SOFT.warning,
+              )}
+            >
+              {installed ? "Installed" : "Not installed"}
+            </Badge>
+          </p>
+          <p className="mt-1 text-[12.5px] leading-[1.5] text-black/55">
+            {installed
+              ? "Open it from your home screen or app list."
+              : "Open it from your home screen and get notifications on your phone."}
+          </p>
+
+          {installed ? null : (
+            <Button
+              type="button"
+              variant="admin-primary"
+              size="admin-sm"
+              disabled={pending}
+              onClick={install}
+              className="mt-3 h-9 text-[13px]!"
+            >
+              {pending ? (
+                <Loader2 className="size-3.5 animate-spin" />
+              ) : (
+                <Download className="size-3.5" />
+              )}
+              Install app
+            </Button>
+          )}
+        </div>
+      </div>
+
+      <Dialog open={device !== null} onOpenChange={() => setDevice(null)}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Install the app</DialogTitle>
+          </DialogHeader>
+          <ol className="space-y-2.5">
+            {(device ? INSTALL_STEPS[device] : []).map((step, index) => (
+              <li key={step} className="flex items-center gap-3 text-sm">
+                <span className="bg-muted grid size-6 shrink-0 place-items-center rounded-full text-[12px] font-semibold tabular-nums">
+                  {index + 1}
+                </span>
+                {step}
+              </li>
+            ))}
+          </ol>
+          {device === "apple" ? null : (
+            <p className="text-muted-foreground text-[12.5px]">
+              If Chrome shows Open in app, it is already installed.
+            </p>
+          )}
+        </DialogContent>
+      </Dialog>
     </Panel>
   );
 }

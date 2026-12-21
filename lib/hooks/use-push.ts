@@ -17,13 +17,28 @@ export type PushState =
   | "off"
   | "on";
 
-type Snapshot = { state: PushState; canInstall: boolean; hidden: boolean };
+type Snapshot = {
+  state: PushState;
+  canInstall: boolean;
+  installed: boolean;
+  hidden: boolean;
+};
 
-type InstallEvent = Event & { prompt: () => Promise<void> };
+type InstallEvent = Event & {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
+};
+
+export type DeviceKind = "apple" | "android" | "computer";
 
 const OFF = "gd-push-off";
 const HIDDEN = "gd-push-hidden";
-const START: Snapshot = { state: "loading", canInstall: false, hidden: true };
+const START: Snapshot = {
+  state: "loading",
+  canInstall: false,
+  installed: false,
+  hidden: true,
+};
 
 let snapshot = START;
 let serverKey: string | null = null;
@@ -45,7 +60,7 @@ if (typeof window !== "undefined") {
   });
   window.addEventListener("appinstalled", () => {
     installEvent = null;
-    update({ canInstall: false });
+    update({ canInstall: false, installed: true });
   });
 }
 
@@ -54,6 +69,19 @@ function onApplePhone() {
     /iPhone|iPad|iPod/.test(navigator.userAgent) ||
     (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)
   );
+}
+
+function inApp() {
+  return (
+    window.matchMedia("(display-mode: standalone)").matches ||
+    (navigator as Navigator & { standalone?: boolean }).standalone === true
+  );
+}
+
+export function deviceKind(): DeviceKind {
+  if (onApplePhone()) return "apple";
+  if (/Android/i.test(navigator.userAgent)) return "android";
+  return "computer";
 }
 
 function bytes(key: string) {
@@ -125,7 +153,10 @@ async function refresh() {
 
 export function startPush(key: string | null) {
   serverKey = key;
-  update({ hidden: Boolean(localStorage.getItem(HIDDEN)) });
+  update({
+    hidden: Boolean(localStorage.getItem(HIDDEN)),
+    installed: snapshot.installed || inApp(),
+  });
   void refresh();
   if (watching) return;
   watching = true;
@@ -168,9 +199,13 @@ export async function testPush() {
 }
 
 export async function installApp() {
-  await installEvent?.prompt();
+  const event = installEvent;
+  if (!event) return false;
   installEvent = null;
   update({ canInstall: false });
+  await event.prompt();
+  const choice = await event.userChoice;
+  return choice.outcome === "accepted";
 }
 
 export function hidePushPrompt() {
