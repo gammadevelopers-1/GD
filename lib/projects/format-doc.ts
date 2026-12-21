@@ -1,5 +1,5 @@
 import type { Editor, JSONContent } from "@tiptap/core";
-import type { Node as DocNode } from "@tiptap/pm/model";
+import { Fragment, type Node as DocNode } from "@tiptap/pm/model";
 
 import {
   applyPlan,
@@ -19,7 +19,7 @@ export type FormatJob = {
   text: string[];
 };
 
-export type FormatOutcome = "done" | "changed" | "words" | "empty";
+export type FormatOutcome = "done" | "same" | "changed" | "words" | "empty";
 
 export function startFormat(editor: Editor): FormatJob | null {
   const { doc, selection } = editor.state;
@@ -52,6 +52,8 @@ export function finishFormat(
     before.some((word, index) => word !== after[index])
   )
     return "words";
+  const old = job.doc.slice(job.from, job.to).content;
+  if (Fragment.fromJSON(editor.schema, nodes).eq(old)) return "same";
   editor
     .chain()
     .insertContentAt({ from: job.from, to: job.to }, nodes, {

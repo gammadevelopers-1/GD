@@ -2,11 +2,11 @@ import { NextResponse } from "next/server";
 
 import { getSalesAccess } from "@/data/sales";
 import { formatterReady, planFormat } from "@/lib/sales/format-ai";
-import { ASK_LIMIT, FORMAT_LIMIT, LINE_LIMIT } from "@/lib/sales/format-rules";
+import { ASK_LIMIT, PART_LIMIT } from "@/lib/sales/format-rules";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-export const maxDuration = 120;
+export const maxDuration = 60;
 
 const refuse = (error: string, status: number) =>
   NextResponse.json({ error }, { status });
@@ -30,8 +30,8 @@ export async function POST(request: Request) {
   const ask = typeof body?.ask === "string" ? body.ask.trim() : "";
   if (!lines.length) return refuse("Nothing to format yet.", 400);
   if (
-    lines.length > LINE_LIMIT ||
-    lines.reduce((sum, line) => sum + line.length, 0) > FORMAT_LIMIT
+    lines.length > PART_LIMIT.lines ||
+    lines.reduce((sum, line) => sum + line.length, 0) > PART_LIMIT.chars
   )
     return refuse(TOO_LONG, 413);
   if (ask.length > ASK_LIMIT)

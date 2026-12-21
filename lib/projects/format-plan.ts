@@ -18,8 +18,16 @@ export type FormatLine = {
   node?: JSONContent;
 };
 
-const LISTS = { bulletList: "bullet", orderedList: "number", taskList: "task" } as const;
-const LIST_NODE = { bullet: "bulletList", number: "orderedList", task: "taskList" } as const;
+const LISTS = {
+  bulletList: "bullet",
+  orderedList: "number",
+  taskList: "task",
+} as const;
+const LIST_NODE = {
+  bullet: "bulletList",
+  number: "orderedList",
+  task: "taskList",
+} as const;
 const FIXED_TAG: Record<string, string> = {
   attachment: "file",
   codeBlock: "code",
@@ -34,7 +42,9 @@ const isHeading = (kind: Kind): kind is "h2" | "h3" | "h4" =>
   kind === "h2" || kind === "h3" || kind === "h4";
 
 const textOf = (inline: JSONContent[]) =>
-  inline.map((node) => (node.type === "text" ? (node.text ?? "") : "")).join("");
+  inline
+    .map((node) => (node.type === "text" ? (node.text ?? "") : ""))
+    .join("");
 
 function plain(node: JSONContent): string {
   if (node.type === "text") return node.text ?? "";
@@ -94,7 +104,14 @@ export function toLines(nodes: JSONContent[]): FormatLine[] {
         walk(node.content ?? [], { kind: "quote", depth: 0, checked: false });
       } else {
         group += 1;
-        lines.push({ kind: "fixed", group, inline: [], depth: 0, checked: false, node });
+        lines.push({
+          kind: "fixed",
+          group,
+          inline: [],
+          depth: 0,
+          checked: false,
+          node,
+        });
       }
     }
   };
@@ -208,7 +225,10 @@ function buildLists(pieces: Piece[]): JSONContent[] {
 
 // Builds the formatted notes from the lines and the model's plan. The words
 // always come from the lines, so the plan can never change them.
-export function applyPlan(source: FormatLine[], plan: FormatPlan): JSONContent[] {
+export function applyPlan(
+  source: FormatLine[],
+  plan: FormatPlan,
+): JSONContent[] {
   const count = source.length;
   const lines = source.map((line) => ({ ...line }));
 
@@ -237,7 +257,13 @@ export function applyPlan(source: FormatLine[], plan: FormatPlan): JSONContent[]
   let last = "";
   lines.forEach((line, at) => {
     if (line.kind === "fixed") {
-      pieces.push({ kind: "fixed", lines: [line], depth: 0, checked: false, run: "" });
+      pieces.push({
+        kind: "fixed",
+        lines: [line],
+        depth: 0,
+        checked: false,
+        run: "",
+      });
       last = "";
       return;
     }
@@ -267,7 +293,7 @@ export function applyPlan(source: FormatLine[], plan: FormatPlan): JSONContent[]
   });
 
   const out: JSONContent[] = [];
-  for (let at = 0; at < pieces.length; ) {
+  for (let at = 0; at < pieces.length;) {
     const piece = pieces[at];
     if (piece.kind === "fixed") {
       if (piece.lines[0].node) out.push(piece.lines[0].node);
@@ -290,7 +316,10 @@ export function applyPlan(source: FormatLine[], plan: FormatPlan): JSONContent[]
         (block ? pieces[at].run === block : !pieces[at].run.startsWith("b"))
       )
         run.push(pieces[at++]);
-      out.push({ type: "blockquote", content: run.map((p) => paragraph(p.lines)) });
+      out.push({
+        type: "blockquote",
+        content: run.map((p) => paragraph(p.lines)),
+      });
     } else if (isList(piece.kind)) {
       const run: Piece[] = [];
       while (pieces[at] && isList(pieces[at].kind)) run.push(pieces[at++]);
@@ -301,4 +330,56 @@ export function applyPlan(source: FormatLine[], plan: FormatPlan): JSONContent[]
     }
   }
   return out;
+}
+
+export type FormatPart = { start: number; end: number };
+
+// Long notes go out in parts that are formatted at the same time. A part only
+// ends between two paragraphs, and a heading is a good place to end it.
+export function splitParts(
+  lines: FormatLine[],
+  text: string[],
+  most = { lines: 60, chars: 6_000 },
+): FormatPart[] {
+  const parts: FormatPart[] = [];
+  let start = 0;
+  let chars = 0;
+  for (let at = 1; at < lines.length; at++) {
+    chars += text[at - 1].length;
+    if (lines[at].group === lines[at - 1].group) continue;
+    const count = at - start;
+    const full = count >= most.lines || chars + text[at].length > most.chars;
+    const nice = isHeading(lines[at].kind) && count >= most.lines * 0.6;
+    if (full || nice) {
+      parts.push({ start, end: at });
+      start = at;
+      chars = 0;
+    }
+  }
+  if (lines.length) parts.push({ start, end: lines.length });
+  return parts;
+}
+
+// Puts the plans of the parts back into one plan for the whole notes.
+export function mergePlans(
+  parts: FormatPart[],
+  plans: (FormatPlan | null)[],
+): FormatPlan {
+  const merged: FormatPlan = { blocks: [], marks: [] };
+  parts.forEach((part, index) => {
+    const plan = plans[index];
+    if (!plan) return;
+    const size = part.end - part.start;
+    for (const block of plan.blocks)
+      if (block.from >= 1 && block.to <= size)
+        merged.blocks.push({
+          ...block,
+          from: block.from + part.start,
+          to: block.to + part.start,
+        });
+    for (const mark of plan.marks)
+      if (mark.line >= 1 && mark.line <= size)
+        merged.marks.push({ ...mark, line: mark.line + part.start });
+  });
+  return merged;
 }

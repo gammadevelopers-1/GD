@@ -8,7 +8,11 @@ import {
   IdeaEditor,
   type IdeaEditorHandle,
 } from "@/components/admin/projects/idea-editor";
-import { FormatButton } from "@/components/admin/sales/format-button";
+import {
+  FormatButton,
+  FormatOverlay,
+  type FormatState,
+} from "@/components/admin/sales/format-button";
 import { showAnswer } from "@/lib/sales/google-answer";
 import { Problem, SubmitButton } from "@/components/admin/sales/parts";
 import {
@@ -138,7 +142,7 @@ function BookForm({
   );
   const [editor, setEditor] = useState(0);
   const box = useRef<IdeaEditorHandle>(null);
-  const [formatting, setFormatting] = useState(false);
+  const [formatting, setFormatting] = useState<FormatState | null>(null);
   const [touched, setTouched] = useState(false);
   const { pending, problem, setProblem, save } = useSave();
 
@@ -327,26 +331,29 @@ function BookForm({
       <div className="min-w-0">
         <div className="mb-1.5 flex items-center justify-between gap-3">
           <FieldTitle>Context</FieldTitle>
-          <FormatButton editor={box} onBusy={setFormatting} />
+          <FormatButton editor={box} onProgress={setFormatting} />
         </div>
-        <div
-          aria-busy={formatting}
-          className={cn(
-            "border-border bg-card has-[[contenteditable=true]:focus]:border-ring flex h-80 flex-col overflow-hidden rounded-xl border transition duration-200",
-            formatting && "pointer-events-none opacity-55 select-none",
-          )}
-        >
-          <IdeaEditor
-            ref={box}
-            key={editor}
-            initialDoc={brief as Doc}
-            editable
-            onChange={(doc) => {
-              setBrief(doc);
-              setTouched(true);
-            }}
-            placeholder="Who they are, what was said on LinkedIn and what to talk about"
-          />
+        <div className="relative">
+          <div
+            aria-busy={Boolean(formatting)}
+            className={cn(
+              "border-border bg-card has-[[contenteditable=true]:focus]:border-ring flex h-80 flex-col overflow-hidden rounded-xl border transition duration-200",
+              formatting && "pointer-events-none opacity-55 select-none",
+            )}
+          >
+            <IdeaEditor
+              ref={box}
+              key={editor}
+              initialDoc={brief as Doc}
+              editable
+              onChange={(doc) => {
+                setBrief(doc);
+                setTouched(true);
+              }}
+              placeholder="Who they are, what was said on LinkedIn and what to talk about"
+            />
+          </div>
+          <FormatOverlay state={formatting} />
         </div>
       </div>
 

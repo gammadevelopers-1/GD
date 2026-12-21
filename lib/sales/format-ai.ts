@@ -2,7 +2,11 @@ import "server-only";
 
 import Anthropic from "@anthropic-ai/sdk";
 
-import { PLAN_SCHEMA, readPlan, type FormatPlan } from "@/lib/sales/format-rules";
+import {
+  PLAN_SCHEMA,
+  readPlan,
+  type FormatPlan,
+} from "@/lib/sales/format-rules";
 
 const MODEL = "claude-sonnet-5-5";
 
@@ -47,7 +51,7 @@ export async function planFormat(
   lines: string[],
   ask: string,
 ): Promise<FormatAnswer> {
-  const client = new Anthropic({ timeout: 90_000, maxRetries: 1 });
+  const client = new Anthropic({ timeout: 25_000, maxRetries: 1 });
   const request = ask ? `<request>${ask}</request>\n\n` : "";
   const notes = lines.map((line, index) => `${index + 1} ${line}`).join("\n");
 
@@ -88,7 +92,7 @@ export async function planFormat(
     if (error instanceof Anthropic.RateLimitError)
       return fail("Too many requests right now. Try again in a minute.");
     if (error instanceof Anthropic.APIConnectionTimeoutError)
-      return fail("That took too long. Select a smaller part and format that.");
+      return fail("The formatter took too long.");
     if (error instanceof Anthropic.APIError)
       return fail("The formatter is not working right now. Try again.");
     throw error;

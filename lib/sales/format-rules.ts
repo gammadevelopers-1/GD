@@ -1,6 +1,11 @@
-export const FORMAT_LIMIT = 60_000;
+// Whole notes, checked in the browser.
+export const FORMAT_LIMIT = 300_000;
+export const LINE_LIMIT = 4_000;
+// One part, checked on the server.
+export const PART_LIMIT = { lines: 200, chars: 20_000 };
 export const ASK_LIMIT = 300;
-export const LINE_LIMIT = 2_000;
+// Formatting gives up on the AI after this and keeps the clean up only.
+export const FORMAT_DEADLINE = 55_000;
 
 export const BLOCK_TYPES = [
   "p",
@@ -57,7 +62,10 @@ export const PLAN_SCHEMA = {
 };
 
 const isInt = (value: unknown): value is number => Number.isInteger(value);
-const oneOf = <T extends string>(list: readonly T[], value: unknown): value is T =>
+const oneOf = <T extends string>(
+  list: readonly T[],
+  value: unknown,
+): value is T =>
   typeof value === "string" && (list as readonly string[]).includes(value);
 
 // Keeps only the parts of a reply that have the right shape.
@@ -74,7 +82,10 @@ export function readPlan(value: unknown): FormatPlan | null {
     }),
     marks: marks.flatMap((item) => {
       const { line, text, mark } = (item ?? {}) as Record<string, unknown>;
-      return isInt(line) && typeof text === "string" && text && oneOf(MARK_TYPES, mark)
+      return isInt(line) &&
+        typeof text === "string" &&
+        text &&
+        oneOf(MARK_TYPES, mark)
         ? [{ line, text, mark }]
         : [];
     }),
