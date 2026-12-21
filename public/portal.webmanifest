@@ -1,7 +1,7 @@
 {
   "id": "/sales",
-  "name": "Gamma Sales",
-  "short_name": "Gamma Sales",
+  "name": "Gamma Developers",
+  "short_name": "Gamma Developers",
   "description": "Leads, meetings and follow ups for the Gamma Developers sales team.",
   "start_url": "/sales",
   "scope": "/",

@@ -10,7 +10,7 @@ import { pushKey } from "@/lib/notifications/push";
 
 export const metadata: Metadata = {
   manifest: "/portal.webmanifest",
-  appleWebApp: { capable: true, title: "Gamma Sales" },
+  appleWebApp: { capable: true, title: "Gamma Developers" },
 };
 
 export default async function AdminLayout({
