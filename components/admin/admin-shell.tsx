@@ -10,6 +10,7 @@ import {
   FolderKanban,
   Inbox,
   KanbanSquare,
+  ListChecks,
   ListTodo,
   Megaphone,
   UsersRound,
@@ -85,6 +86,12 @@ const salesNav: (NavLinkItem & { need: "use" | "setup" | "review" })[] = [
 ];
 
 const workspaceNav: NavItem[] = [
+  {
+    label: "Tasks",
+    href: "/tasks",
+    icon: ListChecks,
+    roles: ["owner", "member", "finance"],
+  },
   {
     label: "Overview",
     href: "/dashboard",
