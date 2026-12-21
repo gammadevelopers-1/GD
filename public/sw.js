@@ -9,15 +9,26 @@ async function tellOpenPages() {
   for (const page of pages) page.postMessage({ type: "news" });
 }
 
+function pathOf(page) {
+  return new Promise((resolve) => {
+    const channel = new MessageChannel();
+    const timer = setTimeout(() => resolve(null), 500);
+    channel.port1.onmessage = (event) => {
+      clearTimeout(timer);
+      resolve(event.data?.path ?? null);
+    };
+    page.postMessage({ type: "where" }, [channel.port2]);
+  });
+}
+
 async function lookingAt(href) {
   const path = new URL(href, self.location.origin).pathname;
   const pages = await self.clients.matchAll({ type: "window" });
-  return pages.some(
-    (page) =>
-      page.focused &&
-      page.visibilityState === "visible" &&
-      new URL(page.url).pathname === path,
-  );
+  for (const page of pages) {
+    if (!page.focused || page.visibilityState !== "visible") continue;
+    if ((await pathOf(page)) === path) return true;
+  }
+  return false;
 }
 
 async function showNews(news) {
@@ -51,9 +62,12 @@ async function openNews({ id, href }) {
       : `${self.location.origin}/sales`;
 
   const pages = await self.clients.matchAll({ type: "window" });
-  const open = pages.find((page) => page.url === url);
-  if (open) await open.focus();
-  else await self.clients.openWindow(url);
+  const open = pages.find((page) => page.focused) ?? pages[0];
+  if (open) {
+    await open.focus().catch(() => null);
+    const moved = await open.navigate(url).catch(() => null);
+    if (!moved) await self.clients.openWindow(url);
+  } else await self.clients.openWindow(url);
 
   if (id)
     await fetch("/api/push/read", {

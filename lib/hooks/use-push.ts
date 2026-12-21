@@ -160,6 +160,10 @@ export function startPush(key: string | null) {
   void refresh();
   if (watching) return;
   watching = true;
+  navigator.serviceWorker?.addEventListener("message", (event) => {
+    if (event.data?.type === "where")
+      event.ports[0]?.postMessage({ path: location.pathname });
+  });
   navigator.permissions
     ?.query({ name: "notifications" })
     .then((status) => {
