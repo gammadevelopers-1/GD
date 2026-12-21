@@ -222,6 +222,17 @@ function Filters({
       aria-busy={pending}
       className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center"
     >
+      <InputGroup className="col-span-2 h-9 sm:w-60 xl:w-72">
+        <InputGroupAddon>{pending ? <Spinner /> : <Search />}</InputGroupAddon>
+        <InputGroupInput
+          type="search"
+          value={search}
+          maxLength={100}
+          placeholder="Search title or T-12"
+          aria-label="Search tasks"
+          onChange={(event) => setSearch(event.target.value)}
+        />
+      </InputGroup>
       <DateRangePicker
         className="col-span-2 h-9 sm:w-auto"
         range={filters.range}
@@ -287,17 +298,6 @@ function Filters({
           Clear
         </Button>
       ) : null}
-      <InputGroup className="col-span-2 h-9 sm:ml-auto sm:w-64 xl:w-80">
-        <InputGroupAddon>{pending ? <Spinner /> : <Search />}</InputGroupAddon>
-        <InputGroupInput
-          type="search"
-          value={search}
-          maxLength={100}
-          placeholder="Search title or T-12"
-          aria-label="Search tasks"
-          onChange={(event) => setSearch(event.target.value)}
-        />
-      </InputGroup>
     </section>
   );
 }

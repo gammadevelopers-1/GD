@@ -1,44 +1,71 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState, useTransition } from "react";
-import { ArrowLeft, ExternalLink, KeyRound, Trash2, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  CalendarDays,
+  Check,
+  ChevronDown,
+  Copy,
+  ExternalLink,
+  FolderKanban,
+  Link2,
+  MoreHorizontal,
+  Plus,
+  Trash2,
+  Video,
+  X,
+} from "lucide-react";
 import { toast } from "sonner";
 
-import { deleteTask, updateTask } from "@/app/(admin)/tasks/actions";
 import {
-  Field,
-  PersonSelect,
-  ProjectSelect,
-  SELECT,
-  SelectShell,
-  StatusPill,
-  StatusSelect,
-} from "@/components/admin/work/fields";
+  createProject,
+  deleteTask,
+  updateTask,
+} from "@/app/(admin)/tasks/actions";
+import { ConfirmDialog } from "@/components/admin/sales/controls";
+import { BackLink, Panel } from "@/components/admin/sales/parts";
+import { Face } from "@/components/admin/work/face";
 import { TaskChat, type ChatMember } from "@/components/admin/work/task-chat";
+import { parseDate, serialiseDate } from "@/components/common/form-date-picker";
+import { Button } from "@/components/ui/button";
+import { Calendar } from "@/components/ui/calendar";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from "@/components/ui/command";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from "@/components/ui/input-group";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import { Spinner } from "@/components/ui/spinner";
+import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import {
-  BUTTON_DANGER,
-  BUTTON_PRIMARY,
-  BUTTON_SECONDARY,
-  INPUT,
-  PANEL,
-} from "@/lib/admin-ui";
 import { cn } from "@/lib/utils";
 import {
+  TASK_STATUSES,
+  TASK_STATUS_LABEL,
   linkList,
   safeHref,
   taskCode,
-  weekLabel,
   type TaskMessage,
   type TaskStatus,
   type WorkPerson,
@@ -59,6 +86,36 @@ type Draft = {
   links: string;
 };
 
+type SaveState = "idle" | "saving" | "saved" | "failed";
+
+const TYPING_PAUSE = 800;
+
+const CHIP =
+  "h-8 max-w-full gap-1.5 bg-white px-2.5 text-[13px] font-normal shadow-xs hover:bg-white hover:shadow-md aria-expanded:bg-white";
+
+const STATUS_DOT: Record<TaskStatus, string> = {
+  todo: "bg-[#87928c]",
+  in_progress: "bg-blue-600",
+  in_review: "bg-amber-500",
+  done: "bg-gd-green",
+  blocked: "bg-red-600",
+};
+
+const STATUS_TINT: Record<TaskStatus, string> = {
+  todo: "bg-secondary",
+  in_progress: "bg-[oklch(0.97_0.014_255)]",
+  in_review: "bg-[oklch(0.97_0.014_95)]",
+  done: "bg-[oklch(0.97_0.014_150)]",
+  blocked: "bg-[oklch(0.97_0.014_12)]",
+};
+
+const dayFormat = new Intl.DateTimeFormat("en-GB", {
+  weekday: "short",
+  day: "numeric",
+  month: "short",
+  timeZone: "UTC",
+});
+
 function draftOf(task: WorkTask, extraIds: string[]): Draft {
   return {
     title: task.title,
@@ -73,6 +130,9 @@ function draftOf(task: WorkTask, extraIds: string[]): Draft {
     links: task.links,
   };
 }
+
+const peopleKey = (draft: Draft) =>
+  [draft.personId, draft.managerId, ...draft.extraIds].join(",");
 
 export function TaskEditor({
   task,
@@ -95,32 +155,73 @@ export function TaskEditor({
   };
 }) {
   const router = useRouter();
-  const [projects, setProjects] = useState(initialProjects);
+  const [made, setMade] = useState<WorkProject[]>([]);
   const [draft, setDraft] = useState<Draft>(() => draftOf(task, extraIds));
   const [saved, setSaved] = useState<Draft>(() => draftOf(task, extraIds));
-  const [confirming, setConfirming] = useState(false);
+  const [state, setState] = useState<SaveState>("idle");
+  const [retry, setRetry] = useState(0);
   const [view, setView] = useState<"details" | "chat">("details");
-  const [pending, startTransition] = useTransition();
+  const [removing, setRemoving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [seen, setSeen] = useState({ task, extraIds });
+  const wait = useRef(TYPING_PAUSE);
+  const busy = useRef(false);
 
-  useEffect(() => setProjects(initialProjects), [initialProjects]);
+  const dirty = JSON.stringify(draft) !== JSON.stringify(saved);
 
-  const dirty = useMemo(
-    () => JSON.stringify(draft) !== JSON.stringify(saved),
-    [draft, saved],
+  if (seen.task !== task || seen.extraIds !== extraIds) {
+    setSeen({ task, extraIds });
+    if (!dirty) {
+      const fresh = draftOf(task, extraIds);
+      setSaved(fresh);
+      setDraft(fresh);
+    }
+  }
+
+  const projects = useMemo(
+    () =>
+      [
+        ...initialProjects,
+        ...made.filter(
+          (item) => !initialProjects.some((known) => known.id === item.id),
+        ),
+      ].sort((a, b) => a.name.localeCompare(b.name)),
+    [initialProjects, made],
   );
 
-  // Take fresh server data (someone else's change, a status set from the
-  // table) only while nothing is being typed, so a refresh never wipes edits.
-  const dirtyRef = useRef(dirty);
+  const ready =
+    dirty &&
+    draft.title.trim() !== "" &&
+    /^\d{4}-\d{2}-\d{2}$/.test(draft.date);
+
   useEffect(() => {
-    dirtyRef.current = dirty;
-  }, [dirty]);
-  useEffect(() => {
-    if (dirtyRef.current) return;
-    const fresh = draftOf(task, extraIds);
-    setSaved(fresh);
-    setDraft(fresh);
-  }, [task, extraIds]);
+    if (!ready) return;
+    const snapshot = draft;
+    const before = saved;
+    const timer = window.setTimeout(async () => {
+      if (busy.current) return;
+      busy.current = true;
+      setState("saving");
+      const result = await updateTask(task.id, {
+        ...snapshot,
+        videoUrl: snapshot.videoUrl.trim() || null,
+      }).catch(() => ({
+        ok: false as const,
+        error: "Not saved. Check your internet and try again.",
+      }));
+      busy.current = false;
+      if (!result.ok) {
+        setState("failed");
+        toast.error(result.error);
+        return;
+      }
+      setSaved(snapshot);
+      setState("saved");
+      if (peopleKey(before) !== peopleKey(snapshot)) router.refresh();
+    }, wait.current);
+    wait.current = TYPING_PAUSE;
+    return () => window.clearTimeout(timer);
+  }, [ready, draft, saved, retry, task.id, router]);
 
   useEffect(() => {
     if (!dirty) return;
@@ -129,42 +230,30 @@ export function TaskEditor({
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
 
-  const set = <K extends keyof Draft>(key: K, value: Draft[K]) =>
+  function change<K extends keyof Draft>(key: K, value: Draft[K], now = false) {
+    if (now) wait.current = 0;
     setDraft((current) => ({ ...current, [key]: value }));
-
-  function save() {
-    startTransition(async () => {
-      const result = await updateTask(task.id, {
-        ...draft,
-        videoUrl: draft.videoUrl || null,
-      });
-      if (!result.ok) {
-        toast.error(result.error);
-        return;
-      }
-      setSaved(draft);
-      toast.success("Saved");
-      router.refresh();
-    });
   }
 
   function remove() {
-    startTransition(async () => {
-      const result = await deleteTask(task.id);
-      if (!result.ok) {
-        toast.error(result.error);
-        return;
-      }
-      toast.success(`${taskCode(task.number)} deleted`);
-      router.push("/tasks");
-    });
+    setDeleting(true);
+    deleteTask(task.id)
+      .then((result) => {
+        if (!result.ok) {
+          setDeleting(false);
+          toast.error(result.error);
+          return;
+        }
+        toast.success(`${taskCode(task.number)} deleted`);
+        router.push("/tasks");
+      })
+      .catch(() => {
+        setDeleting(false);
+        toast.error("The task was not deleted. Try again.");
+      });
   }
 
-  const videoHref = safeHref(draft.videoUrl);
-  const links = linkList(draft.links);
-  const project = projects.find((item) => item.id === draft.projectId);
   const byId = new Map(people.map((person) => [person.id, person]));
-
   const members: ChatMember[] = [];
   const addMember = (id: string | null, role: string | null) => {
     const person = id ? byId.get(id) : null;
@@ -180,28 +269,59 @@ export function TaskEditor({
   addMember(saved.managerId, "manager");
   for (const id of saved.extraIds) addMember(id, null);
 
-  const onTaskAlready = new Set(
-    [draft.personId, draft.managerId, ...draft.extraIds].filter(Boolean),
-  );
-  const canAdd = people.filter((person) => !onTaskAlready.has(person.id));
-
-  const backLink = (className?: string) => (
-    <Link
-      href="/tasks"
-      className={cn(
-        "inline-flex items-center gap-1.5 text-xs font-medium text-black/50 hover:text-black",
-        className,
-      )}
-    >
-      <ArrowLeft className="size-3.5" />
-      Tasks
-    </Link>
+  const tools = (
+    <div className="flex items-center gap-1">
+      <SaveNote
+        state={state}
+        dirty={dirty}
+        onRetry={() => setRetry((count) => count + 1)}
+      />
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-lg"
+            aria-label="More"
+          >
+            <MoreHorizontal />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="min-w-44">
+          <DropdownMenuItem
+            onSelect={() =>
+              navigator.clipboard
+                .writeText(window.location.href)
+                .then(() => toast.success("Link copied"))
+                .catch(() => toast.error("Could not copy the link"))
+            }
+          >
+            <Copy />
+            Copy link
+          </DropdownMenuItem>
+          {canDelete ? (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                variant="destructive"
+                onSelect={() => setRemoving(true)}
+              >
+                <Trash2 />
+                Delete task
+              </DropdownMenuItem>
+            </>
+          ) : null}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
   );
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between gap-3 lg:hidden">
-        {backLink()}
+    <div data-sales="page" className="space-y-3">
+      <div className="flex items-center gap-2 lg:hidden">
+        <span className="mr-auto">
+          <BackLink href="/tasks">Tasks</BackLink>
+        </span>
         <ToggleGroup
           type="single"
           variant="outline"
@@ -215,302 +335,112 @@ export function TaskEditor({
         >
           <ToggleGroupItem
             value="details"
-            className="data-[state=on]:bg-gd-panel-dark px-3 text-xs data-[state=on]:text-white"
+            className="data-[state=on]:bg-foreground data-[state=on]:text-background px-3 text-xs"
           >
             Details
           </ToggleGroupItem>
           <ToggleGroupItem
             value="chat"
-            className="data-[state=on]:bg-gd-panel-dark px-3 text-xs data-[state=on]:text-white"
+            className="data-[state=on]:bg-foreground data-[state=on]:text-background px-3 text-xs"
           >
             Chat
           </ToggleGroupItem>
         </ToggleGroup>
+        {tools}
       </div>
 
-      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(340px,420px)] xl:grid-cols-[minmax(0,1fr)_460px]">
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(21rem,25rem)] xl:grid-cols-[minmax(0,1fr)_28rem]">
         <div
           className={cn(
-            "min-w-0 space-y-5",
+            "min-w-0 space-y-4",
             view === "chat" && "max-lg:hidden",
           )}
         >
-          {backLink("max-lg:hidden")}
-
-          <div className="flex flex-wrap items-center gap-3">
-            <span className="font-mono text-sm text-black/45">
-              {taskCode(task.number)}
-            </span>
-            <StatusPill status={saved.status} />
-            <span className="font-mono text-xs text-black/45">
-              {weekLabel(draft.date || task.date)}
-            </span>
+          <div className="flex items-center justify-between gap-2 max-lg:hidden">
+            <BackLink href="/tasks">Tasks</BackLink>
+            {tools}
           </div>
 
-          <form
-            className="space-y-5"
-            onSubmit={(event) => {
-              event.preventDefault();
-              if (dirty && draft.title.trim()) save();
-            }}
+          <header
+            className={cn(
+              "rounded-2xl p-5 transition-colors duration-300 sm:p-6",
+              STATUS_TINT[draft.status],
+            )}
           >
-            <input
+            <p className="text-muted-foreground text-[13px] leading-5 tabular-nums">
+              {taskCode(task.number)}
+            </p>
+            <Textarea
+              variant="bare"
               aria-label="Title"
-              className="font-display! w-full rounded-xl border border-transparent bg-transparent px-1 text-[1.75rem]! leading-tight! font-semibold! tracking-[-0.04em] text-[#14171a] outline-none placeholder:text-black/25 hover:border-black/[0.08] focus:border-black/20 focus:bg-white sm:text-[2.1rem]!"
+              rows={1}
               value={draft.title}
               maxLength={200}
               placeholder="Task title"
-              onChange={(event) => set("title", event.target.value)}
+              onChange={(event) =>
+                change("title", event.target.value.replace(/\n/g, " "))
+              }
+              onBlur={() => {
+                if (!draft.title.trim()) change("title", saved.title);
+              }}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") {
+                  event.preventDefault();
+                  event.currentTarget.blur();
+                }
+              }}
+              className="placeholder:text-muted-foreground/60 -mx-1.5 mt-1 field-sizing-content w-[calc(100%+0.75rem)] resize-none rounded-lg px-1.5 py-0 text-2xl leading-9 font-semibold tracking-[-0.03em] hover:bg-white/60 focus:bg-white sm:text-[28px]"
             />
-
-            <section
-              className={cn(PANEL, "grid gap-4 p-4 sm:grid-cols-2 sm:p-5")}
-            >
-              <Field label="Assigned to" htmlFor="task-person">
-                <PersonSelect
-                  id="task-person"
-                  people={people}
-                  value={draft.personId}
-                  onChange={(id) => set("personId", id)}
-                />
-              </Field>
-              <Field label="Manager" htmlFor="task-manager">
-                <PersonSelect
-                  id="task-manager"
-                  people={people}
-                  value={draft.managerId}
-                  onChange={(id) => set("managerId", id)}
-                />
-              </Field>
-              <Field label="Project" htmlFor="task-project">
-                <ProjectSelect
-                  id="task-project"
-                  projects={projects}
-                  value={draft.projectId}
-                  onChange={(id) => set("projectId", id)}
-                  onCreated={(created) =>
-                    setProjects((list) =>
-                      [...list, created].sort((a, b) =>
-                        a.name.localeCompare(b.name),
-                      ),
-                    )
-                  }
-                />
-                {project ? (
-                  <Link
-                    href={`/tasks/projects/${project.id}`}
-                    className="mt-1.5 inline-flex items-center gap-1 px-1 text-[11px] font-medium text-black/50 hover:text-black"
-                  >
-                    <KeyRound className="size-3" />
-                    Open project page
-                  </Link>
-                ) : null}
-              </Field>
-              <Field label="Status" htmlFor="task-status">
-                <StatusSelect
-                  id="task-status"
-                  value={draft.status}
-                  onChange={(status) => set("status", status)}
-                />
-              </Field>
-              <Field label="Date" htmlFor="task-date">
-                <input
-                  id="task-date"
-                  type="date"
-                  className={cn(INPUT, "h-10")}
-                  value={draft.date}
-                  onChange={(event) => set("date", event.target.value)}
-                />
-              </Field>
-              <Field label="Also in chat" htmlFor="task-extra">
-                <div className="space-y-2">
-                  {canAdd.length ? (
-                    <SelectShell>
-                      <select
-                        id="task-extra"
-                        className={SELECT}
-                        value=""
-                        onChange={(event) => {
-                          const id = event.target.value;
-                          if (id) set("extraIds", [...draft.extraIds, id]);
-                        }}
-                      >
-                        <option value="">Add someone</option>
-                        {canAdd.map((person) => (
-                          <option key={person.id} value={person.id}>
-                            {person.name}
-                          </option>
-                        ))}
-                      </select>
-                    </SelectShell>
-                  ) : null}
-                  {draft.extraIds.length ? (
-                    <div className="flex flex-wrap gap-1.5">
-                      {draft.extraIds.map((id) => (
-                        <span
-                          key={id}
-                          className="inline-flex h-7 items-center gap-1 rounded-full border border-black/[0.09] bg-white pr-1 pl-2.5 text-xs text-black/70"
-                        >
-                          {byId.get(id)?.name ?? "Removed"}
-                          <button
-                            type="button"
-                            aria-label={`Take ${byId.get(id)?.name ?? "them"} out of the chat`}
-                            className="grid size-5 place-items-center rounded-full text-black/40 hover:bg-black/[0.06] hover:text-black"
-                            onClick={() =>
-                              set(
-                                "extraIds",
-                                draft.extraIds.filter((item) => item !== id),
-                              )
-                            }
-                          >
-                            <X className="size-3" />
-                          </button>
-                        </span>
-                      ))}
-                    </div>
-                  ) : null}
-                </div>
-              </Field>
-            </section>
-
-            <section className={cn(PANEL, "space-y-4 p-4 sm:p-5")}>
-              <Field label="Description" htmlFor="task-description">
-                <textarea
-                  id="task-description"
-                  className={cn(
-                    INPUT,
-                    "min-h-[220px] resize-y py-2.5 leading-6",
-                  )}
-                  placeholder="What the task is, what done looks like, anything the person needs to know"
-                  value={draft.description}
-                  maxLength={20000}
-                  onChange={(event) => set("description", event.target.value)}
-                />
-              </Field>
-
-              <Field label="Video link" htmlFor="task-video">
-                <div className="flex gap-2">
-                  <input
-                    id="task-video"
-                    type="url"
-                    inputMode="url"
-                    className={cn(INPUT, "h-10")}
-                    placeholder="https://www.loom.com/share/…"
-                    value={draft.videoUrl}
-                    maxLength={2000}
-                    onChange={(event) => set("videoUrl", event.target.value)}
-                  />
-                  {videoHref ? (
-                    <a
-                      href={videoHref}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className={cn(BUTTON_SECONDARY, "h-10 shrink-0")}
-                    >
-                      <ExternalLink className="size-4" />
-                      Open
-                    </a>
-                  ) : null}
-                </div>
-              </Field>
-
-              <Field label="Other links (one per line)" htmlFor="task-links">
-                <textarea
-                  id="task-links"
-                  className={cn(
-                    INPUT,
-                    "min-h-[90px] resize-y py-2.5 leading-6",
-                  )}
-                  placeholder={"Figma, docs, tickets…"}
-                  value={draft.links}
-                  maxLength={5000}
-                  onChange={(event) => set("links", event.target.value)}
-                />
-                {links.length ? (
-                  <ul className="mt-2 space-y-1 px-1">
-                    {links.map((link, index) => {
-                      const href = safeHref(link);
-                      return (
-                        <li
-                          key={`${link}-${index}`}
-                          className="truncate text-xs"
-                        >
-                          {href ? (
-                            <a
-                              href={href}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="text-blue-800 underline decoration-blue-800/30 underline-offset-2 hover:decoration-blue-800"
-                            >
-                              {link}
-                            </a>
-                          ) : (
-                            <span className="text-black/55">{link}</span>
-                          )}
-                        </li>
-                      );
-                    })}
-                  </ul>
-                ) : null}
-              </Field>
-            </section>
-
-            <div className="sticky bottom-4 z-10 flex items-center justify-between gap-3 rounded-2xl border border-black/[0.07] bg-white/90 p-2.5 backdrop-blur">
-              {canDelete ? (
-                <button
-                  type="button"
-                  className="inline-flex h-10 items-center gap-1.5 rounded-xl px-3 text-xs font-medium text-red-700 transition hover:bg-red-50"
-                  onClick={() => setConfirming(true)}
-                >
-                  <Trash2 className="size-4" />
-                  Delete task
-                </button>
-              ) : (
-                <span />
-              )}
-              <div className="flex items-center gap-3">
-                <span className="text-xs text-black/45">
-                  {dirty ? "Unsaved changes" : "All saved"}
-                </span>
-                <button
-                  type="submit"
-                  className={cn(BUTTON_PRIMARY, "h-10")}
-                  disabled={pending || !dirty || !draft.title.trim()}
-                >
-                  {pending ? "Saving…" : "Save"}
-                </button>
-              </div>
+            <div className="mt-4 flex flex-wrap items-center gap-2">
+              <StatusMenu
+                value={draft.status}
+                onChange={(status) => change("status", status, true)}
+              />
+              <PersonPick
+                label="Assigned to"
+                people={people}
+                value={draft.personId}
+                onChange={(id) => change("personId", id, true)}
+              />
+              <PersonPick
+                label="Manager"
+                people={people}
+                value={draft.managerId}
+                onChange={(id) => change("managerId", id, true)}
+              />
+              <ProjectPick
+                projects={projects}
+                value={draft.projectId}
+                onChange={(id) => change("projectId", id, true)}
+                onCreated={(project) => setMade((list) => [...list, project])}
+              />
+              <DatePick
+                value={draft.date}
+                onChange={(day) => change("date", day, true)}
+              />
             </div>
-          </form>
+          </header>
 
-          <Dialog open={confirming} onOpenChange={setConfirming}>
-            <DialogContent className="sm:max-w-md">
-              <DialogHeader>
-                <DialogTitle>Delete {taskCode(task.number)}?</DialogTitle>
-                <DialogDescription>
-                  &ldquo;{task.title}&rdquo; and everything on its page will be
-                  gone. This cannot be undone.
-                </DialogDescription>
-              </DialogHeader>
-              <DialogFooter className="gap-2 sm:gap-2">
-                <button
-                  type="button"
-                  className={cn(BUTTON_SECONDARY, "h-10")}
-                  onClick={() => setConfirming(false)}
-                >
-                  Keep it
-                </button>
-                <button
-                  type="button"
-                  className={cn(BUTTON_DANGER, "h-10 px-4 text-sm")}
-                  disabled={pending}
-                  onClick={remove}
-                >
-                  Delete
-                </button>
-              </DialogFooter>
-            </DialogContent>
-          </Dialog>
+          <Panel soft title="Description">
+            <Textarea
+              variant="bare"
+              aria-label="Description"
+              value={draft.description}
+              maxLength={20000}
+              placeholder="What needs doing, and what done looks like"
+              onChange={(event) => change("description", event.target.value)}
+              className="placeholder:text-muted-foreground/70 field-sizing-content min-h-36 resize-none text-[15px] leading-7"
+            />
+          </Panel>
+
+          <Panel soft title="Links">
+            <Links
+              videoUrl={draft.videoUrl}
+              links={draft.links}
+              onVideo={(value, now) => change("videoUrl", value, now)}
+              onLinks={(value) => change("links", value, true)}
+            />
+          </Panel>
         </div>
 
         <TaskChat
@@ -521,12 +451,462 @@ export function TaskEditor({
           linked={chat.linked}
           initial={chat.messages}
           members={members}
+          people={people}
+          fixedIds={[draft.personId, draft.managerId].filter(
+            (id): id is string => Boolean(id),
+          )}
+          extraIds={draft.extraIds}
+          onExtras={(ids) => change("extraIds", ids, true)}
           className={cn(
             "h-[calc(100dvh-9.5rem)] lg:sticky lg:top-[4.25rem] lg:h-[calc(100dvh-6.75rem)]",
             view === "details" && "max-lg:hidden",
           )}
         />
       </div>
+
+      <ConfirmDialog
+        open={removing}
+        onClose={() => setRemoving(false)}
+        question={`Delete ${taskCode(task.number)}?`}
+        confirm="Delete"
+        pending={deleting}
+        onConfirm={remove}
+      />
+    </div>
+  );
+}
+
+function SaveNote({
+  state,
+  dirty,
+  onRetry,
+}: {
+  state: SaveState;
+  dirty: boolean;
+  onRetry: () => void;
+}) {
+  if (state === "failed")
+    return (
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        className="text-destructive"
+        onClick={onRetry}
+      >
+        Not saved, try again
+      </Button>
+    );
+  if (state === "saving" || dirty)
+    return (
+      <span className="text-muted-foreground flex items-center gap-1.5 px-2 text-[13px]">
+        <Spinner className="size-3.5" />
+        Saving
+      </span>
+    );
+  if (state === "saved")
+    return (
+      <span className="text-muted-foreground flex items-center gap-1.5 px-2 text-[13px]">
+        <Check className="size-3.5" />
+        Saved
+      </span>
+    );
+  return null;
+}
+
+function StatusMenu({
+  value,
+  onChange,
+}: {
+  value: TaskStatus;
+  onChange: (status: TaskStatus) => void;
+}) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          type="button"
+          variant="ghost"
+          aria-label={`Status: ${TASK_STATUS_LABEL[value]}`}
+          className={CHIP}
+        >
+          <span
+            aria-hidden
+            className={cn("size-2 rounded-full", STATUS_DOT[value])}
+          />
+          <span className="font-medium">{TASK_STATUS_LABEL[value]}</span>
+          <ChevronDown className="text-muted-foreground size-3" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="min-w-44">
+        {TASK_STATUSES.map((status) => (
+          <DropdownMenuItem key={status} onSelect={() => onChange(status)}>
+            <span
+              aria-hidden
+              className={cn("size-2 rounded-full", STATUS_DOT[status])}
+            />
+            {TASK_STATUS_LABEL[status]}
+            {status === value ? <Check className="ml-auto" /> : null}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+function PersonPick({
+  label,
+  people,
+  value,
+  onChange,
+}: {
+  label: string;
+  people: WorkPerson[];
+  value: string | null;
+  onChange: (id: string | null) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const person = people.find((item) => item.id === value) ?? null;
+  const pick = (id: string | null) => {
+    setOpen(false);
+    if (id !== value) onChange(id);
+  };
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button
+          type="button"
+          variant="ghost"
+          aria-label={`${label}: ${person?.name ?? "no one"}`}
+          className={CHIP}
+        >
+          <span className="text-muted-foreground">{label}</span>
+          {person ? (
+            <>
+              <Face name={person.name} linked={Boolean(person.profileId)} />
+              <span className="truncate font-medium">{person.name}</span>
+            </>
+          ) : (
+            <span className="text-muted-foreground">No one</span>
+          )}
+          <ChevronDown className="text-muted-foreground size-3" />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="start" collisionPadding={12} className="w-60 p-0">
+        <Command>
+          <CommandInput placeholder="Search people" />
+          <CommandList>
+            <CommandEmpty>No one found</CommandEmpty>
+            <CommandGroup>
+              <CommandItem
+                value="No one"
+                data-checked={value === null}
+                onSelect={() => pick(null)}
+              >
+                <span className="text-muted-foreground">No one</span>
+              </CommandItem>
+              {people.map((item) => (
+                <CommandItem
+                  key={item.id}
+                  value={item.name}
+                  data-checked={item.id === value}
+                  onSelect={() => pick(item.id)}
+                >
+                  <Face name={item.name} linked={Boolean(item.profileId)} />
+                  {item.name}
+                </CommandItem>
+              ))}
+            </CommandGroup>
+          </CommandList>
+        </Command>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+function ProjectPick({
+  projects,
+  value,
+  onChange,
+  onCreated,
+}: {
+  projects: WorkProject[];
+  value: string | null;
+  onChange: (id: string | null) => void;
+  onCreated: (project: WorkProject) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState("");
+  const [creating, setCreating] = useState(false);
+  const project = projects.find((item) => item.id === value) ?? null;
+  const typed = search.trim();
+  const exists = projects.some(
+    (item) => item.name.toLowerCase() === typed.toLowerCase(),
+  );
+
+  const pick = (id: string | null) => {
+    setOpen(false);
+    setSearch("");
+    if (id !== value) onChange(id);
+  };
+
+  function create() {
+    setCreating(true);
+    createProject(typed)
+      .then((result) => {
+        setCreating(false);
+        if (!result.ok) {
+          toast.error(result.error);
+          return;
+        }
+        onCreated(result.data);
+        pick(result.data.id);
+        toast.success(`${result.data.name} added`);
+      })
+      .catch(() => {
+        setCreating(false);
+        toast.error("The project was not added. Try again.");
+      });
+  }
+
+  return (
+    <Popover
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (!next) setSearch("");
+      }}
+    >
+      <PopoverTrigger asChild>
+        <Button
+          type="button"
+          variant="ghost"
+          aria-label={`Project: ${project?.name ?? "none"}`}
+          className={CHIP}
+        >
+          <FolderKanban className="text-muted-foreground size-3.5" />
+          <span
+            className={cn(
+              "truncate",
+              project ? "font-medium" : "text-muted-foreground",
+            )}
+          >
+            {project?.name ?? "No project"}
+          </span>
+          <ChevronDown className="text-muted-foreground size-3" />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="start" collisionPadding={12} className="w-64 p-0">
+        <Command>
+          <CommandInput
+            placeholder="Search or add a project"
+            value={search}
+            onValueChange={setSearch}
+          />
+          <CommandList>
+            <CommandGroup>
+              <CommandItem
+                value="No project"
+                data-checked={value === null}
+                onSelect={() => pick(null)}
+              >
+                <span className="text-muted-foreground">No project</span>
+              </CommandItem>
+              {projects.map((item) => (
+                <CommandItem
+                  key={item.id}
+                  value={item.name}
+                  data-checked={item.id === value}
+                  onSelect={() => pick(item.id)}
+                >
+                  {item.name}
+                </CommandItem>
+              ))}
+              {typed && !exists ? (
+                <CommandItem
+                  value={`add ${typed}`}
+                  disabled={creating}
+                  onSelect={create}
+                  forceMount
+                >
+                  {creating ? <Spinner /> : <Plus />}
+                  Add &ldquo;{typed}&rdquo;
+                </CommandItem>
+              ) : null}
+            </CommandGroup>
+          </CommandList>
+        </Command>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+function DatePick({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (day: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const date = parseDate(value);
+  const text = /^\d{4}-\d{2}-\d{2}$/.test(value)
+    ? dayFormat.format(new Date(`${value}T00:00:00Z`))
+    : "Pick a date";
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button
+          type="button"
+          variant="ghost"
+          aria-label={`Date: ${text}`}
+          className={CHIP}
+        >
+          <CalendarDays className="text-muted-foreground size-3.5" />
+          <span className="font-medium">{text}</span>
+          <ChevronDown className="text-muted-foreground size-3" />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent
+        align="start"
+        collisionPadding={12}
+        className="w-auto p-0"
+      >
+        <Calendar
+          mode="single"
+          selected={date}
+          defaultMonth={date}
+          weekStartsOn={1}
+          onSelect={(next) => {
+            const day = serialiseDate(next);
+            setOpen(false);
+            if (day && day !== value) onChange(day);
+          }}
+        />
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+function Links({
+  videoUrl,
+  links,
+  onVideo,
+  onLinks,
+}: {
+  videoUrl: string;
+  links: string;
+  onVideo: (value: string, now?: boolean) => void;
+  onLinks: (value: string) => void;
+}) {
+  const [adding, setAdding] = useState("");
+  const list = linkList(links);
+  const video = safeHref(videoUrl);
+
+  function add(text: string) {
+    const fresh = linkList(text).filter((item) => !list.includes(item));
+    if (!fresh.length) return;
+    onLinks([...list, ...fresh].join("\n"));
+    setAdding("");
+  }
+
+  return (
+    <div className="space-y-3">
+      <InputGroup className="h-9 bg-white">
+        <InputGroupAddon>
+          <Video />
+        </InputGroupAddon>
+        <InputGroupInput
+          type="url"
+          inputMode="url"
+          aria-label="Video link"
+          value={videoUrl}
+          maxLength={2000}
+          placeholder="Paste the video link"
+          onChange={(event) => onVideo(event.target.value)}
+          onBlur={() => onVideo(videoUrl, true)}
+        />
+        {video ? (
+          <InputGroupAddon align="inline-end">
+            <InputGroupButton asChild size="icon-xs" aria-label="Open video">
+              <a href={video} target="_blank" rel="noopener noreferrer">
+                <ExternalLink />
+              </a>
+            </InputGroupButton>
+          </InputGroupAddon>
+        ) : null}
+      </InputGroup>
+
+      {list.length ? (
+        <ul className="-mx-2">
+          {list.map((link) => {
+            const href = safeHref(link);
+            return (
+              <li
+                key={link}
+                className="group hover:bg-muted flex items-center gap-2 rounded-lg px-2 py-1.5"
+              >
+                <Link2 className="text-muted-foreground size-3.5 shrink-0" />
+                {href ? (
+                  <a
+                    href={href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="min-w-0 flex-1 truncate text-[13px] text-blue-800 hover:underline"
+                  >
+                    {link}
+                  </a>
+                ) : (
+                  <span className="min-w-0 flex-1 truncate text-[13px]">
+                    {link}
+                  </span>
+                )}
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  aria-label={`Remove ${link}`}
+                  className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
+                  onClick={() =>
+                    onLinks(list.filter((item) => item !== link).join("\n"))
+                  }
+                >
+                  <X />
+                </Button>
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
+
+      <InputGroup className="h-9 bg-white">
+        <InputGroupAddon>
+          <Plus />
+        </InputGroupAddon>
+        <InputGroupInput
+          aria-label="Add a link"
+          value={adding}
+          maxLength={2000}
+          placeholder="Add a link: Figma, docs, tickets"
+          onChange={(event) => setAdding(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") {
+              event.preventDefault();
+              add(adding);
+            }
+          }}
+          onBlur={() => add(adding)}
+          onPaste={(event) => {
+            const text = event.clipboardData.getData("text");
+            if (text.includes("\n")) {
+              event.preventDefault();
+              add(text);
+            }
+          }}
+        />
+      </InputGroup>
     </div>
   );
 }

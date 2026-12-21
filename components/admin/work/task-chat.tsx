@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Lock, MessageCircle, SendHorizontal } from "lucide-react";
+import { Lock, SendHorizontal, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 
 import {
@@ -10,11 +10,29 @@ import {
   markTaskChatRead,
   sendTaskMessage,
 } from "@/app/(admin)/tasks/actions";
+import { Face } from "@/components/admin/work/face";
 import { Button } from "@/components/ui/button";
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from "@/components/ui/command";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { Textarea } from "@/components/ui/textarea";
-import { PANEL } from "@/lib/admin-ui";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
-import { safeHref, type TaskMessage } from "@/lib/work/tasks";
+import { safeHref, type TaskMessage, type WorkPerson } from "@/lib/work/tasks";
 
 export type ChatMember = {
   id: string;
@@ -89,6 +107,10 @@ export function TaskChat({
   linked,
   initial,
   members,
+  people,
+  fixedIds,
+  extraIds,
+  onExtras,
   className,
 }: {
   taskId: string;
@@ -98,6 +120,10 @@ export function TaskChat({
   linked: boolean;
   initial: TaskMessage[];
   members: ChatMember[];
+  people: WorkPerson[];
+  fixedIds: string[];
+  extraIds: string[];
+  onExtras: (ids: string[]) => void;
   className?: string;
 }) {
   const router = useRouter();
@@ -205,31 +231,47 @@ export function TaskChat({
   }
 
   return (
-    <section className={cn(PANEL, "flex min-h-0 flex-col bg-white", className)}>
-      <header className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-black/[0.06] px-4 py-3">
-        <h2 className="flex items-center gap-2 text-sm font-semibold text-[#14171a]">
-          <MessageCircle className="size-4 text-black/45" />
-          Chat
-        </h2>
-        <div className="flex min-w-0 flex-wrap gap-1.5">
-          {members.map((member) => (
-            <span
-              key={member.id}
-              title={member.linked ? undefined : "No account linked, no alerts"}
-              className={cn(
-                "bg-gd-panel inline-flex items-center gap-1 rounded-full border border-black/[0.08] px-2 py-0.5 text-[11.5px] text-black/70",
-                !member.linked && "border-dashed text-black/40",
-              )}
-            >
-              {member.name}
-              {member.role ? (
-                <span className="text-black/40">· {member.role}</span>
-              ) : null}
-              {member.linked ? null : (
-                <span className="text-black/35">· no account</span>
-              )}
-            </span>
-          ))}
+    <section
+      className={cn(
+        "bg-muted flex min-h-0 flex-col overflow-hidden rounded-2xl",
+        className,
+      )}
+    >
+      <header className="flex items-center gap-3 border-b border-black/[0.06] px-4 py-3">
+        <h2 className="text-[15px] font-semibold">Chat</h2>
+        <div className="ml-auto flex min-w-0 items-center gap-2">
+          <div className="flex min-w-0 -space-x-1.5">
+            {members.map((member) => (
+              <Tooltip key={member.id}>
+                <TooltipTrigger asChild>
+                  <span tabIndex={0} className="rounded-full">
+                    <Face
+                      big
+                      name={member.name}
+                      linked={member.linked}
+                      className="ring-muted ring-2"
+                    />
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent>
+                  {[
+                    member.name,
+                    member.role,
+                    member.linked ? null : "no account, no alerts",
+                  ]
+                    .filter(Boolean)
+                    .join(", ")}
+                </TooltipContent>
+              </Tooltip>
+            ))}
+          </div>
+          <ChatPeople
+            people={people}
+            members={members}
+            fixedIds={fixedIds}
+            extraIds={extraIds}
+            onExtras={onExtras}
+          />
         </div>
       </header>
 
@@ -260,7 +302,7 @@ export function TaskChat({
                 return (
                   <div key={message.id}>
                     {newDay ? (
-                      <p className="py-3 text-center font-mono text-[10px] tracking-[0.14em] text-black/35 uppercase">
+                      <p className="text-muted-foreground py-3 text-center text-xs">
                         {dayFormat.format(new Date(message.createdAt))}
                       </p>
                     ) : null}
@@ -284,7 +326,7 @@ export function TaskChat({
                           "max-w-[85%] rounded-2xl border px-3 py-2 text-[13.5px] leading-[1.45] break-words whitespace-pre-wrap text-[#14171a]",
                           mine
                             ? "border-gd-green-edge/25 bg-gd-green/14"
-                            : "bg-gd-panel border-black/[0.07]",
+                            : "border-transparent bg-white shadow-xs",
                           message.sending && "opacity-60",
                         )}
                       >
@@ -357,5 +399,77 @@ export function TaskChat({
         </div>
       )}
     </section>
+  );
+}
+
+function ChatPeople({
+  people,
+  members,
+  fixedIds,
+  extraIds,
+  onExtras,
+}: {
+  people: WorkPerson[];
+  members: ChatMember[];
+  fixedIds: string[];
+  extraIds: string[];
+  onExtras: (ids: string[]) => void;
+}) {
+  const roleOf = (id: string) =>
+    members.find((member) => member.id === id)?.role ?? null;
+
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          aria-label="People in this chat"
+        >
+          <UserPlus />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="end" collisionPadding={12} className="w-64 p-0">
+        <Command>
+          <CommandInput placeholder="Add someone to the chat" />
+          <CommandList>
+            <CommandEmpty>No one found</CommandEmpty>
+            <CommandGroup>
+              {people.map((person) => {
+                const fixed = fixedIds.includes(person.id);
+                const inChat = fixed || extraIds.includes(person.id);
+                return (
+                  <CommandItem
+                    key={person.id}
+                    value={person.name}
+                    disabled={fixed}
+                    data-checked={inChat}
+                    onSelect={() =>
+                      onExtras(
+                        inChat
+                          ? extraIds.filter((id) => id !== person.id)
+                          : [...extraIds, person.id],
+                      )
+                    }
+                  >
+                    <Face
+                      name={person.name}
+                      linked={Boolean(person.profileId)}
+                    />
+                    <span className="truncate">{person.name}</span>
+                    {fixed ? (
+                      <span className="text-muted-foreground text-xs">
+                        {roleOf(person.id)}
+                      </span>
+                    ) : null}
+                  </CommandItem>
+                );
+              })}
+            </CommandGroup>
+          </CommandList>
+        </Command>
+      </PopoverContent>
+    </Popover>
   );
 }
