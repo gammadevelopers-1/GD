@@ -143,14 +143,27 @@ export async function pushNews() {
   );
 }
 
-export async function pushTest(profileId: string, endpoint: string) {
+async function findDevice(profileId: string, endpoint: string) {
   const found = await adminRpc("app_push_devices_of", { target: profileId });
-  if (!found.ok) return false;
-  const device = (found.data as Device[]).find(
-    (item) => item.endpoint === endpoint,
+  if (!found.ok) return null;
+  return (
+    (found.data as Device[]).find((item) => item.endpoint === endpoint) ??
+    ("gone" as const)
   );
-  if (!device) return false;
-  const { sent } = await sendAll([
+}
+
+export async function pushDeviceGone(profileId: string, endpoint: string) {
+  return (await findDevice(profileId, endpoint)) === "gone";
+}
+
+export async function pushTest(
+  profileId: string,
+  endpoint: string,
+): Promise<"sent" | "gone" | "failed"> {
+  const device = await findDevice(profileId, endpoint);
+  if (!device) return "failed";
+  if (device === "gone") return "gone";
+  const { sent, failed } = await sendAll([
     {
       device,
       news: {
@@ -162,5 +175,6 @@ export async function pushTest(profileId: string, endpoint: string) {
       },
     },
   ]);
-  return sent === 1;
+  if (sent) return "sent";
+  return failed ? "failed" : "gone";
 }

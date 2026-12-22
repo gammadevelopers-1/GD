@@ -33,6 +33,7 @@ export type DeviceKind = "apple" | "android" | "computer";
 
 const OFF = "gd-push-off";
 const HIDDEN = "gd-push-hidden";
+const SAVED = "gd-push-saved";
 const START: Snapshot = {
   state: "loading",
   canInstall: false,
@@ -120,11 +121,25 @@ async function saveDevice() {
     await subscription.unsubscribe();
     subscription = null;
   }
-  subscription ??= await registration.pushManager.subscribe({
-    userVisibleOnly: true,
-    applicationServerKey: key,
+  const subscribe = () =>
+    registration.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: key,
+    });
+  subscription ??= await subscribe();
+  const savedBefore = localStorage.getItem(SAVED) === subscription.endpoint;
+  let result = await savePushDevice({
+    ...JSON.parse(JSON.stringify(subscription)),
+    savedBefore,
   });
-  return savePushDevice(JSON.parse(JSON.stringify(subscription)));
+  if (result === "gone") {
+    await subscription.unsubscribe();
+    subscription = await subscribe();
+    result = await savePushDevice(JSON.parse(JSON.stringify(subscription)));
+  }
+  if (result !== "saved") return false;
+  localStorage.setItem(SAVED, subscription.endpoint);
+  return true;
 }
 
 async function refresh() {
@@ -199,7 +214,17 @@ export async function turnPushOff() {
 
 export async function testPush() {
   const subscription = await current();
-  return subscription ? sendTestPush(subscription.endpoint) : false;
+  const first = subscription
+    ? await sendTestPush(subscription.endpoint)
+    : "gone";
+  if (first !== "gone") return first === "sent";
+  await subscription?.unsubscribe();
+  if (!(await connect())) {
+    update({ state: "off" });
+    return false;
+  }
+  const renewed = await current();
+  return Boolean(renewed && (await sendTestPush(renewed.endpoint)) === "sent");
 }
 
 export async function installApp() {

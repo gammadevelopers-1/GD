@@ -3,7 +3,11 @@
 import { requireViewer } from "@/data/auth";
 import { createClient } from "@/lib/supabase/server";
 import { NEEDED_KINDS } from "@/lib/notifications/kinds";
-import { isPushService, pushTest } from "@/lib/notifications/push";
+import {
+  isPushService,
+  pushDeviceGone,
+  pushTest,
+} from "@/lib/notifications/push";
 import { isUuid } from "@/lib/projects/validation";
 
 export async function markNotificationsRead(ids?: string[]) {
@@ -35,11 +39,14 @@ const isText = (value: unknown, max: number): value is string =>
 export async function savePushDevice(input: {
   endpoint?: string;
   keys?: Record<string, string>;
-}): Promise<boolean> {
-  await requireViewer();
+  savedBefore?: boolean;
+}): Promise<"saved" | "gone" | "failed"> {
+  const viewer = await requireViewer();
   const { endpoint, keys } = input ?? {};
-  if (!isText(endpoint, 2000) || !isPushService(endpoint)) return false;
-  if (!isText(keys?.p256dh, 200) || !isText(keys?.auth, 100)) return false;
+  if (!isText(endpoint, 2000) || !isPushService(endpoint)) return "failed";
+  if (!isText(keys?.p256dh, 200) || !isText(keys?.auth, 100)) return "failed";
+  if (input.savedBefore && (await pushDeviceGone(viewer.id, endpoint)))
+    return "gone";
 
   const supabase = await createClient();
   const { error } = await supabase.rpc("app_push_save", {
@@ -48,7 +55,7 @@ export async function savePushDevice(input: {
     auth: keys.auth,
   });
   if (error) console.error("[push] save", error.message);
-  return !error;
+  return error ? "failed" : "saved";
 }
 
 export async function removePushDevice(endpoint: string) {
@@ -58,7 +65,7 @@ export async function removePushDevice(endpoint: string) {
   await supabase.rpc("app_push_remove", { endpoint });
 }
 
-export async function sendTestPush(endpoint: string): Promise<boolean> {
+export async function sendTestPush(endpoint: string) {
   const viewer = await requireViewer();
-  return isText(endpoint, 2000) && pushTest(viewer.id, endpoint);
+  return isText(endpoint, 2000) ? pushTest(viewer.id, endpoint) : "failed";
 }
