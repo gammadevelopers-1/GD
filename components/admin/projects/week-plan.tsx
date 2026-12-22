@@ -152,7 +152,7 @@ export function WeekPlan({
 
   return (
     <section className="bg-gd-panel flex flex-col rounded-[20px] border border-black/[0.07]">
-      <div className="flex shrink-0 items-center gap-3 rounded-t-[20px] border-b border-black/[0.07] bg-[#eef0e9] px-4 py-3 sm:px-6">
+      <div className="bg-paper-ground flex shrink-0 items-center gap-3 rounded-t-[20px] border-b border-black/[0.07] px-4 py-3 sm:px-6">
         <span className="text-[11px] font-semibold tracking-[0.16em] text-black/55 uppercase">
           Weeks
         </span>
@@ -552,7 +552,7 @@ function WeekRow({
       {open ? (
         <div
           id={panelId}
-          className="space-y-4 border-t border-black/[0.06] bg-[#fcfcf9] px-4 pt-4 pb-2 sm:px-5"
+          className="bg-paper-lighter space-y-4 border-t border-black/[0.06] px-4 pt-4 pb-2 sm:px-5"
         >
           <WeekCarryOver
             items={carryOver}

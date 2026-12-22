@@ -50,7 +50,7 @@ export function GoogleBar({
       role="status"
       className={cn(
         "mb-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl py-2.5 pr-2.5 pl-4 text-sm",
-        broken ? "bg-[#fdeceb] text-red-800" : "bg-muted",
+        broken ? "bg-bad-soft text-red-800" : "bg-muted",
       )}
     >
       <span className="flex min-w-0 items-center gap-2">

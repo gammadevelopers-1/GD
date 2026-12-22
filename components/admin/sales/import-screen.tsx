@@ -491,7 +491,7 @@ function Steps({
                 className={cn(
                   "grid size-5 place-items-center rounded-full text-xs tabular-nums",
                   done
-                    ? "text-gd-green-ink bg-[#e3f6ea]"
+                    ? "text-gd-green-ink bg-good-soft"
                     : now
                       ? "bg-foreground text-background"
                       : "bg-secondary",
@@ -529,7 +529,7 @@ function Done({
     bad ? `${number(bad)} ${bad === 1 ? "row" : "rows"} skipped` : "",
   ].filter(Boolean);
   return (
-    <section className="animate-in fade-in-0 slide-in-from-bottom-2 rounded-2xl bg-[#e3f6ea] p-6 duration-300 sm:p-8">
+    <section className="animate-in fade-in-0 slide-in-from-bottom-2 bg-good-soft rounded-2xl p-6 duration-300 sm:p-8">
       <h2 className="text-gd-green-ink text-2xl leading-8 font-semibold tracking-[-0.02em]">
         {result.added || !result.updated
           ? `${leads(result.added)} added`

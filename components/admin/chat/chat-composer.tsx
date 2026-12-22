@@ -5,14 +5,19 @@ import { useRef, useState } from "react";
 import {
   Camera,
   FileText,
+  Check,
   Images,
+  Mic,
   Paperclip,
+  Pencil,
   SendHorizontal,
   Smile,
   X,
 } from "lucide-react";
 
 import { FileIcon } from "@/components/admin/chat/chat-files";
+import { MentionList, useMentions } from "@/components/admin/chat/mention-list";
+import { VoiceRecorder } from "@/components/admin/chat/voice-recorder";
 import { Quote } from "@/components/admin/chat/chat-message";
 import { Button } from "@/components/ui/button";
 import {
@@ -29,7 +34,9 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { fileKind, fileSize, type ChatMessage } from "@/lib/chat/messages";
+import type { ChatPerson } from "@/lib/chat/people";
 import type { PickedFile } from "@/lib/chat/upload";
+import { cn } from "@/lib/utils";
 
 const EmojiPanel = dynamic(
   () => import("@/components/admin/chat/emoji-panel"),
@@ -67,7 +74,7 @@ function Picked({
           preload="metadata"
           src={`${item.url}#t=0.1`}
           aria-label={item.file.name}
-          className="size-16 rounded-xl bg-black object-cover"
+          className="bg-gd-dark-background size-16 rounded-xl object-cover"
         />
       ) : (
         <div className="flex h-16 w-44 items-center gap-2 rounded-xl bg-white px-3">
@@ -99,32 +106,45 @@ function Picked({
 export function ChatComposer({
   inputRef,
   me,
+  crowd,
   text,
   picked,
   reading,
   replyTo,
+  editing,
   onText,
   onFiles,
   onRemove,
   onCancelReply,
+  onCancelEdit,
+  onEditLast,
   onSend,
+  onVoice,
 }: {
   inputRef: React.RefObject<HTMLTextAreaElement | null>;
   me: string;
+  crowd: ChatPerson[];
   text: string;
   picked: PickedFile[];
   reading: boolean;
   replyTo: ChatMessage | null;
+  editing: ChatMessage | null;
   onText: (text: string) => void;
   onFiles: (files: File[]) => void;
   onRemove: (key: string) => void;
   onCancelReply: () => void;
+  onCancelEdit: () => void;
+  onEditLast: () => void;
   onSend: () => void;
+  onVoice: (voice: PickedFile) => void;
 }) {
   const media = useRef<HTMLInputElement>(null);
   const camera = useRef<HTMLInputElement>(null);
   const documents = useRef<HTMLInputElement>(null);
   const [emojis, setEmojis] = useState(false);
+  const mentions = useMentions({ inputRef, crowd, text, onText });
+  const [recording, setRecording] = useState(false);
+  const empty = !text.trim() && !picked.length;
 
   const take = (event: React.ChangeEvent<HTMLInputElement>) => {
     onFiles([...(event.target.files ?? [])]);
@@ -143,7 +163,7 @@ export function ChatComposer({
 
   return (
     <form
-      className="border-t border-black/[0.06] p-3"
+      className="border-t border-black/[0.06] p-2 sm:p-3"
       onSubmit={(event) => {
         event.preventDefault();
         onSend();
@@ -160,6 +180,21 @@ export function ChatComposer({
             size="icon-sm"
             aria-label="Cancel reply"
             onClick={onCancelReply}
+          >
+            <X />
+          </Button>
+        </div>
+      ) : null}
+      {editing ? (
+        <div className="mb-2 flex items-center gap-2 rounded-xl bg-white p-2 text-xs font-semibold">
+          <Pencil className="size-3.5 text-black/50" />
+          <span className="flex-1">Edit message</span>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Cancel edit"
+            onClick={onCancelEdit}
           >
             <X />
           </Button>
@@ -208,14 +243,25 @@ export function ChatComposer({
         onChange={take}
       />
 
-      <div className="flex items-end gap-1.5">
+      {recording ? (
+        <VoiceRecorder
+          onClose={() => setRecording(false)}
+          onDone={(voice) => {
+            setRecording(false);
+            onVoice(voice);
+          }}
+        />
+      ) : null}
+      <div
+        className={cn("flex items-end gap-1 sm:gap-1.5", recording && "hidden")}
+      >
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button
               type="button"
               variant="ghost"
               aria-label="Attach"
-              className="size-10 shrink-0 px-0"
+              className={cn("size-10 shrink-0 px-0", editing && "hidden")}
             >
               <Paperclip className="size-4" />
             </Button>
@@ -240,6 +286,7 @@ export function ChatComposer({
         </DropdownMenu>
 
         <div className="relative min-w-0 flex-1">
+          <MentionList mentions={mentions} />
           <Textarea
             ref={inputRef}
             variant="admin"
@@ -248,8 +295,14 @@ export function ChatComposer({
             value={text}
             maxLength={4000}
             placeholder="Write a message"
-            className="block field-sizing-content max-h-40 min-h-10 w-full resize-none py-2.5 pr-10"
-            onChange={(event) => onText(event.target.value)}
+            className="block field-sizing-content max-h-40 min-h-10 w-full resize-none py-2.5 pr-10 max-sm:py-2 max-sm:text-base pointer-coarse:text-base"
+            {...mentions.input}
+            onSelect={mentions.look}
+            onBlur={mentions.close}
+            onChange={(event) => {
+              onText(event.target.value);
+              mentions.look(event);
+            }}
             onPaste={(event) => {
               const files = [...event.clipboardData.files];
               if (!files.length) return;
@@ -257,7 +310,15 @@ export function ChatComposer({
               onFiles(files);
             }}
             onKeyDown={(event) => {
-              if (event.key === "Escape" && replyTo) onCancelReply();
+              if (mentions.key(event)) return;
+              if (event.key === "Escape") {
+                if (editing) onCancelEdit();
+                else if (replyTo) onCancelReply();
+              }
+              if (event.key === "ArrowUp" && !text && !picked.length) {
+                event.preventDefault();
+                onEditLast();
+              }
               if (
                 event.key !== "Enter" ||
                 event.shiftKey ||
@@ -296,16 +357,35 @@ export function ChatComposer({
           </Popover>
         </div>
 
-        <Button
-          type="submit"
-          variant="admin-primary"
-          size="admin"
-          aria-label="Send"
-          className="size-10 shrink-0 px-0"
-          disabled={reading || (!text.trim() && !picked.length)}
-        >
-          <SendHorizontal className="size-4" />
-        </Button>
+        {empty && !editing && !reading ? (
+          <Button
+            key="voice"
+            type="button"
+            variant="admin-primary"
+            size="admin"
+            aria-label="Record a voice message"
+            className="size-10 shrink-0 px-0"
+            onClick={() => setRecording(true)}
+          >
+            <Mic className="size-4" />
+          </Button>
+        ) : (
+          <Button
+            key="send"
+            type="submit"
+            variant="admin-primary"
+            size="admin"
+            aria-label={editing ? "Save" : "Send"}
+            className="size-10 shrink-0 px-0"
+            disabled={reading || (empty && !editing?.files.length)}
+          >
+            {editing ? (
+              <Check className="size-4" />
+            ) : (
+              <SendHorizontal className="size-4" />
+            )}
+          </Button>
+        )}
       </div>
     </form>
   );

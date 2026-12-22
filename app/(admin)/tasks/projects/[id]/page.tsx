@@ -52,7 +52,7 @@ export default async function WorkProjectPage({ params }: Props) {
 
       <section className={cn(PANEL, "overflow-hidden bg-white")}>
         <div className="flex items-center justify-between border-b border-black/[0.07] px-4 py-3 sm:px-5">
-          <h2 className="text-sm font-semibold text-[#14171a]">Tasks</h2>
+          <h2 className="text-foreground text-sm font-semibold">Tasks</h2>
           <span className="text-xs text-black/45">
             {tasks.length === 1 ? "1 task" : `${tasks.length} tasks`}
           </span>
@@ -71,7 +71,7 @@ export default async function WorkProjectPage({ params }: Props) {
                   <span className="font-mono text-xs text-black/50">
                     {taskCode(task.number)}
                   </span>
-                  <span className="truncate text-sm font-medium text-[#14171a]">
+                  <span className="text-foreground truncate text-sm font-medium">
                     {task.title}
                   </span>
                   <span className="hidden truncate text-xs text-black/60 sm:block">

@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { usePathname } from "next/navigation";
 import {
   BriefcaseBusiness,
@@ -19,6 +20,8 @@ import {
 import { WaitIcon } from "@/components/admin/link-wait";
 import { KeyFocus } from "@/components/admin/key-focus";
 import { SidebarLink } from "@/components/admin/sidebar-link";
+import { ThemeToggle } from "@/components/admin/theme-toggle";
+import type { Theme } from "@/lib/theme";
 import { BrandLogo } from "@/components/common/brand-logo";
 import { Mark } from "@/components/layout/mark";
 import {
@@ -150,6 +153,7 @@ export function AdminShell({
   chatCount,
   account,
   defaultSidebarOpen,
+  defaultTheme,
   children,
 }: {
   viewer: Viewer;
@@ -158,9 +162,11 @@ export function AdminShell({
   chatCount: React.ReactNode;
   account: React.ReactNode;
   defaultSidebarOpen: boolean;
+  defaultTheme: Theme;
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
+  const [theme, setTheme] = useState(defaultTheme);
   const allowed = (items: NavItem[]) =>
     items.filter((item) => !item.hidden && item.roles.includes(viewer.role));
   const salesItems = salesNav.filter((item) => sales[item.need]);
@@ -171,6 +177,7 @@ export function AdminShell({
       <KeyFocus />
       <SidebarProvider
         defaultOpen={defaultSidebarOpen}
+        data-theme={theme}
         className="admin-shell bg-background"
         style={{ "--sidebar-width": "15rem" } as React.CSSProperties}
       >
@@ -265,7 +272,10 @@ export function AdminShell({
             <div className="flex h-14 items-center gap-3 px-4 sm:px-6 lg:px-8 xl:px-10">
               <SidebarTrigger className="-ml-1 text-black/60 hover:text-black" />
 
-              <div className="ml-auto">{bell}</div>
+              <div className="ml-auto flex items-center gap-1">
+                <ThemeToggle theme={theme} onChange={setTheme} />
+                {bell}
+              </div>
             </div>
           </header>
 

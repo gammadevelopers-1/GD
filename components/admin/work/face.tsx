@@ -1,4 +1,4 @@
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
 
 export function initials(name: string) {
@@ -15,11 +15,15 @@ export function initials(name: string) {
 
 export function Face({
   name,
+  photo,
+  online,
   linked = true,
   big,
   className,
 }: {
   name: string;
+  photo?: string | null;
+  online?: boolean;
   linked?: boolean;
   big?: boolean;
   className?: string;
@@ -34,6 +38,7 @@ export function Face({
         className,
       )}
     >
+      {photo ? <AvatarImage src={photo} alt="" /> : null}
       <AvatarFallback
         className={cn(
           "bg-secondary text-foreground font-medium",
@@ -43,6 +48,13 @@ export function Face({
       >
         {initials(name)}
       </AvatarFallback>
+      {online ? (
+        <span
+          role="img"
+          aria-label="Online"
+          className="bg-gd-green ring-background absolute -right-px -bottom-px size-2 rounded-full ring-2"
+        />
+      ) : null}
     </Avatar>
   );
 }

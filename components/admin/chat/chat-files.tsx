@@ -13,6 +13,7 @@ import {
   X,
 } from "lucide-react";
 
+import { VoiceNote } from "@/components/admin/chat/voice-note";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -24,6 +25,7 @@ import {
   fileKind,
   fileSize,
   fileUrl,
+  isVoice,
   type ChatFile,
 } from "@/lib/chat/messages";
 import { cn } from "@/lib/utils";
@@ -91,7 +93,7 @@ function Video({ file }: { file: ChatFile }) {
       src={`${fileUrl(file)}#t=0.1`}
       aria-label={file.name}
       onError={() => setBroken(true)}
-      className="max-h-80 w-72 max-w-full rounded-xl bg-black"
+      className="bg-gd-dark-background max-h-80 w-72 max-w-full rounded-xl"
       style={{ aspectRatio: `${file.width ?? 16} / ${file.height ?? 9}` }}
     />
   );
@@ -147,6 +149,7 @@ export function ChatFiles({
       ) : null}
       {others.map((file) => {
         const kind = fileKind(file);
+        if (isVoice(file)) return <VoiceNote key={file.path} file={file} />;
         if (kind === "video") return <Video key={file.path} file={file} />;
         if (kind === "audio")
           return (
@@ -183,6 +186,7 @@ export function ImageViewer({
   return (
     <Dialog open={Boolean(file)} onOpenChange={() => onChange(null)}>
       <DialogContent
+        data-keep-colours
         showCloseButton={false}
         aria-describedby={undefined}
         onKeyDown={(event) => {

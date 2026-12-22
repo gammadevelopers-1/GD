@@ -67,7 +67,7 @@ export function PeopleAccounts({
                 key={person.id}
                 className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_1rem] items-center gap-3 py-2"
               >
-                <span className="truncate text-sm font-medium text-[#14171a]">
+                <span className="text-foreground truncate text-sm font-medium">
                   {person.name}
                 </span>
                 <SelectShell>

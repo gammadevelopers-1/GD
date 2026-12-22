@@ -349,7 +349,7 @@ function WeekBoards({
 
 const COLUMN_TONE = {
   idea: {
-    surface: "bg-[#fbf9f1]",
+    surface: "bg-paper-warm",
     chip: "bg-amber-400/15 text-amber-700",
   },
   work: {
@@ -467,7 +467,7 @@ export function CardRow({
           : status === "incomplete"
             ? "border-l-4 border-amber-200/80 border-l-amber-400 bg-amber-50/40"
             : status === "completed"
-              ? "border-gd-green/20 border-l-gd-green/60 border-l-4 bg-[#f2fbf4]"
+              ? "border-gd-green/20 border-l-gd-green/60 bg-good-faint border-l-4"
               : "border-black/[0.07] bg-white hover:border-black/[0.14] hover:shadow-[0_6px_16px_rgba(20,23,26,0.05)]",
       )}
     >

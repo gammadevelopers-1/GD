@@ -131,7 +131,7 @@ export function WeekIdeaBoard({
     >
       <div
         inert={workOpen || undefined}
-        className="flex shrink-0 items-center gap-2 border-b border-black/[0.07] bg-[#f1f1ea] px-3 py-1.5"
+        className="bg-paper-deep flex shrink-0 items-center gap-2 border-b border-black/[0.07] px-3 py-1.5"
       >
         <span className="font-mono text-[10px] tracking-[0.14em] text-black/55 uppercase">
           Idea Board

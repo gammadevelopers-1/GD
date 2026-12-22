@@ -129,7 +129,7 @@ function AttachmentView({
           )}
         </figure>
       ) : kind === "video" && !failed ? (
-        <div className="group/idea overflow-hidden rounded-xl border border-black/[0.07] bg-black">
+        <div className="group/idea bg-gd-dark-background overflow-hidden rounded-xl border border-black/[0.07]">
           {url ? (
             <video
               src={url}

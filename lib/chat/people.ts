@@ -1,0 +1,24 @@
+export type ChatPerson = {
+  id: string;
+  name: string;
+  photo: string | null;
+  seenAt: string | null;
+  online: boolean;
+  typing: boolean;
+};
+
+export const EVERYONE = ["everyone", "team", "all"];
+
+const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+// Longest names first, so "@Ali Khan" is not read as "@Ali".
+export function mentionPattern(names: string[]) {
+  const all = [...new Set([...names, ...EVERYONE])]
+    .filter(Boolean)
+    .sort((a, b) => b.length - a.length)
+    .map(escape);
+  return new RegExp(
+    `(?<![\\p{L}\\p{N}_.])(@(?:${all.join("|")}))(?![\\p{L}\\p{N}_])`,
+    "giu",
+  );
+}

@@ -462,7 +462,7 @@ export function TaskEditor({
           extraIds={draft.extraIds}
           onExtras={(ids) => change("extraIds", ids, true)}
           className={cn(
-            "h-[calc(100dvh-9.5rem)] lg:sticky lg:top-[4.25rem] lg:h-[calc(100dvh-6.75rem)]",
+            "h-[calc(100dvh-7.5rem-var(--chat-keyboard,0px))] max-sm:-mx-4 max-sm:-mb-8 max-sm:rounded-none sm:h-[calc(100dvh-9.5rem-var(--chat-keyboard,0px))] lg:sticky lg:top-[4.25rem] lg:h-[calc(100dvh-6.75rem)]",
             view === "details" && "max-lg:hidden",
           )}
         />

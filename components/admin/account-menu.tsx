@@ -123,7 +123,7 @@ export function AccountMenu({
 
 function Face({ initials, url }: { initials: string; url: string | null }) {
   return (
-    <span className="bg-brand text-gd-panel-dark grid size-9 shrink-0 place-items-center overflow-hidden rounded-full text-[11px] font-semibold">
+    <span className="bg-brand text-gd-ink grid size-9 shrink-0 place-items-center overflow-hidden rounded-full text-[11px] font-semibold">
       {url ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={url} alt="" className="size-full object-cover" />

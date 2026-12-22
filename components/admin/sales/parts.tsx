@@ -203,10 +203,11 @@ export const HEAT: Record<Temperature, string> = {
 export const ON_TINT =
   "border-transparent bg-white shadow-xs hover:bg-white hover:shadow-md aria-expanded:bg-white";
 
-export const MEETING_TINT = "bg-[oklch(0.97_0.014_255)]";
+export const MEETING_TINT =
+  "bg-[oklch(0.97_0.014_255)] dark:bg-[oklch(0.28_0.035_255)]";
 
 const PLAIN = "bg-secondary text-foreground";
-const GOOD = "bg-[#e3f6ea] text-gd-green-ink";
+const GOOD = "bg-good-soft text-gd-green-ink";
 
 const IDLE = "bg-[#87928c]";
 const GOING = "bg-gd-green";
@@ -236,7 +237,7 @@ export const STAGE_LOOK: Record<Stage, string> = {
   meeting_done: GOOD,
   proposal_sent: GOOD,
   won: GOOD,
-  lost: "bg-[#fdeceb] text-red-800",
+  lost: "bg-bad-soft text-red-800",
   nurture: PLAIN,
   dormant: PLAIN,
 };
@@ -322,53 +323,61 @@ export function Nothing({ children }: { children: React.ReactNode }) {
 const PROFILE_COLORS = [
   {
     tile: "bg-sky-600",
-    tint: "bg-sky-100/55",
-    hover: "hover:bg-sky-100",
+    tint: "bg-sky-100/55 dark:bg-[oklch(0.28_0.035_235)]",
+    hover: "hover:bg-sky-100 dark:hover:bg-[oklch(0.32_0.045_235)]",
   },
   {
     tile: "bg-violet-600",
-    tint: "bg-violet-100/55",
-    hover: "hover:bg-violet-100",
+    tint: "bg-violet-100/55 dark:bg-[oklch(0.28_0.035_293)]",
+    hover: "hover:bg-violet-100 dark:hover:bg-[oklch(0.32_0.045_293)]",
   },
   {
     tile: "bg-teal-600",
-    tint: "bg-[oklch(0.97_0.014_182)]",
-    hover: "hover:bg-[oklch(0.95_0.022_182)]",
+    tint: "bg-[oklch(0.97_0.014_182)] dark:bg-[oklch(0.28_0.035_182)]",
+    hover:
+      "hover:bg-[oklch(0.95_0.022_182)] dark:hover:bg-[oklch(0.32_0.045_182)]",
   },
   {
     tile: "bg-fuchsia-600",
-    tint: "bg-[oklch(0.97_0.014_319)]",
-    hover: "hover:bg-[oklch(0.95_0.022_319)]",
+    tint: "bg-[oklch(0.97_0.014_319)] dark:bg-[oklch(0.28_0.035_319)]",
+    hover:
+      "hover:bg-[oklch(0.95_0.022_319)] dark:hover:bg-[oklch(0.32_0.045_319)]",
   },
   {
     tile: "bg-orange-600",
-    tint: "bg-[oklch(0.97_0.014_62)]",
-    hover: "hover:bg-[oklch(0.95_0.022_62)]",
+    tint: "bg-[oklch(0.97_0.014_62)] dark:bg-[oklch(0.28_0.035_62)]",
+    hover:
+      "hover:bg-[oklch(0.95_0.022_62)] dark:hover:bg-[oklch(0.32_0.045_62)]",
   },
   {
     tile: "bg-indigo-600",
-    tint: "bg-[oklch(0.97_0.014_272)]",
-    hover: "hover:bg-[oklch(0.95_0.022_272)]",
+    tint: "bg-[oklch(0.97_0.014_272)] dark:bg-[oklch(0.28_0.035_272)]",
+    hover:
+      "hover:bg-[oklch(0.95_0.022_272)] dark:hover:bg-[oklch(0.32_0.045_272)]",
   },
   {
     tile: "bg-lime-700",
-    tint: "bg-[oklch(0.97_0.014_130)]",
-    hover: "hover:bg-[oklch(0.95_0.022_130)]",
+    tint: "bg-[oklch(0.97_0.014_130)] dark:bg-[oklch(0.28_0.035_130)]",
+    hover:
+      "hover:bg-[oklch(0.95_0.022_130)] dark:hover:bg-[oklch(0.32_0.045_130)]",
   },
   {
     tile: "bg-rose-600",
-    tint: "bg-[oklch(0.97_0.014_12)]",
-    hover: "hover:bg-[oklch(0.95_0.022_12)]",
+    tint: "bg-[oklch(0.97_0.014_12)] dark:bg-[oklch(0.28_0.035_12)]",
+    hover:
+      "hover:bg-[oklch(0.95_0.022_12)] dark:hover:bg-[oklch(0.32_0.045_12)]",
   },
   {
     tile: "bg-cyan-700",
-    tint: "bg-[oklch(0.97_0.014_212)]",
-    hover: "hover:bg-[oklch(0.95_0.022_212)]",
+    tint: "bg-[oklch(0.97_0.014_212)] dark:bg-[oklch(0.28_0.035_212)]",
+    hover:
+      "hover:bg-[oklch(0.95_0.022_212)] dark:hover:bg-[oklch(0.32_0.045_212)]",
   },
   {
     tile: "bg-yellow-600",
-    tint: "bg-[oklch(0.97_0.014_95)]",
-    hover: "hover:bg-[oklch(0.95_0.022_95)]",
+    tint: "bg-[oklch(0.97_0.014_95)] dark:bg-[oklch(0.28_0.035_95)]",
+    hover:
+      "hover:bg-[oklch(0.95_0.022_95)] dark:hover:bg-[oklch(0.32_0.045_95)]",
   },
 ] as const;
 

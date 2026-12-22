@@ -108,7 +108,7 @@ export function TasksScreen({
   return (
     <div className="space-y-4">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <h1 className="font-display text-[2rem] leading-none font-semibold tracking-[-0.05em] text-[#14171a] sm:text-[2.5rem]">
+        <h1 className="font-display text-foreground text-[2rem] leading-none font-semibold tracking-[-0.05em] sm:text-[2.5rem]">
           Tasks
         </h1>
         <div className="flex gap-2">
@@ -387,7 +387,7 @@ function TaskTable({
                   <Link
                     href={`/tasks/${task.number}`}
                     onClick={(event) => event.stopPropagation()}
-                    className="line-clamp-2 font-medium text-[#14171a] hover:underline"
+                    className="text-foreground line-clamp-2 font-medium hover:underline"
                   >
                     {task.title}
                   </Link>

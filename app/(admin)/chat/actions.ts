@@ -68,6 +68,28 @@ export async function reactToMessage(
   return { ok: true, data: toReactions(data) };
 }
 
+export async function editChatMessage(
+  room: ChatRoomId,
+  id: string,
+  body: string,
+): Promise<Result<null>> {
+  if (!(await getViewer())) return fail(OFFLINE);
+  if (!isUuid(id)) return fail("That message was not found.");
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("app_chat_edit", {
+    room: room === "team" ? "team" : "task",
+    message: id,
+    new_body: String(body ?? ""),
+  });
+  if (error)
+    return fail(
+      error.code === "P0001"
+        ? error.message
+        : "The change was not saved. Try again.",
+    );
+  return { ok: true, data: null };
+}
+
 export async function deleteChatMessage(
   room: ChatRoomId,
   id: string,

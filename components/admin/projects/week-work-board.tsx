@@ -657,7 +657,7 @@ const BOARD_ROW =
   "group relative flex cursor-pointer items-center gap-2.5 rounded-xl border px-2.5 py-2 transition duration-150";
 
 const BOARD_ROW_IDLE =
-  "border-black/[0.07] bg-white focus-within:border-black/20 focus-within:shadow-[0_5px_14px_rgba(20,23,26,0.05)] hover:border-black/20 hover:bg-[#f8faf7] hover:shadow-[0_5px_14px_rgba(20,23,26,0.05)]";
+  "border-black/[0.07] bg-white focus-within:border-black/20 focus-within:shadow-[0_5px_14px_rgba(20,23,26,0.05)] hover:border-black/20 hover:bg-paper-hover hover:shadow-[0_5px_14px_rgba(20,23,26,0.05)]";
 
 const BOARD_ROW_OPEN =
   "focus-visible:ring-gd-green/45 absolute inset-0 z-0 cursor-pointer rounded-xl focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:outline-none";
@@ -975,7 +975,7 @@ function TaskEditor({
           />
         </div>
 
-        <div className="flex shrink-0 items-center gap-2 border-t border-black/[0.08] bg-[#fbfbf7] px-3 py-2">
+        <div className="bg-paper-light flex shrink-0 items-center gap-2 border-t border-black/[0.08] px-3 py-2">
           {error ? (
             <span role="alert" className="text-[11px] text-red-600">
               {error}

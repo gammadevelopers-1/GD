@@ -199,6 +199,8 @@ function toFiles(value: unknown): ChatFile[] {
     size: Number(file.size ?? 0),
     width: Number(file.width) || null,
     height: Number(file.height) || null,
+    duration: Number(file.duration) || null,
+    wave: Array.isArray(file.wave) ? file.wave.map(Number) : null,
   }));
 }
 
@@ -227,13 +229,20 @@ export function toMessage(row: Row): TaskMessage {
     ...toBase(row),
     createdAt: String(row.created_at),
     changedAt: String(row.changed_at),
+    edited: Boolean(row.edited_at),
+    deletedBy: row.deleted_by_name
+      ? {
+          id: row.deleted_by ? String(row.deleted_by) : null,
+          name: String(row.deleted_by_name),
+        }
+      : null,
     reactions: toReactions(row.reactions),
     reply: reply ? toBase(reply as Row) : null,
   };
 }
 
 export const MESSAGE_COLUMNS =
-  "id, author_id, author_name, body, files, reactions, deleted_at, created_at, changed_at, reply:reply_to(id, author_id, author_name, body, files, deleted_at)";
+  "id, author_id, author_name, body, files, reactions, deleted_at, deleted_by, deleted_by_name, edited_at, created_at, changed_at, reply:reply_to(id, author_id, author_name, body, files, deleted_at)";
 
 export async function getTaskMessages(taskId: string): Promise<TaskMessage[]> {
   const supabase = await createClient();

@@ -79,7 +79,7 @@ export function KpiCard({
                 ? "text-amber-800"
                 : tone === "money"
                   ? "text-gd-green-ink"
-                  : "text-[#14171a]",
+                  : "text-foreground",
           )}
         >
           {value}

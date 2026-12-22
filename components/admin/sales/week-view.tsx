@@ -69,7 +69,7 @@ type Entry = Interval & { id: string; call?: Call; event?: GoogleItem };
 
 const EVENT = {
   booked: "bg-blue-100 text-blue-950 hover:bg-blue-200/80",
-  done: "bg-[#e3f6ea] text-gd-green-ink hover:bg-[#d3f0de]",
+  done: "bg-good-soft text-gd-green-ink hover:bg-good-soft-hover",
   no_show: "bg-orange-100/80 text-orange-950 hover:bg-orange-100",
   cancelled: "bg-secondary text-muted-foreground line-through",
 } as const;
@@ -968,8 +968,8 @@ function DaySteps({
                   STEP_CHIP,
                   RING,
                   late
-                    ? "bg-[#fdeceb] text-red-800 hover:bg-red-100"
-                    : "text-gd-green-ink bg-[#e3f6ea] hover:bg-[#d3f0de]",
+                    ? "bg-bad-soft text-red-800 hover:bg-red-100"
+                    : "text-gd-green-ink bg-good-soft hover:bg-good-soft-hover",
                 )}
               >
                 {text}

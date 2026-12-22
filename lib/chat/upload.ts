@@ -6,6 +6,8 @@ export type PickedFile = {
   url: string;
   width: number | null;
   height: number | null;
+  duration?: number;
+  wave?: number[];
 };
 
 const SIDE_MAX = 2000;

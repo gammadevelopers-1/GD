@@ -214,15 +214,15 @@ export function TranscriptPanel({
         } as CSSProperties
       }
       className={cn(
-        "relative flex min-w-0 shrink-0 flex-col overflow-hidden border-black/[0.07] bg-[#faf9f4] transition-[width] duration-300 ease-out motion-reduce:transition-none md:w-(--transcript-width) md:pr-14",
+        "bg-paper relative flex min-w-0 shrink-0 flex-col overflow-hidden border-black/[0.07] transition-[width] duration-300 ease-out motion-reduce:transition-none md:w-(--transcript-width) md:pr-14",
         collapsed
-          ? "max-md:w-full max-md:border-t md:border-l md:bg-[#f1f1ea]"
+          ? "md:bg-paper-deep max-md:w-full max-md:border-t md:border-l"
           : "border-t max-md:h-80 max-md:w-full! md:border-t-0 md:border-l",
       )}
     >
       <span
         aria-hidden
-        className="pointer-events-none absolute inset-y-0 right-0 hidden w-14 border-l border-black/[0.06] bg-[#f1f1ea] md:block"
+        className="bg-paper-deep pointer-events-none absolute inset-y-0 right-0 hidden w-14 border-l border-black/[0.06] md:block"
       />
 
       {collapsed ? (
@@ -235,7 +235,7 @@ export function TranscriptPanel({
             title="Open transcript"
             aria-label="Open transcript"
             className={cn(
-              "flex h-full w-full items-center gap-2.5 transition-colors duration-150 hover:bg-[#eef0e9] max-md:justify-center max-md:py-2 md:absolute md:inset-y-0 md:right-0 md:w-14 md:flex-col md:justify-start md:gap-4 md:px-2 md:py-4",
+              "hover:bg-paper-ground flex h-full w-full items-center gap-2.5 transition-colors duration-150 max-md:justify-center max-md:py-2 md:absolute md:inset-y-0 md:right-0 md:w-14 md:flex-col md:justify-start md:gap-4 md:px-2 md:py-4",
               FOCUS_RING,
             )}
           >
@@ -477,7 +477,7 @@ export function PointSheet({
         </div>
 
         {point.originalBody ? (
-          <div className="flex shrink-0 items-start gap-2.5 border-b border-black/[0.07] bg-[#fbfbf7] px-4 py-2.5">
+          <div className="bg-paper-light flex shrink-0 items-start gap-2.5 border-b border-black/[0.07] px-4 py-2.5">
             <span
               className={cn(
                 "mt-px inline-flex h-5 shrink-0 items-center gap-1 rounded-full border px-1.5 font-mono text-[8.5px] leading-none tracking-[0.08em] uppercase",
@@ -509,7 +509,7 @@ export function PointSheet({
 
         <form
           action={submit}
-          className="flex shrink-0 items-center gap-2 border-t border-black/[0.08] bg-[#fbfbf7] px-3 py-2"
+          className="bg-paper-light flex shrink-0 items-center gap-2 border-t border-black/[0.08] px-3 py-2"
         >
           <input type="hidden" name="pointId" value={point.id} />
           <input type="hidden" name="body" value={point.body} />
@@ -688,7 +688,7 @@ function SourcePreview({
           controls
           preload="metadata"
           src={url}
-          className="max-h-44 w-full rounded-lg bg-black"
+          className="bg-gd-dark-background max-h-44 w-full rounded-lg"
         />
       </div>
     );
@@ -1049,7 +1049,7 @@ function AiChat({
 
       <div
         ref={bodyRef}
-        className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto bg-[#faf9f4] p-3"
+        className="bg-paper flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto p-3"
       >
         {lines.length ? (
           lines.map((line, index) =>
@@ -1090,7 +1090,7 @@ function AiChat({
         ) : null}
       </div>
 
-      <div className="flex shrink-0 flex-wrap gap-1.5 bg-[#faf9f4] px-3 pb-2">
+      <div className="bg-paper flex shrink-0 flex-wrap gap-1.5 px-3 pb-2">
         {chips.map((chip) => (
           <Button
             key={chip}

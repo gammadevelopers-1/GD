@@ -15,6 +15,7 @@ import { toast } from "sonner";
 
 import {
   deleteChatMessage,
+  editChatMessage,
   reactToMessage,
   startChatUpload,
 } from "@/app/(admin)/chat/actions";
@@ -40,6 +41,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { Face } from "@/components/admin/work/face";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Spinner } from "@/components/ui/spinner";
@@ -51,12 +53,15 @@ import {
   type ChatMessage,
   type ChatRoomId,
 } from "@/lib/chat/messages";
+import { mentionPattern, type ChatPerson } from "@/lib/chat/people";
 import { pickFile, putFile, type PickedFile } from "@/lib/chat/upload";
+import { useChatPeople } from "@/lib/hooks/use-presence";
 import { cn } from "@/lib/utils";
 
 type SendResult =
   { ok: true; data: { message: ChatMessage } } | { ok: false; error: string };
 
+const NOBODY: ChatPerson[] = [];
 const POLL_MS = 4000;
 const ZONE = "Asia/Karachi";
 
@@ -117,10 +122,19 @@ const hasFiles = (event: React.DragEvent) =>
   event.dataTransfer.types.includes("Files");
 
 // load, markRead and loadEarlier must keep the same identity between renders.
+function typingText(people: ChatPerson[]) {
+  const [first, second] = people.map((person) => person.name);
+  if (people.length === 1) return `${first} is typing...`;
+  if (people.length === 2) return `${first} and ${second} are typing...`;
+  return `${people.length} people are typing...`;
+}
+
 export function ChatRoom({
   title,
   heading: Heading = "h2",
-  people,
+  people: renderPeople,
+  crowd: firstCrowd = NOBODY,
+  memberIds,
   room,
   me,
   owner = false,
@@ -136,7 +150,9 @@ export function ChatRoom({
 }: {
   title: string;
   heading?: "h1" | "h2";
-  people: React.ReactNode;
+  people: (crowd: ChatPerson[]) => React.ReactNode;
+  crowd?: ChatPerson[];
+  memberIds?: string[];
   room: ChatRoomId;
   me: string;
   owner?: boolean;
@@ -153,13 +169,25 @@ export function ChatRoom({
   className?: string;
 }) {
   const router = useRouter();
+  const { people: crowd, typing } = useChatPeople(room, open, firstCrowd);
+  const others = crowd.filter(
+    (person) =>
+      person.id !== me && (!memberIds || memberIds.includes(person.id)),
+  );
+  const nameList = crowd.map((person) => person.name).join("\n");
+  const names = useMemo(() => mentionPattern(nameList.split("\n")), [nameList]);
+  const photos = new Map(crowd.map((person) => [person.id, person]));
+  const writing = others.filter((person) => person.typing);
+  const online = others.filter((person) => person.online).length;
   const [messages, setMessages] = useState<Shown[]>(initial);
   const [text, setText] = useState("");
   const [picked, setPicked] = useState<PickedFile[]>([]);
   const [reading, setReading] = useState(false);
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
+  const [editing, setEditing] = useState<ChatMessage | null>(null);
   const [images, setImages] = useState<OpenImages | null>(null);
   const [emojiFor, setEmojiFor] = useState<string | null>(null);
+  const [reactionsOf, setReactionsOf] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<string | null>(null);
   const [flash, setFlash] = useState<string | null>(null);
   const [away, setAway] = useState(false);
@@ -243,6 +271,24 @@ export function ChatRoom({
     return () => watcher.disconnect();
   }, [open]);
 
+  useEffect(() => {
+    const screen = window.visualViewport;
+    if (!screen) return;
+    const root = document.documentElement;
+    const fit = () => {
+      const covered = Math.round(window.innerHeight - screen.height);
+      const typing = covered > 120 && screen.scale === 1;
+      root.style.setProperty("--chat-keyboard", `${typing ? covered : 0}px`);
+      if (typing) window.scrollTo(0, 0);
+    };
+    fit();
+    screen.addEventListener("resize", fit);
+    return () => {
+      screen.removeEventListener("resize", fit);
+      root.style.removeProperty("--chat-keyboard");
+    };
+  }, []);
+
   const lastFromOthers = [...messages]
     .reverse()
     .find((item) => item.authorId !== me && !item.sending)?.id;
@@ -280,7 +326,17 @@ export function ChatRoom({
   const actions = useMemo<MessageActions>(
     () => ({
       reply: (message) => {
+        setEditing((now) => {
+          if (now) setText("");
+          return null;
+        });
         setReplyTo(message);
+        window.setTimeout(() => inputRef.current?.focus(), 50);
+      },
+      edit: (message) => {
+        setReplyTo(null);
+        setEditing(message);
+        setText(message.body);
         window.setTimeout(() => inputRef.current?.focus(), 50);
       },
       react: (id, emoji) => {
@@ -311,6 +367,7 @@ export function ChatRoom({
           });
       },
       moreEmojis: setEmojiFor,
+      showReactions: setReactionsOf,
       remove: setDeleting,
       openImages: setImages,
       jumpTo: (id) => {
@@ -333,11 +390,19 @@ export function ChatRoom({
     setMessages((list) =>
       list.map((item) =>
         item.id === id
-          ? { ...item, body: "", files: [], reactions: [], deleted: true }
+          ? {
+              ...item,
+              body: "",
+              files: [],
+              reactions: [],
+              deleted: true,
+              deletedBy: { id: me, name: "You" },
+            }
           : item,
       ),
     );
     setReplyTo((now) => (now?.id === id ? null : now));
+    if (editing?.id === id) stopEditing();
   }
 
   const addFiles = useCallback(
@@ -400,16 +465,47 @@ export function ChatRoom({
           size: file.size,
           width,
           height,
+          duration: item.duration ?? null,
+          wave: item.wave ?? null,
         };
       }),
     );
   }
 
-  async function send() {
+  function stopEditing() {
+    setEditing(null);
+    setText("");
+  }
+
+  async function saveEdit(message: ChatMessage) {
     const body = text.trim();
-    const files = picked;
+    if (body === message.body) return stopEditing();
+    if (!body && !message.files.length) {
+      warn("Write a message first.");
+      return;
+    }
+    const put = (change: Partial<Shown>) =>
+      setMessages((list) =>
+        list.map((item) =>
+          item.id === message.id ? { ...item, ...change } : item,
+        ),
+      );
+    stopEditing();
+    put({ body, edited: true });
+    const result = await editChatMessage(room, message.id, body).catch(
+      () => null,
+    );
+    if (result?.ok) return;
+    put({ body: message.body, edited: message.edited });
+    warn(result?.error ?? "The change was not saved. Try again.");
+  }
+
+  async function send(voice?: PickedFile) {
+    if (editing && !voice) return saveEdit(editing);
+    const body = voice ? "" : text.trim();
+    const files = voice ? [voice] : picked;
     const reply = replyTo;
-    if (reading || (!body && !files.length)) return;
+    if ((reading && !voice) || (!body && !files.length)) return;
     if (body.length > 4000) {
       warn("That message is too long.");
       return;
@@ -427,19 +523,26 @@ export function ChatRoom({
         size: item.file.size,
         width: item.width,
         height: item.height,
+        duration: item.duration,
+        wave: item.wave,
       })),
       reactions: [],
       reply,
       deleted: false,
+      edited: false,
+      deletedBy: null,
       createdAt: now,
       changedAt: now,
       sending: true,
     };
     atBottom.current = true;
     setMessages((list) => [...list, temp]);
-    setText("");
-    setPicked([]);
+    if (!voice) {
+      setText("");
+      setPicked([]);
+    }
     setReplyTo(null);
+    typing(false);
 
     try {
       const uploaded = await uploadAll(files, temp.id);
@@ -474,6 +577,8 @@ export function ChatRoom({
     list?.scrollTo({ top: list.scrollHeight, behavior: "smooth" });
   }
 
+  const reactions =
+    messages.find((item) => item.id === reactionsOf)?.reactions ?? [];
   const byId = new Map(messages.map((item) => [item.id, item]));
 
   return (
@@ -498,9 +603,30 @@ export function ChatRoom({
         void addFiles([...event.dataTransfer.files]);
       }}
     >
-      <header className="flex items-center gap-3 border-b border-black/[0.06] px-4 py-3">
-        <Heading className="text-[15px] font-semibold">{title}</Heading>
-        <div className="ml-auto flex min-w-0 items-center gap-2">{people}</div>
+      <header className="flex items-center gap-3 border-b border-black/[0.06] px-4 py-2 sm:py-3">
+        <div className="min-w-0 flex-1">
+          <Heading className="text-[15px] leading-5 font-semibold">
+            {title}
+          </Heading>
+          {open ? (
+            <p
+              aria-live="polite"
+              className={cn(
+                "h-4 truncate text-xs leading-4 tabular-nums",
+                writing.length ? "text-gd-green-ink" : "text-black/50",
+              )}
+            >
+              {writing.length
+                ? typingText(writing)
+                : online
+                  ? `${online} online`
+                  : null}
+            </p>
+          ) : null}
+        </div>
+        <div className="flex shrink-0 items-center gap-2">
+          {renderPeople(crowd)}
+        </div>
       </header>
 
       {open ? (
@@ -515,7 +641,7 @@ export function ChatRoom({
                 setAway(!atBottom.current);
                 if (atBottom.current) setMissed(0);
               }}
-              className="min-h-0 flex-1 space-y-1 overflow-y-auto px-4 py-4"
+              className="min-h-0 flex-1 space-y-1 overflow-x-hidden overflow-y-auto overscroll-contain px-3 py-3 sm:px-4 sm:py-4"
             >
               {more ? (
                 <div className="flex justify-center pb-2">
@@ -554,11 +680,23 @@ export function ChatRoom({
                       ) : null}
                       <div
                         className={cn(
-                          "flex flex-col",
-                          mine ? "items-end" : "items-start",
+                          "relative flex flex-col",
+                          mine ? "items-end" : "items-start pl-9",
                           newAuthor && !newDay && "pt-2",
                         )}
                       >
+                        {newAuthor && !mine ? (
+                          <Face
+                            big
+                            name={message.authorName}
+                            photo={photos.get(message.authorId ?? "")?.photo}
+                            online={photos.get(message.authorId ?? "")?.online}
+                            className={cn(
+                              "absolute left-0",
+                              newDay ? "top-0" : "top-2",
+                            )}
+                          />
+                        ) : null}
                         {newAuthor ? (
                           <span className="mb-1 px-1 text-[11px] text-black/45">
                             {mine ? "You" : message.authorName}
@@ -574,6 +712,7 @@ export function ChatRoom({
                               ? (byId.get(message.reply.id) ?? message.reply)
                               : null
                           }
+                          names={names}
                           me={me}
                           canDelete={mine || owner}
                           flash={flash === message.id}
@@ -608,15 +747,32 @@ export function ChatRoom({
           <ChatComposer
             inputRef={inputRef}
             me={me}
+            crowd={others}
             text={text}
             picked={picked}
             reading={reading}
             replyTo={replyTo}
-            onText={setText}
+            editing={editing}
+            onText={(value) => {
+              setText(value);
+              typing(Boolean(value.trim()));
+            }}
             onFiles={(files) => void addFiles(files)}
             onRemove={removeFile}
             onCancelReply={() => setReplyTo(null)}
+            onCancelEdit={stopEditing}
+            onEditLast={() => {
+              const last = messages.findLast(
+                (item) =>
+                  item.authorId === me &&
+                  !item.sending &&
+                  !item.deleted &&
+                  item.body,
+              );
+              if (last) actions.edit(last);
+            }}
             onSend={() => void send()}
+            onVoice={(voice) => void send(voice)}
           />
           {dragging ? (
             <div className="border-gd-green-edge pointer-events-none absolute inset-2 z-10 grid place-items-center rounded-xl border-2 border-dashed bg-white/90 text-sm font-medium">
@@ -643,6 +799,45 @@ export function ChatRoom({
                   setEmojiFor(null);
                 }}
               />
+            </DialogContent>
+          </Dialog>
+          <Dialog
+            open={reactions.length > 0}
+            onOpenChange={() => setReactionsOf(null)}
+          >
+            <DialogContent
+              aria-describedby={undefined}
+              className="max-h-[70dvh] gap-3 overflow-y-auto"
+            >
+              <DialogTitle>Reactions</DialogTitle>
+              <ul className="space-y-1">
+                {reactions.map((item) => (
+                  <li
+                    key={item.id}
+                    className="flex min-h-10 items-center gap-2.5"
+                  >
+                    <Face
+                      big
+                      name={item.name}
+                      photo={photos.get(item.id)?.photo}
+                    />
+                    <span className="min-w-0 flex-1 truncate font-medium">
+                      {item.id === me ? "You" : item.name}
+                    </span>
+                    {item.id === me && reactionsOf ? (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => actions.react(reactionsOf, item.emoji)}
+                      >
+                        Remove
+                      </Button>
+                    ) : null}
+                    <span className="text-xl leading-none">{item.emoji}</span>
+                  </li>
+                ))}
+              </ul>
             </DialogContent>
           </Dialog>
           <AlertDialog

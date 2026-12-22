@@ -991,7 +991,7 @@ function PersonCard({
     >
       <div
         className={cn(
-          "flex items-center gap-3 bg-[#faf9f4] px-3.5 py-3",
+          "bg-paper flex items-center gap-3 px-3.5 py-3",
           open && "border-b border-black/[0.06]",
         )}
       >

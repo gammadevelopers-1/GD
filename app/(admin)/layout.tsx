@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { AdminShell } from "@/components/admin/admin-shell";
+import { OnlinePing } from "@/components/admin/online-ping";
 import { PushSetup } from "@/components/admin/push-prompt";
 import { RouteNotice } from "@/components/admin/route-notice";
 import {
@@ -10,6 +11,7 @@ import {
 } from "@/components/admin/shell-header";
 import { requireViewer } from "@/data/auth";
 import { getSalesAccess } from "@/data/sales";
+import { THEME_COOKIE } from "@/lib/theme";
 import { pushKey } from "@/lib/notifications/push";
 
 export const metadata: Metadata = {
@@ -36,7 +38,11 @@ export default async function AdminLayout({
       chatCount={<ShellChatCount viewer={viewer} />}
       account={<ShellAccount viewer={viewer} />}
       defaultSidebarOpen={defaultSidebarOpen}
+      defaultTheme={
+        cookieStore.get(THEME_COOKIE)?.value === "dark" ? "dark" : "light"
+      }
     >
+      <OnlinePing />
       <PushSetup pushKey={pushKey()} />
       <RouteNotice />
       {children}

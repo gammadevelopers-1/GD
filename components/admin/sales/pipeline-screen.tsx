@@ -121,7 +121,7 @@ export function PipelineScreen({
                   }}
                   className={cn(
                     "flex w-[236px] shrink-0 flex-col rounded-2xl transition-colors duration-150",
-                    over === stage ? "bg-[#e3f6ea]" : "bg-muted",
+                    over === stage ? "bg-good-soft" : "bg-muted",
                   )}
                 >
                   <h2 className="flex items-center gap-2 px-4 pt-3.5 pb-2.5 text-sm font-semibold tracking-[-0.01em]">

@@ -85,32 +85,44 @@ export function TaskChat({
       sendMessage={(draft) => sendTaskMessage(taskId, draft)}
       markRead={markRead}
       className={className}
-      people={
+      memberIds={people
+        .filter((person) => members.some((member) => member.id === person.id))
+        .flatMap((person) => person.profileId ?? [])}
+      people={(crowd) => (
         <>
           <div className="flex min-w-0 -space-x-1.5">
-            {members.map((member) => (
-              <Tooltip key={member.id}>
-                <TooltipTrigger asChild>
-                  <span tabIndex={0} className="rounded-full">
-                    <Face
-                      big
-                      name={member.name}
-                      linked={member.linked}
-                      className="ring-muted ring-2"
-                    />
-                  </span>
-                </TooltipTrigger>
-                <TooltipContent>
-                  {[
-                    member.name,
-                    member.role,
-                    member.linked ? null : "no account, no alerts",
-                  ]
-                    .filter(Boolean)
-                    .join(", ")}
-                </TooltipContent>
-              </Tooltip>
-            ))}
+            {members.map((member) => {
+              const profileId = people.find(
+                (person) => person.id === member.id,
+              )?.profileId;
+              const account = crowd.find((person) => person.id === profileId);
+              return (
+                <Tooltip key={member.id}>
+                  <TooltipTrigger asChild>
+                    <span tabIndex={0} className="rounded-full">
+                      <Face
+                        big
+                        name={member.name}
+                        linked={member.linked}
+                        photo={account?.photo}
+                        online={account?.online}
+                        className="ring-muted ring-2"
+                      />
+                    </span>
+                  </TooltipTrigger>
+                  <TooltipContent>
+                    {[
+                      member.name,
+                      member.role,
+                      account?.online ? "online" : null,
+                      member.linked ? null : "no account, no alerts",
+                    ]
+                      .filter(Boolean)
+                      .join(", ")}
+                  </TooltipContent>
+                </Tooltip>
+              );
+            })}
           </div>
           <ChatPeople
             people={people}
@@ -120,7 +132,7 @@ export function TaskChat({
             onExtras={onExtras}
           />
         </>
-      }
+      )}
       locked={
         <div className="grid flex-1 place-items-center px-6 py-10 text-center">
           <div className="space-y-2">

@@ -105,7 +105,7 @@ function Stat({
       <p
         className={cn(
           "font-display mt-1 text-[26px] leading-none font-semibold tracking-[-0.04em]",
-          warn ? "text-amber-800" : "text-[#14171a]",
+          warn ? "text-amber-800" : "text-foreground",
         )}
       >
         {value}

@@ -38,7 +38,7 @@ async function ChatCount({ viewer }: { viewer: Viewer }) {
   return (
     <span
       aria-label={`${chatUnread} unread`}
-      className="bg-brand text-gd-panel-dark ml-auto grid h-5 min-w-5 place-items-center rounded-full px-1.5 text-[11px] font-semibold tabular-nums group-data-[collapsible=icon]:hidden"
+      className="bg-brand text-gd-ink ml-auto grid h-5 min-w-5 place-items-center rounded-full px-1.5 text-[11px] font-semibold tabular-nums group-data-[collapsible=icon]:hidden"
     >
       {chatUnread > 99 ? "99+" : chatUnread}
     </span>

@@ -232,7 +232,7 @@ function EndedMeeting({
     <Band
       call={call}
       when={`${dueLabel(dayKey(call.startsAt, timezone), today)}, ${formatTime(call.startsAt, timezone)}`}
-      className="bg-[#fef3f2]"
+      className="bg-bad-faint"
     >
       <span className="text-destructive mr-1 text-[15px] font-medium max-sm:w-full">
         Was the meeting held?

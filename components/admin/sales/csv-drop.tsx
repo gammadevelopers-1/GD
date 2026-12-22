@@ -91,7 +91,7 @@ export function CsvDrop({
         onClick={() => input.current?.click()}
         className={cn(
           "bg-muted hover:bg-secondary border-input h-auto min-h-56 w-full flex-col gap-0 rounded-2xl border-dashed text-center whitespace-normal transition-colors duration-200",
-          over && "border-gd-green bg-[#e3f6ea] hover:bg-[#e3f6ea]",
+          over && "border-gd-green bg-good-soft hover:bg-good-soft",
           className,
         )}
       >

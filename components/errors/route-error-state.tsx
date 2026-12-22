@@ -54,6 +54,7 @@ export function RouteErrorState({
 
   return (
     <section
+      data-keep-colours
       aria-labelledby={`${kind}-title`}
       className={cn(
         "relative isolate flex min-h-dvh overflow-hidden bg-[#0b0e10] text-white",

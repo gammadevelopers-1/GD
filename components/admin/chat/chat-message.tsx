@@ -1,11 +1,12 @@
 "use client";
 
-import { memo } from "react";
+import { memo, useCallback, useEffect, useRef } from "react";
 import {
   Ban,
   Copy,
   Download,
   EllipsisVertical,
+  Pencil,
   Plus,
   Reply,
   SmilePlus,
@@ -37,6 +38,7 @@ import {
 import {
   fileUrl,
   isBigEmoji,
+  isVoice,
   previewText,
   QUICK_EMOJIS,
   type ChatMessage,
@@ -49,14 +51,133 @@ export type Shown = ChatMessage & { sending?: boolean; progress?: number };
 
 export type MessageActions = {
   reply: (message: ChatMessage) => void;
+  edit: (message: ChatMessage) => void;
   react: (id: string, emoji: string) => void;
+  showReactions: (id: string) => void;
   moreEmojis: (id: string) => void;
   remove: (id: string) => void;
   openImages: (open: OpenImages) => void;
   jumpTo: (id: string) => void;
 };
 
-function Linked({ text }: { text: string }) {
+const SWIPE = 56;
+
+function SwipeRow({
+  onSwipe,
+  className,
+  children,
+}: {
+  onSwipe: () => void;
+  className: string;
+  children: React.ReactNode;
+}) {
+  const row = useRef<HTMLDivElement>(null);
+  const hint = useRef<HTMLSpanElement>(null);
+  const start = useRef<{ x: number; y: number; on: boolean } | null>(null);
+  const moved = useRef(0);
+
+  const swiped = useRef(onSwipe);
+
+  useEffect(() => {
+    swiped.current = onSwipe;
+  }, [onSwipe]);
+
+  const show = useCallback((distance: number, glide: boolean) => {
+    moved.current = distance;
+    if (row.current) {
+      row.current.style.transition = glide ? "transform 150ms" : "none";
+      row.current.style.transform = distance ? `translateX(${distance}px)` : "";
+    }
+    if (hint.current)
+      hint.current.style.opacity = String(Math.min(1, distance / SWIPE));
+  }, []);
+
+  // Two fingers to the right on a trackpad.
+  useEffect(() => {
+    const target = row.current;
+    if (!target) return;
+    let total = 0;
+    let done = false;
+    let rest = 0;
+    const onWheel = (event: WheelEvent) => {
+      const across = Math.abs(event.deltaX) > Math.abs(event.deltaY) * 1.5;
+      if (event.ctrlKey || event.shiftKey || (!across && !total)) return;
+      if (!total && event.deltaX >= 0) return;
+      event.preventDefault();
+      window.clearTimeout(rest);
+      rest = window.setTimeout(() => {
+        total = 0;
+        done = false;
+        show(0, true);
+      }, 160);
+      if (done) return;
+      total = Math.max(0, total - event.deltaX);
+      show(Math.min(80, total), false);
+      if (total < SWIPE + 14) return;
+      done = true;
+      show(0, true);
+      swiped.current();
+    };
+    target.addEventListener("wheel", onWheel, { passive: false });
+    return () => {
+      window.clearTimeout(rest);
+      target.removeEventListener("wheel", onWheel);
+    };
+  }, [show]);
+
+  return (
+    <div
+      ref={row}
+      className={className}
+      onTouchStart={(event) => {
+        const touch = event.touches[0];
+        const target = event.target as HTMLElement;
+        const skip =
+          event.touches.length > 1 ||
+          touch.clientX < 24 ||
+          target.closest("[data-no-swipe], video, audio");
+        start.current = skip
+          ? null
+          : { x: touch.clientX, y: touch.clientY, on: false };
+      }}
+      onTouchMove={(event) => {
+        const from = start.current;
+        if (!from) return;
+        const x = event.touches[0].clientX - from.x;
+        const y = Math.abs(event.touches[0].clientY - from.y);
+        if (!from.on) {
+          if (y > 10 || x < -10) start.current = null;
+          if (x < 12 || y > x) return;
+          from.on = true;
+        }
+        show(Math.min(80, Math.max(0, x - 12)), false);
+      }}
+      onTouchEnd={() => {
+        const far = Boolean(start.current?.on) && moved.current >= SWIPE;
+        start.current = null;
+        if (moved.current) show(0, true);
+        if (!far) return;
+        navigator.vibrate?.(10);
+        onSwipe();
+      }}
+      onTouchCancel={() => {
+        start.current = null;
+        if (moved.current) show(0, true);
+      }}
+    >
+      <span
+        ref={hint}
+        aria-hidden
+        className="absolute top-1/2 -left-10 grid size-7 -translate-y-1/2 place-items-center rounded-full bg-white text-black/60 opacity-0 shadow-xs"
+      >
+        <Reply className="size-3.5" />
+      </span>
+      {children}
+    </div>
+  );
+}
+
+function Linked({ text, names }: { text: string; names: RegExp }) {
   const parts = text.split(/(https?:\/\/[^\s]+)/g);
   return (
     <>
@@ -73,7 +194,18 @@ function Linked({ text }: { text: string }) {
             {part}
           </a>
         ) : (
-          <span key={index}>{part}</span>
+          part.split(names).map((piece, at) =>
+            at % 2 ? (
+              <span
+                key={`${index}-${at}`}
+                className="text-gd-green-deep bg-gd-green/14 rounded px-0.5 font-medium"
+              >
+                {piece}
+              </span>
+            ) : (
+              <span key={`${index}-${at}`}>{piece}</span>
+            ),
+          )
         );
       })}
     </>
@@ -87,7 +219,7 @@ export function Quote({ quote, me }: { quote: ChatQuote; me: string }) {
         {quote.authorId === me ? "You" : quote.authorName}
       </span>
       <span className="line-clamp-2 break-words text-black/55">
-        {quote.deleted ? "Message deleted" : previewText(quote)}
+        {quote.deleted ? "This message was deleted" : previewText(quote)}
       </span>
     </span>
   );
@@ -107,10 +239,12 @@ function Reactions({
   message,
   me,
   onReact,
+  onShow,
 }: {
   message: ChatMessage;
   me: string;
   onReact: MessageActions["react"];
+  onShow: MessageActions["showReactions"];
 }) {
   const groups = new Map<string, ChatMessage["reactions"]>();
   for (const item of message.reactions)
@@ -129,9 +263,13 @@ function Reactions({
                 type="button"
                 aria-pressed={mine}
                 aria-label={`${emoji} ${names}`}
-                onClick={() => onReact(message.id, emoji)}
+                onClick={() =>
+                  window.matchMedia("(pointer: coarse)").matches
+                    ? onShow(message.id)
+                    : onReact(message.id, emoji)
+                }
                 className={cn(
-                  "flex h-6 items-center gap-1 rounded-full border px-2 text-xs tabular-nums",
+                  "flex h-6 items-center gap-1 rounded-full border px-2 text-xs tabular-nums pointer-coarse:h-7",
                   mine
                     ? "border-gd-green-edge/40 bg-gd-green/14"
                     : "border-black/10 bg-white",
@@ -141,7 +279,13 @@ function Reactions({
                 {people.length > 1 ? people.length : null}
               </button>
             </TooltipTrigger>
-            <TooltipContent>{names}</TooltipContent>
+            <TooltipContent className="flex-col items-start gap-1">
+              {people.map((person) => (
+                <span key={person.id}>
+                  {emoji} {person.id === me ? "You" : person.name}
+                </span>
+              ))}
+            </TooltipContent>
           </Tooltip>
         );
       })}
@@ -152,6 +296,7 @@ function Reactions({
 export const MessageBubble = memo(function MessageBubble({
   message,
   quote,
+  names,
   me,
   canDelete,
   flash,
@@ -159,6 +304,7 @@ export const MessageBubble = memo(function MessageBubble({
 }: {
   message: Shown;
   quote: ChatQuote | null;
+  names: RegExp;
   me: string;
   canDelete: boolean;
   flash: boolean;
@@ -170,7 +316,9 @@ export const MessageBubble = memo(function MessageBubble({
     return (
       <p className="flex items-center gap-1.5 rounded-2xl border border-black/[0.07] px-3 py-2 text-[13px] text-black/45 italic">
         <Ban className="size-3.5" />
-        {mine ? "You deleted this message" : "Message deleted"}
+        {message.deletedBy?.id === me || (!message.deletedBy && mine)
+          ? "You deleted this message"
+          : `This message was deleted by ${message.deletedBy?.name ?? message.authorName}`}
       </p>
     );
 
@@ -188,6 +336,12 @@ export const MessageBubble = memo(function MessageBubble({
             toast.error("Could not copy.", { position: "top-center" }),
           ),
     },
+    mine &&
+      !message.files.some(isVoice) && {
+        label: "Edit",
+        icon: Pencil,
+        run: () => actions.edit(message),
+      },
     message.files.length && {
       label: message.files.length > 1 ? "Download all" : "Download",
       icon: Download,
@@ -204,7 +358,7 @@ export const MessageBubble = memo(function MessageBubble({
   const bubble = (
     <div
       className={cn(
-        "min-w-0 rounded-2xl text-[13.5px] leading-[1.45] break-words text-[#14171a] transition-shadow duration-300",
+        "text-foreground min-w-0 rounded-2xl text-[13.5px] leading-[1.45] break-words transition-shadow duration-300 pointer-coarse:text-[15px]",
         big
           ? "text-4xl leading-tight"
           : [
@@ -237,7 +391,12 @@ export const MessageBubble = memo(function MessageBubble({
             message.files.length > 0 && "max-w-72 px-1.5 pt-1.5 pb-0.5",
           )}
         >
-          <Linked text={message.body} />
+          <Linked text={message.body} names={names} />
+          {message.edited ? (
+            <span className="ml-1.5 text-[11px] text-black/40">
+              {mine ? "Edited by you" : `Edited by ${message.authorName}`}
+            </span>
+          ) : null}
         </p>
       ) : null}
       {message.sending && message.files.length ? (
@@ -253,9 +412,10 @@ export const MessageBubble = memo(function MessageBubble({
   if (message.sending) return <div className="max-w-[85%]">{bubble}</div>;
 
   return (
-    <div
+    <SwipeRow
+      onSwipe={() => actions.reply(message)}
       className={cn(
-        "group/message flex max-w-full items-center gap-1",
+        "group/message relative flex w-full touch-pan-y items-center gap-1",
         mine && "flex-row-reverse",
       )}
     >
@@ -304,7 +464,12 @@ export const MessageBubble = memo(function MessageBubble({
           </ContextMenuContent>
         </ContextMenu>
         {message.reactions.length ? (
-          <Reactions message={message} me={me} onReact={actions.react} />
+          <Reactions
+            message={message}
+            me={me}
+            onReact={actions.react}
+            onShow={actions.showReactions}
+          />
         ) : null}
       </div>
 
@@ -355,6 +520,6 @@ export const MessageBubble = memo(function MessageBubble({
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
-    </div>
+    </SwipeRow>
   );
 });

@@ -77,7 +77,7 @@ export function ProjectHeader({
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <input
           aria-label="Project name"
-          className="font-display! w-full rounded-xl border border-transparent bg-transparent px-1 text-[2rem]! leading-tight! font-semibold! tracking-[-0.05em] text-[#14171a] outline-none hover:border-black/[0.08] focus:border-black/20 focus:bg-white sm:text-[2.5rem]!"
+          className="font-display! text-foreground w-full rounded-xl border border-transparent bg-transparent px-1 text-[2rem]! leading-tight! font-semibold! tracking-[-0.05em] outline-none hover:border-black/[0.08] focus:border-black/20 focus:bg-white sm:text-[2.5rem]!"
           value={name}
           maxLength={120}
           disabled={pending}

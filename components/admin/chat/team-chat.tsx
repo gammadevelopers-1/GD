@@ -15,7 +15,19 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import type { ChatPerson } from "@/lib/chat/people";
 import type { TaskMessage } from "@/lib/work/tasks";
+
+const seenFormat = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "short",
+  hour: "2-digit",
+  minute: "2-digit",
+  timeZone: "Asia/Karachi",
+});
+
+const lastSeen = (time: string | null) =>
+  time ? seenFormat.format(new Date(time)) : null;
 
 export function TeamChat({
   me,
@@ -26,7 +38,7 @@ export function TeamChat({
 }: {
   me: string;
   owner: boolean;
-  people: { id: string; name: string }[];
+  people: ChatPerson[];
   initial: TaskMessage[];
   hasEarlier: boolean;
 }) {
@@ -43,8 +55,9 @@ export function TeamChat({
       loadEarlier={loadEarlierTeamMessages}
       sendMessage={sendTeamMessage}
       markRead={markTeamChatRead}
-      className="h-[calc(100dvh-6rem)] sm:h-[calc(100dvh-6.5rem)] lg:h-[calc(100dvh-6.75rem)]"
-      people={
+      className="h-[calc(100dvh-3.5rem-var(--chat-keyboard,0px))] max-sm:-mx-4 max-sm:-mt-2 max-sm:-mb-8 max-sm:rounded-none sm:h-[calc(100dvh-6.5rem)] lg:h-[calc(100dvh-6.75rem)]"
+      crowd={people}
+      people={(people) => (
         <Popover>
           <PopoverTrigger asChild>
             <Button type="button" variant="ghost" size="sm">
@@ -55,22 +68,34 @@ export function TeamChat({
           <PopoverContent
             align="end"
             collisionPadding={12}
-            className="max-h-80 w-60 overflow-y-auto p-2"
+            className="max-h-80 w-72 overflow-y-auto p-2"
           >
             <ul>
-              {people.map((person) => (
-                <li
-                  key={person.id}
-                  className="flex items-center gap-2.5 px-2 py-1.5 text-sm"
-                >
-                  <Face name={person.name} />
-                  <span className="truncate">{person.name}</span>
-                </li>
-              ))}
+              {[...people]
+                .sort((a, b) => Number(b.online) - Number(a.online))
+                .map((person) => (
+                  <li
+                    key={person.id}
+                    className="flex items-center gap-2.5 px-2 py-1.5 text-sm"
+                  >
+                    <Face
+                      big
+                      name={person.name}
+                      photo={person.photo}
+                      online={person.online}
+                    />
+                    <span className="min-w-0 flex-1 truncate">
+                      {person.id === me ? "You" : person.name}
+                    </span>
+                    <span className="text-muted-foreground shrink-0 text-xs tabular-nums">
+                      {person.online ? "Online" : lastSeen(person.seenAt)}
+                    </span>
+                  </li>
+                ))}
             </ul>
           </PopoverContent>
         </Popover>
-      }
+      )}
     />
   );
 }

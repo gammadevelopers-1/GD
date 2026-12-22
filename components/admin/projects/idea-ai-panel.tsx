@@ -171,7 +171,7 @@ export function AskAiPanel({
           <Drafting />
         ) : blocks ? (
           <>
-            <div className="relative overflow-hidden rounded-[13px] border border-black/10 bg-[#faf9f4]">
+            <div className="bg-paper relative overflow-hidden rounded-[13px] border border-black/10">
               <span
                 aria-hidden
                 className="from-gd-mint-bright to-gd-green absolute top-3 bottom-3 left-0 w-[3px] rounded-r-[3px] bg-gradient-to-b"
@@ -258,7 +258,7 @@ export function AskAiPanel({
                 event.preventDefault();
                 run("custom", prompt);
               }}
-              className="focus-within:border-gd-green flex h-11 items-center gap-2.5 rounded-[13px] border-[1.5px] border-black/[0.12] bg-[#faf9f4] pr-1.5 pl-3 transition duration-150 focus-within:bg-white"
+              className="focus-within:border-gd-green bg-paper flex h-11 items-center gap-2.5 rounded-[13px] border-[1.5px] border-black/[0.12] pr-1.5 pl-3 transition duration-150 focus-within:bg-white"
             >
               <Sparkles className="text-gd-green-deep size-4 shrink-0" />
               <Input

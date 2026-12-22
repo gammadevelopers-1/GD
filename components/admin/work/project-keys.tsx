@@ -2,7 +2,16 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { Check, Copy, Eye, EyeOff, KeyRound, Pencil, Plus, Trash2 } from "lucide-react";
+import {
+  Check,
+  Copy,
+  Eye,
+  EyeOff,
+  KeyRound,
+  Pencil,
+  Plus,
+  Trash2,
+} from "lucide-react";
 import { toast } from "sonner";
 
 import {
@@ -56,12 +65,12 @@ export function ProjectKeys({
     <section className={cn(PANEL, "overflow-hidden bg-white")}>
       <div className="flex items-center justify-between gap-3 border-b border-black/[0.07] px-4 py-3 sm:px-5">
         <div>
-          <h2 className="text-sm font-semibold text-[#14171a]">
+          <h2 className="text-foreground text-sm font-semibold">
             Keys and values
           </h2>
           <p className="mt-0.5 text-xs text-black/50">
-            Envs, passwords, anything important. Stored encrypted; only the
-            team can see them.
+            Envs, passwords, anything important. Stored encrypted; only the team
+            can see them.
           </p>
         </div>
         {!adding ? (
@@ -90,10 +99,7 @@ export function ProjectKeys({
       ) : null}
 
       {adding ? (
-        <SecretForm
-          projectId={projectId}
-          onDone={() => setAdding(false)}
-        />
+        <SecretForm projectId={projectId} onDone={() => setAdding(false)} />
       ) : null}
     </section>
   );
@@ -187,7 +193,7 @@ function SecretRow({
   return (
     <li className="group grid gap-2 border-b border-black/[0.05] px-4 py-3 last:border-0 sm:grid-cols-[minmax(0,14rem)_minmax(0,1fr)_auto] sm:items-start sm:gap-4 sm:px-5">
       <div className="min-w-0">
-        <p className="truncate font-mono text-[13px] font-medium text-[#14171a]">
+        <p className="text-foreground truncate font-mono text-[13px] font-medium">
           {secret.key}
         </p>
         <p className="mt-0.5 text-[11px] text-black/40">
@@ -198,7 +204,7 @@ function SecretRow({
 
       <div className="min-w-0">
         {shown && value !== null ? (
-          <pre className="max-h-48 overflow-auto rounded-lg bg-black/[0.035] px-2.5 py-1.5 font-mono text-[12.5px] break-all whitespace-pre-wrap text-[#14171a]">
+          <pre className="text-foreground max-h-48 overflow-auto rounded-lg bg-black/[0.035] px-2.5 py-1.5 font-mono text-[12.5px] break-all whitespace-pre-wrap">
             {value || " "}
           </pre>
         ) : (
@@ -351,7 +357,10 @@ function SecretForm({
         <textarea
           id={`value-${secret?.id ?? "new"}`}
           autoFocus={Boolean(secret)}
-          className={cn(INPUT, "min-h-10 resize-y py-2 font-mono text-[13px] leading-5")}
+          className={cn(
+            INPUT,
+            "min-h-10 resize-y py-2 font-mono text-[13px] leading-5",
+          )}
           rows={Math.min(8, Math.max(1, value.split("\n").length))}
           placeholder="The value"
           value={value}

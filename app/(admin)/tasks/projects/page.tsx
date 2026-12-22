@@ -26,7 +26,7 @@ export default async function WorkProjectsPage() {
       </Link>
 
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <h1 className="font-display text-[2rem] leading-none font-semibold tracking-[-0.05em] text-[#14171a] sm:text-[2.5rem]">
+        <h1 className="font-display text-foreground text-[2rem] leading-none font-semibold tracking-[-0.05em] sm:text-[2.5rem]">
           Projects
         </h1>
         <NewProjectInline />
@@ -43,7 +43,7 @@ export default async function WorkProjectsPage() {
                 href={`/tasks/projects/${project.id}`}
                 className="flex items-center justify-between gap-4 px-4 py-3.5 transition-colors hover:bg-black/[0.025] sm:px-5"
               >
-                <span className="truncate text-sm font-semibold text-[#14171a]">
+                <span className="text-foreground truncate text-sm font-semibold">
                   {project.name}
                 </span>
                 <span className="shrink-0 text-xs text-black/50">

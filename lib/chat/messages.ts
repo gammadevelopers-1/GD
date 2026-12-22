@@ -5,6 +5,8 @@ export type ChatFile = {
   size: number;
   width: number | null;
   height: number | null;
+  duration?: number | null;
+  wave?: number[] | null;
 };
 
 export type ChatReaction = { id: string; name: string; emoji: string };
@@ -21,6 +23,8 @@ export type ChatQuote = {
 export type ChatMessage = ChatQuote & {
   createdAt: string;
   changedAt: string;
+  edited: boolean;
+  deletedBy: { id: string | null; name: string } | null;
   reactions: ChatReaction[];
   reply: ChatQuote | null;
 };
@@ -74,6 +78,15 @@ export function pollFrom(since: string | null) {
   return Number.isNaN(time) ? null : new Date(time - 5000).toISOString();
 }
 
+export function isVoice(file: { wave?: number[] | null }) {
+  return Boolean(file.wave?.length);
+}
+
+export function clock(seconds: number) {
+  const whole = Math.max(0, Math.round(seconds));
+  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
+}
+
 export function fileKind(file: { type: string }) {
   if (/^image\/(png|jpe?g|gif|webp|avif|bmp)$/.test(file.type)) return "image";
   if (file.type.startsWith("video/")) return "video";
@@ -98,6 +111,7 @@ export function previewText(message: { body: string; files: ChatFile[] }) {
   if (message.files.length > 1) return `${message.files.length} files`;
   const [file] = message.files;
   if (!file) return "";
+  if (isVoice(file)) return `Voice message (${clock(file.duration ?? 0)})`;
   const kind = fileKind(file);
   if (kind === "image") return "Photo";
   if (kind === "video") return "Video";
