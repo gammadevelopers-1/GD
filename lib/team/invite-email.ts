@@ -24,7 +24,7 @@ export function buildInviteEmail({
       "",
       `You have an account on the Gamma Developers portal as ${jobTitle} (${ROLE_LABELS[role]}).`,
       "",
-      "1. Set your password with the link at the end of this email. It works for 1 hour.",
+      "1. Set your password with the link at the end of this email. It works for 24 hours.",
       `2. Sign in at ${signIn} with this email address and your new password.`,
       "3. Install the app on your phone and your laptop.",
       "",

@@ -20,7 +20,7 @@ export function ForgotForm() {
         className="border-brand/20 bg-brand/[0.07] mt-8 rounded-2xl border p-5 text-sm leading-6 text-white/75"
       >
         If <b className="font-semibold text-white">{state.sentTo}</b> has an
-        account, a link is on its way. It works for 1 hour. Check spam too.
+        account, a link is on its way. It works for 24 hours. Check spam too.
       </div>
     );
 

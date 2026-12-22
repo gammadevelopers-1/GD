@@ -144,7 +144,7 @@ export function startGateway({ port, restPort, folder }) {
       const user = await dev("find_account", { address: body.email });
       if (!user) return { status: 404, json: { msg: "User not found" } };
       const token = randomBytes(24).toString("hex");
-      links.set(token, { id: user.id, until: Date.now() + HOUR * 1000 });
+      links.set(token, { id: user.id, until: Date.now() + 24 * HOUR * 1000 });
       return { json: { ...publicUser(user), hashed_token: token } };
     }
     const one = /^\/admin\/users\/([\w-]+)$/.exec(path);

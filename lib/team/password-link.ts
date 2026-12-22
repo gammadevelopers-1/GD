@@ -53,7 +53,7 @@ export async function emailPasswordLink(
       [
         `Hi ${account.name.split(/\s+/)[0]},`,
         "",
-        "Someone asked for a new password for your Gamma Developers account. The link below works once, for 1 hour.",
+        "Someone asked for a new password for your Gamma Developers account. The link below works once, for 24 hours.",
         "",
         "If this was not you, ignore this email. Your password stays the same.",
       ].join("\n"),
