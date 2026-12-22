@@ -170,3 +170,12 @@ export async function signStoragePaths(
   }
   return signed;
 }
+
+export async function removeStoragePaths(bucket: string, paths: string[]) {
+  if (!paths.length) return;
+  const result = await call(`/storage/v1/object/${bucket}`, {
+    method: "DELETE",
+    body: { prefixes: paths },
+  });
+  if (!result.ok) console.error("[storage] remove", result.message);
+}

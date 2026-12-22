@@ -42,6 +42,7 @@ export function TaskChat({
   taskId,
   number,
   me,
+  owner,
   onTask,
   linked,
   initial,
@@ -55,6 +56,7 @@ export function TaskChat({
   taskId: string;
   number: number;
   me: string;
+  owner: boolean;
   onTask: boolean;
   linked: boolean;
   initial: TaskMessage[];
@@ -74,11 +76,13 @@ export function TaskChat({
   return (
     <ChatRoom
       title="Chat"
+      room={taskId}
       me={me}
+      owner={owner}
       open={onTask}
       initial={initial}
       load={load}
-      sendMessage={(body) => sendTaskMessage(taskId, body)}
+      sendMessage={(draft) => sendTaskMessage(taskId, draft)}
       markRead={markRead}
       className={className}
       people={

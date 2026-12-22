@@ -59,6 +59,7 @@ export default async function TaskPage({ params }: Props) {
       canDelete={viewer.role === "owner" || task.createdBy === viewer.id}
       chat={{
         me: viewer.id,
+        owner: viewer.role === "owner",
         onTask,
         linked: Boolean(mine),
         messages: onTask ? messages : [],

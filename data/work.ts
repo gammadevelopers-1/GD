@@ -1,5 +1,6 @@
 import "server-only";
 
+import type { ChatFile, ChatQuote, ChatReaction } from "@/lib/chat/messages";
 import { createClient } from "@/lib/supabase/server";
 import {
   isTaskStatus,
@@ -190,17 +191,49 @@ export async function getTaskExtraPeople(taskId: string): Promise<string[]> {
   return (data ?? []).map((row) => String(row.person_id));
 }
 
-export function toMessage(row: Row): TaskMessage {
+function toFiles(value: unknown): ChatFile[] {
+  return (Array.isArray(value) ? value : []).map((file: Row) => ({
+    path: String(file.path),
+    name: String(file.name),
+    type: String(file.type ?? ""),
+    size: Number(file.size ?? 0),
+    width: Number(file.width) || null,
+    height: Number(file.height) || null,
+  }));
+}
+
+export function toReactions(value: unknown): ChatReaction[] {
+  return (Array.isArray(value) ? value : []).map((item: Row) => ({
+    id: String(item.id),
+    name: String(item.name ?? "Someone"),
+    emoji: String(item.emoji),
+  }));
+}
+
+function toBase(row: Row): ChatQuote {
   return {
     id: String(row.id),
     authorId: row.author_id ? String(row.author_id) : null,
     authorName: String(row.author_name || "Someone"),
     body: String(row.body ?? ""),
-    createdAt: String(row.created_at),
+    files: toFiles(row.files),
+    deleted: Boolean(row.deleted_at),
   };
 }
 
-export const MESSAGE_COLUMNS = "id, author_id, author_name, body, created_at";
+export function toMessage(row: Row): TaskMessage {
+  const reply = Array.isArray(row.reply) ? row.reply[0] : row.reply;
+  return {
+    ...toBase(row),
+    createdAt: String(row.created_at),
+    changedAt: String(row.changed_at),
+    reactions: toReactions(row.reactions),
+    reply: reply ? toBase(reply as Row) : null,
+  };
+}
+
+export const MESSAGE_COLUMNS =
+  "id, author_id, author_name, body, files, reactions, deleted_at, created_at, changed_at, reply:reply_to(id, author_id, author_name, body, files, deleted_at)";
 
 export async function getTaskMessages(taskId: string): Promise<TaskMessage[]> {
   const supabase = await createClient();

@@ -154,6 +154,7 @@ export function TaskEditor({
     me: string;
     onTask: boolean;
     linked: boolean;
+    owner: boolean;
     messages: TaskMessage[];
   };
 }) {
@@ -449,6 +450,7 @@ export function TaskEditor({
           taskId={task.id}
           number={task.number}
           me={chat.me}
+          owner={chat.owner}
           onTask={chat.onTask}
           linked={chat.linked}
           initial={chat.messages}

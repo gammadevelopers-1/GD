@@ -2,9 +2,17 @@
 
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
-import { requireRole, requireViewer } from "@/data/auth";
+import { getViewer, requireRole, requireViewer } from "@/data/auth";
 import { MESSAGE_COLUMNS, toMessage } from "@/data/work";
+import {
+  CHAT_BUCKET,
+  cleanDraft,
+  pollFrom,
+  type ChatDraft,
+  type ChatFile,
+} from "@/lib/chat/messages";
 import { pushNews } from "@/lib/notifications/push";
+import { removeStoragePaths } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { isUuid } from "@/lib/projects/validation";
 import {
@@ -146,22 +154,27 @@ async function saveExtraPeople(taskId: string, ids: string[]) {
 
 export async function sendTaskMessage(
   taskId: string,
-  body: string,
+  draft: ChatDraft,
 ): Promise<ActionResult<{ message: TaskMessage }>> {
-  await requireViewer();
+  if (!(await getViewer()))
+    return fail("That did not work. Try again, or sign in again.");
   if (!isUuid(taskId)) return fail("That task was not found.");
-  const text = String(body ?? "").trim();
-  if (!text) return fail("Write a message first.");
-  if (text.length > 4000) return fail("That message is too long.");
+  const clean = cleanDraft(draft);
+  if (!clean.ok) return clean;
 
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("app_work_task_messages")
-    .insert({ task_id: taskId, body: text })
+    .insert({ task_id: taskId, ...clean.row })
     .select(MESSAGE_COLUMNS)
     .single();
 
-  if (error || !data) return fail("The message was not sent. Try again.");
+  if (error || !data)
+    return fail(
+      error?.code === "P0001"
+        ? error.message
+        : "The message was not sent. Try again.",
+    );
   after(pushNews);
   return { ok: true, data: { message: toMessage(data) } };
 }
@@ -170,23 +183,24 @@ export async function loadTaskMessages(
   taskId: string,
   since: string | null,
 ): Promise<TaskMessage[]> {
-  await requireViewer();
+  if (!(await getViewer())) return [];
   if (!isUuid(taskId)) return [];
   const supabase = await createClient();
   let query = supabase
     .from("app_work_task_messages")
     .select(MESSAGE_COLUMNS)
     .eq("task_id", taskId)
-    .order("created_at", { ascending: true })
+    .order("changed_at", { ascending: true })
     .limit(200);
-  if (since && !Number.isNaN(Date.parse(since)))
-    query = query.gt("created_at", since);
+  const from = pollFrom(since);
+  if (from) query = query.gt("changed_at", from);
   const { data } = await query;
   return (data ?? []).map((row) => toMessage(row));
 }
 
 export async function markTaskChatRead(number: number): Promise<number> {
-  const viewer = await requireViewer();
+  const viewer = await getViewer();
+  if (!viewer) return 0;
   if (!Number.isInteger(number) || number < 1) return 0;
   const supabase = await createClient();
   const { data } = await supabase
@@ -252,6 +266,11 @@ export async function deleteTask(id: string): Promise<ActionResult> {
   if (!isUuid(id)) return fail("That task was not found.");
 
   const supabase = await createClient();
+  const { data: withFiles } = await supabase
+    .from("app_work_task_messages")
+    .select("files")
+    .eq("task_id", id)
+    .neq("files", "[]");
   const { data, error } = await supabase
     .from("app_work_tasks")
     .delete()
@@ -263,6 +282,10 @@ export async function deleteTask(id: string): Promise<ActionResult> {
     return fail(
       "Only the Super Admin or the person who made it can delete this task.",
     );
+  const paths = (withFiles ?? []).flatMap((row) =>
+    (row.files as ChatFile[]).map((file) => file.path),
+  );
+  after(() => removeStoragePaths(CHAT_BUCKET, paths));
   refresh();
   return { ok: true };
 }

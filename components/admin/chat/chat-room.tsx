@@ -1,26 +1,61 @@
 "use client";
 
 import {
+  useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   useTransition,
 } from "react";
 import { useRouter } from "next/navigation";
-import { SendHorizontal } from "lucide-react";
+import { ArrowDown, Paperclip } from "lucide-react";
 import { toast } from "sonner";
 
+import {
+  deleteChatMessage,
+  reactToMessage,
+  startChatUpload,
+} from "@/app/(admin)/chat/actions";
+import {
+  ChatComposer,
+  EmojiPanel,
+} from "@/components/admin/chat/chat-composer";
+import {
+  ImageViewer,
+  type OpenImages,
+} from "@/components/admin/chat/chat-files";
+import {
+  MessageBubble,
+  type MessageActions,
+  type Shown,
+} from "@/components/admin/chat/chat-message";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Spinner } from "@/components/ui/spinner";
-import { Textarea } from "@/components/ui/textarea";
+import {
+  CHAT_FILE_MAX,
+  CHAT_FILES_MAX,
+  type ChatDraft,
+  type ChatFile,
+  type ChatMessage,
+  type ChatRoomId,
+} from "@/lib/chat/messages";
+import { pickFile, putFile, type PickedFile } from "@/lib/chat/upload";
 import { cn } from "@/lib/utils";
-import { safeHref, type TaskMessage } from "@/lib/work/tasks";
 
 type SendResult =
-  { ok: true; data: { message: TaskMessage } } | { ok: false; error: string };
-
-type Shown = TaskMessage & { sending?: boolean };
+  { ok: true; data: { message: ChatMessage } } | { ok: false; error: string };
 
 const POLL_MS = 4000;
 const ZONE = "Asia/Karachi";
@@ -38,52 +73,57 @@ const dayFormat = new Intl.DateTimeFormat("en-GB", {
 });
 const dayKeyFormat = new Intl.DateTimeFormat("en-CA", { timeZone: ZONE });
 
-function merge(list: Shown[], incoming: TaskMessage[]) {
-  const seen = new Set(list.map((item) => item.id));
-  const added = incoming.filter((item) => !seen.has(item.id));
-  if (!added.length) return list;
-  const saved = [...list.filter((item) => !item.sending), ...added].sort(
-    (a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt),
-  );
-  return [...saved, ...list.filter((item) => item.sending)];
+function merge(list: Shown[], incoming: ChatMessage[], older = false) {
+  const saved = new Map<string, Shown>();
+  for (const item of list) if (!item.sending) saved.set(item.id, item);
+  const first = [...saved.values()][0];
+  let changed = false;
+  for (const item of incoming) {
+    const known = saved.get(item.id);
+    if (known?.changedAt === item.changedAt) continue;
+    if (
+      !known &&
+      !older &&
+      first &&
+      Date.parse(item.createdAt) < Date.parse(first.createdAt)
+    )
+      continue;
+    saved.set(item.id, item);
+    changed = true;
+  }
+  if (!changed) return list;
+  return [
+    ...[...saved.values()].sort(
+      (a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt),
+    ),
+    ...list.filter((item) => item.sending),
+  ];
 }
 
-function lastSaved(list: Shown[]) {
-  for (let index = list.length - 1; index >= 0; index -= 1)
-    if (!list[index].sending) return list[index];
-  return null;
+function lastChange(list: Shown[]) {
+  let last: string | null = null;
+  for (const item of list)
+    if (
+      !item.sending &&
+      (!last || Date.parse(item.changedAt) > Date.parse(last))
+    )
+      last = item.changedAt;
+  return last;
 }
 
-function Linked({ text }: { text: string }) {
-  const parts = text.split(/(https?:\/\/[^\s]+)/g);
-  return (
-    <>
-      {parts.map((part, index) => {
-        const href = index % 2 ? safeHref(part) : null;
-        return href ? (
-          <a
-            key={index}
-            href={href}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="break-all text-blue-800 underline decoration-blue-800/30 underline-offset-2 hover:decoration-blue-800"
-          >
-            {part}
-          </a>
-        ) : (
-          <span key={index}>{part}</span>
-        );
-      })}
-    </>
-  );
-}
+const warn = (text: string) => toast.error(text, { position: "top-center" });
+
+const hasFiles = (event: React.DragEvent) =>
+  event.dataTransfer.types.includes("Files");
 
 // load, markRead and loadEarlier must keep the same identity between renders.
 export function ChatRoom({
   title,
   heading: Heading = "h2",
   people,
+  room,
   me,
+  owner = false,
   open = true,
   locked,
   initial,
@@ -97,28 +137,42 @@ export function ChatRoom({
   title: string;
   heading?: "h1" | "h2";
   people: React.ReactNode;
+  room: ChatRoomId;
   me: string;
+  owner?: boolean;
   open?: boolean;
   locked?: React.ReactNode;
-  initial: TaskMessage[];
+  initial: ChatMessage[];
   hasEarlier?: boolean;
-  load: (since: string | null) => Promise<TaskMessage[]>;
+  load: (since: string | null) => Promise<ChatMessage[]>;
   loadEarlier?: (
     before: string,
-  ) => Promise<{ messages: TaskMessage[]; hasEarlier: boolean }>;
-  sendMessage: (body: string) => Promise<SendResult>;
+  ) => Promise<{ messages: ChatMessage[]; hasEarlier: boolean }>;
+  sendMessage: (draft: ChatDraft) => Promise<SendResult>;
   markRead: () => Promise<number>;
   className?: string;
 }) {
   const router = useRouter();
   const [messages, setMessages] = useState<Shown[]>(initial);
   const [text, setText] = useState("");
+  const [picked, setPicked] = useState<PickedFile[]>([]);
+  const [reading, setReading] = useState(false);
+  const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
+  const [images, setImages] = useState<OpenImages | null>(null);
+  const [emojiFor, setEmojiFor] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<string | null>(null);
+  const [flash, setFlash] = useState<string | null>(null);
+  const [away, setAway] = useState(false);
+  const [missed, setMissed] = useState(0);
+  const [dragging, setDragging] = useState(false);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
   const [more, setMore] = useState(hasEarlier);
   const [loadingEarlier, startEarlier] = useTransition();
   const keepFrom = useRef<number | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const atBottom = useRef(true);
-  const sinceRef = useRef<string | null>(lastSaved(initial)?.createdAt ?? null);
+  const knownRef = useRef(new Set<string>());
+  const sinceRef = useRef<string | null>(lastChange(initial));
 
   const [lastInitial, setLastInitial] = useState(initial);
   if (lastInitial !== initial) {
@@ -127,7 +181,8 @@ export function ChatRoom({
   }
 
   useLayoutEffect(() => {
-    sinceRef.current = lastSaved(messages)?.createdAt ?? null;
+    sinceRef.current = lastChange(messages);
+    knownRef.current = new Set(messages.map((item) => item.id));
     const list = listRef.current;
     if (list && keepFrom.current !== null) {
       list.scrollTop = list.scrollHeight - keepFrom.current;
@@ -145,7 +200,18 @@ export function ChatRoom({
       busy = true;
       try {
         const fresh = await load(sinceRef.current);
-        if (live && fresh.length) setMessages((list) => merge(list, fresh));
+        if (!live || !fresh.length) return;
+        if (!atBottom.current) {
+          const since = sinceRef.current ? Date.parse(sinceRef.current) : 0;
+          const added = fresh.filter(
+            (item) =>
+              item.authorId !== me &&
+              !knownRef.current.has(item.id) &&
+              Date.parse(item.createdAt) > since - 5000,
+          );
+          setMissed((count) => count + added.length);
+        }
+        setMessages((list) => merge(list, fresh));
       } catch {
         return;
       } finally {
@@ -165,7 +231,17 @@ export function ChatRoom({
       document.removeEventListener("visibilitychange", check);
       navigator.serviceWorker?.removeEventListener("message", onNews);
     };
-  }, [open, load]);
+  }, [open, load, me]);
+
+  useEffect(() => {
+    const list = listRef.current;
+    if (!list) return;
+    const watcher = new ResizeObserver(() => {
+      if (atBottom.current) list.scrollTop = list.scrollHeight;
+    });
+    watcher.observe(list);
+    return () => watcher.disconnect();
+  }, [open]);
 
   const lastFromOthers = [...messages]
     .reverse()
@@ -194,56 +270,233 @@ export function ChatRoom({
         if (list && older.messages.length)
           keepFrom.current = list.scrollHeight - list.scrollTop;
         setMore(older.hasEarlier);
-        setMessages((now) => merge(now, older.messages));
+        setMessages((now) => merge(now, older.messages, true));
       } catch {
-        toast.error("Older messages did not load. Try again.");
+        warn("Older messages did not load. Try again.");
       }
     });
   }
 
-  function send() {
-    const body = text.trim();
-    if (!body) return;
-    if (body.length > 4000) {
-      toast.error("That message is too long.");
+  const actions = useMemo<MessageActions>(
+    () => ({
+      reply: (message) => {
+        setReplyTo(message);
+        window.setTimeout(() => inputRef.current?.focus(), 50);
+      },
+      react: (id, emoji) => {
+        const put = (change: (item: Shown) => ChatMessage["reactions"]) =>
+          setMessages((list) =>
+            list.map((item) =>
+              item.id === id ? { ...item, reactions: change(item) } : item,
+            ),
+          );
+        let before: ChatMessage["reactions"] = [];
+        put((item) => {
+          before = item.reactions;
+          const mine = before.find((reaction) => reaction.id === me);
+          const rest = before.filter((reaction) => reaction.id !== me);
+          return mine?.emoji === emoji
+            ? rest
+            : [...rest, { id: me, name: "You", emoji }];
+        });
+        reactToMessage(room, id, emoji)
+          .then((result) => {
+            if (result.ok) return put(() => result.data);
+            put(() => before);
+            warn(result.error);
+          })
+          .catch(() => {
+            put(() => before);
+            warn("The reaction was not saved. Try again.");
+          });
+      },
+      moreEmojis: setEmojiFor,
+      remove: setDeleting,
+      openImages: setImages,
+      jumpTo: (id) => {
+        const target = document.getElementById(`message-${id}`);
+        if (!target) return;
+        target.scrollIntoView({ block: "center", behavior: "smooth" });
+        setFlash(id);
+        window.setTimeout(() => setFlash(null), 1500);
+      },
+    }),
+    [me, room],
+  );
+
+  async function removeMessage(id: string) {
+    const result = await deleteChatMessage(room, id).catch(() => null);
+    if (!result?.ok) {
+      warn(result?.error ?? "The message was not deleted. Try again.");
       return;
     }
+    setMessages((list) =>
+      list.map((item) =>
+        item.id === id
+          ? { ...item, body: "", files: [], reactions: [], deleted: true }
+          : item,
+      ),
+    );
+    setReplyTo((now) => (now?.id === id ? null : now));
+  }
+
+  const addFiles = useCallback(
+    async (files: File[]) => {
+      const right = files.filter((file) => {
+        if (!file.size) warn(`${file.name} is empty.`);
+        else if (file.size > CHAT_FILE_MAX) warn(`${file.name} is over 50 MB.`);
+        else return true;
+        return false;
+      });
+      if (!right.length) return;
+      const space = Math.max(0, CHAT_FILES_MAX - picked.length);
+      if (right.length > space)
+        warn(`Send up to ${CHAT_FILES_MAX} files at a time.`);
+      setReading(true);
+      try {
+        for (const file of right.slice(0, space)) {
+          const ready = await pickFile(file);
+          setPicked((list) => [...list, ready]);
+        }
+      } finally {
+        setReading(false);
+      }
+      inputRef.current?.focus();
+    },
+    [picked.length],
+  );
+
+  function removeFile(key: string) {
+    const item = picked.find((file) => file.key === key);
+    if (item) URL.revokeObjectURL(item.url);
+    setPicked((list) => list.filter((file) => file.key !== key));
+  }
+
+  async function uploadAll(files: PickedFile[], tempId: string) {
+    const total = files.reduce((sum, item) => sum + item.file.size, 0);
+    const sent = files.map(() => 0);
+    return Promise.all(
+      files.map(async (item, index): Promise<ChatFile> => {
+        const { file, width, height } = item;
+        const begun = await startChatUpload(room, {
+          name: file.name,
+          size: file.size,
+        });
+        if (!begun.ok) throw new Error(begun.error);
+        await putFile(begun.data.url, file, (loaded) => {
+          sent[index] = loaded;
+          const done = sent.reduce((sum, value) => sum + value, 0);
+          const progress = Math.min(100, Math.round((done / total) * 100));
+          setMessages((list) =>
+            list.map((entry) =>
+              entry.id === tempId ? { ...entry, progress } : entry,
+            ),
+          );
+        });
+        return {
+          path: begun.data.path,
+          name: file.name,
+          type: file.type,
+          size: file.size,
+          width,
+          height,
+        };
+      }),
+    );
+  }
+
+  async function send() {
+    const body = text.trim();
+    const files = picked;
+    const reply = replyTo;
+    if (reading || (!body && !files.length)) return;
+    if (body.length > 4000) {
+      warn("That message is too long.");
+      return;
+    }
+    const now = new Date().toISOString();
     const temp: Shown = {
-      id: `sending-${Date.now()}`,
+      id: `sending-${crypto.randomUUID()}`,
       authorId: me,
       authorName: "You",
       body,
-      createdAt: new Date().toISOString(),
+      files: files.map((item) => ({
+        path: item.url,
+        name: item.file.name,
+        type: item.file.type,
+        size: item.file.size,
+        width: item.width,
+        height: item.height,
+      })),
+      reactions: [],
+      reply,
+      deleted: false,
+      createdAt: now,
+      changedAt: now,
       sending: true,
     };
     atBottom.current = true;
     setMessages((list) => [...list, temp]);
     setText("");
+    setPicked([]);
+    setReplyTo(null);
 
-    const failed = (error: string) => {
+    try {
+      const uploaded = await uploadAll(files, temp.id);
+      const result = await sendMessage({
+        body,
+        files: uploaded,
+        replyTo: reply?.id ?? null,
+      });
+      if (!result.ok) throw new Error(result.error);
+      setMessages((list) =>
+        merge(
+          list.filter((item) => item.id !== temp.id),
+          [result.data.message],
+        ),
+      );
+      for (const item of files) URL.revokeObjectURL(item.url);
+    } catch (error) {
       setMessages((list) => list.filter((item) => item.id !== temp.id));
       setText((current) => current || body);
-      toast.error(error);
-    };
-    sendMessage(body)
-      .then((result) => {
-        if (!result.ok) return failed(result.error);
-        setMessages((list) =>
-          merge(
-            list.filter((item) => item.id !== temp.id),
-            [result.data.message],
-          ),
-        );
-      })
-      .catch(() => failed("The message was not sent. Try again."));
+      setPicked((current) => [...files, ...current]);
+      setReplyTo((current) => current ?? reply);
+      warn(
+        error instanceof Error && error.message !== "Failed to fetch"
+          ? error.message
+          : "The message was not sent. Try again.",
+      );
+    }
   }
+
+  function toBottom() {
+    const list = listRef.current;
+    list?.scrollTo({ top: list.scrollHeight, behavior: "smooth" });
+  }
+
+  const byId = new Map(messages.map((item) => [item.id, item]));
 
   return (
     <section
       className={cn(
-        "bg-muted flex min-h-0 flex-col overflow-hidden rounded-2xl",
+        "bg-muted relative flex min-h-0 flex-col overflow-hidden rounded-2xl",
         className,
       )}
+      onDragOver={(event) => {
+        if (!open || !hasFiles(event)) return;
+        event.preventDefault();
+        setDragging(true);
+      }}
+      onDragLeave={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null))
+          setDragging(false);
+      }}
+      onDrop={(event) => {
+        if (!open || !hasFiles(event)) return;
+        event.preventDefault();
+        setDragging(false);
+        void addFiles([...event.dataTransfer.files]);
+      }}
     >
       <header className="flex items-center gap-3 border-b border-black/[0.06] px-4 py-3">
         <Heading className="text-[15px] font-semibold">{title}</Heading>
@@ -252,125 +505,165 @@ export function ChatRoom({
 
       {open ? (
         <>
-          <div
-            ref={listRef}
-            onScroll={(event) => {
-              const list = event.currentTarget;
-              atBottom.current =
-                list.scrollHeight - list.scrollTop - list.clientHeight < 80;
-            }}
-            className="min-h-0 flex-1 space-y-1 overflow-y-auto px-4 py-4"
-          >
-            {more ? (
-              <div className="flex justify-center pb-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={loadingEarlier}
-                  onClick={showEarlier}
-                >
-                  {loadingEarlier ? <Spinner /> : null}
-                  Show earlier messages
-                </Button>
-              </div>
-            ) : null}
-            {messages.length ? (
-              messages.map((message, index) => {
-                const before = messages[index - 1];
-                const mine = message.authorId === me;
-                const day = dayKeyFormat.format(new Date(message.createdAt));
-                const newDay =
-                  !before ||
-                  dayKeyFormat.format(new Date(before.createdAt)) !== day;
-                const newAuthor =
-                  newDay ||
-                  before.authorId !== message.authorId ||
-                  Date.parse(message.createdAt) - Date.parse(before.createdAt) >
-                    5 * 60_000;
-                return (
-                  <div key={message.id}>
-                    {newDay ? (
-                      <p className="text-muted-foreground py-3 text-center text-xs">
-                        {dayFormat.format(new Date(message.createdAt))}
-                      </p>
-                    ) : null}
-                    <div
-                      className={cn(
-                        "flex flex-col",
-                        mine ? "items-end" : "items-start",
-                        newAuthor && !newDay && "pt-2",
-                      )}
-                    >
-                      {newAuthor ? (
-                        <span className="mb-1 px-1 text-[11px] text-black/45">
-                          {mine ? "You" : message.authorName}
-                          <span className="ml-1.5 tabular-nums">
-                            {timeFormat.format(new Date(message.createdAt))}
-                          </span>
-                        </span>
+          <div className="relative flex min-h-0 flex-1 flex-col">
+            <div
+              ref={listRef}
+              onScroll={(event) => {
+                const list = event.currentTarget;
+                atBottom.current =
+                  list.scrollHeight - list.scrollTop - list.clientHeight < 80;
+                setAway(!atBottom.current);
+                if (atBottom.current) setMissed(0);
+              }}
+              className="min-h-0 flex-1 space-y-1 overflow-y-auto px-4 py-4"
+            >
+              {more ? (
+                <div className="flex justify-center pb-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={loadingEarlier}
+                    onClick={showEarlier}
+                  >
+                    {loadingEarlier ? <Spinner /> : null}
+                    Show earlier messages
+                  </Button>
+                </div>
+              ) : null}
+              {messages.length ? (
+                messages.map((message, index) => {
+                  const before = messages[index - 1];
+                  const mine = message.authorId === me;
+                  const day = dayKeyFormat.format(new Date(message.createdAt));
+                  const newDay =
+                    !before ||
+                    dayKeyFormat.format(new Date(before.createdAt)) !== day;
+                  const newAuthor =
+                    newDay ||
+                    before.authorId !== message.authorId ||
+                    Date.parse(message.createdAt) -
+                      Date.parse(before.createdAt) >
+                      5 * 60_000;
+                  return (
+                    <div key={message.id} id={`message-${message.id}`}>
+                      {newDay ? (
+                        <p className="text-muted-foreground py-3 text-center text-xs">
+                          {dayFormat.format(new Date(message.createdAt))}
+                        </p>
                       ) : null}
                       <div
                         className={cn(
-                          "max-w-[85%] rounded-2xl border px-3 py-2 text-[13.5px] leading-[1.45] break-words whitespace-pre-wrap text-[#14171a]",
-                          mine
-                            ? "border-gd-green-edge/25 bg-gd-green/14"
-                            : "border-transparent bg-white shadow-xs",
-                          message.sending && "opacity-60",
+                          "flex flex-col",
+                          mine ? "items-end" : "items-start",
+                          newAuthor && !newDay && "pt-2",
                         )}
                       >
-                        <Linked text={message.body} />
+                        {newAuthor ? (
+                          <span className="mb-1 px-1 text-[11px] text-black/45">
+                            {mine ? "You" : message.authorName}
+                            <span className="ml-1.5 tabular-nums">
+                              {timeFormat.format(new Date(message.createdAt))}
+                            </span>
+                          </span>
+                        ) : null}
+                        <MessageBubble
+                          message={message}
+                          quote={
+                            message.reply
+                              ? (byId.get(message.reply.id) ?? message.reply)
+                              : null
+                          }
+                          me={me}
+                          canDelete={mine || owner}
+                          flash={flash === message.id}
+                          actions={actions}
+                        />
                       </div>
                     </div>
-                  </div>
-                );
-              })
-            ) : (
-              <p className="grid h-full place-items-center text-xs text-black/40">
-                No messages yet
-              </p>
-            )}
+                  );
+                })
+              ) : (
+                <p className="grid h-full place-items-center text-xs text-black/40">
+                  No messages yet
+                </p>
+              )}
+            </div>
+            {away ? (
+              <Button
+                type="button"
+                variant="outline"
+                aria-label="Go to the newest message"
+                onClick={toBottom}
+                className="absolute right-4 bottom-3 rounded-full shadow-md"
+              >
+                {missed ? (
+                  <span className="tabular-nums">{missed} new</span>
+                ) : null}
+                <ArrowDown />
+              </Button>
+            ) : null}
           </div>
 
-          <form
-            className="flex items-end gap-2 border-t border-black/[0.06] p-3"
-            onSubmit={(event) => {
-              event.preventDefault();
-              send();
-            }}
+          <ChatComposer
+            inputRef={inputRef}
+            me={me}
+            text={text}
+            picked={picked}
+            reading={reading}
+            replyTo={replyTo}
+            onText={setText}
+            onFiles={(files) => void addFiles(files)}
+            onRemove={removeFile}
+            onCancelReply={() => setReplyTo(null)}
+            onSend={() => void send()}
+          />
+          {dragging ? (
+            <div className="border-gd-green-edge pointer-events-none absolute inset-2 z-10 grid place-items-center rounded-xl border-2 border-dashed bg-white/90 text-sm font-medium">
+              <span className="flex items-center gap-2">
+                <Paperclip className="size-4" />
+                Drop to attach
+              </span>
+            </div>
+          ) : null}
+          <ImageViewer open={images} onChange={setImages} />
+          <Dialog
+            open={emojiFor !== null}
+            onOpenChange={() => setEmojiFor(null)}
           >
-            <Textarea
-              variant="admin"
-              aria-label="Message"
-              rows={1}
-              value={text}
-              maxLength={4000}
-              placeholder="Write a message"
-              className="field-sizing-content max-h-40 min-h-10 resize-none py-2.5"
-              onChange={(event) => setText(event.target.value)}
-              onKeyDown={(event) => {
-                if (
-                  event.key !== "Enter" ||
-                  event.shiftKey ||
-                  event.nativeEvent.isComposing ||
-                  window.matchMedia("(pointer: coarse)").matches
-                )
-                  return;
-                event.preventDefault();
-                send();
-              }}
-            />
-            <Button
-              type="submit"
-              variant="admin-primary"
-              size="admin"
-              aria-label="Send"
-              className="size-10 shrink-0 px-0"
-              disabled={!text.trim()}
+            <DialogContent
+              showCloseButton={false}
+              aria-describedby={undefined}
+              className="w-76 overflow-hidden p-0"
             >
-              <SendHorizontal className="size-4" />
-            </Button>
-          </form>
+              <DialogTitle className="sr-only">Pick a reaction</DialogTitle>
+              <EmojiPanel
+                onPick={(emoji) => {
+                  if (emojiFor) actions.react(emojiFor, emoji);
+                  setEmojiFor(null);
+                }}
+              />
+            </DialogContent>
+          </Dialog>
+          <AlertDialog
+            open={deleting !== null}
+            onOpenChange={() => setDeleting(null)}
+          >
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Delete this for everyone?</AlertDialogTitle>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                <AlertDialogAction
+                  variant="destructive"
+                  onClick={() => deleting && void removeMessage(deleting)}
+                >
+                  Delete
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
         </>
       ) : (
         locked

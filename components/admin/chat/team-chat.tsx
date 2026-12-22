@@ -19,11 +19,13 @@ import type { TaskMessage } from "@/lib/work/tasks";
 
 export function TeamChat({
   me,
+  owner,
   people,
   initial,
   hasEarlier,
 }: {
   me: string;
+  owner: boolean;
   people: { id: string; name: string }[];
   initial: TaskMessage[];
   hasEarlier: boolean;
@@ -32,7 +34,9 @@ export function TeamChat({
     <ChatRoom
       title="Team chat"
       heading="h1"
+      room="team"
       me={me}
+      owner={owner}
       initial={initial}
       hasEarlier={hasEarlier}
       load={loadTeamMessages}

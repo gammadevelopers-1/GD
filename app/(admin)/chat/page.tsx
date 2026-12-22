@@ -17,6 +17,7 @@ export default async function ChatPage() {
     <div data-sales="page">
       <TeamChat
         me={viewer.id}
+        owner={viewer.role === "owner"}
         people={people}
         initial={messages}
         hasEarlier={hasEarlier}

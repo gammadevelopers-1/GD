@@ -52,13 +52,7 @@ export type WorkTask = {
   updatedAt: string;
 };
 
-export type TaskMessage = {
-  id: string;
-  authorId: string | null;
-  authorName: string;
-  body: string;
-  createdAt: string;
-};
+export type { ChatMessage as TaskMessage } from "@/lib/chat/messages";
 
 export type Account = { id: string; name: string };
 
