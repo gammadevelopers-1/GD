@@ -44,7 +44,9 @@ export function SetPasswordForm({
       <input type="hidden" name="token" value={token} />
       <input type="hidden" name="kind" value={kind} />
 
-      {state.spent ? <LinkSpentNotice signInHref={signInHref} /> : null}
+      {state.spent && !locked ? (
+        <LinkSpentNotice signInHref={signInHref} isClient={kind === "client"} />
+      ) : null}
 
       {email ? (
         <label className="block space-y-2">

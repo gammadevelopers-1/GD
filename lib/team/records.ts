@@ -1,19 +1,42 @@
-export const TEAM_ROLES = ["member", "finance", "owner"] as const;
-export type TeamRole = (typeof TEAM_ROLES)[number];
+export const TEAM_ROLES = ["user", "developer", "sales", "owner"] as const;
+// Finance is an older role. It stays for people who already have it.
+export type TeamRole = (typeof TEAM_ROLES)[number] | "finance";
+export type AccessRole = "owner" | "member" | "finance";
+export type MemberType = "user" | "developer" | "sales";
+
+export function toTeamRole(role: unknown, memberType: unknown): TeamRole {
+  if (role === "owner" || role === "finance") return role;
+  return memberType === "developer" || memberType === "sales"
+    ? memberType
+    : "user";
+}
+
+export function fromTeamRole(role: TeamRole): {
+  role: AccessRole;
+  memberType: MemberType;
+} {
+  return role === "owner" || role === "finance"
+    ? { role, memberType: "user" }
+    : { role: "member", memberType: role };
+}
 
 export const EMPLOYMENT_TYPES = ["employee", "contractor", "intern"] as const;
 export type EmploymentType = (typeof EMPLOYMENT_TYPES)[number];
 
 export const ROLE_LABELS: Record<TeamRole, string> = {
-  owner: "Owner",
-  member: "Member",
+  owner: "Super Admin",
+  user: "User",
+  developer: "Developer",
+  sales: "Sales",
   finance: "Finance",
 };
 
 export const ROLE_DESCRIPTIONS: Record<TeamRole, string> = {
-  owner: " ",
-  member: " ",
-  finance: " ",
+  owner: "Everything, and manages people",
+  user: "Tasks and chat",
+  developer: "Tasks and chat",
+  sales: "Tasks, chat and the Sales pages",
+  finance: "Tasks, chat, invoices and expenses",
 };
 
 export const EMPLOYMENT_LABELS: Record<EmploymentType, string> = {
@@ -90,7 +113,7 @@ export const SALARY_MAX = 99_999_999;
 export const PASSWORD_MIN = 12;
 
 export function isTeamRole(value: string): value is TeamRole {
-  return (TEAM_ROLES as readonly string[]).includes(value);
+  return value === "finance" || TEAM_ROLES.some((role) => role === value);
 }
 
 export function isEmploymentType(value: string): value is EmploymentType {
@@ -144,7 +167,7 @@ export function validateTeamRecord(values: TeamFormValues): {
   }
 
   if (!isTeamRole(values.role)) {
-    errors.role = "Choose member, finance or owner.";
+    errors.role = "Choose a role.";
   }
 
   if (!values.jobTitle) {

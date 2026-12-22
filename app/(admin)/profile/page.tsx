@@ -239,7 +239,8 @@ async function ProfileBody({ viewer }: { viewer: Viewer }) {
             ) : null}
 
             <p className="mt-5 text-[11.5px] text-black/40">
-              An owner keeps these details. Ask them to change anything here.
+              The Super Admin keeps these details. Ask them to change anything
+              here.
             </p>
           </CardContent>
         </Card>

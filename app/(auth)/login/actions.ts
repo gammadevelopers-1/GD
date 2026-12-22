@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { hasSupabaseConfig } from "@/lib/supabase/config";
+import { withoutSpaces } from "@/lib/auth/spaces";
 import { SALES_HOME } from "@/lib/sales/stages";
 
 export type LoginState = { error?: string };
@@ -15,8 +16,8 @@ export async function login(
     return { error: "Supabase has not been connected yet." };
   }
 
-  const email = String(formData.get("email") ?? "").trim();
-  const password = String(formData.get("password") ?? "");
+  const email = withoutSpaces(formData.get("email"));
+  const password = withoutSpaces(formData.get("password"));
   const next = String(formData.get("next") ?? "");
 
   if (!email || !password) {
@@ -45,7 +46,7 @@ export async function login(
     await supabase.auth.signOut();
     return {
       error:
-        "This account is not active on the internal platform. Ask an owner for access.",
+        "This account is blocked or not active. Ask the Super Admin for access.",
     };
   }
 

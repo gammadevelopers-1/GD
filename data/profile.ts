@@ -3,7 +3,11 @@ import "server-only";
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 import type { Viewer } from "@/data/auth";
-import type { EmploymentType, TeamRole } from "@/lib/team/records";
+import {
+  toTeamRole,
+  type EmploymentType,
+  type TeamRole,
+} from "@/lib/team/records";
 
 export type MyDocument = {
   id: string;
@@ -76,7 +80,7 @@ export const getMyProfile = cache(
       supabase
         .from("app_profiles")
         .select(
-          "id, full_name, display_name, email, role, job_title, phone, avatar_path, banner_path, created_at, notify_milestones, notify_weekly_summary",
+          "id, full_name, display_name, email, role, member_type, job_title, phone, avatar_path, banner_path, created_at, notify_milestones, notify_weekly_summary",
         )
         .eq("id", viewer.id)
         .maybeSingle(),
@@ -107,19 +111,18 @@ export const getMyProfile = cache(
 
     const [documentUrls, avatarUrl, bannerUrl] = await Promise.all([
       documentRows.length
-        ? supabase.storage
-            .from(DOCUMENTS_BUCKET)
-            .createSignedUrls(
-              documentRows.map((row) => String(row.storage_path)),
-              60 * 10,
-            )
+        ? supabase.storage.from(DOCUMENTS_BUCKET).createSignedUrls(
+            documentRows.map((row) => String(row.storage_path)),
+            60 * 10,
+          )
         : Promise.resolve({ data: [] }),
       signPicture(supabase, AVATARS_BUCKET, profile.avatar_path),
       signPicture(supabase, BANNERS_BUCKET, profile.banner_path),
     ]);
 
     for (const entry of documentUrls.data ?? []) {
-      if (entry.path && entry.signedUrl) signed.set(entry.path, entry.signedUrl);
+      if (entry.path && entry.signedUrl)
+        signed.set(entry.path, entry.signedUrl);
     }
 
     const employment = employmentResult.data;
@@ -129,7 +132,7 @@ export const getMyProfile = cache(
       fullName: String(profile.full_name),
       displayName: profile.display_name ? String(profile.display_name) : null,
       email: profile.email ? String(profile.email) : null,
-      role: String(profile.role) as TeamRole,
+      role: toTeamRole(profile.role, profile.member_type),
       jobTitle: profile.job_title ? String(profile.job_title) : null,
       phone: profile.phone ? String(profile.phone) : null,
       avatarUrl,

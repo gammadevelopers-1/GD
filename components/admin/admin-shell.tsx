@@ -13,6 +13,7 @@ import {
   ListChecks,
   ListTodo,
   Megaphone,
+  MessagesSquare,
   UsersRound,
 } from "lucide-react";
 import { WaitIcon } from "@/components/admin/link-wait";
@@ -87,6 +88,12 @@ const salesNav: (NavLinkItem & { need: "use" | "setup" | "review" })[] = [
 
 const workspaceNav: NavItem[] = [
   {
+    label: "Team chat",
+    href: "/chat",
+    icon: MessagesSquare,
+    roles: ["owner", "member", "finance"],
+  },
+  {
     label: "Tasks",
     href: "/tasks",
     icon: ListChecks,
@@ -110,7 +117,6 @@ const workspaceNav: NavItem[] = [
     label: "Team",
     href: "/team",
     icon: UsersRound,
-    hidden: true,
     roles: ["owner"],
   },
   {
@@ -141,6 +147,7 @@ export function AdminShell({
   viewer,
   sales,
   bell,
+  chatCount,
   account,
   defaultSidebarOpen,
   children,
@@ -148,6 +155,7 @@ export function AdminShell({
   viewer: Viewer;
   sales: SalesAccess;
   bell: React.ReactNode;
+  chatCount: React.ReactNode;
   account: React.ReactNode;
   defaultSidebarOpen: boolean;
   children: React.ReactNode;
@@ -206,6 +214,7 @@ export function AdminShell({
                       <NavLink
                         key={item.href}
                         item={item}
+                        badge={item.href === "/chat" ? chatCount : null}
                         pathname={pathname}
                       />
                     ))}
@@ -269,7 +278,15 @@ export function AdminShell({
   );
 }
 
-function NavLink({ item, pathname }: { item: NavLinkItem; pathname: string }) {
+function NavLink({
+  item,
+  pathname,
+  badge,
+}: {
+  item: NavLinkItem;
+  pathname: string;
+  badge?: React.ReactNode;
+}) {
   const active =
     pathname === item.href ||
     (!item.exact && pathname.startsWith(`${item.href}/`)) ||
@@ -289,6 +306,7 @@ function NavLink({ item, pathname }: { item: NavLinkItem; pathname: string }) {
           <span className="group-data-[collapsible=icon]:hidden">
             {item.label}
           </span>
+          {badge}
           {item.inProgress ? (
             <span
               title="In progress"

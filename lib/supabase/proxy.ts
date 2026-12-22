@@ -12,6 +12,8 @@ const protectedRoots = [
   "/profile",
   "/settings",
   "/sales",
+  "/tasks",
+  "/chat",
 ];
 
 function isProtectedPath(pathname: string) {

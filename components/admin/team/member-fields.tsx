@@ -13,6 +13,7 @@ import { INPUT } from "@/lib/admin-ui";
 import { FormSelect } from "@/components/common/form-select";
 import { FormDatePicker } from "@/components/common/form-date-picker";
 import { cn } from "@/lib/utils";
+import { EmailInput } from "@/components/ui/email-input";
 import { Input } from "@/components/ui/input";
 
 export type MemberFieldDefaults = Partial<TeamFormValues>;
@@ -41,10 +42,9 @@ export function MemberFields({
         </Field>
 
         <Field label="Work email" error={errors.email}>
-          <Input
+          <EmailInput
             variant="admin"
             name="email"
-            type="email"
             required
             readOnly={lockEmail}
             defaultValue={defaults.email ?? ""}
@@ -80,8 +80,11 @@ export function MemberFields({
         <div className="sm:col-span-2">
           <fieldset>
             <legend className="text-[12px] text-black/55">Role</legend>
-            <div className="mt-2 grid gap-2 sm:grid-cols-3">
-              {TEAM_ROLES.map((role) => (
+            <div className="mt-2 grid gap-2 sm:grid-cols-2">
+              {(defaults.role === "finance"
+                ? [...TEAM_ROLES, "finance" as const]
+                : TEAM_ROLES
+              ).map((role) => (
                 <label
                   key={role}
                   className="has-checked:border-gd-green has-checked:bg-gd-green/[0.06] flex cursor-pointer items-start gap-2.5 rounded-xl border border-black/[0.09] bg-white px-3 py-2.5 transition"
@@ -91,7 +94,7 @@ export function MemberFields({
                     name="role"
                     value={role}
                     required
-                    defaultChecked={(defaults.role ?? "member") === role}
+                    defaultChecked={(defaults.role ?? "user") === role}
                     className="accent-gd-green mt-0.5 size-4 shrink-0"
                   />
                   <span className="min-w-0">

@@ -1,7 +1,11 @@
 import "server-only";
 
 import { cache } from "react";
-import { NEEDED_KINDS, type NotificationKind } from "@/lib/notifications/kinds";
+import {
+  BELL_KINDS,
+  NEEDED_KINDS,
+  type NotificationKind,
+} from "@/lib/notifications/kinds";
 import { createClient } from "@/lib/supabase/server";
 import type { Viewer } from "@/data/auth";
 
@@ -19,6 +23,8 @@ export type Notification = {
 export type Inbox = {
   items: Notification[];
   unread: number;
+  latestAt: string | null;
+  chatUnread: number;
 };
 
 const INBOX_LIMIT = 30;
@@ -27,25 +33,44 @@ export const getMyNotifications = cache(
   async (viewer: Viewer): Promise<Inbox> => {
     const supabase = await createClient();
 
-    const [{ data, error }, { count }] = await Promise.all([
-      supabase
-        .from("app_notifications")
-        .select(
-          "id, kind, title, body, href, created_at, read_at, actor:actor_id(full_name, display_name)",
-        )
-        .eq("profile_id", viewer.id)
-        .in("kind", NEEDED_KINDS)
-        .order("created_at", { ascending: false })
-        .limit(INBOX_LIMIT),
-      supabase
-        .from("app_notifications")
-        .select("id", { count: "exact", head: true })
-        .eq("profile_id", viewer.id)
-        .in("kind", NEEDED_KINDS)
-        .is("read_at", null),
-    ]);
+    const [{ data, error }, { count }, { data: latest }, { count: chat }] =
+      await Promise.all([
+        supabase
+          .from("app_notifications")
+          .select(
+            "id, kind, title, body, href, created_at, read_at, actor:actor_id(full_name, display_name)",
+          )
+          .eq("profile_id", viewer.id)
+          .in("kind", BELL_KINDS)
+          .order("created_at", { ascending: false })
+          .limit(INBOX_LIMIT),
+        supabase
+          .from("app_notifications")
+          .select("id", { count: "exact", head: true })
+          .eq("profile_id", viewer.id)
+          .in("kind", BELL_KINDS)
+          .is("read_at", null),
+        supabase
+          .from("app_notifications")
+          .select("created_at")
+          .eq("profile_id", viewer.id)
+          .in("kind", NEEDED_KINDS)
+          .order("created_at", { ascending: false })
+          .limit(1)
+          .maybeSingle(),
+        supabase
+          .from("app_notifications")
+          .select("id", { count: "exact", head: true })
+          .eq("profile_id", viewer.id)
+          .eq("kind", "team_chat")
+          .is("read_at", null),
+      ]);
+    const extra = {
+      latestAt: latest ? String(latest.created_at) : null,
+      chatUnread: chat ?? 0,
+    };
 
-    if (error || !data) return { items: [], unread: 0 };
+    if (error || !data) return { items: [], unread: 0, ...extra };
 
     const items = data.map((row) => {
       const actor = row.actor as unknown as {
@@ -68,6 +93,7 @@ export const getMyNotifications = cache(
     });
 
     return {
+      ...extra,
       items,
       unread: count ?? items.filter((item) => !item.read).length,
     };

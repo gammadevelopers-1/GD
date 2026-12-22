@@ -14,10 +14,12 @@ import {
 } from "@/lib/supabase/admin";
 import { generatePassword } from "@/lib/portal/password";
 import { sendEmail } from "@/lib/notifications/send";
+import { passwordLink } from "@/lib/team/password-link";
 import { buildInviteEmail } from "@/lib/team/invite-email";
 import { withInviteLink } from "@/lib/invites/email";
 import {
   type TeamFormState,
+  fromTeamRole,
   readTeamForm,
   teamErrorSummary,
   teamFormError,
@@ -167,10 +169,11 @@ export async function createTeamMember(
   const taken = await addressIsTaken(parsed.email);
   if (taken) return teamFormError(taken, { email: taken }, values);
 
+  const access = fromTeamRole(parsed.role);
   const created = await createInternalAuthUser({
     email: parsed.email,
     fullName: parsed.fullName,
-    role: parsed.role,
+    role: access.role,
     password: generatePassword(),
   });
 
@@ -205,7 +208,8 @@ export async function createTeamMember(
     .update({
       full_name: parsed.fullName,
       email: parsed.email,
-      role: parsed.role,
+      role: access.role,
+      member_type: access.memberType,
       job_title: parsed.jobTitle,
       phone: parsed.phone,
       created_by: viewer.id,
@@ -214,7 +218,7 @@ export async function createTeamMember(
     .select("role")
     .maybeSingle();
 
-  if (profileError || settled?.role !== parsed.role) {
+  if (profileError || settled?.role !== access.role) {
     await supabase
       .from("app_profiles")
       .update({ archived_at: new Date().toISOString(), is_active: false })
@@ -257,6 +261,7 @@ export async function createTeamMember(
   }
 
   refresh(created.id);
+  const base = await resolveLinkBase();
 
   return {
     ...teamFormSuccess(`${parsed.fullName} was added.`),
@@ -269,6 +274,7 @@ export async function createTeamMember(
         jobTitle: parsed.jobTitle,
         role: parsed.role,
         invitedBy: viewer.fullName,
+        origin: base.ok ? base.origin : null,
       }),
     },
   };
@@ -307,7 +313,8 @@ export async function updateTeamMember(
     return teamFormError(message, { email: message }, values);
   }
 
-  if (profileId === viewer.id && parsed.role !== current.role) {
+  const access = fromTeamRole(parsed.role);
+  if (profileId === viewer.id && access.role !== current.role) {
     const message = "You cannot change your own role.";
     return teamFormError(message, { role: message }, values);
   }
@@ -316,7 +323,8 @@ export async function updateTeamMember(
     .from("app_profiles")
     .update({
       full_name: parsed.fullName,
-      role: parsed.role,
+      role: access.role,
+      member_type: access.memberType,
       job_title: parsed.jobTitle,
       phone: parsed.phone,
     })
@@ -375,7 +383,7 @@ export async function sendInvite(
     return formError("That person has no email address on record.");
   }
   if (profile.archived_at) {
-    return formError("That person is archived.");
+    return formError("That person is blocked.");
   }
 
   const email = String(profile.email);
@@ -385,7 +393,11 @@ export async function sendInvite(
   const token = await generatePasswordToken(email);
   if (!token.ok) return formError(token.message);
 
-  const link = `${base.origin}/set-password?token=${encodeURIComponent(token.token)}&email=${encodeURIComponent(email)}&id=${profileId}`;
+  const link = passwordLink(base.origin, {
+    id: profileId,
+    email,
+    token: token.token,
+  });
 
   await supabase
     .from("app_profiles")
@@ -498,13 +510,17 @@ export async function setTeamMemberArchived(formData: FormData) {
   if (!isUuid(profileId) || profileId === viewer.id) return;
 
   const supabase = await createClient();
-  await supabase
+  const { error } = await supabase
     .from("app_profiles")
     .update({
       archived_at: archived ? new Date().toISOString() : null,
       is_active: !archived,
     })
     .eq("id", profileId);
+  if (archived && !error)
+    await supabase.rpc("app_revoke_user_sessions", {
+      target_profile_id: profileId,
+    });
 
   refresh(profileId);
 }

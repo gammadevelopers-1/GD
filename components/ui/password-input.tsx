@@ -7,6 +7,7 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 import { FOCUS_RING, FOCUS_RING_DARK } from "@/lib/admin-ui";
 import { Input } from "@/components/ui/input";
+import { dropSpaces } from "@/lib/auth/spaces";
 
 const passwordToggleVariants = cva(
   "absolute inset-y-0 right-0 grid cursor-pointer place-items-center transition-colors duration-150 disabled:pointer-events-none disabled:opacity-40",
@@ -52,6 +53,7 @@ function PasswordInput({
   visible,
   onVisibleChange,
   revealNoun = "password",
+  onChange,
   ...props
 }: PasswordInputProps) {
   const [ownVisible, setOwnVisible] = React.useState(false);
@@ -67,6 +69,10 @@ function PasswordInput({
         type={shown ? "text" : "password"}
         data-slot="input"
         disabled={disabled}
+        onChange={(event) => {
+          if (revealNoun === "password") dropSpaces(event.currentTarget);
+          onChange?.(event);
+        }}
         // Last, not first: the gutter the toggle sits in is not the caller's
         // to reclaim, and a caller's own `px-*` would otherwise merge over it
         // and let the text run under the icon.

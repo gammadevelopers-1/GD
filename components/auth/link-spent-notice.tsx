@@ -3,9 +3,11 @@ import { AlertTriangle } from "lucide-react";
 
 export function LinkSpentNotice({
   signInHref,
+  isClient = false,
   className = "mt-6",
 }: {
   signInHref: string;
+  isClient?: boolean;
   className?: string;
 }) {
   return (
@@ -17,14 +19,24 @@ export function LinkSpentNotice({
         <div>
           <p className="text-sm leading-6 text-amber-100/75">
             This link has already been used or has expired. If you have set your
-            password, sign in below. Otherwise ask an owner to send a new one.
+            password, sign in.{" "}
+            {isClient
+              ? "Otherwise ask your Gamma contact for a new one."
+              : "Otherwise get a new link by email."}
           </p>
-          <Link
-            href={signInHref}
-            className="mt-3 inline-flex text-sm font-medium text-amber-100 transition hover:text-white"
-          >
-            Sign in now
-          </Link>
+          <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm font-medium text-amber-100">
+            <Link href={signInHref} className="transition hover:text-white">
+              Sign in now
+            </Link>
+            {isClient ? null : (
+              <Link
+                href="/forgot-password"
+                className="transition hover:text-white"
+              >
+                Get a new link
+              </Link>
+            )}
+          </div>
         </div>
       </div>
     </div>

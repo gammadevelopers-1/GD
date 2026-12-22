@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { adminConfigured, adminRpc } from "@/lib/supabase/admin";
 import { hasSupabaseConfig } from "@/lib/supabase/config";
+import { withoutSpaces } from "@/lib/auth/spaces";
 import { hashIp } from "@/lib/audit/rate-limit";
 
 export type PortalAuthState = { error?: string };
@@ -15,11 +16,7 @@ async function clientIp() {
   return forwarded?.split(",")[0]?.trim() || "unknown";
 }
 
-async function recordAttempt(
-  email: string,
-  ipKey: string,
-  succeeded: boolean,
-) {
+async function recordAttempt(email: string, ipKey: string, succeeded: boolean) {
   await adminRpc("app_client_signin_record", {
     email_key: email,
     ip_key: ipKey,
@@ -35,10 +32,8 @@ export async function signIn(
     return { error: "Sign-in is not available yet." };
   }
 
-  const email = String(formData.get("email") ?? "")
-    .trim()
-    .toLowerCase();
-  const password = String(formData.get("password") ?? "");
+  const email = withoutSpaces(formData.get("email")).toLowerCase();
+  const password = withoutSpaces(formData.get("password"));
 
   if (!email || !password) {
     return { error: "Enter your email and password." };

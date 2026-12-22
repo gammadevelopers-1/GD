@@ -229,7 +229,9 @@ function AccessLine({ row }: { row: AccessRow }) {
         ) : null}
       </div>
       {row.owner ? (
-        <span className="text-muted-foreground text-sm">Owner, sees all</span>
+        <span className="text-muted-foreground text-sm">
+          Super Admin, sees all
+        </span>
       ) : (
         <div className="flex flex-wrap gap-x-5 gap-y-2">
           {RIGHTS.map(([key, label]) =>

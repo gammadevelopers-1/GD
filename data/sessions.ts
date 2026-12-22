@@ -4,7 +4,7 @@ import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { readUserAgent, type Device } from "@/lib/sessions/user-agent";
 import { initials } from "@/lib/projects/format";
-import type { AppRole } from "@/data/auth";
+import { toTeamRole, type TeamRole } from "@/lib/team/records";
 
 export type MySession = {
   id: string;
@@ -37,7 +37,7 @@ export type PersonSessions = {
   profileId: string;
   name: string;
   email: string;
-  role: AppRole;
+  role: TeamRole;
   initials: string;
   isYou: boolean;
   sessions: MySession[];
@@ -45,9 +45,15 @@ export type PersonSessions = {
 
 export const getAllSessions = cache(async (): Promise<PersonSessions[]> => {
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc("app_all_sessions");
+  const [{ data, error }, { data: types }] = await Promise.all([
+    supabase.rpc("app_all_sessions"),
+    supabase.from("app_profiles").select("id, member_type"),
+  ]);
 
   if (error || !data) return [];
+  const typeOf = new Map(
+    (types ?? []).map((row) => [String(row.id), row.member_type]),
+  );
 
   const people = new Map<string, PersonSessions>();
 
@@ -64,7 +70,7 @@ export const getAllSessions = cache(async (): Promise<PersonSessions[]> => {
         profileId,
         name,
         email: row.email ? String(row.email) : "No email on record",
-        role: String(row.role) as AppRole,
+        role: toTeamRole(row.role, typeOf.get(profileId)),
         initials: initials(name),
         isYou: false,
         sessions: [],

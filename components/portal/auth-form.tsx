@@ -3,7 +3,7 @@
 import { useActionState } from "react";
 import { ArrowRight, LoaderCircle } from "lucide-react";
 import type { PortalAuthState } from "@/app/(portal)/portal/sign-in/actions";
-import { Input } from "@/components/ui/input";
+import { EmailInput } from "@/components/ui/email-input";
 import { PasswordInput } from "@/components/ui/password-input";
 import { Button } from "@/components/ui/button";
 import { INPUT_DARK } from "@/lib/admin-ui";
@@ -51,10 +51,9 @@ export function AuthForm({
               className={INPUT_DARK}
             />
           ) : (
-            <Input
+            <EmailInput
               variant="bare"
               name={field.name}
-              type={field.type}
               required
               autoFocus={index === 0}
               autoComplete={field.autoComplete}

@@ -1,10 +1,11 @@
 "use client";
 
 import { useActionState } from "react";
+import Link from "next/link";
 import { ArrowRight, LoaderCircle } from "lucide-react";
 import { PasswordInput } from "@/components/ui/password-input";
 import { login, type LoginState } from "./actions";
-import { Input } from "@/components/ui/input";
+import { EmailInput } from "@/components/ui/email-input";
 import { Button } from "@/components/ui/button";
 import { INPUT_DARK } from "@/lib/admin-ui";
 
@@ -21,10 +22,9 @@ export function LoginForm({ next = "" }: { next?: string }) {
         <span className="text-[13px] font-medium text-white/70">
           Work email
         </span>
-        <Input
+        <EmailInput
           variant="bare"
           name="email"
-          type="email"
           autoComplete="email"
           placeholder="you@gammadevelopers.ai"
           className={INPUT_DARK}
@@ -43,6 +43,13 @@ export function LoginForm({ next = "" }: { next?: string }) {
           required
         />
       </label>
+
+      <Link
+        href="/forgot-password"
+        className="block w-fit text-[13px] text-white/55 transition hover:text-white"
+      >
+        Forgot password?
+      </Link>
 
       {state.error ? (
         <p

@@ -3,7 +3,11 @@ import "server-only";
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 import type { Viewer } from "@/data/auth";
-import type { EmploymentType, TeamRole } from "@/lib/team/records";
+import {
+  toTeamRole,
+  type EmploymentType,
+  type TeamRole,
+} from "@/lib/team/records";
 
 export type TeamAccountState = "active" | "invited" | "created" | "archived";
 
@@ -79,7 +83,7 @@ function toMember(
     id: String(row.id),
     fullName: String(row.full_name),
     email: row.email ? String(row.email) : null,
-    role: String(row.role) as TeamRole,
+    role: toTeamRole(row.role, row.member_type),
     jobTitle: row.job_title ? String(row.job_title) : null,
     phone: row.phone ? String(row.phone) : null,
     isActive: Boolean(row.is_active),
@@ -108,7 +112,7 @@ export const getTeamDirectory = cache(
       supabase
         .from("app_profiles")
         .select(
-          "id, full_name, email, role, job_title, phone, is_active, archived_at, invited_at, activated_at, created_at",
+          "id, full_name, email, role, member_type, job_title, phone, is_active, archived_at, invited_at, activated_at, created_at",
         )
         .order("full_name"),
       supabase
@@ -138,7 +142,7 @@ export const getTeamPerson = cache(
     const { data: profile } = await supabase
       .from("app_profiles")
       .select(
-        "id, full_name, email, role, job_title, phone, is_active, archived_at, invited_at, activated_at, created_at",
+        "id, full_name, email, role, member_type, job_title, phone, is_active, archived_at, invited_at, activated_at, created_at",
       )
       .eq("id", profileId)
       .maybeSingle();
@@ -164,7 +168,9 @@ export const getTeamPerson = cache(
           .order("created_at", { ascending: false }),
         supabase
           .from("app_project_members")
-          .select("project_id, responsibility, app_projects(id, public_id, name)")
+          .select(
+            "project_id, responsibility, app_projects(id, public_id, name)",
+          )
           .eq("profile_id", profileId)
           .is("archived_at", null),
         supabase.rpc("app_team_member_deletable", { target: profileId }),
@@ -181,7 +187,8 @@ export const getTeamPerson = cache(
           60 * 10,
         );
       for (const entry of data ?? []) {
-        if (entry.path && entry.signedUrl) signed.set(entry.path, entry.signedUrl);
+        if (entry.path && entry.signedUrl)
+          signed.set(entry.path, entry.signedUrl);
       }
     }
 
@@ -193,7 +200,9 @@ export const getTeamPerson = cache(
         employmentType: employment?.employment_type
           ? (String(employment.employment_type) as EmploymentType)
           : null,
-        startDate: employment?.start_date ? String(employment.start_date) : null,
+        startDate: employment?.start_date
+          ? String(employment.start_date)
+          : null,
         salaryAmount:
           employment?.salary_amount === null ||
           employment?.salary_amount === undefined

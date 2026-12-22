@@ -92,6 +92,22 @@ export async function openPortalDb(dataDir) {
     $$;
     revoke all on function dev.close_session(uuid) from public;
     grant execute on function dev.close_session(uuid) to service_role;
+
+    create or replace function dev.find_account(address text) returns jsonb
+    language sql security definer set search_path = '' as $$
+      select to_jsonb(u) - 'encrypted_password' from auth.users u where u.email = lower(address)
+    $$;
+    create or replace function dev.set_password(target uuid, secret text) returns void
+    language sql security definer set search_path = '' as $$
+      update auth.users set encrypted_password = extensions.crypt(secret, extensions.gen_salt('bf', 6))
+      where id = target
+    $$;
+    create or replace function dev.drop_account(target uuid) returns void
+    language sql security definer set search_path = '' as $$
+      delete from auth.users where id = target
+    $$;
+    revoke all on function dev.find_account(text), dev.set_password(uuid, text), dev.drop_account(uuid) from public;
+    grant execute on function dev.find_account(text), dev.set_password(uuid, text), dev.drop_account(uuid) to service_role;
   `);
   return { db, fresh };
 }

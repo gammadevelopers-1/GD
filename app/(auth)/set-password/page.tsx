@@ -38,7 +38,7 @@ export default async function SetPasswordPage({
         </div>
 
         <p className="text-brand font-mono text-[10px] tracking-[0.16em] uppercase">
-          Welcome to the team
+          Your account
         </p>
         <h1 className="mt-3 text-3xl font-semibold tracking-[-0.04em] text-white sm:text-[2.3rem]">
           Set your password
@@ -47,7 +47,9 @@ export default async function SetPasswordPage({
           You will sign in with your work email and this password from now on.
         </p>
 
-        {alreadySet ? <LinkSpentNotice signInHref={signInHref} /> : null}
+        {alreadySet ? (
+          <LinkSpentNotice signInHref={signInHref} isClient={isClient} />
+        ) : null}
 
         {token ? (
           <SetPasswordForm
@@ -67,7 +69,7 @@ export default async function SetPasswordPage({
                 </p>
                 <p className="mt-1.5 text-sm leading-6 text-amber-100/55">
                   Open the link from your invitation email exactly as it was
-                  sent, or ask an owner to send you a new one.
+                  sent, or ask for a new one.
                 </p>
               </div>
             </div>

@@ -3,7 +3,11 @@ import { cookies } from "next/headers";
 import { AdminShell } from "@/components/admin/admin-shell";
 import { PushSetup } from "@/components/admin/push-prompt";
 import { RouteNotice } from "@/components/admin/route-notice";
-import { ShellAccount, ShellBell } from "@/components/admin/shell-header";
+import {
+  ShellAccount,
+  ShellBell,
+  ShellChatCount,
+} from "@/components/admin/shell-header";
 import { requireViewer } from "@/data/auth";
 import { getSalesAccess } from "@/data/sales";
 import { pushKey } from "@/lib/notifications/push";
@@ -29,6 +33,7 @@ export default async function AdminLayout({
       viewer={viewer}
       sales={sales}
       bell={<ShellBell viewer={viewer} />}
+      chatCount={<ShellChatCount viewer={viewer} />}
       account={<ShellAccount viewer={viewer} />}
       defaultSidebarOpen={defaultSidebarOpen}
     >

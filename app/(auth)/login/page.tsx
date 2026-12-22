@@ -71,6 +71,15 @@ export default async function LoginPage({
             Use the account created for your Gamma work email.
           </p>
 
+          {params.reason === "password-set" ? (
+            <p
+              role="status"
+              className="border-brand/20 bg-brand/[0.07] mt-8 rounded-2xl border p-5 text-sm text-white/80"
+            >
+              Your password is set. Sign in with it now.
+            </p>
+          ) : null}
+
           {params.reason === "access" ? (
             <div className="mt-8 rounded-2xl border border-amber-300/15 bg-amber-300/[0.07] p-5">
               <div className="flex gap-3">

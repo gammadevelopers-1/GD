@@ -5,6 +5,7 @@ import {
   readFileSync,
   writeFileSync,
 } from "node:fs";
+import { randomBytes } from "node:crypto";
 import { createServer } from "node:http";
 import { dirname } from "node:path";
 
@@ -84,6 +85,9 @@ export function startGateway({ port, restPort, folder }) {
     };
   }
 
+  const links = new Map();
+  const isServer = (request) => request.headers.apikey === SECRET_KEY;
+
   async function auth(request, path, query, raw) {
     const body = raw.length ? JSON.parse(raw.toString("utf8")) : {};
     if (path === "/token" && query.get("grant_type") === "password") {
@@ -110,6 +114,8 @@ export function startGateway({ port, restPort, folder }) {
       const claims = readJwt(bearer(request));
       const user =
         claims?.sub && (await dev("account", { target: claims.sub }));
+      if (user && request.method === "PUT" && body.password)
+        await dev("set_password", { target: user.id, secret: body.password });
       return user
         ? { json: publicUser(user) }
         : { status: 401, json: { msg: "Signed out" } };
@@ -119,6 +125,32 @@ export function startGateway({ port, restPort, folder }) {
       if (claims?.session_id)
         await dev("close_session", { target: claims.session_id });
       return { status: 204 };
+    }
+    if (path === "/verify") {
+      const link = links.get(body.token_hash);
+      links.delete(body.token_hash);
+      const user =
+        link?.until > Date.now() && (await dev("account", { target: link.id }));
+      if (!user) return { status: 403, json: { msg: "Link expired" } };
+      const sid = await dev("open_session", {
+        target: user.id,
+        agent: String(request.headers["user-agent"] ?? ""),
+      });
+      return { json: await session(user, sid) };
+    }
+    if (path.startsWith("/admin/") && !isServer(request))
+      return { status: 401, json: { msg: "Not allowed" } };
+    if (path === "/admin/generate_link") {
+      const user = await dev("find_account", { address: body.email });
+      if (!user) return { status: 404, json: { msg: "User not found" } };
+      const token = randomBytes(24).toString("hex");
+      links.set(token, { id: user.id, until: Date.now() + HOUR * 1000 });
+      return { json: { ...publicUser(user), hashed_token: token } };
+    }
+    const one = /^\/admin\/users\/([\w-]+)$/.exec(path);
+    if (one && request.method === "DELETE") {
+      await dev("drop_account", { target: one[1] });
+      return { json: {} };
     }
     if (path === "/admin/users" && request.method === "POST")
       return { json: publicUser(await dev("add_account", { payload: body })) };
@@ -263,11 +295,20 @@ export function startGateway({ port, restPort, folder }) {
     }
     if (path === "/outbox") return { html: inbox() };
     const mail = /^\/outbox\/(\w+)$/.exec(path);
-    if (mail && existsSync(`${outbox}/${mail[1]}.json`))
+    if (mail && existsSync(`${outbox}/${mail[1]}.json`)) {
+      const saved = JSON.parse(
+        readFileSync(`${outbox}/${mail[1]}.json`, "utf8"),
+      );
+      const text = escape(saved.text ?? "").replace(
+        /https?:\/\/\S+/g,
+        '<a href="$&">$&</a>',
+      );
       return {
-        html: JSON.parse(readFileSync(`${outbox}/${mail[1]}.json`, "utf8"))
-          .html,
+        html:
+          saved.html ??
+          `<!doctype html><meta name="viewport" content="width=device-width"><pre style="font:15px system-ui;white-space:pre-wrap;overflow-wrap:anywhere;max-width:680px;margin:40px auto;padding:0 16px">${text}</pre>`,
       };
+    }
     return { status: 404, json: { message: "Not found" } };
   }
 

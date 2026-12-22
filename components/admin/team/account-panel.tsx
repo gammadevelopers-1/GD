@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState, useTransition } from "react";
-import { Archive, ArchiveRestore, Loader2, Send, Trash2 } from "lucide-react";
+import { Ban, CircleCheck, Loader2, Send, Trash2 } from "lucide-react";
 import {
   deleteTeamMember,
   setTeamMemberArchived,
@@ -79,18 +79,18 @@ export function AccountPanel({
             label={
               <span className="inline-flex items-center gap-1.5">
                 {archived ? (
-                  <ArchiveRestore className="size-3.5" />
+                  <CircleCheck className="size-3.5" />
                 ) : (
-                  <Archive className="size-3.5" />
+                  <Ban className="size-3.5" />
                 )}
-                {archived ? "Restore" : "Archive"}
+                {archived ? "Unblock" : "Block"}
               </span>
             }
-            confirmLabel={archived ? "Restore" : "Archive"}
+            confirmLabel={archived ? "Unblock" : "Block"}
             question={
               archived
-                ? `Restore ${person.fullName}? They can sign in again.`
-                : `Archive ${person.fullName}? They lose access immediately.`
+                ? `Unblock ${person.fullName}? They can sign in again.`
+                : `Block ${person.fullName}? They are signed out and cannot sign in.`
             }
             pending={switching}
             className={cn(BUTTON_SECONDARY, "h-9 px-3 text-xs")}

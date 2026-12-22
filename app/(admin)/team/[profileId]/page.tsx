@@ -7,6 +7,7 @@ import { PersonEditor } from "@/components/admin/team/person-editor";
 import { PageHeading } from "@/components/admin/page-heading";
 import { requireRole } from "@/data/auth";
 import { getTeamPerson } from "@/data/team";
+import { resolveLinkBase } from "@/lib/invites/base-url";
 import { buildInviteEmail } from "@/lib/team/invite-email";
 import { isUuid } from "@/lib/projects/validation";
 import { PANEL } from "@/lib/admin-ui";
@@ -24,6 +25,7 @@ export default async function TeamPersonPage({
   const person = await getTeamPerson(profileId, viewer);
   if (!person) notFound();
 
+  const base = await resolveLinkBase();
   const draft = {
     profileId: person.id,
     fullName: person.fullName,
@@ -33,6 +35,7 @@ export default async function TeamPersonPage({
       jobTitle: person.jobTitle ?? "the team",
       role: person.role,
       invitedBy: viewer.fullName,
+      origin: base.ok ? base.origin : null,
     }),
   };
 

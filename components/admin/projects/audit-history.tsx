@@ -124,7 +124,9 @@ function AuditRow({ entry }: { entry: ProjectAuditEntry }) {
   const tone = AUDIT_CATEGORY_TONE[entry.category];
   const place = [entry.group, entry.version].filter(Boolean).join(" · ");
   const role = entry.actorRole
-    ? (ROLE_LABELS[entry.actorRole as TeamRole] ?? entry.actorRole)
+    ? entry.actorRole === "member"
+      ? "Member"
+      : (ROLE_LABELS[entry.actorRole as TeamRole] ?? entry.actorRole)
     : null;
 
   return (

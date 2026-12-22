@@ -6,28 +6,37 @@ export function buildInviteEmail({
   jobTitle,
   role,
   invitedBy,
+  origin,
 }: {
   fullName: string;
   jobTitle: string;
   role: TeamRole;
   invitedBy: string;
+  origin: string | null;
 }): InviteEmail {
   const firstName = fullName.split(/\s+/)[0] ?? fullName;
-  const access =
-    role === "finance"
-      ? "You will see invoices and expenses when they land there."
-      : "You will see the projects you are added to.";
+  const signIn = origin ? `${origin}/login` : "the sign in page";
 
   return {
     subject: `Your Gamma Developers account`,
     body: [
       `Hi ${firstName},`,
       "",
-      `You have been added to the Gamma Developers internal platform as ${jobTitle} (${ROLE_LABELS[role]}).`,
+      `You have an account on the Gamma Developers portal as ${jobTitle} (${ROLE_LABELS[role]}).`,
       "",
-      `${access} Set a password using the link below, then sign in with this email address and the password you chose.`,
+      "1. Set your password with the link at the end of this email. It works for 1 hour.",
+      `2. Sign in at ${signIn} with this email address and your new password.`,
+      "3. Install the app on your phone and your laptop.",
       "",
-      `— ${invitedBy}`,
+      `Link expired? Open ${signIn}, press "Forgot password?" and you get a new one.`,
+      "",
+      "Android phone: open the portal in Chrome, tap the three dots at the top right, tap Install app (or Add to home screen), then Install.",
+      "iPhone: open the portal in Safari, tap the Share button, tap Add to Home Screen, then Add.",
+      "Laptop: open the portal in Chrome or Edge, click the install icon at the right end of the address bar, then Install.",
+      "",
+      "After installing, open the app and turn on notifications when it asks.",
+      "",
+      invitedBy,
     ].join("\n"),
   };
 }

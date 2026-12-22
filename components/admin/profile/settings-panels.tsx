@@ -31,6 +31,7 @@ import {
 } from "lucide-react";
 import {
   changeMyPassword,
+  emailMyPasswordLink,
   endEveryUserSession,
   endUserSession,
   revokeSession,
@@ -303,13 +304,18 @@ function AccountPanel({ profile }: { profile: MyProfile }) {
 
 function PasswordPanel() {
   const [state, action, pending] = useActionState(changeMyPassword, IDLE_FORM);
+  const [mailing, startMailing] = useTransition();
+  const [current, setCurrent] = useState("");
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
 
   const missing = PASSWORD_MIN - password.length;
   const tooShort = password.length > 0 && missing > 0;
   const mismatch = confirmation.length > 0 && confirmation !== password;
-  const valid = password.length >= PASSWORD_MIN && confirmation === password;
+  const valid =
+    current.length > 0 &&
+    password.length >= PASSWORD_MIN &&
+    confirmation === password;
   const score = password ? scorePassword(password) : 0;
   const strength = STRENGTH[score];
 
@@ -317,6 +323,24 @@ function PasswordPanel() {
     <Panel title="Password">
       <form action={action} className="space-y-4">
         <div className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-2 sm:col-span-2">
+            <Label
+              htmlFor="current-password"
+              className="text-[12px] font-normal text-black/55"
+            >
+              Current password
+            </Label>
+            <PasswordInput
+              id="current-password"
+              name="current"
+              autoComplete="current-password"
+              value={current}
+              onChange={(event) => setCurrent(event.target.value)}
+              className={cn(INPUT, "h-10")}
+              required
+            />
+          </div>
+
           <div className="space-y-2">
             <Label
               htmlFor="new-password"
@@ -392,7 +416,7 @@ function PasswordPanel() {
           </p>
         ) : null}
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <Button
             type="submit"
             disabled={pending || !valid}
@@ -400,6 +424,23 @@ function PasswordPanel() {
           >
             {pending ? <Loader2 className="size-4 animate-spin" /> : null}
             Change password
+          </Button>
+          <Button
+            type="button"
+            variant="admin-secondary"
+            size="none"
+            disabled={mailing}
+            onClick={() =>
+              startMailing(async () => {
+                const result = await emailMyPasswordLink();
+                if (result.status === "success") toast.success(result.message);
+                else toast.error(result.message);
+              })
+            }
+            className="h-10"
+          >
+            {mailing ? <Loader2 className="size-4 animate-spin" /> : null}
+            Forgot it? Email me a link
           </Button>
 
           {state.status === "success" && state.message ? (

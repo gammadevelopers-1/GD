@@ -9,14 +9,14 @@ const STATE_LABELS: Record<TeamAccountState, string> = {
   active: "Active",
   invited: "Invited",
   created: "No invite sent",
-  archived: "Archived",
+  archived: "Blocked",
 };
 
 const STATE_TONES: Record<TeamAccountState, Tone> = {
   active: "ok",
   invited: "info",
   created: "warning",
-  archived: "muted",
+  archived: "danger",
 };
 
 export function TeamList({ members }: { members: TeamMember[] }) {

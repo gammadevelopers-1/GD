@@ -34,6 +34,7 @@ const ICONS: Record<NotificationKind, typeof Bell> = {
   sales_follow_up: Repeat2,
   task_chat: MessageCircle,
   task_people: UserPlus,
+  team_chat: MessageCircle,
 };
 
 export function NotificationBell({ inbox }: { inbox: Inbox }) {
@@ -41,7 +42,7 @@ export function NotificationBell({ inbox }: { inbox: Inbox }) {
   const [, startReading] = useTransition();
   const [readHere, setReadHere] = useState<string[]>([]);
 
-  useBellNews(inbox.items[0]?.createdAt ?? null);
+  useBellNews(inbox.latestAt);
 
   const shown = useMemo(() => {
     const marked = new Set(readHere);

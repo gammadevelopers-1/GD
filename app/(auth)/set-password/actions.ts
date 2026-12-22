@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { hasSupabaseConfig } from "@/lib/supabase/config";
+import { withoutSpaces } from "@/lib/auth/spaces";
 import { PASSWORD_MIN } from "@/lib/team/records";
 
 export type SetPasswordState = { error?: string; spent?: boolean };
@@ -17,12 +18,12 @@ export async function setPassword(
 
   const token = String(formData.get("token") ?? "");
   const isClient = String(formData.get("kind") ?? "") === "client";
-  const password = String(formData.get("password") ?? "");
-  const confirmation = String(formData.get("confirmation") ?? "");
+  const password = withoutSpaces(formData.get("password"));
+  const confirmation = withoutSpaces(formData.get("confirmation"));
 
   if (!token) {
     return {
-      error: "That link is incomplete. Ask an owner to send you a new one.",
+      error: "That link is incomplete. Ask for a new one.",
     };
   }
   if (password.length < PASSWORD_MIN) {
@@ -41,8 +42,7 @@ export async function setPassword(
 
   if (error || !data.user) {
     return {
-      error:
-        "This link has already been used or has expired. If you have set your password, sign in below. Otherwise ask an owner to send a new one.",
+      error: "This link has already been used or has expired.",
       spent: true,
     };
   }
@@ -67,7 +67,7 @@ export async function setPassword(
     return {
       error: isClient
         ? "This account no longer has portal access. Ask your Gamma contact for a new invitation."
-        : "This account is not active on the internal platform. Ask an owner for access.",
+        : "This account is blocked or not active. Ask the Super Admin for access.",
     };
   }
 
