@@ -1,8 +1,10 @@
 import {
   BriefcaseBusiness,
+  CalendarCheck,
   CalendarDays,
   CircleGauge,
   FolderKanban,
+  IdCard,
   KanbanSquare,
   ListTodo,
   Megaphone,
@@ -51,6 +53,20 @@ export const TABS: Tab[] = [
     href: "/team",
     icon: UsersRound,
     fixed: "owner",
+  },
+  {
+    key: "employees",
+    label: "Employees",
+    href: "/employees",
+    icon: IdCard,
+    fixed: "owner",
+  },
+  {
+    key: "attendance",
+    label: "Attendance",
+    href: "/attendance",
+    icon: CalendarCheck,
+    fixed: "open",
   },
   {
     key: "chat",

@@ -1,0 +1,185 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { saveEmployee } from "@/app/(admin)/employees/actions";
+import { SaveBar } from "@/components/admin/save-bar";
+import { FormDatePicker } from "@/components/common/form-date-picker";
+import { Input } from "@/components/ui/input";
+import { toast } from "@/components/ui/sonner";
+import { Switch } from "@/components/ui/switch";
+import type { EmployeeDetail } from "@/data/employees";
+import { INPUT, PANEL } from "@/lib/admin-ui";
+import {
+  checkEmployee,
+  EMPLOYEE_FIELDS,
+  type EmployeeErrors,
+  type EmployeeField,
+  type EmployeeRecord,
+  type EmployeeValues,
+} from "@/lib/team/employee";
+import { cn } from "@/lib/utils";
+
+const CONTROL = "h-10 md:h-8";
+
+const asText = (record: EmployeeRecord) =>
+  Object.fromEntries(
+    EMPLOYEE_FIELDS.map((name) => [name, String(record[name] ?? "")]),
+  ) as EmployeeValues;
+
+export function EmployeeForm({
+  employee,
+  usualLeaves,
+}: {
+  employee: EmployeeDetail;
+  usualLeaves: number;
+}) {
+  const saved = asText(employee.record);
+  const [values, setValues] = useState(saved);
+  const [keeps, setKeeps] = useState(employee.keepsAttendance);
+  const [errors, setErrors] = useState<EmployeeErrors>({});
+  const [problem, setProblem] = useState<string | null>(null);
+  const [saving, start] = useTransition();
+  const changed =
+    keeps !== employee.keepsAttendance ||
+    EMPLOYEE_FIELDS.some((name) => values[name].trim() !== saved[name]);
+
+  const change = (name: EmployeeField, value: string) => {
+    setValues({ ...values, [name]: value });
+    setErrors({ ...errors, [name]: undefined });
+  };
+
+  const save = () => {
+    const { errors: found, record } = checkEmployee(values);
+    setErrors(found);
+    setProblem(null);
+    if (Object.keys(found).length) return;
+    start(async () => {
+      const result = await saveEmployee(employee.id, values, keeps);
+      setErrors(result.errors ?? {});
+      if (result.status !== "success") return setProblem(result.message);
+      setValues(asText(record));
+      toast.success("Saved.");
+    });
+  };
+
+  const input = (
+    name: EmployeeField,
+    label: string,
+    props: React.ComponentProps<typeof Input> = {},
+  ) => (
+    <Field label={label} error={errors[name]}>
+      <Input
+        variant="admin"
+        name={name}
+        autoComplete="off"
+        value={values[name]}
+        aria-invalid={Boolean(errors[name])}
+        onChange={(event) => change(name, event.target.value)}
+        {...props}
+        className={cn(CONTROL, "tabular-nums")}
+      />
+    </Field>
+  );
+
+  return (
+    <form
+      noValidate
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (changed && !saving) save();
+      }}
+    >
+      <div className="space-y-5">
+        <Group title="Details">
+          {input("jobTitle", "Job title")}
+          {input("phone", "Phone", {
+            type: "tel",
+            placeholder: "+92 300 0000000",
+          })}
+          {input("cnic", "CNIC number", {
+            inputMode: "numeric",
+            placeholder: "00000-0000000-0",
+          })}
+          <Field label="Joining date" error={errors.startDate}>
+            <FormDatePicker
+              name="startDate"
+              ariaLabel="Joining date"
+              value={values.startDate}
+              onValueChange={(value) => change("startDate", value)}
+              triggerClassName={cn(INPUT, CONTROL)}
+            />
+          </Field>
+        </Group>
+
+        <Group title="Salary and bank">
+          {input("salaryAmount", "Salary per month (PKR)", {
+            inputMode: "numeric",
+          })}
+          {input("bankName", "Bank")}
+          {input("bankAccountTitle", "Name on the account")}
+          {input("bankAccountNumber", "Account number or IBAN")}
+        </Group>
+
+        <Group title="Attendance">
+          {input("leavesPerYear", "Leaves per year", {
+            inputMode: "numeric",
+            placeholder: String(usualLeaves),
+          })}
+          <label className="flex min-h-10 items-center justify-between gap-3 sm:mt-6 sm:min-h-8">
+            <span className="text-[13px] font-medium">Keep attendance</span>
+            <Switch checked={keeps} onCheckedChange={setKeeps} />
+          </label>
+        </Group>
+      </div>
+      <button type="submit" hidden />
+
+      <SaveBar
+        show={changed}
+        saving={saving}
+        error={problem}
+        onSave={save}
+        onReset={() => {
+          setValues(saved);
+          setKeeps(employee.keepsAttendance);
+          setErrors({});
+          setProblem(null);
+        }}
+      />
+    </form>
+  );
+}
+
+function Group({
+  title,
+  children,
+}: {
+  title: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className={cn(PANEL, "p-5")}>
+      <h2 className="mb-4 text-sm font-semibold">{title}</h2>
+      <div className="grid gap-4 sm:grid-cols-2">{children}</div>
+    </section>
+  );
+}
+
+function Field({
+  label,
+  error,
+  children,
+}: {
+  label: string;
+  error?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <label className="block min-w-0 space-y-1.5">
+      <span className="text-[13px] font-medium">{label}</span>
+      {children}
+      {error ? (
+        <span className="text-destructive block text-[13px]">{error}</span>
+      ) : null}
+    </label>
+  );
+}

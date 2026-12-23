@@ -44,8 +44,7 @@ export async function login(
   if (!profile) {
     await supabase.auth.signOut();
     return {
-      error:
-        "This account is blocked or not active. Ask the Super Admin for access.",
+      error: "This account is not active. Ask the Super Admin for access.",
     };
   }
 

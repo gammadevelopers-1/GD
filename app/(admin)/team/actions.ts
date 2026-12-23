@@ -1,9 +1,9 @@
 "use server";
 
-import { randomUUID } from "node:crypto";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireRole } from "@/data/auth";
+import { DOCUMENTS_BUCKET } from "@/data/employees";
 import { linkBaseMessage, resolveLinkBase } from "@/lib/invites/base-url";
 import { createClient } from "@/lib/supabase/server";
 import {
@@ -45,18 +45,10 @@ export type CreateTeamState = TeamFormState & { draft?: InviteDraft };
 
 export type InviteState = SimpleFormState & { link?: string };
 
-const DOCUMENTS_BUCKET = "app-private-documents";
-const DOCUMENT_MAX_BYTES = 10 * 1024 * 1024;
-const DOCUMENT_TYPES = ["contract", "id", "certificate", "other"];
-const DOCUMENT_MIME = [
-  "application/pdf",
-  "image/png",
-  "image/jpeg",
-  "image/webp",
-];
-
 function refresh(profileId?: string) {
   revalidatePath("/team");
+  revalidatePath("/employees");
+  revalidatePath("/attendance");
   if (profileId) revalidatePath(`/team/${profileId}`);
 }
 
@@ -331,7 +323,7 @@ export async function sendInvite(
     return formError("That person has no email address on record.");
   }
   if (profile.archived_at) {
-    return formError("That person is blocked.");
+    return formError("That person is deactivated.");
   }
 
   const email = String(profile.email);
@@ -382,73 +374,6 @@ export async function sendInvite(
 
   refresh(profileId);
   return formSuccess(`Sent to ${email}.`);
-}
-
-export async function uploadTeamDocument(
-  _state: SimpleFormState,
-  formData: FormData,
-): Promise<SimpleFormState> {
-  const viewer = await requireRole(["owner"]);
-  const profileId = String(formData.get("profileId") ?? "");
-  const documentType = String(formData.get("documentType") ?? "contract");
-  const file = formData.get("file");
-
-  if (!isUuid(profileId)) return formError("That person was not found.");
-  if (!DOCUMENT_TYPES.includes(documentType)) {
-    return formError("Choose what kind of document this is.");
-  }
-  if (!(file instanceof File) || !file.size) {
-    return formError("Choose a file to upload.");
-  }
-  if (file.size > DOCUMENT_MAX_BYTES) {
-    return formError("Documents are limited to 10MB.");
-  }
-  if (!DOCUMENT_MIME.includes(file.type)) {
-    return formError("Upload a PDF or an image.");
-  }
-
-  const supabase = await createClient();
-  const safeName = file.name.replace(/[^\w.\-]+/g, "_").slice(-120);
-  const path = `${profileId}/${randomUUID()}-${safeName}`;
-
-  const { error: uploadError } = await supabase.storage
-    .from(DOCUMENTS_BUCKET)
-    .upload(path, file, { contentType: file.type, upsert: false });
-
-  if (uploadError) return formError("The file could not be uploaded.");
-
-  const { error } = await supabase.from("app_documents").insert({
-    profile_id: profileId,
-    document_type: documentType,
-    file_name: file.name.slice(0, 200),
-    storage_path: path,
-    mime_type: file.type,
-    size_bytes: file.size,
-    uploaded_by: viewer.id,
-  });
-
-  if (error) {
-    await supabase.storage.from(DOCUMENTS_BUCKET).remove([path]);
-    return formError("The file could not be recorded.");
-  }
-
-  refresh(profileId);
-  return formSuccess(`${file.name} attached.`);
-}
-
-export async function archiveTeamDocument(formData: FormData) {
-  await requireRole(["owner"]);
-  const profileId = String(formData.get("profileId") ?? "");
-  const documentId = String(formData.get("documentId") ?? "");
-  if (!isUuid(profileId) || !isUuid(documentId)) return;
-
-  const supabase = await createClient();
-  await supabase
-    .from("app_documents")
-    .update({ archived_at: new Date().toISOString() })
-    .eq("id", documentId);
-
-  refresh(profileId);
 }
 
 export async function setTeamMemberArchived(formData: FormData) {

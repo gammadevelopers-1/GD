@@ -7,6 +7,7 @@ import {
   SessionsPanel,
   UserSessionsPanel,
 } from "@/components/admin/profile/settings-panels";
+import { PeopleSettingsForm } from "@/components/admin/employees/people-settings";
 import { PasswordForm } from "@/components/admin/profile/password-form";
 import { FollowDays } from "@/components/admin/sales/follow-days";
 import { GoogleSettings } from "@/components/admin/sales/google-panel";
@@ -14,6 +15,7 @@ import { MeetingEmails } from "@/components/admin/sales/meeting-emails";
 import { PageHeading } from "@/components/admin/page-heading";
 import { PanelSkeleton } from "@/components/admin/skeletons";
 import { HoverLink } from "@/components/admin/link-wait";
+import { getPeopleSettings } from "@/data/attendance";
 import { requireViewer } from "@/data/auth";
 import { getAllSessions, getMySessions } from "@/data/sessions";
 import { getSalesAccess, getSalesOptions } from "@/data/sales";
@@ -96,6 +98,13 @@ async function SettingBody({
     return <SessionsPanel sessions={await getMySessions()} />;
   if (tab === "people")
     return <UserSessionsPanel people={await getAllSessions()} />;
+
+  if (tab === "employees") {
+    const settings = await getPeopleSettings();
+    return (
+      <PeopleSettingsForm key={JSON.stringify(settings)} settings={settings} />
+    );
+  }
 
   const options = await getSalesOptions();
   const { followDays, notifyEmails } = options.settings;

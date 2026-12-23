@@ -82,14 +82,14 @@ export function AccountPanel({
                 ) : (
                   <Ban className="size-3.5" />
                 )}
-                {archived ? "Unblock" : "Block"}
+                {archived ? "Activate" : "Deactivate"}
               </span>
             }
-            confirmLabel={archived ? "Unblock" : "Block"}
+            confirmLabel={archived ? "Activate" : "Deactivate"}
             question={
               archived
-                ? `Unblock ${person.fullName}? They can sign in again.`
-                : `Block ${person.fullName}? They are signed out and cannot sign in.`
+                ? `Activate ${person.fullName}? They can sign in again.`
+                : `Deactivate ${person.fullName}? They are signed out and cannot sign in.`
             }
             pending={switching}
             className={cn(BUTTON_SECONDARY, "h-9 px-3 text-xs md:h-8")}

@@ -7,6 +7,8 @@ import { TeamList } from "@/components/admin/team/team-list";
 import { CardGridSkeleton } from "@/components/admin/skeletons";
 import { requireRole, type Viewer } from "@/data/auth";
 import { getTeamDirectory } from "@/data/team";
+import { resolveLinkBase } from "@/lib/invites/base-url";
+import { buildInviteEmail } from "@/lib/team/invite-email";
 
 export const metadata = { title: "Team" };
 
@@ -26,13 +28,31 @@ export default async function TeamPage() {
 
 async function TeamDirectory({ viewer }: { viewer: Viewer }) {
   const members = await getTeamDirectory(viewer);
+  const base = await resolveLinkBase();
+  const drafts = Object.fromEntries(
+    members.map(({ id, fullName, email, role }) => [
+      id,
+      {
+        profileId: id,
+        fullName,
+        email: email ?? "",
+        ...buildInviteEmail({
+          fullName,
+          role,
+          invitedBy: viewer.fullName,
+          origin: base.ok ? base.origin : null,
+        }),
+      },
+    ]),
+  );
+  const list = { drafts, selfId: viewer.id };
   const active = members.filter((member) => member.state !== "archived");
   const archived = members.filter((member) => member.state === "archived");
 
   return (
     <>
       {active.length ? (
-        <TeamList members={active} />
+        <TeamList members={active} {...list} />
       ) : (
         <EmptyState
           icon={UsersRound}
@@ -43,9 +63,9 @@ async function TeamDirectory({ viewer }: { viewer: Viewer }) {
 
       {archived.length ? (
         <section className="mt-8">
-          <h2 className="text-base font-semibold">Blocked</h2>
+          <h2 className="text-base font-semibold">Deactivated</h2>
           <div className="mt-3">
-            <TeamList members={archived} />
+            <TeamList members={archived} {...list} />
           </div>
         </section>
       ) : null}

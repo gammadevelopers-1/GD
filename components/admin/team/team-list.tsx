@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ChevronRight, Search } from "lucide-react";
+import { Search } from "lucide-react";
 import { FormSelect } from "@/components/common/form-select";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
@@ -10,6 +10,8 @@ import {
   InputGroupAddon,
   InputGroupInput,
 } from "@/components/ui/input-group";
+import type { InviteDraft } from "@/app/(admin)/team/actions";
+import { MemberMenu } from "@/components/admin/team/member-menu";
 import type { TeamAccountState, TeamMember } from "@/data/team";
 import { FOCUS_RING, INPUT, PANEL, TONE_SOFT, type Tone } from "@/lib/admin-ui";
 import { initials } from "@/lib/projects/format";
@@ -20,7 +22,7 @@ const STATE_LABELS: Record<TeamAccountState, string> = {
   active: "Active",
   invited: "Invited",
   created: "No invite sent",
-  archived: "Blocked",
+  archived: "Deactivated",
 };
 
 const STATE_TONES: Record<TeamAccountState, Tone> = {
@@ -31,9 +33,17 @@ const STATE_TONES: Record<TeamAccountState, Tone> = {
 };
 
 const COLUMNS =
-  "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 px-4 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1.4fr)_8rem_8rem_1rem]";
+  "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 pr-14 pl-4 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1.4fr)_8rem_8rem]";
 
-export function TeamList({ members }: { members: TeamMember[] }) {
+export function TeamList({
+  members,
+  drafts,
+  selfId,
+}: {
+  members: TeamMember[];
+  drafts: Record<string, InviteDraft>;
+  selfId: string;
+}) {
   const [query, setQuery] = useState("");
   const [role, setRole] = useState("");
   const needle = query.trim().toLowerCase();
@@ -91,7 +101,7 @@ export function TeamList({ members }: { members: TeamMember[] }) {
           </div>
           <ul className="divide-y divide-black/[0.06]">
             {shown.map((member) => (
-              <li key={member.id}>
+              <li key={member.id} className="relative">
                 <Link
                   href={`/team/${member.id}`}
                   className={cn(
@@ -124,8 +134,14 @@ export function TeamList({ members }: { members: TeamMember[] }) {
                   <span>
                     <StateBadge state={member.state} />
                   </span>
-                  <ChevronRight className="text-muted-foreground hidden size-4 md:block" />
                 </Link>
+                <div className="absolute inset-y-0 right-2 flex items-center">
+                  <MemberMenu
+                    member={member}
+                    draft={drafts[member.id]}
+                    isSelf={member.id === selfId}
+                  />
+                </div>
               </li>
             ))}
           </ul>

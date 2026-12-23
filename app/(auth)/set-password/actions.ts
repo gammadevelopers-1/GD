@@ -67,7 +67,7 @@ export async function setPassword(
     return {
       error: isClient
         ? "This account no longer has portal access. Ask your Gamma contact for a new invitation."
-        : "This account is blocked or not active. Ask the Super Admin for access.",
+        : "This account is not active. Ask the Super Admin for access.",
     };
   }
 

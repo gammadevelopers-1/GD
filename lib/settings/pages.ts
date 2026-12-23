@@ -10,7 +10,8 @@ export type Setting = {
     | "google"
     | "meeting-emails"
     | "follow-ups"
-    | "people";
+    | "people"
+    | "employees";
   href?: string;
   needs?: "owner" | "sales";
   wide?: boolean;
@@ -67,6 +68,13 @@ export const SETTINGS: Setting[] = [
     text: "How many days after a meeting to follow up.",
     tab: "follow-ups",
     needs: "sales",
+  },
+  {
+    group: "Team",
+    title: "Leaves and salary date",
+    text: "Leaves for everyone, the salary date and working days.",
+    tab: "employees",
+    needs: "owner",
   },
   {
     group: "Team",

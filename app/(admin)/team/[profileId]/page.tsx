@@ -2,7 +2,6 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { AccountPanel } from "@/components/admin/team/account-panel";
-import { DocumentsPanel } from "@/components/admin/team/documents-panel";
 import { PersonEditor } from "@/components/admin/team/person-editor";
 import { Face } from "@/components/admin/team/team-list";
 import { PageHeading } from "@/components/admin/page-heading";
@@ -67,8 +66,6 @@ export default async function TeamPersonPage({
             draft={draft}
             isSelf={person.id === viewer.id}
           />
-
-          <DocumentsPanel profileId={person.id} documents={person.documents} />
         </div>
       </div>
     </div>
