@@ -2,10 +2,11 @@
 
 import { useTransition } from "react";
 import { usePathname } from "next/navigation";
-import { ChevronsUpDown, LogOut, Settings, UserRound } from "lucide-react";
+import { LogOut, Settings, UserRound } from "lucide-react";
 
 import { logout } from "@/app/(auth)/login/actions";
 import { SidebarLink } from "@/components/admin/sidebar-link";
+import { ThemeItem } from "@/components/admin/theme-toggle";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -21,7 +22,6 @@ import {
 } from "@/components/ui/sidebar";
 import { Spinner } from "@/components/ui/spinner";
 import type { Viewer } from "@/data/auth";
-import { cn } from "@/lib/utils";
 
 const ITEM =
   "text-foreground focus:text-foreground h-9 gap-3 rounded-lg px-2.5 text-sm max-md:h-11 [&_svg]:size-4 [&_svg]:text-muted-foreground focus:[&_svg]:text-foreground";
@@ -51,35 +51,28 @@ export function AccountMenu({
               disabled={leaving}
               isActive={active}
               aria-label={`${shown}, account menu`}
-              className={cn(
-                "h-13 gap-2.5 rounded-xl px-2 transition-colors duration-150 group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:justify-center",
-                active
-                  ? "bg-white! [--color-sidebar-accent-foreground:#17201b] [--color-sidebar-foreground:#5f6b65]"
-                  : "data-[state=open]:bg-sidebar-accent",
-              )}
+              className="data-[state=open]:bg-sidebar-accent h-11 gap-2.5 rounded-lg px-2 transition-colors duration-150 group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:justify-center"
             >
               <Face initials={viewer.initials} url={avatarUrl} />
               <span className="min-w-0 flex-1 group-data-[collapsible=icon]:hidden">
-                <span className="text-sidebar-accent-foreground block truncate text-sm leading-5 font-semibold">
+                <span className="text-sidebar-accent-foreground block truncate text-[13px] leading-4.5 font-semibold">
                   {shown}
                 </span>
-                <span className="text-sidebar-foreground block truncate text-xs leading-4 font-normal">
+                <span className="text-sidebar-foreground block truncate text-[11px] leading-4 font-normal">
                   {viewer.email}
                 </span>
               </span>
               {leaving ? (
                 <Spinner className="group-data-[collapsible=icon]:hidden" />
-              ) : (
-                <ChevronsUpDown className="group-data-[collapsible=icon]:hidden" />
-              )}
+              ) : null}
             </SidebarMenuButton>
           </DropdownMenuTrigger>
 
           <DropdownMenuContent
-            side={small ? "right" : "top"}
-            align={small ? "end" : "start"}
+            side={small ? "right" : "bottom"}
+            align="start"
             sideOffset={8}
-            className="w-(--radix-dropdown-menu-trigger-width) min-w-56 rounded-xl p-1.5"
+            className="w-56 rounded-xl p-1.5"
           >
             {small ? (
               <>
@@ -106,6 +99,7 @@ export function AccountMenu({
                 Settings
               </SidebarLink>
             </DropdownMenuItem>
+            <ThemeItem className={ITEM} />
             <DropdownMenuSeparator />
             <DropdownMenuItem
               className={ITEM}
@@ -123,7 +117,7 @@ export function AccountMenu({
 
 function Face({ initials, url }: { initials: string; url: string | null }) {
   return (
-    <span className="bg-brand text-gd-ink grid size-9 shrink-0 place-items-center overflow-hidden rounded-full text-[11px] font-semibold">
+    <span className="bg-brand text-gd-ink grid size-7 shrink-0 place-items-center overflow-hidden rounded-full text-[10px] font-semibold">
       {url ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={url} alt="" className="size-full object-cover" />

@@ -243,7 +243,7 @@ export function WeekPlan({
                 size="none"
                 type="button"
                 onClick={() => setUnfinished(null)}
-                className="h-9 px-3.5 text-xs"
+                className="h-9 px-3.5 text-xs md:h-8"
               >
                 Cancel
               </Button>
@@ -257,7 +257,7 @@ export function WeekPlan({
                   setUnfinished(null);
                   run(() => setComplete(week.id, !week.completedAt));
                 }}
-                className="h-9 px-3.5 text-xs"
+                className="h-9 px-3.5 text-xs md:h-8"
               >
                 <Check className="size-3.5" />
                 Mark complete
@@ -511,7 +511,7 @@ function WeekRow({
                   size="none"
                   type="button"
                   onClick={() => setDeleting(false)}
-                  className="h-9 px-3.5 text-xs"
+                  className="h-9 px-3.5 text-xs md:h-8"
                 >
                   Cancel
                 </Button>
@@ -523,7 +523,7 @@ function WeekRow({
                     variant="admin-danger"
                     size="none"
                     type="submit"
-                    className="h-9 px-3.5 text-xs"
+                    className="h-9 px-3.5 text-xs md:h-8"
                   >
                     <Trash2 className="size-3.5" />
                     Delete week
@@ -748,7 +748,7 @@ function AddWeek({
                 value={name}
                 onChange={(event) => setName(event.target.value)}
                 placeholder="Discovery and planning"
-                className="mt-1.5 h-9 text-sm"
+                className="mt-1.5 h-9 text-sm md:h-8"
               />
             ) : null}
           </div>
@@ -759,7 +759,7 @@ function AddWeek({
               <FormDatePicker
                 name="startsOn"
                 defaultValue={startsOn}
-                triggerClassName="h-9 w-full rounded-xl border border-black/[0.09] bg-white px-3 text-sm"
+                triggerClassName="h-9 md:h-8 w-full rounded-xl border border-black/[0.09] bg-white px-3 text-sm"
               />
             </label>
             <label className="block space-y-1.5">
@@ -768,7 +768,7 @@ function AddWeek({
                 name="dueOn"
                 required
                 defaultValue={addDays(startsOn, 6)}
-                triggerClassName="h-9 w-full rounded-xl border border-black/[0.09] bg-white px-3 text-sm"
+                triggerClassName="h-9 md:h-8 w-full rounded-xl border border-black/[0.09] bg-white px-3 text-sm"
               />
             </label>
           </div>
@@ -870,7 +870,7 @@ function RenameWeek({
               save();
             }}
             placeholder={`Week ${week.number}`}
-            className="h-9 text-sm"
+            className="h-9 text-sm md:h-8"
           />
         </label>
 

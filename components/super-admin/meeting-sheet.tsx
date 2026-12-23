@@ -194,7 +194,7 @@ function SheetBody({
         {missing ? null : (
           <div className="mt-5 space-y-3">
             <Skeleton className="h-24 rounded-[16px]" />
-            <Skeleton className="h-9 w-64 rounded-lg" />
+            <Skeleton className="h-9 w-64 rounded-lg md:h-8" />
             <Skeleton className="h-48 rounded-[16px]" />
           </div>
         )}
@@ -567,7 +567,7 @@ function MovePanel({
             maxLength={1000}
             value={reason}
             onChange={(event) => setReason(event.target.value)}
-            className="h-10"
+            className="h-10 md:h-8"
           />
         </Field>
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3">

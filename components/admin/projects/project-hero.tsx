@@ -113,7 +113,7 @@ export function ProjectHeroFull({
                 </span>
               ) : null}
             </div>
-            <h1 className="font-display mt-2 text-2xl font-semibold tracking-[-0.045em] sm:text-[2rem]">
+            <h1 className="font-display mt-2 text-2xl font-semibold tracking-[-0.035em]">
               {project.name}
             </h1>
             {project.description ? (

@@ -72,7 +72,7 @@ export function MeetingEmails({ emails }: { emails: string[] }) {
           add();
         }}
       >
-        <InputGroup className="h-9">
+        <InputGroup className="h-9 md:h-8">
           <InputGroupInput
             type="email"
             aria-label="Email to add"

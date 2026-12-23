@@ -134,7 +134,7 @@ export function PipelineScreen({
                       {total.toLocaleString("en-US")}
                     </span>
                   </h2>
-                  <ScrollArea viewportClassName="h-[calc(100dvh-17rem)] min-h-72 [&>div]:block!">
+                  <ScrollArea viewportClassName="h-[calc(100dvh-16rem)] md:h-[calc(100dvh-13.5rem)] min-h-72 [&>div]:block!">
                     <ul className="space-y-2 px-2 pb-2">
                       {cards.map((lead) => (
                         <Card

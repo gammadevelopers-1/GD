@@ -761,7 +761,7 @@ function CardEditor({
             schedule();
           }}
           aria-label="Card title"
-          className={cn("h-9 w-full text-[13px] font-medium")}
+          className={cn("h-9 w-full text-[13px] font-medium md:h-8")}
         />
         <SaveIndicator status={autosave.status} message={autosave.message} />
       </div>
@@ -1016,7 +1016,7 @@ export function AddCardForm({
         name="title"
         autoFocus
         placeholder="What could we do this week?"
-        className={cn("h-9 w-full")}
+        className={cn("h-9 w-full md:h-8")}
       />
       {state.status === "error" && state.message ? (
         <p className="text-[11px] font-medium text-red-700">{state.message}</p>
@@ -1087,14 +1087,14 @@ function AddWeekForm({
             type="number"
             min={1}
             required
-            className={cn("mt-1 h-9 w-full")}
+            className={cn("mt-1 h-9 w-full md:h-8")}
           />
         </label>
         <label className="text-[11px] font-medium text-black/50">
           Starts on
           <FormDatePicker
             name="startsOn"
-            triggerClassName={cn(INPUT_SMALL, "mt-1 h-9 w-full")}
+            triggerClassName={cn(INPUT_SMALL, "mt-1 h-9 md:h-8 w-full")}
           />
         </label>
         <label className="text-[11px] font-medium text-black/50">
@@ -1102,7 +1102,7 @@ function AddWeekForm({
           <FormDatePicker
             name="dueOn"
             required
-            triggerClassName={cn(INPUT_SMALL, "mt-1 h-9 w-full")}
+            triggerClassName={cn(INPUT_SMALL, "mt-1 h-9 md:h-8 w-full")}
           />
         </label>
       </div>
@@ -1115,7 +1115,7 @@ function AddWeekForm({
           size="none"
           type="button"
           onClick={() => setOpen(false)}
-          className="h-9"
+          className="h-9 md:h-8"
         >
           Cancel
         </Button>
@@ -1124,7 +1124,7 @@ function AddWeekForm({
           size="none"
           type="submit"
           disabled={pending}
-          className="h-9 text-xs"
+          className="h-9 text-xs md:h-8"
         >
           {pending ? <Loader2 className="size-4 animate-spin" /> : null}
           Add week

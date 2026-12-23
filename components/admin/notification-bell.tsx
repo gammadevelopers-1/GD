@@ -75,18 +75,23 @@ export function NotificationBell({ inbox }: { inbox: Inbox }) {
               ? `Notifications, ${shown.unread} unread`
               : "Notifications"
           }
-          className="focus-visible:ring-gd-green/40 relative grid size-9.5 cursor-pointer place-items-center rounded-xl border border-black/[0.07] bg-white/55 text-black/55 transition duration-200 hover:border-black/[0.14] hover:bg-white hover:text-black focus-visible:ring-2 focus-visible:outline-none data-[state=open]:border-black/[0.14] data-[state=open]:bg-white"
+          className="focus-visible:ring-gd-green/40 relative grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg text-black/60 transition-colors duration-150 hover:bg-black/[0.06] hover:text-black focus-visible:ring-2 focus-visible:outline-none data-[state=open]:bg-black/[0.06] max-md:size-10"
         >
-          <Bell className="size-4.5" strokeWidth={1.6} />
+          <Bell className="size-4" strokeWidth={1.6} />
           {shown.unread ? (
-            <span className="bg-gd-green absolute top-1.5 right-1.5 grid min-w-3.5 place-items-center rounded-full px-1 font-mono text-[8px] leading-3.5 font-semibold text-white tabular-nums">
+            <span className="bg-gd-green absolute top-0 right-0 grid min-w-3.5 place-items-center rounded-full px-1 font-mono text-[8px] leading-3.5 font-semibold text-white tabular-nums max-md:top-1 max-md:right-1">
               {shown.unread > 9 ? "9+" : shown.unread}
             </span>
           ) : null}
         </Button>
       </PopoverTrigger>
 
-      <PopoverContent align="end" sideOffset={8} className="w-88 p-0">
+      <PopoverContent
+        align="start"
+        sideOffset={8}
+        collisionPadding={12}
+        className="w-88 max-w-[calc(100vw-1.5rem)] p-0"
+      >
         <div className="flex items-center justify-between gap-3 border-b border-black/[0.07] px-3.5 py-2.5">
           <span className="font-mono text-[9px] tracking-[0.16em] text-black/35 uppercase">
             Notifications

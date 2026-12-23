@@ -108,7 +108,7 @@ export function TasksScreen({
   return (
     <div className="space-y-4">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <h1 className="font-display text-foreground text-[2rem] leading-none font-semibold tracking-[-0.05em] sm:text-[2.5rem]">
+        <h1 className="font-display text-foreground text-2xl leading-8 font-semibold tracking-[-0.035em]">
           Tasks
         </h1>
         <div className="flex gap-2">
@@ -118,14 +118,14 @@ export function TasksScreen({
           <Link
             href="/tasks/projects"
             aria-label="Projects"
-            className={cn(BUTTON_SECONDARY, "h-10 max-sm:px-3")}
+            className={cn(BUTTON_SECONDARY, "h-10 max-sm:px-3 md:h-8")}
           >
             <FolderKanban className="size-4" />
             <span className="max-sm:sr-only">Projects</span>
           </Link>
           <button
             type="button"
-            className={cn(BUTTON_PRIMARY, "h-10")}
+            className={cn(BUTTON_PRIMARY, "h-10 md:h-8")}
             onClick={() => setCreating(true)}
           >
             <Plus className="size-4" />
@@ -243,7 +243,7 @@ function Filters({
       aria-busy={pending}
       className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center"
     >
-      <InputGroup className="col-span-2 h-9 sm:w-60 xl:w-72">
+      <InputGroup className="col-span-2 h-9 sm:w-60 md:h-8 xl:w-72">
         <InputGroupAddon>{pending ? <Spinner /> : <Search />}</InputGroupAddon>
         <InputGroupInput
           type="search"
@@ -255,7 +255,7 @@ function Filters({
         />
       </InputGroup>
       <DateRangePicker
-        className="col-span-2 h-9 sm:w-auto"
+        className="col-span-2 h-9 sm:w-auto md:h-8"
         range={filters.range}
         today={today}
         onChange={setRange}
@@ -600,7 +600,7 @@ function NewTaskDialog({
             <input
               id="new-task-title"
               autoFocus
-              className={cn(INPUT, "h-10")}
+              className={cn(INPUT, "h-10 md:h-8")}
               placeholder="What needs doing"
               value={title}
               maxLength={200}
@@ -644,7 +644,7 @@ function NewTaskDialog({
               <input
                 id="new-task-date"
                 type="date"
-                className={cn(INPUT, "h-10")}
+                className={cn(INPUT, "h-10 md:h-8")}
                 value={date}
                 onChange={(event) => setDate(event.target.value)}
               />
@@ -664,7 +664,7 @@ function NewTaskDialog({
           <DialogFooter className="gap-2 sm:gap-2">
             <button
               type="button"
-              className={cn(BUTTON_SECONDARY, "h-10")}
+              className={cn(BUTTON_SECONDARY, "h-10 md:h-8")}
               disabled={pending || !title.trim()}
               onClick={() => save(true)}
             >
@@ -672,7 +672,7 @@ function NewTaskDialog({
             </button>
             <button
               type="submit"
-              className={cn(BUTTON_PRIMARY, "h-10")}
+              className={cn(BUTTON_PRIMARY, "h-10 md:h-8")}
               disabled={pending || !title.trim()}
             >
               {pending ? "Saving…" : "Save task"}

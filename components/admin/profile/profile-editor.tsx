@@ -39,7 +39,7 @@ export function ProfileEditor({ profile }: { profile: MyProfile }) {
               minLength={2}
               maxLength={60}
               placeholder={profile.fullName}
-              className={cn("h-10")}
+              className={cn("h-10 md:h-8")}
             />
           </div>
 
@@ -53,7 +53,7 @@ export function ProfileEditor({ profile }: { profile: MyProfile }) {
             <Button
               type="submit"
               disabled={pending}
-              className={cn(BUTTON_PRIMARY, "h-10")}
+              className={cn(BUTTON_PRIMARY, "h-10 md:h-8")}
             >
               {pending ? <Loader2 className="size-4 animate-spin" /> : null}
               Save changes

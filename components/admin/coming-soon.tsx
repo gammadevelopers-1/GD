@@ -60,7 +60,7 @@ export function ComingSoon({
           <h2
             className={cn(
               "font-display font-semibold tracking-[-0.045em] text-[#f0f2ed]",
-              compact ? "text-xl sm:text-2xl" : "text-2xl sm:text-3xl",
+              compact ? "text-xl sm:text-2xl" : "text-xl sm:text-2xl",
             )}
           >
             {title}

@@ -20,9 +20,9 @@ const buttonVariants = cva(
           "bg-destructive/10 text-destructive hover:bg-destructive/20 focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:hover:bg-destructive/30 dark:focus-visible:ring-destructive/40",
         link: "text-primary underline-offset-4 hover:underline",
         "admin-primary":
-          "gap-2 rounded-xl bg-gd-panel-dark px-4 text-sm font-semibold text-white hover:bg-black hover:shadow-[0_10px_24px_rgba(20,23,26,0.18)] active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-gd-green/40 focus-visible:outline-none",
+          "gap-2 rounded-lg bg-gd-panel-dark px-3.5 text-[13px] font-semibold text-white hover:bg-black hover:shadow-[0_10px_24px_rgba(20,23,26,0.18)] active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-gd-green/40 focus-visible:outline-none",
         "admin-secondary":
-          "gap-2 rounded-xl border border-black/[0.1] bg-white px-4 text-sm font-medium text-black/65 hover:border-black/25 hover:text-black active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-gd-green/40 focus-visible:outline-none",
+          "gap-2 rounded-lg border border-black/[0.1] bg-white px-3.5 text-[13px] font-medium text-black/65 hover:border-black/25 hover:text-black active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-gd-green/40 focus-visible:outline-none",
         "admin-ghost":
           "gap-1.5 rounded-lg px-2.5 text-xs font-medium text-black/45 hover:bg-black/[0.045] hover:text-black active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-gd-green/40 focus-visible:outline-none",
         "admin-danger":
@@ -34,7 +34,7 @@ const buttonVariants = cva(
         marketing:
           "button-fill-fx marketing-primary-button gap-2 overflow-hidden rounded-full",
         "admin-cta":
-          "button-fill-fx button-fill-fx--brand button-fill-fx--nudge bg-gd-panel-dark gap-2 rounded-xl px-4 text-[13px] font-semibold text-white",
+          "button-fill-fx button-fill-fx--brand button-fill-fx--nudge bg-gd-panel-dark gap-2 rounded-lg px-3.5 text-[13px] font-semibold text-white",
         bare: "",
         "admin-dashed":
           "w-full gap-2 rounded-[20px] border border-dashed border-black/12 bg-white/40 px-4 py-4 text-xs font-semibold text-black/50 hover:border-brand/60 hover:bg-brand/[0.06] hover:text-gd-green-deep active:scale-[0.995] focus-visible:ring-2 focus-visible:ring-gd-green/40 focus-visible:outline-none",
@@ -56,8 +56,8 @@ const buttonVariants = cva(
         "marketing-lg": "h-14 px-7",
         "admin-xs": "h-7",
         "admin-sm": "h-8",
-        admin: "h-9",
-        "admin-lg": "h-10",
+        admin: "h-9 md:h-8",
+        "admin-lg": "h-10 md:h-8",
         none: "",
       },
     },

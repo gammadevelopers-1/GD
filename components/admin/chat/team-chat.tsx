@@ -10,6 +10,7 @@ import {
 import { ChatRoom } from "@/components/admin/chat/chat-room";
 import { Face } from "@/components/admin/work/face";
 import { Button } from "@/components/ui/button";
+import { FULL_BLEED } from "@/lib/admin-ui";
 import {
   Popover,
   PopoverContent,
@@ -55,7 +56,7 @@ export function TeamChat({
       loadEarlier={loadEarlierTeamMessages}
       sendMessage={sendTeamMessage}
       markRead={markTeamChatRead}
-      className="h-[calc(100dvh-3.5rem-var(--chat-keyboard,0px))] max-sm:-mx-4 max-sm:-mt-2 max-sm:-mb-8 max-sm:rounded-none sm:h-[calc(100dvh-6.5rem)] lg:h-[calc(100dvh-6.75rem)]"
+      className={FULL_BLEED}
       crowd={people}
       people={(people) => (
         <Popover>

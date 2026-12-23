@@ -140,7 +140,7 @@ export function VoiceRecorder({
       <Button
         type="button"
         variant="admin-primary"
-        size="admin"
+        size="icon"
         aria-label="Send voice message"
         disabled={!ready}
         className="size-10 shrink-0 px-0"

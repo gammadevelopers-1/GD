@@ -110,7 +110,7 @@ export function LinkGroup({
   return (
     <nav
       aria-label={label}
-      className="bg-secondary flex h-9 items-center gap-0.5 rounded-lg p-[3px]"
+      className="bg-secondary flex h-9 items-center gap-0.5 rounded-lg p-[3px] md:h-8"
     >
       {items.map((item) => {
         const on = aimed ? item.href === target : item.active;

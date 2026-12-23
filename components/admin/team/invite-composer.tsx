@@ -47,7 +47,7 @@ export function InviteComposer({
           required
           maxLength={200}
           defaultValue={draft.subject}
-          className={cn("h-10")}
+          className={cn("h-10 md:h-8")}
         />
       </label>
 
@@ -102,7 +102,7 @@ export function InviteComposer({
           size="none"
           type="submit"
           disabled={pending}
-          className="h-10 flex-1"
+          className="h-10 flex-1 md:h-8"
         >
           {pending ? (
             <Loader2 className="size-4 animate-spin" />
@@ -116,7 +116,7 @@ export function InviteComposer({
           size="none"
           type="button"
           onClick={onDone}
-          className="h-10"
+          className="h-10 md:h-8"
         >
           Later
         </Button>

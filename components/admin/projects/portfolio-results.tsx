@@ -59,7 +59,7 @@ export function PortfolioResults({
         action={
           <Link
             href={query.view === "table" ? "/projects?view=table" : "/projects"}
-            className="inline-flex h-10 items-center gap-2 rounded-xl border border-black/[0.09] bg-white px-4 text-xs font-semibold text-black/70 transition hover:border-black/20 hover:text-black"
+            className="inline-flex h-10 items-center gap-2 rounded-xl border border-black/[0.09] bg-white px-4 text-xs font-semibold text-black/70 transition hover:border-black/20 hover:text-black md:h-8"
           >
             <X className="size-3.5" />
             Clear filters
@@ -79,7 +79,7 @@ export function PortfolioResults({
           isOwner ? (
             <Link
               href="/projects/new"
-              className="bg-gd-panel-dark inline-flex h-10 items-center gap-2 rounded-xl px-4 text-xs font-semibold text-white transition hover:bg-black"
+              className="bg-gd-panel-dark inline-flex h-10 items-center gap-2 rounded-xl px-4 text-xs font-semibold text-white transition hover:bg-black md:h-8"
             >
               <Plus className="size-3.5" />
               Create the first project
@@ -343,7 +343,7 @@ function CardBanner({ project }: { project: PortfolioProject }) {
 
 function RowBanner({ project }: { project: PortfolioProject }) {
   return (
-    <span className="panel-dark relative grid h-9 w-14 shrink-0 place-items-center overflow-hidden rounded-lg">
+    <span className="panel-dark relative grid h-9 w-14 shrink-0 place-items-center overflow-hidden rounded-lg md:h-8">
       {project.bannerUrl ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img

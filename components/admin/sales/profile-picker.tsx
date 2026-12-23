@@ -83,7 +83,7 @@ export function ProfilePicker({
               key={item.id}
               value={item.id}
               className={cn(
-                "text-foreground data-[state=on]:ring-foreground h-9 max-w-full min-w-0 shrink gap-2 rounded-lg! px-3 font-normal data-[state=on]:font-medium data-[state=on]:ring-[1.5px]",
+                "text-foreground data-[state=on]:ring-foreground h-9 max-w-full min-w-0 shrink gap-2 rounded-lg! px-3 font-normal data-[state=on]:font-medium data-[state=on]:ring-[1.5px] md:h-8",
                 profileTint(item.color),
               )}
             >
@@ -101,7 +101,7 @@ export function ProfilePicker({
           ))}
         </ToggleGroup>
       ) : null}
-      <InputGroup className="h-9">
+      <InputGroup className="h-9 md:h-8">
         <InputGroupInput
           value={name}
           onChange={(event) => setName(event.target.value)}

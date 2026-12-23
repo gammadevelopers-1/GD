@@ -120,7 +120,7 @@ export function TabBar({
         <TabsTrigger
           key={tab.value}
           value={tab.value}
-          className="data-[state=active]:border-gd-green-edge h-10 flex-none rounded-none border-0 border-b-2 border-transparent px-3 text-[13px] font-medium text-black/55 after:hidden hover:text-black data-[state=active]:font-semibold data-[state=active]:text-black"
+          className="data-[state=active]:border-gd-green-edge h-10 flex-none rounded-none border-0 border-b-2 border-transparent px-3 text-[13px] font-medium text-black/55 after:hidden hover:text-black data-[state=active]:font-semibold data-[state=active]:text-black md:h-8"
         >
           {tab.label}
           {tab.count !== undefined ? (

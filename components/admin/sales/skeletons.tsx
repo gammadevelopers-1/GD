@@ -97,9 +97,9 @@ export function LeadsSkeleton() {
       <Skeleton className="mb-2 h-8 w-64 max-w-full" />
       <Bar className="mb-7 w-20" />
       <div className="mb-5 flex flex-wrap gap-2">
-        <Skeleton className="h-9 w-56 max-sm:w-full" />
+        <Skeleton className="h-9 w-56 max-sm:w-full md:h-8" />
         {times(3).map((item) => (
-          <Skeleton key={item} className="h-9 w-32" />
+          <Skeleton key={item} className="h-9 w-32 md:h-8" />
         ))}
       </div>
       <LeadRowsSkeleton />
@@ -110,9 +110,9 @@ export function LeadsSkeleton() {
 export function PersonSkeleton() {
   return (
     <Waiting className="mx-auto max-w-6xl">
-      <div className="mb-3 flex h-9 items-center justify-between">
+      <div className="mb-3 flex h-9 items-center justify-between md:h-8">
         <Bar className="h-4 w-32" />
-        <Skeleton className="h-9 w-40" />
+        <Skeleton className="h-9 w-40 md:h-8" />
       </div>
       <div
         className={cn(
@@ -129,7 +129,7 @@ export function PersonSkeleton() {
             ))}
           </div>
         </div>
-        <Skeleton className="h-9 w-56" />
+        <Skeleton className="h-9 w-56 md:h-8" />
       </div>
       <div className="mt-5 grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_21.5rem]">
         <div className="h-[60dvh] rounded-2xl border p-6">
@@ -173,12 +173,12 @@ export function TodaySkeleton() {
 
 export function CalendarSkeleton() {
   return (
-    <Waiting className="mx-auto -mb-8 flex h-[calc(100dvh-5rem)] min-h-[32rem] max-w-[1500px] flex-col sm:-mb-10 lg:h-[calc(100dvh-5.25rem)]">
+    <Waiting className="mx-auto -mb-8 flex h-[calc(100dvh-4.5rem)] min-h-[32rem] max-w-[1500px] flex-col sm:-mb-10 md:h-[calc(100dvh-2.25rem)]">
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        <Skeleton className="h-9 w-56" />
-        <Skeleton className="ml-1 h-9 w-18" />
-        <Skeleton className="ml-auto hidden h-9 w-32 md:block" />
-        <Skeleton className="h-9 w-34" />
+        <Skeleton className="h-9 w-56 md:h-8" />
+        <Skeleton className="ml-1 h-9 w-18 md:h-8" />
+        <Skeleton className="ml-auto hidden h-9 w-32 md:block md:h-8" />
+        <Skeleton className="h-9 w-34 md:h-8" />
       </div>
       <div className="flex min-h-0 flex-1 overflow-hidden rounded-2xl border">
         <div className="w-14 shrink-0" />
@@ -247,10 +247,10 @@ export function JobsSkeleton() {
     <div className="mx-auto max-w-6xl">
       <SalesHeading title="Jobs" />
       <div className="mb-5 flex flex-wrap gap-2">
-        <Skeleton className="h-9 w-72 max-sm:w-full" />
-        <Skeleton className="h-9 w-56 max-sm:w-full" />
+        <Skeleton className="h-9 w-72 max-sm:w-full md:h-8" />
+        <Skeleton className="h-9 w-56 max-sm:w-full md:h-8" />
         {times(2).map((item) => (
-          <Skeleton key={item} className="h-9 w-32" />
+          <Skeleton key={item} className="h-9 w-32 md:h-8" />
         ))}
       </div>
       <JobRowsSkeleton />
@@ -263,9 +263,9 @@ export function PipelineSkeleton() {
     <div>
       <SalesHeading title="Pipeline" />
       <div className="mb-4 flex flex-wrap gap-2">
-        <Skeleton className="h-9 w-56 max-sm:w-full" />
+        <Skeleton className="h-9 w-56 max-sm:w-full md:h-8" />
         {times(3).map((item) => (
-          <Skeleton key={item} className="h-9 w-32" />
+          <Skeleton key={item} className="h-9 w-32 md:h-8" />
         ))}
       </div>
       <BoardSkeleton />

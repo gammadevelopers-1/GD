@@ -65,14 +65,14 @@
   --color-accent: rgba(20, 23, 26, 0.05);
   --color-accent-foreground: #14171a;
   --color-destructive: #dc2626;
-  --color-sidebar: #143223;
-  --color-sidebar-foreground: rgba(255, 255, 255, 0.74);
+  --color-sidebar: #eef0e9;
+  --color-sidebar-foreground: rgba(20, 23, 26, 0.66);
   --color-sidebar-primary: #16a34a;
   --color-sidebar-primary-foreground: #ffffff;
-  --color-sidebar-accent: rgba(255, 255, 255, 0.09);
-  --color-sidebar-accent-foreground: #ffffff;
-  --color-sidebar-border: rgba(255, 255, 255, 0.08);
-  --color-sidebar-ring: rgba(47, 232, 92, 0.6);
+  --color-sidebar-accent: rgba(20, 23, 26, 0.06);
+  --color-sidebar-accent-foreground: #14171a;
+  --color-sidebar-border: rgba(20, 23, 26, 0.08);
+  --color-sidebar-ring: rgba(23, 32, 27, 0.45);
 }
 
 @theme {
@@ -303,6 +303,7 @@ body {
 
 :is(button, input, textarea, select):not(
   :where(
+    body:has(.admin-shell) *,
     [data-sales] *,
     body:has([data-sales])
       > :is([data-slot$="-content"], [data-radix-popper-content-wrapper])
@@ -310,6 +311,66 @@ body {
   )
 ) {
   font: inherit;
+}
+
+/* Phones zoom in on fields with text under 16px. */
+@media (max-width: 767px) {
+  body:has(.admin-shell)
+    :is(input, textarea, select):not(:where([data-sales] *)) {
+    font-size: 16px;
+  }
+}
+
+.admin-shell {
+  --shell-top: 3rem;
+  --glow: 8%;
+  isolation: isolate;
+
+  &[data-theme="dark"] {
+    --glow: 11%;
+  }
+
+  &::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background:
+      radial-gradient(
+        min(52rem, 110vw) min(34rem, 45vh) at 100% 0%,
+        color-mix(in srgb, var(--color-brand) var(--glow), transparent),
+        transparent 72%
+      ),
+      radial-gradient(
+        min(34rem, 70vw) min(30rem, 30vh) at 0% 0%,
+        color-mix(
+          in srgb,
+          var(--color-brand) calc(var(--glow) * 0.55),
+          transparent
+        ),
+        transparent 72%
+      ),
+      radial-gradient(
+        min(46rem, 110vw) min(30rem, 35vh) at 12% 100%,
+        color-mix(
+          in srgb,
+          var(--color-brand) calc(var(--glow) * 0.6),
+          transparent
+        ),
+        transparent 72%
+      );
+  }
+
+  @media (min-width: 768px) {
+    --shell-top: 0rem;
+  }
+}
+
+@media (min-width: 768px) {
+  body:has(.admin-shell) {
+    --select-height: 2rem;
+  }
 }
 
 button:not(:disabled):not([aria-disabled="true"]),
@@ -394,7 +455,7 @@ html[data-keys]
 }
 
 html[data-keys] body:has(.admin-shell) [data-sidebar="sidebar"] :focus-visible {
-  outline-color: rgba(255, 255, 255, 0.85);
+  outline-color: var(--color-sidebar-ring);
   outline-offset: 1px;
 }
 

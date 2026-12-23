@@ -86,7 +86,7 @@ export function FilterBar({
       aria-busy={goal !== null}
       className="mb-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center"
     >
-      <InputGroup className="col-span-2 h-9 sm:w-44 xl:w-56">
+      <InputGroup className="col-span-2 h-9 sm:w-44 md:h-8 xl:w-56">
         <InputGroupAddon>{goal ? <Spinner /> : <Search />}</InputGroupAddon>
         <InputGroupInput
           type="search"

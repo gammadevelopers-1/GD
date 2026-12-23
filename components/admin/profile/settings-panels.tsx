@@ -256,7 +256,7 @@ function AccountPanel({ profile }: { profile: MyProfile }) {
             value={profile.email ?? "Not recorded"}
             readOnly
             className={cn(
-              "h-10 cursor-default bg-black/[0.03] text-black/55 hover:border-black/[0.09]",
+              "h-10 cursor-default bg-black/[0.03] text-black/55 hover:border-black/[0.09] md:h-8",
             )}
           />
         </div>
@@ -274,7 +274,7 @@ function AccountPanel({ profile }: { profile: MyProfile }) {
             value={profile.fullName}
             readOnly
             className={cn(
-              "h-10 cursor-default bg-black/[0.03] text-black/55 hover:border-black/[0.09]",
+              "h-10 cursor-default bg-black/[0.03] text-black/55 hover:border-black/[0.09] md:h-8",
             )}
           />
         </div>
@@ -293,7 +293,7 @@ function AccountPanel({ profile }: { profile: MyProfile }) {
         <Button
           asChild
           variant="outline"
-          className={cn(BUTTON_SECONDARY, "ml-auto h-9 px-3 text-xs")}
+          className={cn(BUTTON_SECONDARY, "ml-auto h-9 px-3 text-xs md:h-8")}
         >
           <Link href="/profile">Edit profile</Link>
         </Button>
@@ -336,7 +336,7 @@ function PasswordPanel() {
               autoComplete="current-password"
               value={current}
               onChange={(event) => setCurrent(event.target.value)}
-              className={cn(INPUT, "h-10")}
+              className={cn(INPUT, "h-10 md:h-8")}
               required
             />
           </div>
@@ -355,7 +355,7 @@ function PasswordPanel() {
               placeholder={`At least ${PASSWORD_MIN} characters`}
               value={password}
               onChange={(event) => setPassword(event.target.value)}
-              className={cn(INPUT, "h-10")}
+              className={cn(INPUT, "h-10 md:h-8")}
               required
             />
             {tooShort ? (
@@ -379,7 +379,7 @@ function PasswordPanel() {
               placeholder="Repeat password"
               value={confirmation}
               onChange={(event) => setConfirmation(event.target.value)}
-              className={cn(INPUT, "h-10")}
+              className={cn(INPUT, "h-10 md:h-8")}
               required
             />
             {mismatch ? (
@@ -420,7 +420,7 @@ function PasswordPanel() {
           <Button
             type="submit"
             disabled={pending || !valid}
-            className={cn(BUTTON_PRIMARY, "h-10")}
+            className={cn(BUTTON_PRIMARY, "h-10 md:h-8")}
           >
             {pending ? <Loader2 className="size-4 animate-spin" /> : null}
             Change password
@@ -437,7 +437,7 @@ function PasswordPanel() {
                 else toast.error(result.message);
               })
             }
-            className="h-10"
+            className="h-10 md:h-8"
           >
             {mailing ? <Loader2 className="size-4 animate-spin" /> : null}
             Forgot it? Email me a link
@@ -516,7 +516,7 @@ function NotificationsPanel({ profile }: { profile: MyProfile }) {
               <Button
                 type="submit"
                 disabled={pending}
-                className={cn(BUTTON_PRIMARY, "h-10")}
+                className={cn(BUTTON_PRIMARY, "h-10 md:h-8")}
               >
                 {pending ? <Loader2 className="size-4 animate-spin" /> : null}
                 Save preferences
@@ -690,7 +690,7 @@ function PushPanel() {
   const { state } = usePush();
   const [testing, startTest] = useTransition();
   const [stopping, startStop] = useTransition();
-  const small = cn(BUTTON_SECONDARY, "h-9 px-3.5 text-xs");
+  const small = cn(BUTTON_SECONDARY, "h-9 md:h-8 px-3.5 text-xs");
 
   return (
     <Panel title="This device">
@@ -728,7 +728,7 @@ function PushPanel() {
           ) : null}
 
           <div className="mt-3 flex flex-wrap gap-2 empty:hidden">
-            {state === "off" ? <TurnOnPush className="h-9" /> : null}
+            {state === "off" ? <TurnOnPush className="h-9 md:h-8" /> : null}
             {state === "on" ? (
               <>
                 <Button
@@ -842,7 +842,7 @@ function AppPanel() {
               size="admin-sm"
               disabled={pending}
               onClick={install}
-              className="mt-3 h-9 text-[13px]!"
+              className="mt-3 h-9 text-[13px]! md:h-8"
             >
               {pending ? (
                 <Loader2 className="size-3.5 animate-spin" />
@@ -952,7 +952,7 @@ function PersonSessionRow({
           pending={ending}
           className={cn(
             BUTTON_SECONDARY,
-            "h-9 shrink-0 px-3 text-xs hover:border-red-700/40 hover:text-red-700",
+            "h-9 shrink-0 px-3 text-xs hover:border-red-700/40 hover:text-red-700 md:h-8",
           )}
           onConfirm={() => {
             const data = new FormData();
@@ -1063,7 +1063,7 @@ function PersonCard({
             pending={ending}
             className={cn(
               BUTTON_SECONDARY,
-              "h-9 shrink-0 px-3 text-xs hover:border-red-700/40 hover:text-red-700",
+              "h-9 shrink-0 px-3 text-xs hover:border-red-700/40 hover:text-red-700 md:h-8",
             )}
             onConfirm={() => {
               const data = new FormData();

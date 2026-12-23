@@ -1,7 +1,16 @@
 import { Skeleton } from "@/components/ui/skeleton";
+import { FULL_BLEED } from "@/lib/admin-ui";
+import { cn } from "@/lib/utils";
 
 export default function ChatLoading() {
   return (
-    <Skeleton className="h-[calc(100dvh-3.5rem)] rounded-2xl max-sm:-mx-4 max-sm:-mt-2 max-sm:-mb-8 max-sm:rounded-none sm:h-[calc(100dvh-6.5rem)] lg:h-[calc(100dvh-6.75rem)]" />
+    <div className={cn(FULL_BLEED, "flex flex-col gap-4 p-4 sm:px-6")}>
+      <Skeleton className="h-5 w-28" />
+      <Skeleton className="mt-6 h-14 w-64 rounded-2xl" />
+      <Skeleton className="h-10 w-48 self-end rounded-2xl" />
+      <Skeleton className="h-20 w-80 max-w-full rounded-2xl" />
+      <Skeleton className="h-10 w-56 self-end rounded-2xl" />
+      <Skeleton className="mt-auto h-10 rounded-xl" />
+    </div>
   );
 }

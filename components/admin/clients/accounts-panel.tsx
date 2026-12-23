@@ -183,7 +183,7 @@ function AccountRow({
                 value={typed}
                 onChange={(event) => setTyped(event.target.value)}
                 autoComplete="off"
-                className={cn("h-10")}
+                className={cn("h-10 md:h-8")}
               />
             </label>
 
@@ -193,7 +193,7 @@ function AccountRow({
               type="submit"
               disabled={!confirmed || removing}
               className={cn(
-                "h-10 w-full text-sm disabled:cursor-not-allowed disabled:bg-red-50 disabled:text-red-300 disabled:opacity-100 disabled:shadow-none",
+                "h-10 w-full text-sm disabled:cursor-not-allowed disabled:bg-red-50 disabled:text-red-300 disabled:opacity-100 disabled:shadow-none md:h-8",
               )}
             >
               {removing ? <Loader2 className="size-4 animate-spin" /> : null}

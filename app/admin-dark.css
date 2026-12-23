@@ -20,7 +20,13 @@ body:has(.admin-shell[data-theme="dark"])
 body:has(.admin-shell[data-theme="dark"])
   > :is([data-slot$="-content"], [data-radix-popper-content-wrapper]) {
   color-scheme: dark;
-  --color-black: #ffffff;
+  --color-dark: #212322;
+  --color-dark-row: #282a29;
+  --color-dark-line: #2f3231;
+  --color-dark-line-strong: #3d403f;
+  --color-dark-head: #e9e9e3;
+  --color-dark-body: #b9bcb4;
+  --color-black: #f4f5f2;
   --color-white: var(--color-dark-line);
   --color-background: var(--color-dark);
   --color-foreground: var(--color-dark-head);
@@ -41,6 +47,13 @@ body:has(.admin-shell[data-theme="dark"])
   --color-surface: var(--color-dark-row);
   --color-gd-panel: var(--color-dark-row);
   --color-gd-panel-dark: var(--color-dark-head);
+  --color-sidebar: var(--color-dark);
+  --color-sidebar-foreground: rgba(255, 255, 255, 0.66);
+  --color-sidebar-primary: #69ee88;
+  --color-sidebar-accent: rgba(255, 255, 255, 0.07);
+  --color-sidebar-accent-foreground: var(--color-dark-head);
+  --color-sidebar-border: rgba(255, 255, 255, 0.08);
+  --color-sidebar-ring: rgba(255, 255, 255, 0.6);
   --color-gd-green-edge: #34d399;
   --color-gd-green-deep: #6ee7b7;
   --color-gd-green-ink: #69ee88;
@@ -161,7 +174,6 @@ html:has(.admin-shell[data-theme="dark"]) {
 /* Parts that are dark in both modes keep the light mode shades. */
 body:has(.admin-shell[data-theme="dark"])
   :is(
-    [data-sidebar="sidebar"],
     [data-keep-colours],
     .panel-dark,
     [class~="bg-gd-panel-dark"]:not(
@@ -190,6 +202,13 @@ body:has(.admin-shell[data-theme="dark"])
   --color-surface: #ffffff;
   --color-gd-panel: #f8f8f3;
   --color-gd-panel-dark: var(--color-dark-line-strong);
+  --color-sidebar: #eef0e9;
+  --color-sidebar-foreground: rgba(20, 23, 26, 0.66);
+  --color-sidebar-primary: #16a34a;
+  --color-sidebar-accent: rgba(20, 23, 26, 0.06);
+  --color-sidebar-accent-foreground: #14171a;
+  --color-sidebar-border: rgba(20, 23, 26, 0.08);
+  --color-sidebar-ring: rgba(23, 32, 27, 0.45);
   --color-gd-green-edge: #0f7a37;
   --color-gd-green-deep: #08743d;
   --color-gd-green-ink: #0b5f2c;

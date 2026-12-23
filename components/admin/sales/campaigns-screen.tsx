@@ -389,7 +389,7 @@ function CampaignForm({
           placeholder="Car rentals UAE"
           maxLength={120}
           autoFocus
-          className="h-9"
+          className="h-9 md:h-8"
         />
       </FormField>
       <FormEnd

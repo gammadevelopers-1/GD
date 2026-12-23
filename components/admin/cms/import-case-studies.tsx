@@ -22,7 +22,7 @@ export function ImportCaseStudies() {
           else toast.success(result.message ?? "");
         })
       }
-      className="inline-flex h-10 items-center gap-2 rounded-full bg-black px-5 text-[13px] font-semibold text-white transition-colors hover:bg-black/85 disabled:opacity-50"
+      className="inline-flex h-10 items-center gap-2 rounded-full bg-black px-5 text-[13px] font-semibold text-white transition-colors hover:bg-black/85 disabled:opacity-50 md:h-8"
     >
       {pending ? (
         <Loader2 className="size-4 animate-spin" />

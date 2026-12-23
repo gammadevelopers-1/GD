@@ -37,7 +37,12 @@ export default async function ProjectsPage({
         </h1>
 
         {isOwner ? (
-          <Button asChild variant="admin-cta" size="none" className="h-10">
+          <Button
+            asChild
+            variant="admin-cta"
+            size="none"
+            className="h-10 md:h-8"
+          >
             <Link href="/projects/new" data-button-fill>
               <Plus className="size-4" />
               <span className="button-fill-fx__label">New project</span>

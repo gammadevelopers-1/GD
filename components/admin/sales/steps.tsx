@@ -533,7 +533,7 @@ function QuickAdd({
         );
       }}
     >
-      <InputGroup className="h-9 bg-white">
+      <InputGroup className="h-9 bg-white md:h-8">
         <InputGroupInput
           ref={field}
           aria-label="New action item"

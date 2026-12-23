@@ -129,7 +129,7 @@ export function MeetingsBoard({
             placeholder="Search name, email or answer"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            className="h-10 pl-9"
+            className="h-10 pl-9 md:h-8"
           />
         </div>
         <span className="text-[12px] text-black/55">

@@ -181,7 +181,7 @@ export function PersonScreen({
           personId={person.id}
           placeholder="What was said on LinkedIn, what they need and what to talk about. Drop files here too."
           onSave={(doc) => saveNotes(person.id, doc)}
-          className="h-[70dvh] min-h-[28rem] rounded-2xl lg:sticky lg:top-20 lg:h-[calc(100dvh-6.5rem)]"
+          className="h-[70dvh] min-h-[28rem] rounded-2xl lg:sticky lg:top-5 lg:h-[calc(100dvh-3rem)]"
         />
 
         <aside className="min-w-0 space-y-4">
@@ -269,7 +269,7 @@ function NameLine({
           onKeyDown={(event) => {
             if (event.key === "Escape") close();
           }}
-          className="h-9 max-w-lg bg-white text-xl font-semibold md:text-xl"
+          className="h-9 max-w-lg bg-white text-xl font-semibold md:h-8 md:text-xl"
         />
         {problem ? (
           <Problem className="mt-2 max-w-lg">{problem.message}</Problem>
@@ -279,7 +279,7 @@ function NameLine({
 
   return (
     <div className="group/name flex items-center gap-1">
-      <h1 className="min-w-0 text-2xl leading-8 font-semibold tracking-[-0.03em] break-words sm:text-[28px] sm:leading-9">
+      <h1 className="min-w-0 text-2xl leading-8 font-semibold tracking-[-0.03em] break-words">
         {name || "No name"}
       </h1>
       {children}

@@ -105,7 +105,10 @@ export function Choose({
       <SelectTrigger
         id={id}
         aria-label={label}
-        className={cn("w-full data-[size=default]:h-9", className)}
+        className={cn(
+          "w-full data-[size=default]:h-9 md:data-[size=default]:h-8",
+          className,
+        )}
       >
         <SelectValue />
       </SelectTrigger>

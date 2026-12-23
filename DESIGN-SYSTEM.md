@@ -86,7 +86,8 @@ Never add it. See §9.
   never from added helper copy or tooltips-used-as-explanation.
 - **No dead controls.** Remove a not-yet-working button; do not ship it
   disabled or greyed. Planned nav items go under a small "Planned" label.
-- **No decorative backgrounds in `(admin)`.** Grid and dot patterns were
+- **No decorative backgrounds in `(admin)`** apart from the soft green corner
+  glow on `.admin-shell`. Grid and dot patterns were
   deliberately deleted there.
 - **Respect reduced motion.** Every GSAP effect is gated. See §7.
 - **Verify.** `npm run check` and `npm run build` must pass. If you touched
@@ -101,7 +102,7 @@ Never add it. See §9.
 | Surface | Routes | Ground | Idiom |
 |---|---|---|---|
 | Marketing | `app/(marketing)` | Light `#f4f4ee` / `#eef0e9`, ambient green wash | Expressive. Big display type, aurora layers, GSAP reveals, shimmer labels. |
-| Admin | `app/(admin)` | Light `#f8f8f3` panels on light ground, Sales pages on white; deep green `#143223` sidebar | Dense and flat, like Linear. Speed and clarity before polish. |
+| Admin | `app/(admin)` | Light `#f8f8f3` panels on light ground, Sales pages on white; dark by default (soft `#212322`), sidebar has no background of its own | Dense and flat, like Linear. Speed and clarity before polish. |
 | Portal | `app/(portal)` | Light, calmer than admin | Client-facing. Admin's restraint, marketing's warmth. Fewer controls, more status. |
 | Auth | `app/(auth)` | **Dark** `#101214`, `#ecece4` headline, hairline white borders | The one dark surface. Split layout, green radial glows, masked grid overlay. |
 
@@ -263,7 +264,7 @@ same action must produce the same button.
 
 | Job | Variant | Size | Icon |
 |---|---|---|---|
-| Create anything in admin — project, client, team member, contact | `admin-cta` + `data-button-fill` | `admin-lg` (`h-10`), or `h-9` nested in a panel | `Plus` `size-4` |
+| Create anything in admin — project, client, team member, contact | `admin-cta` + `data-button-fill` | `admin-lg` (32px on desktop, 40px on phone) | `Plus` `size-4` |
 | Submit an admin form | `admin-cta` + `data-button-fill` | `admin-lg` | `Loader2` spinner while pending |
 | Secondary admin action | `admin-secondary` | `admin` (`h-9`) | optional |
 | Cancel / dismiss | `admin-ghost` | `admin` | none |

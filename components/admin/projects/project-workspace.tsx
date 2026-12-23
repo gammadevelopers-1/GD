@@ -312,7 +312,7 @@ export function ProjectWorkspace({
                         size="none"
                         type="button"
                         onClick={() => setConfirming(false)}
-                        className="h-9 px-3.5 text-xs"
+                        className="h-9 px-3.5 text-xs md:h-8"
                       >
                         Cancel
                       </Button>
@@ -321,7 +321,7 @@ export function ProjectWorkspace({
                         size="none"
                         type="button"
                         onClick={() => void runOrganise("append")}
-                        className="h-9 px-3.5 text-xs"
+                        className="h-9 px-3.5 text-xs md:h-8"
                       >
                         Append below
                       </Button>
@@ -330,7 +330,7 @@ export function ProjectWorkspace({
                         size="none"
                         type="button"
                         onClick={() => void runOrganise("replace")}
-                        className="h-9 px-3.5 text-xs"
+                        className="h-9 px-3.5 text-xs md:h-8"
                       >
                         Replace
                       </Button>

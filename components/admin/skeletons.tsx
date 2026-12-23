@@ -13,10 +13,12 @@ export function PageHeadingSkeleton({ action = false }: { action?: boolean }) {
     <div className="mb-7 flex flex-col gap-5 sm:mb-8 sm:flex-row sm:items-end sm:justify-between">
       <div className="w-full">
         <Shimmer className="h-2 w-24" />
-        <Shimmer className="mt-3 h-9 w-56 rounded-lg sm:h-11 sm:w-72" />
+        <Shimmer className="mt-3 h-9 w-56 rounded-lg sm:h-11 sm:w-72 md:h-8" />
         <Shimmer className="mt-4 h-3 w-full max-w-lg" />
       </div>
-      {action ? <Shimmer className="h-10 w-36 shrink-0 rounded-xl" /> : null}
+      {action ? (
+        <Shimmer className="h-10 w-36 shrink-0 rounded-xl md:h-8" />
+      ) : null}
     </div>
   );
 }

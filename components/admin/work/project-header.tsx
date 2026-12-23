@@ -77,7 +77,7 @@ export function ProjectHeader({
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <input
           aria-label="Project name"
-          className="font-display! text-foreground w-full rounded-xl border border-transparent bg-transparent px-1 text-[2rem]! leading-tight! font-semibold! tracking-[-0.05em] outline-none hover:border-black/[0.08] focus:border-black/20 focus:bg-white sm:text-[2.5rem]!"
+          className="font-display! text-foreground w-full rounded-xl border border-transparent bg-transparent px-1 text-2xl! leading-tight! font-semibold! tracking-[-0.035em] outline-none hover:border-black/[0.08] focus:border-black/20 focus:bg-white"
           value={name}
           maxLength={120}
           disabled={pending}
@@ -94,14 +94,14 @@ export function ProjectHeader({
         <div className="flex shrink-0 gap-2">
           <Link
             href={`/tasks?project=${id}&dates=all`}
-            className={cn(BUTTON_SECONDARY, "h-10")}
+            className={cn(BUTTON_SECONDARY, "h-10 md:h-8")}
           >
             All its tasks
           </Link>
           {canDelete ? (
             <button
               type="button"
-              className="inline-flex h-10 items-center gap-1.5 rounded-xl px-3 text-xs font-medium text-red-700 transition hover:bg-red-50"
+              className="inline-flex h-10 items-center gap-1.5 rounded-xl px-3 text-xs font-medium text-red-700 transition hover:bg-red-50 md:h-8"
               onClick={() => setConfirming(true)}
             >
               <Trash2 className="size-4" />
@@ -125,14 +125,14 @@ export function ProjectHeader({
           <DialogFooter className="gap-2 sm:gap-2">
             <button
               type="button"
-              className={cn(BUTTON_SECONDARY, "h-10")}
+              className={cn(BUTTON_SECONDARY, "h-10 md:h-8")}
               onClick={() => setConfirming(false)}
             >
               Keep it
             </button>
             <button
               type="button"
-              className={cn(BUTTON_DANGER, "h-10 px-4 text-sm")}
+              className={cn(BUTTON_DANGER, "h-10 px-4 text-sm md:h-8")}
               disabled={pending}
               onClick={remove}
             >

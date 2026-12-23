@@ -95,7 +95,7 @@ export function VoiceNote({ file }: { file: ChatFile }) {
       <Button
         type="button"
         variant="admin-primary"
-        size="admin"
+        size="icon"
         aria-label={on ? "Pause" : "Play voice message"}
         className="size-9 shrink-0 rounded-full px-0"
         onClick={toggle}

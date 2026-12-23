@@ -93,7 +93,7 @@ export function ShareContainers({
             <FormSelect
               name="profileId"
               required
-              triggerClassName={cn(INPUT, "h-10")}
+              triggerClassName={cn(INPUT, "h-10 md:h-8")}
               options={[
                 { value: "", label: "Choose someone" },
                 ...members.map((member) => ({
@@ -109,7 +109,7 @@ export function ShareContainers({
             <FormSelect
               name="access"
               defaultValue="use"
-              triggerClassName={cn(INPUT, "h-10")}
+              triggerClassName={cn(INPUT, "h-10 md:h-8")}
               options={[
                 { value: "use", label: "Copy the value" },
                 { value: "manage", label: "Copy and change it" },
@@ -133,7 +133,7 @@ export function ShareContainers({
           size="none"
           type="submit"
           disabled={pending || !chosen.length}
-          className="h-10 w-full"
+          className="h-10 w-full md:h-8"
         >
           {pending ? (
             <Loader2 className="size-4 animate-spin" />

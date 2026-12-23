@@ -105,7 +105,7 @@ export function CaseStudyForm({
             size="none"
             type="submit"
             disabled={pending}
-            className="h-10 px-5"
+            className="h-10 px-5 md:h-8"
           >
             {pending ? <Loader2 className="size-4 animate-spin" /> : null}
             <span>{id ? "Save" : "Create draft"}</span>
@@ -127,7 +127,7 @@ export function CaseStudyForm({
               maxLength={200}
               defaultValue={study?.title}
               placeholder="They stopped retyping client IDs"
-              className="h-10"
+              className="h-10 md:h-8"
             />
           </Field>
           <Field label="Web address" hint="gammadevelopers.ai/work/…">
@@ -138,7 +138,7 @@ export function CaseStudyForm({
               maxLength={120}
               defaultValue={study?.slug}
               placeholder="wills-firm-document-ai"
-              className="h-10"
+              className="h-10 md:h-8"
             />
           </Field>
         </div>
@@ -159,7 +159,7 @@ export function CaseStudyForm({
               name="client"
               defaultValue={study?.client}
               placeholder="A UAE wills firm"
-              className="h-10"
+              className="h-10 md:h-8"
             />
           </Field>
           <Field label="Industry">
@@ -168,7 +168,7 @@ export function CaseStudyForm({
               name="sector"
               defaultValue={study?.sector}
               placeholder="Legal services"
-              className="h-10"
+              className="h-10 md:h-8"
             />
           </Field>
           <Field label="Location">
@@ -177,7 +177,7 @@ export function CaseStudyForm({
               name="region"
               defaultValue={study?.region}
               placeholder="United Arab Emirates"
-              className="h-10"
+              className="h-10 md:h-8"
             />
           </Field>
         </div>
@@ -189,7 +189,7 @@ export function CaseStudyForm({
               name="vertical"
               defaultValue={study?.vertical}
               placeholder="Legal"
-              className="h-10"
+              className="h-10 md:h-8"
             />
           </Field>
           <Field label="Order" hint="Lower comes first.">
@@ -199,7 +199,7 @@ export function CaseStudyForm({
               type="number"
               min={1}
               defaultValue={study?.order ?? 99}
-              className="h-10"
+              className="h-10 md:h-8"
             />
           </Field>
           <label className="flex items-center gap-2.5 pt-7">
@@ -221,7 +221,7 @@ export function CaseStudyForm({
             name="category"
             defaultValue={study?.category}
             placeholder="Legal services · Document AI · Multi-department platform"
-            className="h-10"
+            className="h-10 md:h-8"
           />
         </Field>
       </Group>
@@ -238,7 +238,7 @@ export function CaseStudyForm({
               name="image"
               defaultValue={study?.image}
               placeholder="/case-study.jpg"
-              className="h-10"
+              className="h-10 md:h-8"
             />
           </Field>
           <Field label="Hero mockup" hint="Optional. Sits beside the headline.">
@@ -247,16 +247,19 @@ export function CaseStudyForm({
               name="heroImage"
               defaultValue={study?.heroImage}
               placeholder="/casestudy-images/…"
-              className="h-10"
+              className="h-10 md:h-8"
             />
           </Field>
-          <Field label="Hero shape" hint="Defaults to 16 / 9. Use 21 / 9 for a wide one.">
+          <Field
+            label="Hero shape"
+            hint="Defaults to 16 / 9. Use 21 / 9 for a wide one."
+          >
             <Input
               variant="admin"
               name="heroAspect"
               defaultValue={study?.heroAspect}
               placeholder="16 / 9"
-              className="h-10"
+              className="h-10 md:h-8"
             />
           </Field>
         </div>
@@ -319,7 +322,7 @@ export function CaseStudyForm({
             variant="admin"
             name="leakHeading"
             defaultValue={study?.leak?.heading}
-            className="h-10"
+            className="h-10 md:h-8"
           />
         </Field>
         <Field label="Paragraphs" hint="One paragraph per line.">
@@ -335,7 +338,7 @@ export function CaseStudyForm({
             name="leakImage"
             defaultValue={study?.leak?.image}
             placeholder="/casestudy-images/…"
-            className="h-10"
+            className="h-10 md:h-8"
           />
         </Field>
       </Group>
@@ -346,13 +349,10 @@ export function CaseStudyForm({
             variant="admin"
             name="builtHeading"
             defaultValue={study?.built?.heading}
-            className="h-10"
+            className="h-10 md:h-8"
           />
         </Field>
-        <Field
-          label="Items"
-          hint="One per line: name :: what it does."
-        >
+        <Field label="Items" hint="One per line: name :: what it does.">
           <Textarea
             name="builtItems"
             rows={8}
@@ -371,7 +371,7 @@ export function CaseStudyForm({
             name="builtImage"
             defaultValue={study?.built?.image}
             placeholder="/casestudy-images/…"
-            className="h-10"
+            className="h-10 md:h-8"
           />
         </Field>
         <Field
@@ -383,7 +383,7 @@ export function CaseStudyForm({
             name="builtImageAspect"
             defaultValue={study?.built?.imageAspect}
             placeholder="2 / 1"
-            className="h-10"
+            className="h-10 md:h-8"
           />
         </Field>
         <label className="flex items-center gap-2.5">
@@ -409,20 +409,26 @@ export function CaseStudyForm({
             variant="admin"
             name="aiHeading"
             defaultValue={study?.ai?.heading}
-            className="h-10"
+            className="h-10 md:h-8"
           />
         </Field>
-        <Field label="Opening paragraph" hint="Wrap a phrase in **stars** to pick it out in green.">
+        <Field
+          label="Opening paragraph"
+          hint="Wrap a phrase in **stars** to pick it out in green."
+        >
           <Textarea name="aiLead" rows={2} defaultValue={study?.ai?.lead} />
         </Field>
         <div className="grid gap-4 sm:grid-cols-[1fr_auto]">
-          <Field label="Banner" hint="Optional. Sits between the opener and the items.">
+          <Field
+            label="Banner"
+            hint="Optional. Sits between the opener and the items."
+          >
             <Input
               variant="admin"
               name="aiImage"
               defaultValue={study?.ai?.image}
               placeholder="/casestudy-images/…"
-              className="h-10"
+              className="h-10 md:h-8"
             />
           </Field>
           <Field label="Banner shape" hint="Defaults to 2 / 1.">
@@ -431,7 +437,7 @@ export function CaseStudyForm({
               name="aiImageAspect"
               defaultValue={study?.ai?.imageAspect}
               placeholder="2 / 1"
-              className="h-10"
+              className="h-10 md:h-8"
             />
           </Field>
         </div>
@@ -455,10 +461,13 @@ export function CaseStudyForm({
             variant="admin"
             name="resultsHeading"
             defaultValue={study?.results?.heading}
-            className="h-10"
+            className="h-10 md:h-8"
           />
         </Field>
-        <Field label="Opening paragraph" hint="Wrap a phrase in **stars** to pick it out in green.">
+        <Field
+          label="Opening paragraph"
+          hint="Wrap a phrase in **stars** to pick it out in green."
+        >
           <Textarea
             name="resultsLead"
             rows={3}
@@ -486,7 +495,10 @@ export function CaseStudyForm({
         title="The close"
         note="What people still do, the lesson, and the ask."
       >
-        <Field label="What's still human" hint="Wrap a phrase in **stars** to pick it out in green.">
+        <Field
+          label="What's still human"
+          hint="Wrap a phrase in **stars** to pick it out in green."
+        >
           <Textarea name="human" rows={3} defaultValue={study?.human} />
         </Field>
         <div className="grid gap-4 sm:grid-cols-[1fr_auto]">
@@ -496,7 +508,7 @@ export function CaseStudyForm({
               name="humanImage"
               defaultValue={study?.humanImage}
               placeholder="/casestudy-images/…"
-              className="h-10"
+              className="h-10 md:h-8"
             />
           </Field>
           <Field label="Picture shape" hint="Defaults to 16 / 9.">
@@ -505,7 +517,7 @@ export function CaseStudyForm({
               name="humanImageAspect"
               defaultValue={study?.humanImageAspect}
               placeholder="16 / 9"
-              className="h-10"
+              className="h-10 md:h-8"
             />
           </Field>
         </div>
@@ -514,10 +526,13 @@ export function CaseStudyForm({
             variant="admin"
             name="takeawayLine"
             defaultValue={study?.takeaway?.line}
-            className="h-10"
+            className="h-10 md:h-8"
           />
         </Field>
-        <Field label="Takeaway, explained" hint="Wrap a phrase in **stars** to pick it out in green.">
+        <Field
+          label="Takeaway, explained"
+          hint="Wrap a phrase in **stars** to pick it out in green."
+        >
           <Textarea
             name="takeawayBody"
             rows={3}
@@ -530,7 +545,7 @@ export function CaseStudyForm({
             name="cta"
             defaultValue={study?.cta}
             placeholder="Still retyping documents into your system? Let's find where it's leaking."
-            className="h-10"
+            className="h-10 md:h-8"
           />
         </Field>
         <Field
@@ -542,7 +557,7 @@ export function CaseStudyForm({
             name="ctaImage"
             defaultValue={study?.ctaImage}
             placeholder="/casestudy-images/…"
-            className="h-10"
+            className="h-10 md:h-8"
           />
         </Field>
         <Field label="Tags" hint="One per line.">

@@ -72,7 +72,7 @@ export function SalesHeading({
     >
       <div className="min-w-0">
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
-          <h1 className="text-2xl leading-8 font-semibold tracking-[-0.03em] sm:text-[28px] sm:leading-9">
+          <h1 className="text-2xl leading-8 font-semibold tracking-[-0.03em]">
             {title}
           </h1>
           {note}

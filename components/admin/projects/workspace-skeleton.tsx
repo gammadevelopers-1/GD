@@ -15,7 +15,7 @@ export function WorkspaceSkeleton() {
           ))}
         </div>
       </div>
-      <div className="bg-gd-panel h-11 shrink-0 border-b border-black/[0.07]" />
+      <div className="bg-gd-panel h-11 shrink-0 border-b border-black/[0.07] md:h-9" />
       <div className="mx-auto w-full max-w-[78ch] flex-1 space-y-4 px-6 py-10">
         <div className="h-7 w-2/5 animate-pulse rounded bg-black/[0.06]" />
         <div className="h-4 w-full animate-pulse rounded bg-black/[0.04]" />

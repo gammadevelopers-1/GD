@@ -383,7 +383,7 @@ function ValueForm({
           onKeyDown={(event) => {
             if (event.key === "Escape") onDone();
           }}
-          className="h-9 flex-1 text-[13px]"
+          className="h-9 flex-1 text-[13px] md:h-8"
         />
       )}
       <Button
@@ -485,7 +485,7 @@ function AddLinkForm({
           required
           maxLength={LINK_LABEL_MAX}
           placeholder="Analytics dashboard"
-          className="h-9 text-[13px]"
+          className="h-9 text-[13px] md:h-8"
         />
       </label>
       <label className="flex min-w-60 flex-[2_1_280px] flex-col gap-1.5">
@@ -494,7 +494,7 @@ function AddLinkForm({
           name="value"
           variant="admin"
           placeholder="https://…"
-          className="h-9 text-[13px]"
+          className="h-9 text-[13px] md:h-8"
         />
       </label>
       <div className="flex items-center gap-2">

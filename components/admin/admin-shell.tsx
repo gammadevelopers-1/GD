@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import { usePathname } from "next/navigation";
 import {
   BriefcaseBusiness,
@@ -20,14 +19,11 @@ import {
 import { WaitIcon } from "@/components/admin/link-wait";
 import { KeyFocus } from "@/components/admin/key-focus";
 import { SidebarLink } from "@/components/admin/sidebar-link";
-import { ThemeToggle } from "@/components/admin/theme-toggle";
+import { ShellFrame } from "@/components/admin/theme-toggle";
 import type { Theme } from "@/lib/theme";
-import { BrandLogo } from "@/components/common/brand-logo";
-import { Mark } from "@/components/layout/mark";
 import {
   Sidebar,
   SidebarContent,
-  SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
   SidebarGroupLabel,
@@ -36,16 +32,15 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
-  SidebarProvider,
   SidebarRail,
   SidebarSeparator,
   SidebarTrigger,
+  useSidebar,
 } from "@/components/ui/sidebar";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import type { AppRole, Viewer } from "@/data/auth";
 import { SIDEBAR_ITEM } from "@/lib/admin-ui";
 import type { SalesAccess } from "@/lib/sales/types";
-import { SALES_HOME } from "@/lib/sales/stages";
 import { cn } from "@/lib/utils";
 
 type NavLinkItem = {
@@ -166,7 +161,6 @@ export function AdminShell({
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
-  const [theme, setTheme] = useState(defaultTheme);
   const allowed = (items: NavItem[]) =>
     items.filter((item) => !item.hidden && item.roles.includes(viewer.role));
   const salesItems = salesNav.filter((item) => sales[item.need]);
@@ -175,41 +169,17 @@ export function AdminShell({
   return (
     <TooltipProvider>
       <KeyFocus />
-      <SidebarProvider
-        defaultOpen={defaultSidebarOpen}
-        data-theme={theme}
-        className="admin-shell bg-background"
-        style={{ "--sidebar-width": "15rem" } as React.CSSProperties}
-      >
+      <ShellFrame defaultTheme={defaultTheme} defaultOpen={defaultSidebarOpen}>
         <Sidebar
           collapsible="icon"
-          className="group-data-[collapsible=icon]:[&_[data-sidebar=sidebar]]:overflow-hidden"
+          className="border-r-0! group-data-[collapsible=icon]:[&_[data-sidebar=sidebar]]:overflow-hidden md:[&_[data-sidebar=sidebar]]:bg-transparent"
         >
-          <SidebarHeader className="h-14 justify-center group-data-[collapsible=icon]:items-center group-data-[collapsible=icon]:p-1">
-            <SidebarMenu>
-              <SidebarMenuItem>
-                <SidebarMenuButton
-                  asChild
-                  size="lg"
-                  tooltip="Gamma Developers"
-                  className="h-10 rounded-xl px-3 group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0! hover:bg-transparent active:bg-transparent"
-                >
-                  <SidebarLink href={sales.use ? SALES_HOME : "/dashboard"}>
-                    {/* The wordmark is 5.6:1, so the collapsed icon rail keeps
-                        the square badge instead. Visibility is on the wrapper:
-                        Mark composes its class with a template string, not cn(),
-                        so passing it `hidden` would race its own `grid`. */}
-                    <span className="hidden group-data-[collapsible=icon]:block">
-                      <Mark className="size-8 rounded-[9px]" />
-                    </span>
-                    <BrandLogo
-                      tone="light"
-                      className="h-[19px] group-data-[collapsible=icon]:hidden"
-                    />
-                  </SidebarLink>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-            </SidebarMenu>
+          <SidebarHeader className="flex-row items-center gap-0.5 pt-3 group-data-[collapsible=icon]:flex-col group-data-[collapsible=icon]:px-1">
+            <div className="min-w-0 flex-1 group-data-[collapsible=icon]:flex-none">
+              {account}
+            </div>
+            <BellSpot place="sidebar">{bell}</BellSpot>
+            <SidebarTrigger className="text-sidebar-foreground hover:text-sidebar-accent-foreground size-8 max-md:hidden" />
           </SidebarHeader>
 
           <SidebarContent>
@@ -233,7 +203,7 @@ export function AdminShell({
             {salesItems.length ? (
               <>
                 {workspaceItems.length ? (
-                  <SidebarSeparator className="mx-3 my-1 h-px group-data-[collapsible=icon]:mx-1" />
+                  <SidebarSeparator className="mx-4.5 my-1 h-px group-data-[collapsible=icon]:mx-1" />
                 ) : null}
                 <SidebarGroup
                   className={cn(
@@ -241,7 +211,7 @@ export function AdminShell({
                     workspaceItems.length && "pt-0",
                   )}
                 >
-                  <SidebarGroupLabel className="text-sidebar-foreground px-3 text-[13px] font-normal">
+                  <SidebarGroupLabel className="text-sidebar-foreground h-7 px-2.5 text-xs font-normal">
                     Sales
                   </SidebarGroupLabel>
                   <SidebarGroupContent>
@@ -260,32 +230,33 @@ export function AdminShell({
             ) : null}
           </SidebarContent>
 
-          <SidebarFooter className="pb-3 group-data-[collapsible=icon]:p-1">
-            {account}
-          </SidebarFooter>
-
           <SidebarRail />
         </Sidebar>
 
-        <SidebarInset className="text-foreground min-w-0 overflow-x-clip">
-          <header className="bg-background/80 sticky top-0 z-30 backdrop-blur-xl">
-            <div className="flex h-14 items-center gap-3 px-4 sm:px-6 lg:px-8 xl:px-10">
-              <SidebarTrigger className="-ml-1 text-black/60 hover:text-black" />
-
-              <div className="ml-auto flex items-center gap-1">
-                <ThemeToggle theme={theme} onChange={setTheme} />
-                {bell}
-              </div>
-            </div>
+        <SidebarInset className="text-foreground min-w-0 overflow-x-clip bg-transparent">
+          <header className="bg-background/50 sticky top-0 z-30 flex h-12 items-center justify-between px-4 backdrop-blur-xl sm:px-6 md:hidden">
+            <SidebarTrigger className="-ml-2 size-10 text-black/60 hover:text-black" />
+            <BellSpot place="top">{bell}</BellSpot>
           </header>
 
-          <div className="min-w-0 px-4 pt-2 pb-8 sm:px-6 sm:pb-10 lg:px-8 lg:pt-3 xl:px-10">
+          <div className="min-w-0 px-4 pt-2 pb-8 sm:px-6 sm:pb-10 md:pt-5 lg:px-8 xl:px-10">
             {children}
           </div>
         </SidebarInset>
-      </SidebarProvider>
+      </ShellFrame>
     </TooltipProvider>
   );
+}
+
+function BellSpot({
+  place,
+  children,
+}: {
+  place: "sidebar" | "top";
+  children: React.ReactNode;
+}) {
+  const { isMobile } = useSidebar();
+  return isMobile === (place === "top") ? children : null;
 }
 
 function NavLink({

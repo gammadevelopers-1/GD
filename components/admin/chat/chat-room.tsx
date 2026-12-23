@@ -584,7 +584,7 @@ export function ChatRoom({
   return (
     <section
       className={cn(
-        "bg-muted relative flex min-h-0 flex-col overflow-hidden rounded-2xl",
+        "relative flex min-h-0 flex-col overflow-hidden",
         className,
       )}
       onDragOver={(event) => {
@@ -603,12 +603,12 @@ export function ChatRoom({
         void addFiles([...event.dataTransfer.files]);
       }}
     >
-      <header className="flex items-center gap-3 border-b border-black/[0.06] px-4 py-2 sm:py-3">
+      <header className="flex h-14 shrink-0 items-center gap-3 border-b border-black/[0.06] px-4">
         <div className="min-w-0 flex-1">
           <Heading className="text-[15px] leading-5 font-semibold">
             {title}
           </Heading>
-          {open ? (
+          {open && (writing.length || online) ? (
             <p
               aria-live="polite"
               className={cn(

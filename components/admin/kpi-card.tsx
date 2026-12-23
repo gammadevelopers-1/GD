@@ -72,7 +72,7 @@ export function KpiCard({
 
         <p
           className={cn(
-            "font-display mt-3 text-[2rem] leading-none font-semibold tracking-[-0.05em] tabular-nums",
+            "font-display mt-2.5 text-[1.625rem] leading-none font-semibold tracking-[-0.04em] tabular-nums",
             tone === "danger"
               ? "text-red-700"
               : tone === "warning"

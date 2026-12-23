@@ -38,7 +38,7 @@ export function AddMember() {
           setOpen(true);
         }}
         data-button-fill
-        className="h-10"
+        className="h-10 md:h-8"
       >
         <Plus className="size-4" />
         <span className="button-fill-fx__label">Add team member</span>
@@ -74,7 +74,7 @@ export function AddMember() {
               size="none"
               type="submit"
               disabled={pending}
-              className="h-10 w-full"
+              className="h-10 w-full md:h-8"
             >
               {pending ? <Loader2 className="size-4 animate-spin" /> : null}
               Create account

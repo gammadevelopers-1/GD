@@ -57,7 +57,7 @@ export function PersonEditor({ person }: { person: TeamPerson }) {
           size="none"
           type="submit"
           disabled={pending}
-          className="h-10"
+          className="h-10 md:h-8"
         >
           {pending ? <Loader2 className="size-4 animate-spin" /> : null}
           Save changes

@@ -11,7 +11,7 @@ import {
 } from "@/components/admin/shell-header";
 import { requireViewer } from "@/data/auth";
 import { getSalesAccess } from "@/data/sales";
-import { THEME_COOKIE } from "@/lib/theme";
+import { readTheme, THEME_COOKIE } from "@/lib/theme";
 import { pushKey } from "@/lib/notifications/push";
 
 export const metadata: Metadata = {
@@ -38,9 +38,7 @@ export default async function AdminLayout({
       chatCount={<ShellChatCount viewer={viewer} />}
       account={<ShellAccount viewer={viewer} />}
       defaultSidebarOpen={defaultSidebarOpen}
-      defaultTheme={
-        cookieStore.get(THEME_COOKIE)?.value === "dark" ? "dark" : "light"
-      }
+      defaultTheme={readTheme(cookieStore.get(THEME_COOKIE)?.value)}
     >
       <OnlinePing />
       <PushSetup pushKey={pushKey()} />

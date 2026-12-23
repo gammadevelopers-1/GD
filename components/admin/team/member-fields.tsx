@@ -37,7 +37,7 @@ export function MemberFields({
             required
             maxLength={120}
             defaultValue={defaults.fullName ?? ""}
-            className={cn("h-10")}
+            className={cn("h-10 md:h-8")}
           />
         </Field>
 
@@ -49,7 +49,7 @@ export function MemberFields({
             readOnly={lockEmail}
             defaultValue={defaults.email ?? ""}
             placeholder="name@gammadevelopers.ai"
-            className={cn("h-10", lockEmail && "bg-black/[0.03]")}
+            className={cn("h-10 md:h-8", lockEmail && "bg-black/[0.03]")}
           />
         </Field>
 
@@ -61,7 +61,7 @@ export function MemberFields({
             maxLength={120}
             defaultValue={defaults.jobTitle ?? ""}
             placeholder="Delivery engineer"
-            className={cn("h-10")}
+            className={cn("h-10 md:h-8")}
           />
         </Field>
 
@@ -71,7 +71,7 @@ export function MemberFields({
             name="phone"
             defaultValue={defaults.phone ?? ""}
             placeholder="+92 300 0000000"
-            className={cn("h-10")}
+            className={cn("h-10 md:h-8")}
           />
         </Field>
       </Group>
@@ -118,7 +118,7 @@ export function MemberFields({
           <FormSelect
             name="employmentType"
             defaultValue={defaults.employmentType ?? ""}
-            triggerClassName={cn(INPUT, "h-10")}
+            triggerClassName={cn(INPUT, "h-10 md:h-8")}
             options={[
               { value: "", label: "Not recorded" },
               ...EMPLOYMENT_TYPES.map((type) => ({
@@ -133,7 +133,7 @@ export function MemberFields({
           <FormDatePicker
             name="startDate"
             defaultValue={defaults.startDate ?? ""}
-            triggerClassName={cn(INPUT, "h-10")}
+            triggerClassName={cn(INPUT, "h-10 md:h-8")}
           />
         </Field>
 
@@ -147,7 +147,7 @@ export function MemberFields({
             inputMode="decimal"
             defaultValue={defaults.salaryAmount ?? ""}
             placeholder="0"
-            className={cn("h-10 font-mono")}
+            className={cn("h-10 font-mono md:h-8")}
           />
         </Field>
 
@@ -157,7 +157,7 @@ export function MemberFields({
             name="cnic"
             defaultValue={defaults.cnic ?? ""}
             placeholder="00000-0000000-0"
-            className={cn("h-10 font-mono")}
+            className={cn("h-10 font-mono md:h-8")}
           />
         </Field>
       </Group>
@@ -169,7 +169,7 @@ export function MemberFields({
             name="bankAccountTitle"
             maxLength={120}
             defaultValue={defaults.bankAccountTitle ?? ""}
-            className={cn("h-10")}
+            className={cn("h-10 md:h-8")}
           />
         </Field>
 
@@ -179,7 +179,7 @@ export function MemberFields({
             name="bankName"
             maxLength={120}
             defaultValue={defaults.bankName ?? ""}
-            className={cn("h-10")}
+            className={cn("h-10 md:h-8")}
           />
         </Field>
 
@@ -193,7 +193,7 @@ export function MemberFields({
             name="bankAccountNumber"
             defaultValue={defaults.bankAccountNumber ?? ""}
             placeholder="PK00XXXX0000000000000000"
-            className={cn("h-10 font-mono")}
+            className={cn("h-10 font-mono md:h-8")}
           />
         </Field>
       </Group>

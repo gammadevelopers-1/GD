@@ -287,7 +287,7 @@ export function TranscriptPanel({
           }}
           className="group absolute inset-y-0 -left-1 z-10 w-2.5 cursor-col-resize touch-none"
         >
-          <span className="group-hover:bg-gd-green absolute top-1/2 left-1 h-10 w-0.5 -translate-y-1/2 rounded bg-black/12 transition-all duration-150 group-hover:h-16" />
+          <span className="group-hover:bg-gd-green absolute top-1/2 left-1 h-10 w-0.5 -translate-y-1/2 rounded bg-black/12 transition-all duration-150 group-hover:h-16 md:h-8" />
         </span>
 
         <div className="flex shrink-0 items-center gap-2 border-b border-black/[0.07] px-3 py-2">
@@ -357,7 +357,7 @@ export function TranscriptPanel({
             onClick={() => setChatOpen(true)}
             title="Ask AI"
             className={cn(
-              "bg-gd-panel-dark absolute right-3 bottom-3 z-30 inline-flex h-11 items-center gap-2 rounded-full pr-4 pl-1.5 text-[13px] font-semibold text-white shadow-[0_12px_30px_rgba(20,23,26,0.28)] transition duration-200 hover:-translate-y-0.5 hover:shadow-[0_16px_38px_rgba(20,23,26,0.34)]",
+              "bg-gd-panel-dark absolute right-3 bottom-3 z-30 inline-flex h-11 items-center gap-2 rounded-full pr-4 pl-1.5 text-[13px] font-semibold text-white shadow-[0_12px_30px_rgba(20,23,26,0.28)] transition duration-200 hover:-translate-y-0.5 hover:shadow-[0_16px_38px_rgba(20,23,26,0.34)] md:h-9",
               FOCUS_RING,
             )}
           >

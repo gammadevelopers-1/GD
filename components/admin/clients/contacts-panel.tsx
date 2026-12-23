@@ -93,7 +93,7 @@ function ContactDialog({
           size="none"
           type="button"
           data-button-fill={contact ? undefined : ""}
-          className={cn("h-8 px-2.5 text-xs", !contact && "h-9 px-3")}
+          className={cn("h-8 px-2.5 text-xs", !contact && "h-9 px-3 md:h-8")}
         >
           {contact ? (
             "Edit"
@@ -171,7 +171,7 @@ function ContactDialog({
             size="none"
             type="submit"
             disabled={pending}
-            className="h-10 w-full"
+            className="h-10 w-full md:h-8"
           >
             {pending ? <Loader2 className="size-4 animate-spin" /> : null}
             {contact ? "Save contact" : "Add contact"}
@@ -204,7 +204,7 @@ function Field({
         type={type}
         required={required}
         defaultValue={defaultValue}
-        className={cn("h-10")}
+        className={cn("h-10 md:h-8")}
       />
     </label>
   );

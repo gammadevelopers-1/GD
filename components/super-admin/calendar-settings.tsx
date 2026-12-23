@@ -262,7 +262,7 @@ function Availability({
             <TimezonePicker
               value={draft.timezone}
               onChange={(zone) => set("timezone", zone)}
-              className="h-10 w-full rounded-xl sm:w-60"
+              className="h-10 w-full rounded-xl sm:w-60 md:h-8"
             />
           </div>
         </section>
@@ -279,7 +279,7 @@ function Availability({
                 >
                   <label
                     htmlFor={`day-${day.key}`}
-                    className="flex h-9 items-center gap-3 text-[13.5px] font-medium"
+                    className="flex h-9 items-center gap-3 text-[13.5px] font-medium md:h-8"
                   >
                     <Switch
                       id={`day-${day.key}`}
@@ -346,14 +346,14 @@ function Availability({
                         </div>
                       ))
                     ) : (
-                      <p className="flex h-9 items-center text-black/50">
+                      <p className="flex h-9 items-center text-black/50 md:h-8">
                         Not available
                       </p>
                     )}
                   </div>
 
                   {windows.length ? (
-                    <div className="flex h-9 items-center gap-1">
+                    <div className="flex h-9 items-center gap-1 md:h-8">
                       <IconAction
                         label={`Add more hours on ${day.label}`}
                         onClick={() =>
@@ -429,7 +429,7 @@ function Availability({
                     onChange={(event) =>
                       editRow(row.key, { date: event.target.value })
                     }
-                    className="h-9 w-[148px] tabular-nums"
+                    className="h-9 w-[148px] tabular-nums md:h-8"
                   />
                   <TimeInput
                     label="From"
@@ -451,7 +451,7 @@ function Availability({
                     onChange={(event) =>
                       editRow(row.key, { label: event.target.value })
                     }
-                    className="h-9 min-w-40 flex-1"
+                    className="h-9 min-w-40 flex-1 md:h-8"
                   />
                   <Button
                     type="button"
@@ -573,12 +573,13 @@ function TimeInput({
       required
       value={value}
       onChange={(event) => onChange(event.target.value)}
-      className="h-9 w-[122px] tabular-nums max-sm:w-[106px] max-sm:px-2"
+      className="h-9 w-[122px] tabular-nums max-sm:w-[106px] max-sm:px-2 md:h-8"
     />
   );
 }
 
-const SELECT = "h-10 w-full rounded-xl border-black/[0.09] bg-white px-3";
+const SELECT =
+  "h-10 md:h-8 w-full rounded-xl border-black/[0.09] bg-white px-3";
 
 function MeetingPanel({ draft, set }: { draft: SettingsDraft; set: SetField }) {
   const [email, setEmail] = useState("");
@@ -604,7 +605,7 @@ function MeetingPanel({ draft, set }: { draft: SettingsDraft; set: SetField }) {
               maxLength={80}
               value={draft.hostName}
               onChange={(event) => set("hostName", event.target.value)}
-              className="h-10"
+              className="h-10 md:h-8"
             />
           </Field>
           <Field label="Host title" htmlFor="host-title">
@@ -614,7 +615,7 @@ function MeetingPanel({ draft, set }: { draft: SettingsDraft; set: SetField }) {
               maxLength={120}
               value={draft.hostTitle}
               onChange={(event) => set("hostTitle", event.target.value)}
-              className="h-10"
+              className="h-10 md:h-8"
             />
           </Field>
           <Field
@@ -628,7 +629,7 @@ function MeetingPanel({ draft, set }: { draft: SettingsDraft; set: SetField }) {
               maxLength={120}
               value={draft.meetingTitle}
               onChange={(event) => set("meetingTitle", event.target.value)}
-              className="h-10"
+              className="h-10 md:h-8"
             />
           </Field>
           <Field
@@ -645,7 +646,7 @@ function MeetingPanel({ draft, set }: { draft: SettingsDraft; set: SetField }) {
               onChange={(event) =>
                 set("meetingUrl", event.target.value || null)
               }
-              className="h-10"
+              className="h-10 md:h-8"
             />
           </Field>
         </div>
@@ -759,7 +760,7 @@ function MeetingPanel({ draft, set }: { draft: SettingsDraft; set: SetField }) {
             placeholder="name@gammadevelopers.com"
             value={email}
             onChange={(event) => setEmail(event.target.value)}
-            className="h-10"
+            className="h-10 md:h-8"
           />
           <Button type="submit" variant="admin-secondary" size="admin-lg">
             <Plus />
@@ -781,7 +782,7 @@ function MeetingPanel({ draft, set }: { draft: SettingsDraft; set: SetField }) {
             required
             value={draft.reminderTime}
             onChange={(event) => set("reminderTime", event.target.value)}
-            className="h-10 w-[140px] tabular-nums"
+            className="h-10 w-[140px] tabular-nums md:h-8"
           />
         </Field>
       </section>

@@ -1,32 +1,56 @@
 "use client";
 
+import { createContext, useContext, useState } from "react";
 import { Moon, Sun } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
+import { SidebarProvider } from "@/components/ui/sidebar";
 import { THEME_COOKIE, type Theme } from "@/lib/theme";
 
-export function ThemeToggle({
-  theme,
-  onChange,
-}: {
+const ThemeContext = createContext<{
   theme: Theme;
-  onChange: (theme: Theme) => void;
+  setTheme: (theme: Theme) => void;
+}>({ theme: "dark", setTheme: () => {} });
+
+export function ShellFrame({
+  defaultTheme,
+  defaultOpen,
+  children,
+}: {
+  defaultTheme: Theme;
+  defaultOpen: boolean;
+  children: React.ReactNode;
 }) {
-  const dark = theme === "dark";
+  const [theme, setTheme] = useState(defaultTheme);
+
   return (
-    <Button
-      type="button"
-      variant="ghost"
-      size="icon"
-      aria-label={dark ? "Light mode" : "Dark mode"}
-      className="size-9 text-black/60 hover:text-black pointer-coarse:size-10"
-      onClick={() => {
-        const next = dark ? "light" : "dark";
+    <ThemeContext value={{ theme, setTheme }}>
+      <SidebarProvider
+        defaultOpen={defaultOpen}
+        data-theme={theme}
+        className="admin-shell bg-background"
+        style={{ "--sidebar-width": "15rem" } as React.CSSProperties}
+      >
+        {children}
+      </SidebarProvider>
+    </ThemeContext>
+  );
+}
+
+export function ThemeItem({ className }: { className?: string }) {
+  const { theme, setTheme } = useContext(ThemeContext);
+  const next = theme === "dark" ? "light" : "dark";
+
+  return (
+    <DropdownMenuItem
+      className={className}
+      onSelect={() => {
         document.cookie = `${THEME_COOKIE}=${next}; path=/; max-age=31536000; samesite=lax`;
-        onChange(next);
+        setTheme(next);
       }}
     >
-      {dark ? <Sun className="size-4.5" /> : <Moon className="size-4.5" />}
-    </Button>
+      {next === "light" ? <Sun /> : <Moon />}
+      {next === "light" ? "Light mode" : "Dark mode"}
+    </DropdownMenuItem>
   );
 }

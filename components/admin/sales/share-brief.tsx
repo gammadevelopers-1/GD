@@ -84,7 +84,7 @@ export function ShareBrief({
       <PopoverContent align="end" className="w-[min(92vw,24rem)] p-3">
         {token ? (
           <div className="space-y-2.5">
-            <InputGroup className="h-9">
+            <InputGroup className="h-9 md:h-8">
               <InputGroupInput
                 readOnly
                 value={`${origin}${path(token)}`}

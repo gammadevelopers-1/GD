@@ -47,7 +47,7 @@ export function InviteClient({
           variant="bare"
           size="none"
           type="button"
-          className="focus-visible:ring-brand/45 inline-flex h-9 items-center gap-1.5 rounded-full bg-white/[0.08] px-3.5 text-xs font-semibold text-white transition duration-200 hover:bg-white/[0.16] hover:shadow-[0_8px_20px_rgba(0,0,0,0.25)] focus-visible:ring-2 focus-visible:outline-none active:scale-[0.97]"
+          className="focus-visible:ring-brand/45 inline-flex h-9 items-center gap-1.5 rounded-full bg-white/[0.08] px-3.5 text-xs font-semibold text-white transition duration-200 hover:bg-white/[0.16] hover:shadow-[0_8px_20px_rgba(0,0,0,0.25)] focus-visible:ring-2 focus-visible:outline-none active:scale-[0.97] md:h-8"
         >
           <UserPlus className="size-3.5" />
           Invite client
@@ -168,7 +168,7 @@ export function InviteClient({
                     variant="admin"
                     name="fullName"
                     maxLength={120}
-                    className={cn("h-10")}
+                    className={cn("h-10 md:h-8")}
                   />
                 </label>
                 <label className="block space-y-1.5">
@@ -178,7 +178,7 @@ export function InviteClient({
                     name="email"
                     type="email"
                     placeholder="name@company.com"
-                    className={cn("h-10")}
+                    className={cn("h-10 md:h-8")}
                   />
                 </label>
               </div>
@@ -203,7 +203,7 @@ export function InviteClient({
               size="none"
               type="button"
               onClick={() => setAddingNew(true)}
-              className="h-9 w-full text-xs"
+              className="h-9 w-full text-xs md:h-8"
             >
               <UserPlus className="size-3.5" />
               Invite someone else
@@ -248,7 +248,7 @@ export function InviteClient({
             size="none"
             type="submit"
             disabled={pending}
-            className="h-10 w-full"
+            className="h-10 w-full md:h-8"
           >
             {pending ? (
               <Loader2 className="size-4 animate-spin" />

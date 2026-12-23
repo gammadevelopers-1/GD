@@ -60,7 +60,7 @@ import { untilLabel } from "@/lib/sales/status";
 import type { Call, CallPage, Person, SalesOptions } from "@/lib/sales/types";
 import { cn } from "@/lib/utils";
 
-const BOX = "h-[70dvh] min-h-[28rem] rounded-2xl lg:h-[calc(100dvh-6.5rem)]";
+const BOX = "h-[70dvh] min-h-[28rem] rounded-2xl lg:h-[calc(100dvh-3rem)]";
 
 export function CallScreen({
   page,
@@ -113,7 +113,7 @@ export function CallScreen({
         )}
       >
         <div className="min-w-0">
-          <h1 className="min-w-0 text-2xl leading-8 font-semibold tracking-[-0.03em] break-words sm:text-[28px] sm:leading-9">
+          <h1 className="min-w-0 text-2xl leading-8 font-semibold tracking-[-0.03em] break-words">
             Meeting with {call.name || "a lead"}
           </h1>
           {role ? (

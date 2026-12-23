@@ -26,7 +26,7 @@ export default async function WorkProjectsPage() {
       </Link>
 
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <h1 className="font-display text-foreground text-[2rem] leading-none font-semibold tracking-[-0.05em] sm:text-[2.5rem]">
+        <h1 className="font-display text-foreground text-2xl leading-8 font-semibold tracking-[-0.035em]">
           Projects
         </h1>
         <NewProjectInline />

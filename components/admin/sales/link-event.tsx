@@ -107,7 +107,7 @@ function EventList({
   if (!loaded)
     return (
       <div aria-busy="true" aria-label="Reading Google Calendar">
-        <Skeleton className="h-9 w-full rounded-lg" />
+        <Skeleton className="h-9 w-full rounded-lg md:h-8" />
         <div className="mt-3 space-y-2">
           {[0, 1, 2, 3].map((row) => (
             <Skeleton key={row} className="h-14 w-full rounded-lg" />
@@ -155,7 +155,7 @@ function EventList({
           placeholder="Search by title or email"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
-          className="h-9 pl-9"
+          className="h-9 pl-9 md:h-8"
         />
       </div>
       {problem ? <Problem className="mt-3">{problem.message}</Problem> : null}

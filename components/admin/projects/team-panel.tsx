@@ -189,14 +189,14 @@ function MemberRow({
                 autoFocus
                 placeholder="Frontend, QA, client contact…"
                 aria-label={`What ${member.name} does on this project`}
-                className={cn("h-9 min-w-0 flex-1")}
+                className={cn("h-9 min-w-0 flex-1 md:h-8")}
               />
               <Button
                 variant="admin-primary"
                 size="none"
                 type="submit"
                 disabled={pending}
-                className="h-9 px-3 text-xs"
+                className="h-9 px-3 text-xs md:h-8"
               >
                 {pending ? <Loader2 className="size-3 animate-spin" /> : null}
                 Save
@@ -208,7 +208,7 @@ function MemberRow({
                   type="button"
                   onClick={clearResponsibility}
                   disabled={pending}
-                  className="h-9 hover:bg-red-50 hover:text-red-700"
+                  className="h-9 hover:bg-red-50 hover:text-red-700 md:h-8"
                 >
                   Clear
                 </Button>
@@ -218,7 +218,7 @@ function MemberRow({
                 size="none"
                 type="button"
                 onClick={() => setEditing(false)}
-                className="h-9"
+                className="h-9 md:h-8"
               >
                 Cancel
               </Button>
@@ -323,7 +323,7 @@ function AddMemberPanel({
               required
               value={chosen}
               onValueChange={setChosen}
-              triggerClassName={cn(INPUT, "h-10 cursor-pointer")}
+              triggerClassName={cn(INPUT, "h-10 md:h-8 cursor-pointer")}
               options={[
                 { value: "", label: "Choose a team member" },
                 ...addable.map((person) => ({
@@ -343,7 +343,7 @@ function AddMemberPanel({
               name="responsibility"
               maxLength={120}
               placeholder="Frontend, QA, client contact…"
-              className={cn("h-10")}
+              className={cn("h-10 md:h-8")}
             />
           </label>
           <Button
@@ -351,7 +351,7 @@ function AddMemberPanel({
             size="none"
             type="submit"
             disabled={pending || !chosen}
-            className="h-10 w-full"
+            className="h-10 w-full md:h-8"
           >
             {pending ? <Loader2 className="size-4 animate-spin" /> : null}
             Add to project

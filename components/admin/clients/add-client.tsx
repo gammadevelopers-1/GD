@@ -41,7 +41,7 @@ export function AddClient() {
           size="none"
           type="button"
           data-button-fill
-          className="h-10"
+          className="h-10 md:h-8"
         >
           <Plus className="size-4" />
           <span className="button-fill-fx__label">Add client</span>
@@ -67,7 +67,7 @@ export function AddClient() {
                 required
                 maxLength={160}
                 placeholder="Northstar Labs"
-                className={cn("h-10")}
+                className={cn("h-10 md:h-8")}
               />
             </label>
 
@@ -77,7 +77,7 @@ export function AddClient() {
                 variant="admin"
                 name="website"
                 placeholder="https://example.com"
-                className={cn("h-10")}
+                className={cn("h-10 md:h-8")}
               />
             </label>
           </div>
@@ -142,7 +142,7 @@ export function AddClient() {
                 onClick={() =>
                   setRows((was) => [...was, (was[was.length - 1] ?? 0) + 1])
                 }
-                className="h-9 w-full text-xs"
+                className="h-9 w-full text-xs md:h-8"
               >
                 <Plus className="size-3.5" />
                 Add another contact
@@ -165,7 +165,7 @@ export function AddClient() {
             size="none"
             type="submit"
             disabled={pending}
-            className="h-10 w-full"
+            className="h-10 w-full md:h-8"
           >
             {pending ? <Loader2 className="size-4 animate-spin" /> : null}
             Add client
@@ -188,7 +188,12 @@ function Field({
   return (
     <label className="block space-y-1.5">
       <span className="text-[12px] text-black/55">{label}</span>
-      <Input variant="admin" name={name} type={type} className={cn("h-10")} />
+      <Input
+        variant="admin"
+        name={name}
+        type={type}
+        className={cn("h-10 md:h-8")}
+      />
     </label>
   );
 }

@@ -262,7 +262,7 @@ export function FormatButton({
             if (request.trim()) void run(request.trim());
           }}
         >
-          <InputGroup className="h-9">
+          <InputGroup className="h-9 md:h-8">
             <InputGroupInput
               value={request}
               maxLength={ASK_LIMIT}

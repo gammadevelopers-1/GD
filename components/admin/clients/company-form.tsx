@@ -46,7 +46,7 @@ export function CompanyForm({
           maxLength={160}
           defaultValue={defaults?.name}
           placeholder="Northstar Labs"
-          className={cn("h-10")}
+          className={cn("h-10 md:h-8")}
         />
       </label>
 
@@ -57,7 +57,7 @@ export function CompanyForm({
           name="website"
           defaultValue={defaults?.website}
           placeholder="https://example.com"
-          className={cn("h-10")}
+          className={cn("h-10 md:h-8")}
         />
       </label>
 
@@ -88,7 +88,7 @@ export function CompanyForm({
           size="none"
           type="submit"
           disabled={pending}
-          className="h-10"
+          className="h-10 md:h-8"
         >
           {pending ? <Loader2 className="size-4 animate-spin" /> : null}
           {submitLabel}

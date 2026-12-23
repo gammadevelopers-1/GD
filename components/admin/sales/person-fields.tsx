@@ -88,7 +88,7 @@ export function TextField({
           id={id}
           value={value}
           onChange={(event) => onChange(event.target.value)}
-          className="h-9"
+          className="h-9 md:h-8"
           {...props}
         />
       )}

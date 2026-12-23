@@ -76,7 +76,7 @@ export function ProjectKeys({
         {!adding ? (
           <button
             type="button"
-            className={cn(BUTTON_SECONDARY, "h-9 shrink-0")}
+            className={cn(BUTTON_SECONDARY, "h-9 shrink-0 md:h-8")}
             onClick={() => setAdding(true)}
           >
             <Plus className="size-4" />
@@ -273,14 +273,14 @@ function SecretRow({
           <DialogFooter className="gap-2 sm:gap-2">
             <button
               type="button"
-              className={cn(BUTTON_SECONDARY, "h-10")}
+              className={cn(BUTTON_SECONDARY, "h-10 md:h-8")}
               onClick={() => setConfirming(false)}
             >
               Keep it
             </button>
             <button
               type="button"
-              className={cn(BUTTON_DANGER, "h-10 px-4 text-sm")}
+              className={cn(BUTTON_DANGER, "h-10 px-4 text-sm md:h-8")}
               disabled={pending}
               onClick={remove}
             >
@@ -344,7 +344,7 @@ function SecretForm({
         <input
           id={`key-${secret?.id ?? "new"}`}
           autoFocus={!secret}
-          className={cn(INPUT, "h-10 font-mono")}
+          className={cn(INPUT, "h-10 font-mono md:h-8")}
           placeholder="DATABASE_URL"
           value={key}
           maxLength={200}
@@ -373,14 +373,14 @@ function SecretForm({
       <div className="flex justify-end gap-2 sm:col-span-2">
         <button
           type="button"
-          className={cn(BUTTON_SECONDARY, "h-9")}
+          className={cn(BUTTON_SECONDARY, "h-9 md:h-8")}
           onClick={() => onDone()}
         >
           Cancel
         </button>
         <button
           type="submit"
-          className={cn(BUTTON_PRIMARY, "h-9")}
+          className={cn(BUTTON_PRIMARY, "h-9 md:h-8")}
           disabled={pending || !key.trim()}
         >
           {pending ? "Saving…" : secret ? "Save" : "Add"}

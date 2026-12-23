@@ -258,7 +258,7 @@ export function AskAiPanel({
                 event.preventDefault();
                 run("custom", prompt);
               }}
-              className="focus-within:border-gd-green bg-paper flex h-11 items-center gap-2.5 rounded-[13px] border-[1.5px] border-black/[0.12] pr-1.5 pl-3 transition duration-150 focus-within:bg-white"
+              className="focus-within:border-gd-green bg-paper flex h-11 items-center gap-2.5 rounded-[13px] border-[1.5px] border-black/[0.12] pr-1.5 pl-3 transition duration-150 focus-within:bg-white md:h-9"
             >
               <Sparkles className="text-gd-green-deep size-4 shrink-0" />
               <Input

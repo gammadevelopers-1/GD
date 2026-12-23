@@ -295,7 +295,7 @@ function JobFilterBar({
             }))}
           />
         </div>
-        <InputGroup className="col-span-2 h-9 sm:w-44 xl:w-56">
+        <InputGroup className="col-span-2 h-9 sm:w-44 md:h-8 xl:w-56">
           <InputGroupAddon>{goal ? <Spinner /> : <Search />}</InputGroupAddon>
           <InputGroupInput
             type="search"

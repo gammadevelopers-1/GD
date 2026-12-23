@@ -41,7 +41,7 @@ export function ShareProject({
         size="none"
         type="button"
         onClick={() => setOpen(true)}
-        className="focus-visible:ring-brand/45 inline-flex h-9 items-center gap-1.5 rounded-full bg-white/[0.08] px-3.5 text-xs font-semibold text-white transition duration-200 hover:bg-white/[0.16] hover:shadow-[0_8px_20px_rgba(0,0,0,0.25)] focus-visible:ring-2 focus-visible:outline-none active:scale-[0.97]"
+        className="focus-visible:ring-brand/45 inline-flex h-9 items-center gap-1.5 rounded-full bg-white/[0.08] px-3.5 text-xs font-semibold text-white transition duration-200 hover:bg-white/[0.16] hover:shadow-[0_8px_20px_rgba(0,0,0,0.25)] focus-visible:ring-2 focus-visible:outline-none active:scale-[0.97] md:h-8"
       >
         <Share2 className="size-3.5" />
         Share project
@@ -69,7 +69,7 @@ export function ShareProject({
                 maxLength={120}
                 autoFocus
                 placeholder="How they should be addressed"
-                className={cn("h-10")}
+                className={cn("h-10 md:h-8")}
               />
             </label>
 
@@ -81,7 +81,7 @@ export function ShareProject({
                 type="email"
                 required
                 placeholder="name@company.com"
-                className={cn("h-10")}
+                className={cn("h-10 md:h-8")}
               />
             </label>
 
@@ -113,7 +113,7 @@ export function ShareProject({
               size="none"
               type="submit"
               disabled={pending}
-              className="h-10 w-full"
+              className="h-10 w-full md:h-8"
             >
               {pending ? <Loader2 className="size-4 animate-spin" /> : null}
               Create access

@@ -136,7 +136,7 @@ export function ConfirmAction({
             size="none"
             type="button"
             onClick={() => setAsking(false)}
-            className="h-9 px-3.5 text-xs"
+            className="h-9 px-3.5 text-xs md:h-8"
           >
             Cancel
           </Button>
@@ -150,7 +150,7 @@ export function ConfirmAction({
               setAsking(false);
               onConfirm();
             }}
-            className="h-9 px-3.5 text-xs"
+            className="h-9 px-3.5 text-xs md:h-8"
           >
             {pending ? <Loader2 className="size-3.5 animate-spin" /> : null}
             {confirmLabel}

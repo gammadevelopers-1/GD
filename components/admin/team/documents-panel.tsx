@@ -107,7 +107,7 @@ export function DocumentsPanel({
           <span className="text-[12px] text-black/55">Kind</span>
           <FormSelect
             name="documentType"
-            triggerClassName={cn(INPUT, "h-10 w-40")}
+            triggerClassName={cn(INPUT, "h-10 md:h-8 w-40")}
             options={Object.entries(TYPE_LABELS).map(([value, label]) => ({
               value,
               label,
@@ -124,7 +124,7 @@ export function DocumentsPanel({
             accept="application/pdf,image/png,image/jpeg,image/webp"
             className={cn(
               INPUT,
-              "h-10 py-2 file:mr-3 file:rounded-lg file:border-0 file:bg-black/[0.06] file:px-2.5 file:py-1 file:text-xs file:font-medium",
+              "h-10 py-2 file:mr-3 file:rounded-lg file:border-0 file:bg-black/[0.06] file:px-2.5 file:py-1 file:text-xs file:font-medium md:h-8",
             )}
           />
         </label>
@@ -134,7 +134,7 @@ export function DocumentsPanel({
           size="none"
           type="submit"
           disabled={pending}
-          className="h-10"
+          className="h-10 md:h-8"
         >
           {pending ? (
             <Loader2 className="size-4 animate-spin" />

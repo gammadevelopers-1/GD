@@ -152,7 +152,7 @@ export function VariableDialog({
             value={key}
             onChange={(event) => setKey(event.target.value)}
             placeholder="STRIPE_SECRET_KEY"
-            className="h-9 font-mono text-xs"
+            className="h-9 font-mono text-xs md:h-8"
           />
         </label>
 
@@ -167,7 +167,7 @@ export function VariableDialog({
             value={value}
             onChange={(event) => setValue(event.target.value)}
             placeholder="sk_live_…"
-            className="h-9 font-mono text-xs"
+            className="h-9 font-mono text-xs md:h-8"
           />
         </label>
 
@@ -178,7 +178,7 @@ export function VariableDialog({
               value={target}
               onValueChange={setTarget}
               ariaLabel="Group"
-              triggerClassName="h-9 w-full rounded-xl border border-black/[0.09] bg-white px-3 text-sm"
+              triggerClassName="h-9 md:h-8 w-full rounded-xl border border-black/[0.09] bg-white px-3 text-sm"
               options={groups.map((group) => ({
                 value: group.id,
                 label: group.name,
@@ -231,7 +231,7 @@ export function EditVariableDialog({
             autoFocus
             required
             defaultValue={variableKey}
-            className="h-9 font-mono text-xs"
+            className="h-9 font-mono text-xs md:h-8"
           />
         </label>
 
@@ -248,7 +248,7 @@ export function EditVariableDialog({
             revealNoun="value"
             autoComplete="off"
             spellCheck={false}
-            className="h-9 font-mono text-xs"
+            className="h-9 font-mono text-xs md:h-8"
           />
         </label>
 
@@ -258,7 +258,7 @@ export function EditVariableDialog({
             name="note"
             variant="admin"
             defaultValue={note ?? ""}
-            className="h-9 text-sm"
+            className="h-9 text-sm md:h-8"
           />
         </label>
 
@@ -304,7 +304,7 @@ export function GroupDialog({
             maxLength={ENV_GROUP_NAME_MAX}
             defaultValue={group?.name ?? ""}
             placeholder="Payments"
-            className="h-9 text-sm"
+            className="h-9 text-sm md:h-8"
           />
         </label>
 
@@ -352,7 +352,7 @@ export function MoveDialog({
               value={target}
               onValueChange={setTarget}
               ariaLabel="Destination group"
-              triggerClassName="h-9 w-full rounded-xl border border-black/[0.09] bg-white px-3 text-sm"
+              triggerClassName="h-9 md:h-8 w-full rounded-xl border border-black/[0.09] bg-white px-3 text-sm"
               options={groups.map((group) => ({
                 value: group.id,
                 label: group.name,
@@ -879,7 +879,7 @@ export function SourceDialog({
               value={group}
               onValueChange={setGroup}
               ariaLabel="Main group"
-              triggerClassName="h-9 w-full rounded-xl border border-black/[0.09] bg-white px-3 text-sm"
+              triggerClassName="h-9 md:h-8 w-full rounded-xl border border-black/[0.09] bg-white px-3 text-sm"
               options={mainGroups.map((row) => ({
                 value: row.id,
                 label: row.name,

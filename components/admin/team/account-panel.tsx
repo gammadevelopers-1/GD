@@ -63,7 +63,7 @@ export function AccountPanel({
             size="none"
             type="button"
             onClick={() => setInviting(true)}
-            className="h-9 text-xs"
+            className="h-9 text-xs md:h-8"
           >
             <Send className="size-3.5" />
             {person.activatedAt
@@ -93,7 +93,7 @@ export function AccountPanel({
                 : `Block ${person.fullName}? They are signed out and cannot sign in.`
             }
             pending={switching}
-            className={cn(BUTTON_SECONDARY, "h-9 px-3 text-xs")}
+            className={cn(BUTTON_SECONDARY, "h-9 px-3 text-xs md:h-8")}
             onConfirm={() => {
               const data = new FormData();
               data.set("profileId", person.id);
@@ -112,7 +112,7 @@ export function AccountPanel({
               setTyped("");
               setConfirming(true);
             }}
-            className="h-9 px-3 text-xs"
+            className="h-9 px-3 text-xs md:h-8"
           >
             <Trash2 className="size-3.5" />
             Delete
@@ -156,7 +156,7 @@ export function AccountPanel({
               onChange={(event) => setTyped(event.target.value)}
               autoComplete="off"
               autoFocus
-              className={cn("h-10")}
+              className={cn("h-10 md:h-8")}
             />
           </label>
 
@@ -172,7 +172,7 @@ export function AccountPanel({
             type="submit"
             disabled={!confirmed || removing}
             className={cn(
-              "h-10 w-full text-sm transition-colors",
+              "h-10 w-full text-sm transition-colors md:h-8",
               "disabled:cursor-not-allowed",
               "disabled:border-red-200/80",
               "disabled:bg-red-50",

@@ -309,7 +309,7 @@ function QuestionForm({
           maxLength={QUESTION_LIMITS.label}
           value={question.label}
           onChange={(event) => onChange({ label: event.target.value })}
-          className="h-10"
+          className="h-10 md:h-8"
         />
       </Field>
       {question.core ? null : (
@@ -331,7 +331,7 @@ function QuestionForm({
               value: kind,
               label: QUESTION_KIND_LABEL[kind],
             }))}
-            triggerClassName="h-10 w-full rounded-xl border-black/[0.09] bg-white px-3"
+            triggerClassName="h-10 md:h-8 w-full rounded-xl border-black/[0.09] bg-white px-3"
           />
         </Field>
       )}
@@ -356,7 +356,7 @@ function QuestionForm({
                       ),
                     })
                   }
-                  className="h-9"
+                  className="h-9 md:h-8"
                 />
                 <Button
                   type="button"
@@ -397,7 +397,7 @@ function QuestionForm({
             maxLength={QUESTION_LIMITS.placeholder}
             value={question.placeholder}
             onChange={(event) => onChange({ placeholder: event.target.value })}
-            className="h-10"
+            className="h-10 md:h-8"
           />
         </Field>
       ) : null}
@@ -408,7 +408,7 @@ function QuestionForm({
           maxLength={QUESTION_LIMITS.hint}
           value={question.hint}
           onChange={(event) => onChange({ hint: event.target.value })}
-          className="h-10"
+          className="h-10 md:h-8"
         />
       </Field>
       {question.core ? null : (

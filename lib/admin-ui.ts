@@ -32,15 +32,15 @@ export const ICON_BUTTON = `grid size-7 place-items-center rounded-lg text-black
 
 export const ICON_BUTTON_DANGER = `grid size-7 place-items-center rounded-lg text-black/35 transition duration-150 hover:bg-red-50 hover:text-red-700 active:scale-95 ${FOCUS_RING}`;
 
-export const BUTTON_PRIMARY = `inline-flex items-center justify-center gap-2 rounded-xl bg-gd-panel-dark px-4 text-sm font-semibold text-white transition duration-200 hover:bg-black hover:shadow-[0_10px_24px_rgba(20,23,26,0.18)] active:scale-[0.98] disabled:pointer-events-none disabled:opacity-60 ${FOCUS_RING}`;
+export const BUTTON_PRIMARY = `inline-flex items-center justify-center gap-2 rounded-lg bg-gd-panel-dark px-3.5 text-[13px] font-semibold text-white transition duration-200 hover:bg-black hover:shadow-[0_10px_24px_rgba(20,23,26,0.18)] active:scale-[0.98] disabled:pointer-events-none disabled:opacity-60 ${FOCUS_RING}`;
 
-export const BUTTON_SECONDARY = `inline-flex items-center justify-center gap-2 rounded-xl border border-black/[0.1] bg-white px-4 text-sm font-medium text-black/65 transition duration-200 hover:border-black/25 hover:text-black active:scale-[0.98] disabled:pointer-events-none disabled:opacity-60 ${FOCUS_RING}`;
+export const BUTTON_SECONDARY = `inline-flex items-center justify-center gap-2 rounded-lg border border-black/[0.1] bg-white px-3.5 text-[13px] font-medium text-black/65 transition duration-200 hover:border-black/25 hover:text-black active:scale-[0.98] disabled:pointer-events-none disabled:opacity-60 ${FOCUS_RING}`;
 
 export const BUTTON_GHOST = `inline-flex items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-black/45 transition duration-150 hover:bg-black/[0.045] hover:text-black active:scale-[0.98] ${FOCUS_RING}`;
 
 export const BUTTON_DANGER = `inline-flex items-center justify-center gap-1.5 rounded-lg bg-red-600 px-3 text-xs font-semibold text-white transition duration-200 hover:bg-red-700 hover:shadow-[0_8px_20px_rgba(220,38,38,0.25)] active:scale-[0.98] ${FOCUS_RING}`;
 
-export const INPUT = `w-full rounded-xl border border-black/[0.09] bg-white px-3 text-sm outline-none transition duration-150 placeholder:text-black/30 hover:border-black/20 focus:border-black/35 focus-visible:ring-0`;
+export const INPUT = `w-full rounded-lg border border-black/[0.09] bg-white px-3 text-[13px] outline-none transition duration-150 placeholder:text-black/30 hover:border-black/20 focus:border-black/35 focus-visible:ring-0`;
 
 export const INPUT_DARK =
   "h-12 w-full rounded-xl border border-white/10 bg-white/[0.055] px-4 text-[15px] text-white transition outline-none placeholder:text-white/25 focus:border-brand/60 disabled:cursor-not-allowed disabled:opacity-40 autofill:bg-clip-padding autofill:caret-white autofill:shadow-[inset_0_0_0_60px_#15181b] autofill:[-webkit-text-fill-color:white]";
@@ -87,4 +87,8 @@ export const TONE_FILL: Record<Tone, string> = {
 };
 
 export const SIDEBAR_ITEM =
-  "h-10 gap-3 rounded-xl px-3 text-sm font-medium transition-colors duration-150 max-md:h-11 data-active:bg-white data-active:font-semibold data-active:hover:bg-white data-active:[--color-sidebar-accent-foreground:#17201b] data-active:[&_svg]:text-sidebar-primary group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:gap-0 group-data-[collapsible=icon]:px-0! [&_svg]:size-[18px]";
+  "h-8 gap-2.5 rounded-lg px-2.5 text-[13px] font-medium transition-colors duration-150 max-md:h-11 max-md:text-sm data-active:bg-gd-green/14 data-active:font-medium data-active:text-gd-green-ink data-active:hover:bg-gd-green/20 data-active:hover:text-gd-green-ink group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:gap-0 group-data-[collapsible=icon]:px-0! [&_svg]:size-4";
+
+/* Cancels the page padding so a screen can use the whole area. */
+export const FULL_BLEED =
+  "-mx-4 -mt-2 -mb-8 h-[calc(100dvh-var(--shell-top)-var(--chat-keyboard,0px))] sm:-mx-6 sm:-mb-10 md:-mt-5 lg:-mx-8 xl:-mx-10";

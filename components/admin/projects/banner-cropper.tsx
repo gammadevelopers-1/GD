@@ -242,7 +242,7 @@ export function BannerCropper({
             type="button"
             onClick={onCancel}
             disabled={busy}
-            className={`${BUTTON_SECONDARY} h-10`}
+            className={`${BUTTON_SECONDARY} h-10 md:h-8`}
           >
             Cancel
           </Button>
@@ -252,7 +252,7 @@ export function BannerCropper({
             type="button"
             onClick={save}
             disabled={busy || !image}
-            className={`${BUTTON_PRIMARY} h-10`}
+            className={`${BUTTON_PRIMARY} h-10 md:h-8`}
           >
             {busy ? <Loader2 className="size-4 animate-spin" /> : null}
             Save banner

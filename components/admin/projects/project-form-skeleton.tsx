@@ -15,14 +15,14 @@ export function ProjectFormSkeleton() {
           {Array.from({ length: 8 }).map((_, index) => (
             <div key={index}>
               <Shimmer className="h-2 w-24" />
-              <Shimmer className="mt-2 h-10 rounded-xl" />
+              <Shimmer className="mt-2 h-10 rounded-xl md:h-8" />
             </div>
           ))}
         </div>
 
         <div className="mt-7 flex justify-end gap-2">
-          <Shimmer className="h-10 w-24 rounded-xl" />
-          <Shimmer className="h-10 w-32 rounded-xl" />
+          <Shimmer className="h-10 w-24 rounded-xl md:h-8" />
+          <Shimmer className="h-10 w-32 rounded-xl md:h-8" />
         </div>
       </div>
     </div>

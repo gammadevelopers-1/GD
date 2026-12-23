@@ -12,8 +12,7 @@ import {
 import { WaitIcon } from "@/components/admin/link-wait";
 import { KeyFocus } from "@/components/admin/key-focus";
 import { SidebarLink } from "@/components/admin/sidebar-link";
-import { BrandLogo } from "@/components/common/brand-logo";
-import { Mark } from "@/components/layout/mark";
+import { ShellFrame } from "@/components/admin/theme-toggle";
 import {
   Sidebar,
   SidebarContent,
@@ -25,12 +24,12 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
-  SidebarProvider,
   SidebarRail,
   SidebarTrigger,
 } from "@/components/ui/sidebar";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { SIDEBAR_ITEM, TONE_SOFT } from "@/lib/admin-ui";
+import type { Theme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 
 const NAV = [
@@ -46,10 +45,12 @@ const NAV = [
 export function SuperAdminShell({
   loginOff,
   defaultOpen,
+  defaultTheme,
   children,
 }: {
   loginOff: boolean;
   defaultOpen: boolean;
+  defaultTheme: Theme;
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
@@ -57,36 +58,16 @@ export function SuperAdminShell({
   return (
     <TooltipProvider>
       <KeyFocus />
-      <SidebarProvider
-        defaultOpen={defaultOpen}
-        className="admin-shell bg-background"
-        style={{ "--sidebar-width": "15rem" } as React.CSSProperties}
-      >
+      <ShellFrame defaultTheme={defaultTheme} defaultOpen={defaultOpen}>
         <Sidebar
           collapsible="icon"
-          className="group-data-[collapsible=icon]:[&_[data-sidebar=sidebar]]:overflow-hidden"
+          className="border-r-0! group-data-[collapsible=icon]:[&_[data-sidebar=sidebar]]:overflow-hidden md:[&_[data-sidebar=sidebar]]:bg-transparent"
         >
-          <SidebarHeader className="h-14 justify-center group-data-[collapsible=icon]:items-center group-data-[collapsible=icon]:p-1">
-            <SidebarMenu>
-              <SidebarMenuItem>
-                <SidebarMenuButton
-                  asChild
-                  size="lg"
-                  tooltip="Super admin"
-                  className="h-10 rounded-xl px-3 group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0! hover:bg-transparent active:bg-transparent"
-                >
-                  <SidebarLink href="/super-admin">
-                    <span className="hidden group-data-[collapsible=icon]:block">
-                      <Mark className="size-8 rounded-[9px]" />
-                    </span>
-                    <BrandLogo
-                      tone="light"
-                      className="h-[19px] group-data-[collapsible=icon]:hidden"
-                    />
-                  </SidebarLink>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-            </SidebarMenu>
+          <SidebarHeader className="flex-row items-center justify-between pt-3 pl-4.5 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-1">
+            <span className="text-sidebar-accent-foreground text-[13px] font-semibold group-data-[collapsible=icon]:hidden">
+              Super admin
+            </span>
+            <SidebarTrigger className="text-sidebar-foreground hover:text-sidebar-accent-foreground size-8 max-md:hidden" />
           </SidebarHeader>
 
           <SidebarContent>
@@ -139,28 +120,26 @@ export function SuperAdminShell({
           <SidebarRail />
         </Sidebar>
 
-        <SidebarInset className="text-foreground min-w-0 overflow-x-clip">
-          <header className="sticky top-0 z-30 bg-[#eef0e9]/80 backdrop-blur-xl">
-            <div className="flex h-14 items-center gap-3 px-4 sm:px-6 lg:px-8 xl:px-10">
-              <SidebarTrigger className="-ml-1 text-black/60 hover:text-black" />
-              {loginOff ? (
-                <span
-                  className={cn(
-                    "ml-auto inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11.5px] font-medium",
-                    TONE_SOFT.warning,
-                  )}
-                >
-                  <LockOpen className="size-3.5" />
-                  Login is off
-                </span>
-              ) : null}
-            </div>
+        <SidebarInset className="text-foreground min-w-0 overflow-x-clip bg-transparent">
+          <header className="bg-background/50 sticky top-0 z-30 flex h-12 items-center px-4 backdrop-blur-xl sm:px-6 md:hidden">
+            <SidebarTrigger className="-ml-2 size-10 text-black/60 hover:text-black" />
           </header>
-          <div className="min-w-0 px-4 pt-2 pb-8 text-[13px] sm:px-6 sm:pb-10 lg:px-8 lg:pt-3 xl:px-10">
+          <div className="min-w-0 px-4 pt-2 pb-8 text-[13px] sm:px-6 sm:pb-10 md:pt-5 lg:px-8 xl:px-10">
+            {loginOff ? (
+              <span
+                className={cn(
+                  "mb-4 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11.5px] font-medium",
+                  TONE_SOFT.warning,
+                )}
+              >
+                <LockOpen className="size-3.5" />
+                Login is off
+              </span>
+            ) : null}
             {children}
           </div>
         </SidebarInset>
-      </SidebarProvider>
+      </ShellFrame>
     </TooltipProvider>
   );
 }

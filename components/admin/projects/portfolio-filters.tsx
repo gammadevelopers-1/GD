@@ -112,7 +112,7 @@ export function PortfolioFilters({
             onChange={(event) => onSearchChange(event.target.value)}
             placeholder="Search projects or clients"
             aria-label="Search projects"
-            className="h-10 w-full rounded-xl border border-black/8 bg-black/[0.02] pr-3 pl-9 text-sm transition outline-none placeholder:text-black/28 hover:border-black/15 focus:border-black/35 focus:bg-white focus-visible:ring-0"
+            className="h-10 w-full rounded-xl border border-black/8 bg-black/[0.02] pr-3 pl-9 text-sm transition outline-none placeholder:text-black/28 hover:border-black/15 focus:border-black/35 focus:bg-white focus-visible:ring-0 md:h-8"
           />
         </div>
 
@@ -224,7 +224,7 @@ function Select({
   onChange: (value: string | null) => void;
 }) {
   return (
-    <label className="flex h-10 min-w-0 items-center gap-2 rounded-xl border border-black/8 bg-black/[0.02] pr-1 pl-3 transition focus-within:border-black/25 hover:border-black/15 lg:w-42">
+    <label className="flex h-10 min-w-0 items-center gap-2 rounded-xl border border-black/8 bg-black/[0.02] pr-1 pl-3 transition focus-within:border-black/25 hover:border-black/15 md:h-8 lg:w-42">
       <span className="sr-only">{label}</span>
       <FormSelect
         value={value}

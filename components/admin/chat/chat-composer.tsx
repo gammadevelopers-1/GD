@@ -362,7 +362,7 @@ export function ChatComposer({
             key="voice"
             type="button"
             variant="admin-primary"
-            size="admin"
+            size="icon"
             aria-label="Record a voice message"
             className="size-10 shrink-0 px-0"
             onClick={() => setRecording(true)}
@@ -374,7 +374,7 @@ export function ChatComposer({
             key="send"
             type="submit"
             variant="admin-primary"
-            size="admin"
+            size="icon"
             aria-label={editing ? "Save" : "Send"}
             className="size-10 shrink-0 px-0"
             disabled={reading || (empty && !editing?.files.length)}

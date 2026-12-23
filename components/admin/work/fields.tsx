@@ -19,7 +19,7 @@ import {
 export const FIELD_LABEL =
   "mb-1.5 block font-mono text-[9px] tracking-[0.16em] text-black/45 uppercase";
 
-export const SELECT = cn(INPUT, "h-10 appearance-none bg-white pr-8");
+export const SELECT = cn(INPUT, "h-10 md:h-8 appearance-none bg-white pr-8");
 
 const NEW_PROJECT = "__new__";
 
@@ -153,7 +153,7 @@ export function ProjectSelect({
         <input
           id={id}
           autoFocus
-          className={cn(INPUT, "h-10")}
+          className={cn(INPUT, "h-10 md:h-8")}
           placeholder="New project name"
           value={name}
           maxLength={120}
@@ -171,7 +171,7 @@ export function ProjectSelect({
         />
         <button
           type="button"
-          className={cn(BUTTON_SECONDARY, "h-10 shrink-0")}
+          className={cn(BUTTON_SECONDARY, "h-10 shrink-0 md:h-8")}
           disabled={pending || !name.trim()}
           onClick={add}
         >
@@ -179,7 +179,7 @@ export function ProjectSelect({
         </button>
         <button
           type="button"
-          className={cn(BUTTON_SECONDARY, "h-10 shrink-0")}
+          className={cn(BUTTON_SECONDARY, "h-10 shrink-0 md:h-8")}
           onClick={() => setAdding(false)}
         >
           Cancel
@@ -263,7 +263,7 @@ export function AddProjectButton({
     return (
       <button
         type="button"
-        className={cn(BUTTON_SECONDARY, "h-10")}
+        className={cn(BUTTON_SECONDARY, "h-10 md:h-8")}
         onClick={() => setOpen(true)}
       >
         <Plus className="size-4" />
@@ -276,7 +276,7 @@ export function AddProjectButton({
     <div className="flex gap-2">
       <input
         autoFocus
-        className={cn(INPUT, "h-10 sm:w-64")}
+        className={cn(INPUT, "h-10 sm:w-64 md:h-8")}
         placeholder="Project name"
         value={name}
         maxLength={120}
@@ -288,7 +288,7 @@ export function AddProjectButton({
       />
       <button
         type="button"
-        className={cn(BUTTON_SECONDARY, "h-10 shrink-0")}
+        className={cn(BUTTON_SECONDARY, "h-10 shrink-0 md:h-8")}
         disabled={pending || !name.trim()}
         onClick={add}
       >
@@ -296,7 +296,7 @@ export function AddProjectButton({
       </button>
       <button
         type="button"
-        className={cn(BUTTON_SECONDARY, "h-10 shrink-0")}
+        className={cn(BUTTON_SECONDARY, "h-10 shrink-0 md:h-8")}
         onClick={() => setOpen(false)}
       >
         Cancel

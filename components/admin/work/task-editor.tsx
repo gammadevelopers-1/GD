@@ -392,7 +392,7 @@ export function TaskEditor({
                   event.currentTarget.blur();
                 }
               }}
-              className="placeholder:text-muted-foreground/60 -mx-1.5 mt-1 field-sizing-content w-[calc(100%+0.75rem)] resize-none rounded-lg px-1.5 py-0 text-2xl leading-9 font-semibold tracking-[-0.03em] hover:bg-white/60 focus:bg-white sm:text-[28px]"
+              className="placeholder:text-muted-foreground/60 -mx-1.5 mt-1 field-sizing-content w-[calc(100%+0.75rem)] resize-none rounded-lg px-1.5 py-0 text-2xl leading-8 font-semibold tracking-[-0.03em] hover:bg-white/60 focus:bg-white"
             />
             <div className="mt-4 flex flex-wrap items-center gap-2">
               <StatusMenu
@@ -462,7 +462,7 @@ export function TaskEditor({
           extraIds={draft.extraIds}
           onExtras={(ids) => change("extraIds", ids, true)}
           className={cn(
-            "h-[calc(100dvh-7.5rem-var(--chat-keyboard,0px))] max-sm:-mx-4 max-sm:-mb-8 max-sm:rounded-none sm:h-[calc(100dvh-9.5rem-var(--chat-keyboard,0px))] lg:sticky lg:top-[4.25rem] lg:h-[calc(100dvh-6.75rem)]",
+            "-mx-4 -mb-8 h-[calc(100dvh-var(--shell-top)-3.25rem-var(--chat-keyboard,0px))] sm:-mx-6 sm:-mb-10 md:h-[calc(100dvh-4rem-var(--chat-keyboard,0px))] lg:sticky lg:top-0 lg:-mt-5 lg:mr-[-2rem] lg:ml-0 lg:h-dvh lg:border-l lg:border-black/[0.07] xl:mr-[-2.5rem]",
             view === "details" && "max-lg:hidden",
           )}
         />
@@ -818,7 +818,7 @@ function Links({
 
   return (
     <div className="space-y-3">
-      <InputGroup className="h-9 bg-white">
+      <InputGroup className="h-9 bg-white md:h-8">
         <InputGroupAddon>
           <Video />
         </InputGroupAddon>
@@ -885,7 +885,7 @@ function Links({
         </ul>
       ) : null}
 
-      <InputGroup className="h-9 bg-white">
+      <InputGroup className="h-9 bg-white md:h-8">
         <InputGroupAddon>
           <Plus />
         </InputGroupAddon>

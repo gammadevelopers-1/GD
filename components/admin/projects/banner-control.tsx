@@ -25,7 +25,7 @@ type BannerAction = (
 ) => Promise<BannerFormState>;
 
 const PILL =
-  "inline-flex h-9 items-center gap-1.5 rounded-full bg-white/[0.08] px-3.5 text-xs font-semibold text-white transition duration-200 hover:bg-white/[0.16] focus-visible:ring-2 focus-visible:ring-brand/45 focus-visible:outline-none active:scale-[0.97] disabled:opacity-60";
+  "inline-flex h-9 md:h-8 items-center gap-1.5 rounded-full bg-white/[0.08] px-3.5 text-xs font-semibold text-white transition duration-200 hover:bg-white/[0.16] focus-visible:ring-2 focus-visible:ring-brand/45 focus-visible:outline-none active:scale-[0.97] disabled:opacity-60";
 
 export function BannerControl({
   projectId,
