@@ -246,7 +246,7 @@ function MeetingDocs({
       ref={box}
       value={tab}
       onValueChange={pick}
-      className="min-w-0 gap-0 lg:sticky lg:top-20"
+      className="min-w-0 gap-0 lg:sticky lg:top-5"
     >
       <TabsContent
         value="context"
