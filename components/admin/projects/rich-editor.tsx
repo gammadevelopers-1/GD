@@ -192,7 +192,7 @@ export function RichEditor({
 
       <div className="board-editor relative px-3.5 py-3">
         {editor.isEmpty ? (
-          <p className="pointer-events-none absolute top-3 left-3.5 text-[13px] text-black/25">
+          <p className="pointer-events-none absolute top-3 left-3.5 text-[13px] text-black/55">
             Write anything — context, a decision, what you tried…
           </p>
         ) : null}

@@ -314,7 +314,7 @@ export const MessageBubble = memo(function MessageBubble({
 
   if (message.deleted)
     return (
-      <p className="flex items-center gap-1.5 rounded-2xl border border-black/[0.07] px-3 py-2 text-[13px] text-black/45 italic">
+      <p className="flex items-center gap-1.5 rounded-2xl border border-black/[0.07] px-3 py-2 text-[13px] text-black/55 italic">
         <Ban className="size-3.5" />
         {message.deletedBy?.id === me || (!message.deletedBy && mine)
           ? "You deleted this message"
@@ -393,7 +393,7 @@ export const MessageBubble = memo(function MessageBubble({
         >
           <Linked text={message.body} names={names} />
           {message.edited ? (
-            <span className="ml-1.5 text-[11px] text-black/40">
+            <span className="ml-1.5 text-[11px] text-black/55">
               {mine ? "Edited by you" : `Edited by ${message.authorName}`}
             </span>
           ) : null}
@@ -473,7 +473,7 @@ export const MessageBubble = memo(function MessageBubble({
         ) : null}
       </div>
 
-      <div className="flex shrink-0 text-black/45 opacity-0 transition-opacity duration-150 group-focus-within/message:opacity-100 group-hover/message:opacity-100 has-data-[state=open]:opacity-100 pointer-coarse:hidden">
+      <div className="flex shrink-0 text-black/55 opacity-0 transition-opacity duration-150 group-focus-within/message:opacity-100 group-hover/message:opacity-100 has-data-[state=open]:opacity-100 pointer-coarse:hidden">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="ghost" size="icon-sm" aria-label="React">

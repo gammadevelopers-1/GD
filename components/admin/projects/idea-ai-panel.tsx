@@ -245,7 +245,7 @@ export function AskAiPanel({
                 </Button>
               </div>
 
-              <span className="inline-flex items-center gap-1.5 font-mono text-[8.5px] tracking-[0.08em] text-black/35">
+              <span className="inline-flex items-center gap-1.5 font-mono text-[8.5px] tracking-[0.08em] text-black/55">
                 <Sparkles className="size-3" />
                 AI draft · check it
               </span>
@@ -273,7 +273,7 @@ export function AskAiPanel({
                     ? "Tell AI how to change the selection…"
                     : "Tell AI what to write…"
                 }
-                className="h-full min-w-0 flex-1 border-0 bg-transparent p-0 text-[13.5px] shadow-none outline-none placeholder:text-black/35 focus-visible:ring-0"
+                className="h-full min-w-0 flex-1 border-0 bg-transparent p-0 text-[13.5px] shadow-none outline-none placeholder:text-black/50 focus-visible:ring-0"
               />
               <Button
                 variant="bare"
@@ -297,7 +297,7 @@ export function AskAiPanel({
               </p>
             ) : null}
 
-            <p className="mt-4 mb-2 font-mono text-[8.5px] tracking-[0.16em] text-black/40 uppercase">
+            <p className="mt-4 mb-2 font-mono text-[8.5px] tracking-[0.16em] text-black/55 uppercase">
               Quick actions
             </p>
 

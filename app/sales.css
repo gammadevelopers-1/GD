@@ -115,6 +115,7 @@ body:has([data-sales="page"])
   --color-border: #e4e8e6;
   --color-input: #c5cdc9;
   --color-primary: #2fe85c;
+  --color-destructive: #c01d1d;
   --color-gd-panel: #ffffff;
   --color-primary-foreground: #10251a;
   color: #17201b;

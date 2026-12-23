@@ -43,7 +43,7 @@ async function TeamDirectory({ viewer }: { viewer: Viewer }) {
 
       {archived.length ? (
         <section className="mt-8">
-          <h2 className="font-mono text-[9px] tracking-[0.16em] text-black/35 uppercase">
+          <h2 className="font-mono text-[9px] tracking-[0.16em] text-black/55 uppercase">
             Blocked
           </h2>
           <div className="mt-3">

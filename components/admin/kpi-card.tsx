@@ -49,7 +49,7 @@ export function KpiCard({
     >
       <CardContent className="p-5">
         <div className="flex items-start justify-between gap-3">
-          <span className="font-mono text-[9px] tracking-[0.16em] text-black/40 uppercase">
+          <span className="font-mono text-[9px] tracking-[0.16em] text-black/55 uppercase">
             {label}
           </span>
           {href ? (
@@ -64,7 +64,7 @@ export function KpiCard({
                     ? "text-amber-600/70"
                     : tone === "money"
                       ? "text-gd-green-ink/60"
-                      : "text-black/25",
+                      : "text-black/55",
               )}
             />
           ) : null}
@@ -87,7 +87,7 @@ export function KpiCard({
 
         {delta === null ? (
           note ? (
-            <p className="mt-2.5 text-[11.5px] text-black/40">{note}</p>
+            <p className="mt-2.5 text-[11.5px] text-black/55">{note}</p>
           ) : null
         ) : (
           <p className="mt-2.5 flex items-center gap-1.5 text-[11.5px]">
@@ -98,7 +98,7 @@ export function KpiCard({
                   ? "text-gd-green-ink"
                   : delta < 0
                     ? "text-red-700"
-                    : "text-black/40",
+                    : "text-black/55",
               )}
             >
               {delta > 0 ? (
@@ -111,7 +111,7 @@ export function KpiCard({
               {delta > 0 ? "+" : ""}
               {delta}
             </span>
-            <span className="text-black/40">{comparisonWindow}</span>
+            <span className="text-black/55">{comparisonWindow}</span>
           </p>
         )}
 

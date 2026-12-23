@@ -35,7 +35,7 @@ async function ClientDirectory({ viewer }: { viewer: Viewer }) {
 
           {archived.length ? (
             <section>
-              <h2 className="mb-3 font-mono text-[9px] tracking-[0.16em] text-black/35 uppercase">
+              <h2 className="mb-3 font-mono text-[9px] tracking-[0.16em] text-black/55 uppercase">
                 Archived
               </h2>
               <ClientList clients={archived} />

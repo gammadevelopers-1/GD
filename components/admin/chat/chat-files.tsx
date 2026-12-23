@@ -69,7 +69,7 @@ function FileCard({ file }: { file: ChatFile }) {
         <span className="block truncate text-[13px] font-medium">
           {file.name}
         </span>
-        <span className="block text-[11px] text-black/45 tabular-nums">
+        <span className="block text-[11px] text-black/55 tabular-nums">
           {fileSize(file.size)}
         </span>
       </a>

@@ -71,7 +71,7 @@ export function WorkingLinks({
     <section className={cn(PANEL, "px-5 py-5 sm:px-6")}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
-          <Link2 className="size-4 text-black/45" />
+          <Link2 className="size-4 text-black/55" />
           <h2 className="text-[15.5px] font-semibold tracking-[-0.025em]">
             Working links
           </h2>
@@ -176,7 +176,7 @@ function LinkRow({
               size="none"
               onClick={() => onEdit({ id: row.id, field: "value" })}
               className={cn(
-                "hover:border-brand/60 hover:bg-brand/[0.06] hover:text-gd-green-deep inline-flex h-[30px] items-center gap-1.5 rounded-lg border border-dashed border-black/20 px-2.5 text-xs text-black/50 transition duration-150",
+                "hover:border-brand/60 hover:bg-brand/[0.06] hover:text-gd-green-deep inline-flex h-[30px] items-center gap-1.5 rounded-lg border border-dashed border-black/20 px-2.5 text-xs text-black/55 transition duration-150",
                 FOCUS_RING,
               )}
             >
@@ -184,7 +184,7 @@ function LinkRow({
               {row.kind === "notes" ? "Add notes" : "Add URL"}
             </Button>
           ) : (
-            <span className="font-mono text-[10.5px] text-black/40">
+            <span className="font-mono text-[10.5px] text-black/55">
               Not added
             </span>
           )}

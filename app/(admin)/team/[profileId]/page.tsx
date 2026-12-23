@@ -43,7 +43,7 @@ export default async function TeamPersonPage({
     <div className="mx-auto max-w-[1480px]">
       <Link
         href="/team"
-        className="mb-4 inline-flex items-center gap-1.5 text-[12px] text-black/45 transition hover:text-black"
+        className="mb-4 inline-flex items-center gap-1.5 text-[12px] text-black/55 transition hover:text-black"
       >
         <ArrowLeft className="size-3.5" />
         Team
@@ -62,7 +62,7 @@ export default async function TeamPersonPage({
           />
 
           <section className={cn(PANEL, "p-5")}>
-            <h2 className="font-mono text-[9px] tracking-[0.16em] text-black/35 uppercase">
+            <h2 className="font-mono text-[9px] tracking-[0.16em] text-black/55 uppercase">
               Projects
             </h2>
             {person.projects.length ? (
@@ -77,7 +77,7 @@ export default async function TeamPersonPage({
                         {project.name}
                       </span>
                       {project.responsibility ? (
-                        <span className="shrink-0 text-[11px] text-black/45">
+                        <span className="shrink-0 text-[11px] text-black/55">
                           {project.responsibility}
                         </span>
                       ) : null}
@@ -86,7 +86,7 @@ export default async function TeamPersonPage({
                 ))}
               </ul>
             ) : (
-              <p className="mt-4 text-[12.5px] text-black/45">
+              <p className="mt-4 text-[12.5px] text-black/55">
                 Not on a project yet.
               </p>
             )}

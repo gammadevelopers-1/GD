@@ -176,7 +176,7 @@ function DashboardView({
           <>
             <div className="hidden overflow-x-auto md:block">
               <table className="w-full min-w-[780px] text-left">
-                <thead className="border-b border-black/[0.055] bg-black/[0.018] font-mono text-[9px] tracking-[0.12em] text-black/35 uppercase">
+                <thead className="border-b border-black/[0.055] bg-black/[0.018] font-mono text-[9px] tracking-[0.12em] text-black/55 uppercase">
                   <tr>
                     <th className="px-6 py-3 font-medium">Project</th>
                     <th className="px-4 py-3 font-medium">Status</th>
@@ -229,7 +229,7 @@ function ProjectRow({ project }: { project: DashboardProject }) {
             className="h-1.5 w-20 bg-black/[0.07]"
             indicatorClassName="rounded-full bg-gd-green"
           />
-          <span className="font-mono text-[9px] text-black/40">
+          <span className="font-mono text-[9px] text-black/55">
             {project.progress}%
           </span>
         </div>
@@ -250,7 +250,7 @@ function ProjectCard({ project }: { project: DashboardProject }) {
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="truncate text-sm font-semibold">{project.name}</p>
-          <p className="mt-1 truncate text-[11px] text-black/40">
+          <p className="mt-1 truncate text-[11px] text-black/55">
             {project.client}
           </p>
         </div>
@@ -287,10 +287,10 @@ function EmptyProjects({ owner }: { owner: boolean }) {
     <div className="grid min-h-64 place-items-center px-5 py-12 text-center">
       <div>
         <span className="mx-auto grid size-11 place-items-center rounded-xl bg-black/[0.045]">
-          <FolderKanban className="size-5 text-black/35" />
+          <FolderKanban className="size-5 text-black/55" />
         </span>
         <h3 className="mt-4 text-sm font-semibold">No active projects yet</h3>
-        <p className="mx-auto mt-2 max-w-sm text-xs leading-5 text-black/40">
+        <p className="mx-auto mt-2 max-w-sm text-xs leading-5 text-black/55">
           {owner
             ? "Create the first project to start tracking its team, weekly milestones and technical details."
             : "Projects assigned to you will appear here."}

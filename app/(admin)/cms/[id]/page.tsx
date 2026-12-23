@@ -19,7 +19,7 @@ export default async function EditCaseStudyPage({
   return (
     <div className="mx-auto max-w-[900px]">
       <PageHeading title={record.study.title} />
-      <p className="mt-2 mb-6 text-[12.5px] text-black/50">
+      <p className="mt-2 mb-6 text-[12.5px] text-black/55">
         Changes reach the website as soon as you save, if this one is live.
       </p>
       <CaseStudyForm id={record.id} study={record.study} />

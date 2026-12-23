@@ -78,7 +78,7 @@ async function LeadInbox({ viewer }: { viewer: Viewer }) {
 
       {archived.length ? (
         <section>
-          <h2 className="mb-3 font-mono text-[9px] tracking-[0.16em] text-black/35 uppercase">
+          <h2 className="mb-3 font-mono text-[9px] tracking-[0.16em] text-black/55 uppercase">
             Archived
           </h2>
           <LeadList leads={archived} />
@@ -99,7 +99,7 @@ function Stat({
 }) {
   return (
     <div className={cn(PANEL, "px-4 py-3")}>
-      <p className="font-mono text-[9px] tracking-[0.16em] text-black/45 uppercase">
+      <p className="font-mono text-[9px] tracking-[0.16em] text-black/55 uppercase">
         {label}
       </p>
       <p

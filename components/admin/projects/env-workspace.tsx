@@ -142,7 +142,7 @@ export function EnvWorkspace({
     <>
       <section className={cn(PANEL, "px-5 py-5 sm:px-6")}>
         <div className="flex items-center gap-2.5">
-          <KeyRound className="size-4 text-black/45" />
+          <KeyRound className="size-4 text-black/55" />
           <h2 className="text-[15.5px] font-semibold tracking-[-0.025em]">
             Environment variables
           </h2>
@@ -490,7 +490,7 @@ function MainPane({
                 <span className="text-[13.5px] font-semibold tracking-[-0.015em]">
                   {group.name}
                 </span>
-                <span className="rounded-full bg-black/[0.05] px-1.5 py-0.5 font-mono text-[9px] text-black/40 tabular-nums">
+                <span className="rounded-full bg-black/[0.05] px-1.5 py-0.5 font-mono text-[9px] text-black/55 tabular-nums">
                   {group.entries.length}
                 </span>
               </div>
@@ -539,7 +539,7 @@ function MainPane({
                 ))}
               </ul>
             ) : (
-              <p className="px-3.5 py-3.5 text-xs text-black/45">
+              <p className="px-3.5 py-3.5 text-xs text-black/55">
                 No keys here yet — pull one from a version below.
               </p>
             )}
@@ -549,7 +549,7 @@ function MainPane({
 
       {workspace.candidates.length ? (
         <div className="mt-2">
-          <p className="mb-2.5 font-mono text-[9px] tracking-[0.16em] text-black/40 uppercase">
+          <p className="mb-2.5 font-mono text-[9px] tracking-[0.16em] text-black/55 uppercase">
             In member versions · not in main yet
           </p>
           <ul className="overflow-hidden rounded-2xl border border-black/[0.07] bg-white">
@@ -687,7 +687,7 @@ function MainRow({
         </code>
         <div className="mt-1.5 flex flex-wrap items-center gap-2">
           {entry.sourceName ? (
-            <span className="inline-flex items-center gap-1.5 text-[10.5px] text-black/50">
+            <span className="inline-flex items-center gap-1.5 text-[10.5px] text-black/55">
               <span className="bg-gd-panel-dark text-gd-primary grid size-4.5 place-items-center rounded font-mono text-[7.5px] font-semibold">
                 {entry.sourceInitials}
               </span>
@@ -698,11 +698,11 @@ function MainRow({
               &apos;s version
             </span>
           ) : (
-            <span className="font-mono text-[10px] text-black/40">
+            <span className="font-mono text-[10px] text-black/55">
               no source recorded
             </span>
           )}
-          <span className="font-mono text-[10px] text-black/35">
+          <span className="font-mono text-[10px] text-black/55">
             {entry.fingerprint}
           </span>
           {entry.holders.length > 1 ? (
@@ -930,14 +930,14 @@ function GroupCard({
         >
           <ChevronRight
             className={cn(
-              "size-3.5 text-black/45 transition-transform duration-200",
+              "size-3.5 text-black/55 transition-transform duration-200",
               open && "rotate-90",
             )}
           />
           <span className="text-[13.5px] font-semibold tracking-[-0.015em]">
             {group.name}
           </span>
-          <span className="rounded-full bg-black/[0.05] px-1.5 py-0.5 font-mono text-[9px] text-black/40 tabular-nums">
+          <span className="rounded-full bg-black/[0.05] px-1.5 py-0.5 font-mono text-[9px] text-black/55 tabular-nums">
             {group.variables.length}
           </span>
         </Button>
@@ -1026,11 +1026,11 @@ function GroupCard({
                     {variable.key}
                   </code>
                   <div className="mt-1 flex flex-wrap items-center gap-2">
-                    <span className="font-mono text-[10px] text-black/35">
+                    <span className="font-mono text-[10px] text-black/55">
                       {variable.fingerprint}
                     </span>
                     {variable.note ? (
-                      <span className="text-[11px] text-black/45">
+                      <span className="text-[11px] text-black/55">
                         {variable.note}
                       </span>
                     ) : null}
@@ -1110,7 +1110,7 @@ function GroupCard({
             ))}
           </ul>
         ) : (
-          <p className="border-t border-black/[0.06] px-3.5 py-3.5 text-xs text-black/45">
+          <p className="border-t border-black/[0.06] px-3.5 py-3.5 text-xs text-black/55">
             No variables in this group yet.
           </p>
         )
@@ -1129,11 +1129,11 @@ function SharedWithMe({
   return (
     <section className={cn(PANEL, "px-5 py-5 sm:px-6")}>
       <div className="flex items-center gap-2.5">
-        <Share2 className="size-4 text-black/45" />
+        <Share2 className="size-4 text-black/55" />
         <h2 className="text-[15.5px] font-semibold tracking-[-0.025em]">
           Shared with me
         </h2>
-        <span className="rounded-full bg-black/[0.05] px-1.5 py-0.5 font-mono text-[9px] text-black/40 tabular-nums">
+        <span className="rounded-full bg-black/[0.05] px-1.5 py-0.5 font-mono text-[9px] text-black/55 tabular-nums">
           {entries.length}
         </span>
       </div>
@@ -1150,7 +1150,7 @@ function SharedWithMe({
                   {entry.key}
                 </code>
                 {entry.sourceName ? (
-                  <span className="mt-1 inline-flex items-center gap-1.5 text-[10.5px] text-black/50">
+                  <span className="mt-1 inline-flex items-center gap-1.5 text-[10.5px] text-black/55">
                     <Shield className="size-3" />
                     shared from{" "}
                     <b className="font-semibold text-black/70">

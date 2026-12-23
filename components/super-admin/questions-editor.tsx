@@ -179,7 +179,7 @@ export function QuestionsEditor({
                       {question.core ? (
                         <Lock
                           aria-label="Always asked"
-                          className="size-3 text-black/45"
+                          className="size-3 text-black/55"
                         />
                       ) : null}
                     </p>
@@ -230,7 +230,7 @@ export function QuestionsEditor({
                         }
                         confirmLabel="Delete question"
                         question={`"${question.label || "New question"}" will not be asked any more. Answers you already have stay on the old meetings.`}
-                        className="grid size-7 place-items-center rounded-lg text-black/35 hover:bg-red-50 hover:text-red-700"
+                        className="grid size-7 place-items-center rounded-lg text-black/55 hover:bg-red-50 hover:text-red-700"
                         onConfirm={() =>
                           setList((current) =>
                             current.filter((item) => item.id !== question.id),

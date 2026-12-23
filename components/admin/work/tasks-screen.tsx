@@ -151,7 +151,7 @@ export function TasksScreen({
       />
 
       <div className="flex items-end justify-between gap-3">
-        <p className="px-1 text-xs text-black/50">
+        <p className="px-1 text-xs text-black/55">
           {tasks.length === 1 ? "1 task" : `${tasks.length} tasks`}
           {tasks.length ? ` · ${done} done` : ""}
         </p>
@@ -381,7 +381,7 @@ function TaskTable({
       <div className="overflow-x-auto">
         <table className="w-full min-w-[820px] text-left text-sm">
           <thead>
-            <tr className="border-b border-black/[0.07] font-mono text-[9px] tracking-[0.16em] text-black/45 uppercase">
+            <tr className="border-b border-black/[0.07] font-mono text-[9px] tracking-[0.16em] text-black/55 uppercase">
               <th className="w-20 px-4 py-3 font-medium">#</th>
               <th className="px-3 py-3 font-medium">Title</th>
               {inProject ? null : (
@@ -403,7 +403,7 @@ function TaskTable({
                 onClick={() => router.push(`/tasks/${task.number}`)}
                 className="group cursor-pointer border-b border-black/[0.05] transition-colors duration-150 last:border-0 hover:bg-black/[0.025]"
               >
-                <td className="px-4 py-3 font-mono text-xs whitespace-nowrap text-black/50">
+                <td className="px-4 py-3 font-mono text-xs whitespace-nowrap text-black/55">
                   {taskCode(task.number)}
                 </td>
                 <td className="max-w-[340px] px-3 py-3">
@@ -426,12 +426,12 @@ function TaskTable({
                         {task.projectName}
                       </Link>
                     ) : (
-                      <span className="text-black/30">—</span>
+                      <span className="text-black/55">—</span>
                     )}
                   </td>
                 )}
                 <td className="px-3 py-3 whitespace-nowrap text-black/70">
-                  {task.personName ?? <span className="text-black/30">—</span>}
+                  {task.personName ?? <span className="text-black/55">—</span>}
                 </td>
                 <td className="px-3 py-3 whitespace-nowrap text-black/70">
                   {dayLabel(task.date)}
@@ -456,7 +456,7 @@ function TaskTable({
                       size="icon-sm"
                       aria-label={`Delete ${taskCode(task.number)}`}
                       title="Delete task"
-                      className="hover:bg-destructive/10 hover:text-destructive text-black/45"
+                      className="hover:bg-destructive/10 hover:text-destructive text-black/55"
                       onClick={() => setTarget(task)}
                     >
                       <Trash2 />
@@ -673,7 +673,7 @@ function NewTaskDialog({
                 value={date}
                 onChange={(event) => setDate(event.target.value)}
               />
-              <p className="mt-1 px-1 text-[11px] text-black/45">
+              <p className="mt-1 px-1 text-[11px] text-black/55">
                 {date ? weekLabel(date) : ""}
               </p>
             </Field>

@@ -238,7 +238,7 @@ export function EditVariableDialog({
         <label className="mt-3.5 block space-y-1.5">
           <span className="text-xs font-medium text-black/70">
             New value{" "}
-            <span className="font-mono text-[10px] text-black/40">
+            <span className="font-mono text-[10px] text-black/55">
               leave empty to keep
             </span>
           </span>
@@ -360,7 +360,7 @@ export function MoveDialog({
             />
           </div>
         ) : (
-          <p className="font-mono text-[10.5px] text-black/45">
+          <p className="font-mono text-[10.5px] text-black/55">
             No other group to move to. Create one first.
           </p>
         )}
@@ -535,7 +535,7 @@ export function UploadDialog({
         <div className="space-y-3">
           <div className="grid gap-3 md:grid-cols-2">
             <div className="flex min-h-80 min-w-0 flex-col rounded-2xl border border-black/[0.08] bg-white p-3.5 transition-colors duration-150 focus-within:border-black/25">
-              <span className="font-mono text-[9px] tracking-[0.12em] text-black/40 uppercase">
+              <span className="font-mono text-[9px] tracking-[0.12em] text-black/55 uppercase">
                 Paste
               </span>
               <Textarea
@@ -546,7 +546,7 @@ export function UploadDialog({
                 spellCheck={false}
                 aria-label="Paste .env contents"
                 placeholder={"DATABASE_URL=postgres://…\nSTRIPE_KEY=sk_live_…"}
-                className="mt-2 min-h-0 w-full flex-1 resize-none bg-transparent font-mono text-xs leading-relaxed placeholder:text-black/25"
+                className="mt-2 min-h-0 w-full flex-1 resize-none bg-transparent font-mono text-xs leading-relaxed placeholder:text-black/50"
               />
               <Button
                 type="button"
@@ -582,7 +582,7 @@ export function UploadDialog({
                   : "border-black/15 bg-white/50",
               )}
             >
-              <FileUp className="size-6 text-black/25" />
+              <FileUp className="size-6 text-black/55" />
               <p className="mt-3 text-[13px] font-medium text-black/70">
                 Drop a .env file here
               </p>
@@ -595,13 +595,13 @@ export function UploadDialog({
               >
                 Browse
               </Button>
-              <p className="mt-2.5 font-mono text-[9.5px] tracking-[0.1em] text-black/35 uppercase">
+              <p className="mt-2.5 font-mono text-[9.5px] tracking-[0.1em] text-black/55 uppercase">
                 Any file, up to 1 MB
               </p>
             </div>
           </div>
 
-          <p className="min-h-4 text-xs text-black/50">{note}</p>
+          <p className="min-h-4 text-xs text-black/55">{note}</p>
         </div>
       ) : (
         <form action={formAction} className="space-y-4">
@@ -680,7 +680,7 @@ export function UploadDialog({
                         placeholder="CLIENT_KEY"
                         className={cn(
                           "h-8 min-w-0 flex-1 font-mono",
-                          draft.include ? "text-black/80" : "text-black/35",
+                          draft.include ? "text-black/80" : "text-black/55",
                           badKey && "border-red-400 focus:border-red-500",
                         )}
                       />
@@ -743,7 +743,7 @@ export function UploadDialog({
                             className={cn(
                               "px-2 py-0.5 text-[11px] font-medium",
                               draft.replace
-                                ? "text-black/45 hover:bg-black/[0.04]"
+                                ? "text-black/55 hover:bg-black/[0.04]"
                                 : "bg-black/[0.06] text-black",
                             )}
                             onClick={() => update(draft.id, { replace: false })}
@@ -758,7 +758,7 @@ export function UploadDialog({
                               "px-2 py-0.5 text-[11px] font-medium",
                               draft.replace
                                 ? "bg-black/[0.06] text-black"
-                                : "text-black/45 hover:bg-black/[0.04]",
+                                : "text-black/55 hover:bg-black/[0.04]",
                             )}
                             onClick={() => update(draft.id, { replace: true })}
                           >
@@ -796,7 +796,7 @@ export function UploadDialog({
             </Button>
           </div>
 
-          {note ? <p className="text-xs text-black/50">{note}</p> : null}
+          {note ? <p className="text-xs text-black/55">{note}</p> : null}
 
           <Problem state={state} />
           <Footer
@@ -915,7 +915,7 @@ export function SourceDialog({
                   <span className="block text-[13px] font-semibold">
                     {holder.name}
                   </span>
-                  <span className="block font-mono text-[10.5px] text-black/50">
+                  <span className="block font-mono text-[10.5px] text-black/55">
                     fingerprint {holder.fingerprint}
                   </span>
                 </span>

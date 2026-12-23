@@ -372,6 +372,7 @@ body:has(.admin-shell:not([data-theme="dark"])),
 @media (min-width: 768px) {
   body:has(.admin-shell) {
     --select-height: 2rem;
+    --button-lg: 2rem;
   }
 }
 
@@ -1763,7 +1764,7 @@ html[data-keys] body:has(.admin-shell) [data-sidebar="sidebar"] :focus-visible {
   float: left;
   height: 0;
   pointer-events: none;
-  color: color-mix(in srgb, var(--color-black) 25%, transparent);
+  color: color-mix(in srgb, var(--color-black) 55%, transparent);
 }
 
 /* Hero AI-layer diagram. pathLength="1" so one keyframe fits every branch. */

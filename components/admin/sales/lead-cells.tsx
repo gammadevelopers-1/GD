@@ -131,7 +131,7 @@ export function StarButton({
         "size-7 min-w-7 shrink-0 px-0 aria-pressed:bg-transparent data-[state=on]:bg-transparent",
         on
           ? "text-amber-600 hover:text-amber-700"
-          : "text-[#b9c4be] hover:text-amber-600",
+          : "text-[#87928c] hover:text-amber-600",
         className,
       )}
       {...props}

@@ -367,7 +367,7 @@ export function ProjectWorkspace({
 
 function BoardName({ children }: { children: React.ReactNode }) {
   return (
-    <span className="shrink-0 font-mono text-[10px] tracking-[0.14em] text-black/35 uppercase">
+    <span className="shrink-0 font-mono text-[10px] tracking-[0.14em] text-black/55 uppercase">
       {children}
     </span>
   );

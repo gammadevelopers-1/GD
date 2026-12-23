@@ -117,7 +117,7 @@ function SaveState({
 }) {
   if (!canEdit) {
     return (
-      <span className="inline-flex items-center gap-1.5 text-[11px] text-black/40">
+      <span className="inline-flex items-center gap-1.5 text-[11px] text-black/55">
         <Lock className="size-3" />
         View only
       </span>
@@ -144,7 +144,7 @@ function SaveState({
 
   if (status === "saving") {
     return (
-      <span className="inline-flex items-center gap-1.5 text-[11px] text-black/45">
+      <span className="inline-flex items-center gap-1.5 text-[11px] text-black/55">
         <Loader2 className="size-3 animate-spin" />
         Saving…
       </span>
@@ -153,7 +153,7 @@ function SaveState({
 
   if (status === "saved") {
     return (
-      <span className="inline-flex items-center gap-1.5 text-[11px] text-black/45">
+      <span className="inline-flex items-center gap-1.5 text-[11px] text-black/55">
         <Check className="text-gd-green-edge size-3" />
         Saved
       </span>
@@ -161,11 +161,11 @@ function SaveState({
   }
 
   if (status === "dirty") {
-    return <span className="text-[11px] text-black/35">Unsaved changes</span>;
+    return <span className="text-[11px] text-black/55">Unsaved changes</span>;
   }
 
   return (
-    <span className="truncate text-[11px] text-black/35">
+    <span className="truncate text-[11px] text-black/55">
       {updatedAt
         ? `Last edited ${formatDate(updatedAt.slice(0, 10))}${updatedBy ? ` by ${updatedBy}` : ""}`
         : "Nothing written yet"}

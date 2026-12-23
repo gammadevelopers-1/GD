@@ -435,7 +435,7 @@ function SheetBody({
               <li key={entry.key} className="relative">
                 <span className="bg-gd-green absolute top-1.5 -left-[19.5px] size-[6px] rounded-full" />
                 {entry.node}
-                <p className="mt-0.5 text-[11.5px] text-black/50 tabular-nums">
+                <p className="mt-0.5 text-[11.5px] text-black/55 tabular-nums">
                   {formatShortDay(entry.at, timezone)},{" "}
                   {formatTime(entry.at, timezone)}
                 </p>

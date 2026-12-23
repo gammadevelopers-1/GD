@@ -52,7 +52,7 @@ export function MonoLabel({
   return (
     <span
       className={cn(
-        "font-mono text-[10px] tracking-[0.14em] text-black/50 uppercase",
+        "font-mono text-[10px] tracking-[0.14em] text-black/55 uppercase",
         className,
       )}
     >

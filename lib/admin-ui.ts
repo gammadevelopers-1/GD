@@ -10,7 +10,7 @@ export const TEXT_META = "text-black/60";
 
 export const TEXT_QUIET = "text-black/55";
 
-export const ICON_QUIET = "text-black/45";
+export const ICON_QUIET = "text-black/55";
 
 export const TEXT_DARK_BODY = "text-white";
 
@@ -28,29 +28,29 @@ export const CARD_HOVER =
 
 export const ROW_HOVER = "transition-colors duration-150 hover:bg-white/70";
 
-export const ICON_BUTTON = `grid size-7 place-items-center rounded-lg text-black/35 transition duration-150 hover:bg-black/[0.05] hover:text-black active:scale-95 ${FOCUS_RING}`;
+export const ICON_BUTTON = `grid size-7 place-items-center rounded-lg text-black/55 transition duration-150 hover:bg-black/[0.05] hover:text-black active:scale-95 ${FOCUS_RING}`;
 
-export const ICON_BUTTON_DANGER = `grid size-7 place-items-center rounded-lg text-black/35 transition duration-150 hover:bg-red-50 hover:text-red-700 active:scale-95 ${FOCUS_RING}`;
+export const ICON_BUTTON_DANGER = `grid size-7 place-items-center rounded-lg text-black/55 transition duration-150 hover:bg-red-50 hover:text-red-700 active:scale-95 ${FOCUS_RING}`;
 
 export const BUTTON_PRIMARY = `inline-flex items-center justify-center gap-2 rounded-lg bg-gd-panel-dark px-3.5 text-[13px] font-semibold text-white transition duration-200 hover:bg-black hover:shadow-[0_10px_24px_rgba(20,23,26,0.18)] active:scale-[0.98] disabled:pointer-events-none disabled:opacity-60 ${FOCUS_RING}`;
 
 export const BUTTON_SECONDARY = `inline-flex items-center justify-center gap-2 rounded-lg border border-black/[0.1] bg-white px-3.5 text-[13px] font-medium text-black/65 transition duration-200 hover:border-black/25 hover:text-black active:scale-[0.98] disabled:pointer-events-none disabled:opacity-60 ${FOCUS_RING}`;
 
-export const BUTTON_GHOST = `inline-flex items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-black/45 transition duration-150 hover:bg-black/[0.045] hover:text-black active:scale-[0.98] ${FOCUS_RING}`;
+export const BUTTON_GHOST = `inline-flex items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-black/55 transition duration-150 hover:bg-black/[0.045] hover:text-black active:scale-[0.98] ${FOCUS_RING}`;
 
 export const BUTTON_DANGER = `inline-flex items-center justify-center gap-1.5 rounded-lg bg-red-600 px-3 text-xs font-semibold text-white transition duration-200 hover:bg-red-700 hover:shadow-[0_8px_20px_rgba(220,38,38,0.25)] active:scale-[0.98] ${FOCUS_RING}`;
 
-export const INPUT = `w-full rounded-lg border border-black/[0.09] bg-white px-3 text-[13px] outline-none transition duration-150 placeholder:text-black/30 hover:border-black/20 focus:border-black/35 focus-visible:ring-0`;
+export const INPUT = `w-full rounded-lg border border-black/[0.09] bg-white px-3 text-[13px] outline-none transition duration-150 placeholder:text-black/50 hover:border-black/20 focus:border-black/35 focus-visible:ring-0`;
 
 export const INPUT_DARK =
   "h-12 w-full rounded-xl border border-white/10 bg-white/[0.055] px-4 text-[15px] text-white transition outline-none placeholder:text-white/25 focus:border-brand/60 disabled:cursor-not-allowed disabled:opacity-40 autofill:bg-clip-padding autofill:caret-white autofill:shadow-[inset_0_0_0_60px_#15181b] autofill:[-webkit-text-fill-color:white]";
 
-export const INPUT_SMALL = `rounded-lg border border-black/[0.09] bg-white px-2.5 text-xs outline-none transition duration-150 placeholder:text-black/30 hover:border-black/20 focus:border-black/35 focus-visible:ring-0`;
+export const INPUT_SMALL = `rounded-lg border border-black/[0.09] bg-white px-2.5 text-xs outline-none transition duration-150 placeholder:text-black/50 hover:border-black/20 focus:border-black/35 focus-visible:ring-0`;
 
 export const REVEAL_ON_HOVER =
   "opacity-100 transition-opacity duration-150 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100";
 
-export const DASHED_ACTION = `flex w-full items-center justify-center gap-2 rounded-[20px] border border-dashed border-black/12 bg-white/40 px-4 py-4 text-xs font-semibold text-black/50 transition duration-200 hover:border-brand/60 hover:bg-brand/[0.06] hover:text-gd-green-deep active:scale-[0.995] ${FOCUS_RING}`;
+export const DASHED_ACTION = `flex w-full items-center justify-center gap-2 rounded-[20px] border border-dashed border-black/12 bg-white/40 px-4 py-4 text-xs font-semibold text-black/55 transition duration-200 hover:border-brand/60 hover:bg-brand/[0.06] hover:text-gd-green-deep active:scale-[0.995] ${FOCUS_RING}`;
 
 export type Tone = "ok" | "warning" | "danger" | "info" | "muted";
 

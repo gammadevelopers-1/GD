@@ -106,9 +106,9 @@ export function BoardsPanel({
   if (!weeks.length) {
     return (
       <section className="card-surface rounded-2xl border border-black/[0.06] p-8 text-center">
-        <Lightbulb className="mx-auto size-6 text-black/25" />
+        <Lightbulb className="mx-auto size-6 text-black/55" />
         <h2 className="mt-3 text-[15px] font-semibold">No weeks planned yet</h2>
-        <p className="mx-auto mt-1.5 max-w-md text-[13px] leading-6 text-black/45">
+        <p className="mx-auto mt-1.5 max-w-md text-[13px] leading-6 text-black/55">
           A week holds two boards: ideas on the left, and what actually happened
           on the right.
         </p>
@@ -217,7 +217,7 @@ function WeekBoards({
               {blockedCount} blocked
             </span>
           ) : null}
-          <span className="font-mono text-[10px] text-black/40">
+          <span className="font-mono text-[10px] text-black/55">
             {week.done}/{week.total} done · due {formatDate(week.dueOn)}
           </span>
         </div>
@@ -387,8 +387,8 @@ export function BoardColumn({
         <h4 className="text-[12px] font-semibold tracking-[-0.01em]">
           {title}
         </h4>
-        <span className="font-mono text-[10px] text-black/30">{count}</span>
-        <span className="ml-auto hidden text-[10px] text-black/30 sm:block">
+        <span className="font-mono text-[10px] text-black/55">{count}</span>
+        <span className="ml-auto hidden text-[10px] text-black/55 sm:block">
           {hint}
         </span>
       </div>
@@ -399,7 +399,7 @@ export function BoardColumn({
 
 export function EmptyNote({ children }: { children: React.ReactNode }) {
   return (
-    <p className="rounded-xl border border-dashed border-black/10 px-3 py-4 text-center text-[11px] text-black/35">
+    <p className="rounded-xl border border-dashed border-black/10 px-3 py-4 text-center text-[11px] text-black/55">
       {children}
     </p>
   );
@@ -479,7 +479,7 @@ export function CardRow({
           onClick={() => setOpen((value) => !value)}
           aria-expanded={open}
           className={cn(
-            "mt-0.5 shrink-0 rounded text-black/30 transition hover:text-black/70",
+            "mt-0.5 shrink-0 rounded text-black/55 transition hover:text-black/70",
             FOCUS_RING,
           )}
           aria-label={open ? "Collapse card" : "Expand card"}
@@ -511,7 +511,7 @@ export function CardRow({
               className={cn(
                 "block min-w-0 text-[13px] leading-5 font-medium",
                 status === "completed"
-                  ? "text-black/40 line-through"
+                  ? "text-black/55 line-through"
                   : "text-black/80",
               )}
             >
@@ -529,13 +529,13 @@ export function CardRow({
               {CARD_STATUS_LABEL[status]}
             </span>
             {card.carriedFromWeek ? (
-              <span className="inline-flex items-center gap-1 rounded-full border border-black/[0.08] bg-black/[0.02] px-2 py-0.5 text-[10px] text-black/45">
+              <span className="inline-flex items-center gap-1 rounded-full border border-black/[0.08] bg-black/[0.02] px-2 py-0.5 text-[10px] text-black/55">
                 <Undo2 className="size-2.5" />
                 from week {card.carriedFromWeek}
               </span>
             ) : null}
             {hasBody ? (
-              <span className="text-[10px] text-black/30">
+              <span className="text-[10px] text-black/55">
                 {card.blocks.length} block{card.blocks.length === 1 ? "" : "s"}
               </span>
             ) : null}
@@ -620,7 +620,7 @@ export function CardRow({
               {hasBody ? (
                 <BlockView blocks={card.blocks} signedUrls={signedUrls} />
               ) : (
-                <p className="text-[11px] text-black/35">
+                <p className="text-[11px] text-black/55">
                   Nothing written on this card yet.
                 </p>
               )}
@@ -671,7 +671,7 @@ function SaveIndicator({
     );
   }
   return (
-    <span className="flex shrink-0 items-center gap-1 text-[10px] text-black/40">
+    <span className="flex shrink-0 items-center gap-1 text-[10px] text-black/55">
       <Loader2 className="size-3 animate-spin" />
       Saving…
     </span>
@@ -793,7 +793,7 @@ function CardEditor({
           Draft with AI
         </Button>
         {draftNote ? (
-          <span className="text-[10px] text-black/45">{draftNote}</span>
+          <span className="text-[10px] text-black/55">{draftNote}</span>
         ) : null}
       </div>
 
@@ -861,7 +861,7 @@ function StatusControls({
   return (
     <div className="mt-3 space-y-2 border-t border-black/[0.06] pt-3">
       <div className="flex flex-wrap items-center gap-1.5">
-        <span className="text-[10px] text-black/35">Move to</span>
+        <span className="text-[10px] text-black/55">Move to</span>
         {NEXT_STATUSES[status].map((next) => (
           <Button
             variant="bare"
@@ -890,7 +890,7 @@ function StatusControls({
           </Button>
         ))}
         {moving ? (
-          <Loader2 className="size-3 animate-spin text-black/35" />
+          <Loader2 className="size-3 animate-spin text-black/55" />
         ) : null}
       </div>
 
@@ -908,7 +908,7 @@ function StatusControls({
           <div>
             <label
               htmlFor={`reason-${card.id}`}
-              className="text-[10px] font-medium text-black/50"
+              className="text-[10px] font-medium text-black/55"
             >
               {prompt.label}
               {prompt.required ? (
@@ -962,7 +962,7 @@ function StatusControls({
             )}
             Carry into week {nextWeek.number}
           </Button>
-          <span className="text-[10px] text-black/35">
+          <span className="text-[10px] text-black/55">
             Keeps the reason it slipped.
           </span>
         </form>
@@ -1079,7 +1079,7 @@ function AddWeekForm({
     >
       <input type="hidden" name="projectId" value={projectId} />
       <div className="grid gap-2 sm:grid-cols-3">
-        <label className="text-[11px] font-medium text-black/50">
+        <label className="text-[11px] font-medium text-black/55">
           Week number
           <Input
             variant="admin-sm"
@@ -1090,14 +1090,14 @@ function AddWeekForm({
             className={cn("mt-1 h-9 w-full md:h-8")}
           />
         </label>
-        <label className="text-[11px] font-medium text-black/50">
+        <label className="text-[11px] font-medium text-black/55">
           Starts on
           <FormDatePicker
             name="startsOn"
             triggerClassName={cn(INPUT_SMALL, "mt-1 h-9 md:h-8 w-full")}
           />
         </label>
-        <label className="text-[11px] font-medium text-black/50">
+        <label className="text-[11px] font-medium text-black/55">
           Due on
           <FormDatePicker
             name="dueOn"

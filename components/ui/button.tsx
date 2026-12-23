@@ -24,27 +24,27 @@ const buttonVariants = cva(
         "admin-secondary":
           "gap-2 rounded-lg border border-black/[0.1] bg-white px-3.5 text-[13px] font-medium text-black/65 hover:border-black/25 hover:text-black active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-gd-green/40 focus-visible:outline-none",
         "admin-ghost":
-          "gap-1.5 rounded-lg px-2.5 text-xs font-medium text-black/45 hover:bg-black/[0.045] hover:text-black active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-gd-green/40 focus-visible:outline-none",
+          "gap-1.5 rounded-lg px-2.5 text-xs font-medium text-black/55 hover:bg-black/[0.045] hover:text-black active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-gd-green/40 focus-visible:outline-none",
         "admin-danger":
           "gap-1.5 rounded-lg bg-red-600 px-3 text-xs font-semibold text-white hover:bg-red-700 hover:shadow-[0_8px_20px_rgba(220,38,38,0.25)] active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-gd-green/40 focus-visible:outline-none",
         "admin-icon":
-          "size-7 rounded-lg text-black/35 hover:bg-black/[0.05] hover:text-black active:scale-95 focus-visible:ring-2 focus-visible:ring-gd-green/40 focus-visible:outline-none",
+          "size-7 rounded-lg text-black/55 hover:bg-black/[0.05] hover:text-black active:scale-95 focus-visible:ring-2 focus-visible:ring-gd-green/40 focus-visible:outline-none",
         "admin-icon-danger":
-          "size-7 rounded-lg text-black/35 hover:bg-red-50 hover:text-red-700 active:scale-95 focus-visible:ring-2 focus-visible:ring-gd-green/40 focus-visible:outline-none",
+          "size-7 rounded-lg text-black/55 hover:bg-red-50 hover:text-red-700 active:scale-95 focus-visible:ring-2 focus-visible:ring-gd-green/40 focus-visible:outline-none",
         marketing:
           "button-fill-fx marketing-primary-button gap-2 overflow-hidden rounded-full",
         "admin-cta":
           "button-fill-fx button-fill-fx--brand button-fill-fx--nudge bg-gd-panel-dark gap-2 rounded-lg px-3.5 text-[13px] font-semibold text-white",
         bare: "",
         "admin-dashed":
-          "w-full gap-2 rounded-[20px] border border-dashed border-black/12 bg-white/40 px-4 py-4 text-xs font-semibold text-black/50 hover:border-brand/60 hover:bg-brand/[0.06] hover:text-gd-green-deep active:scale-[0.995] focus-visible:ring-2 focus-visible:ring-gd-green/40 focus-visible:outline-none",
+          "w-full gap-2 rounded-[20px] border border-dashed border-black/12 bg-white/40 px-4 py-4 text-xs font-semibold text-black/55 hover:border-brand/60 hover:bg-brand/[0.06] hover:text-gd-green-deep active:scale-[0.995] focus-visible:ring-2 focus-visible:ring-gd-green/40 focus-visible:outline-none",
       },
       size: {
         default:
           "h-8 gap-1.5 px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2",
         xs: "h-6 gap-1 rounded-[min(var(--radius-md),10px)] px-2 text-xs in-data-[slot=button-group]:rounded-lg has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3",
         sm: "h-7 gap-1 rounded-[min(var(--radius-md),12px)] px-2.5 text-[0.8rem] in-data-[slot=button-group]:rounded-lg has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3.5",
-        lg: "h-9 gap-1.5 px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2",
+        lg: "h-(--button-lg,2.25rem) gap-1.5 px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2",
         icon: "size-8",
         "icon-xs":
           "size-6 rounded-[min(var(--radius-md),10px)] in-data-[slot=button-group]:rounded-lg [&_svg:not([class*='size-'])]:size-3",

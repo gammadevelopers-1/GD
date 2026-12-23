@@ -19,7 +19,7 @@ export function ProfileEditor({ profile }: { profile: MyProfile }) {
   return (
     <Card className="bg-gd-panel border-black/[0.07] py-0 shadow-none">
       <CardContent className="p-5">
-        <h2 className="mb-4 font-mono text-[9px] tracking-[0.16em] text-black/35 uppercase">
+        <h2 className="mb-4 font-mono text-[9px] tracking-[0.16em] text-black/55 uppercase">
           Edit details
         </h2>
 

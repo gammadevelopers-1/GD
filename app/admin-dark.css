@@ -43,7 +43,7 @@ body:has(.admin-shell[data-theme="dark"])
   --color-secondary-foreground: var(--color-dark-head);
   --color-accent: rgba(255, 255, 255, 0.08);
   --color-accent-foreground: var(--color-dark-head);
-  --color-destructive: #f87171;
+  --color-destructive: #fca5a5;
   --color-surface: var(--color-dark-row);
   --color-gd-panel: var(--color-dark-row);
   --color-gd-panel-dark: var(--color-dark-head);
@@ -156,14 +156,11 @@ body:has(.admin-shell[data-theme="dark"])
 }
 
 body:has(.admin-shell[data-theme="dark"])
-  :is([data-sales], [data-sales] [data-slot="card"]) {
+  :is([data-sales], [data-sales] [data-slot="card"]),
+body:has(.admin-shell[data-theme="dark"])
+  > :is([data-slot$="-content"], [data-radix-popper-content-wrapper]) {
   --color-card: var(--color-dark-row);
   --color-card-foreground: var(--color-dark-head);
-}
-
-body:has(.admin-shell[data-theme="dark"]) [data-sales="page"] {
-  --color-primary: var(--color-gd-primary);
-  --color-primary-foreground: var(--color-gd-ink);
   color: var(--color-dark-head);
 }
 

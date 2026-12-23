@@ -44,7 +44,7 @@ export default async function WorkProjectsPage() {
                 <span className="text-foreground truncate text-sm font-semibold">
                   {project.name}
                 </span>
-                <span className="shrink-0 text-xs text-black/50">
+                <span className="shrink-0 text-xs text-black/55">
                   {project.open} open · {project.done} done
                 </span>
               </Link>

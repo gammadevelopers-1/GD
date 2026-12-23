@@ -8,12 +8,12 @@ export function DeliveryPulse({ weeks }: { weeks: DeliveryWeek[] }) {
   return (
     <Card className="bg-gd-panel gap-0 border-black/[0.07] py-0 shadow-none">
       <CardContent className="p-5">
-        <span className="font-mono text-[9px] tracking-[0.16em] text-black/40 uppercase">
+        <span className="font-mono text-[9px] tracking-[0.16em] text-black/55 uppercase">
           Work closed, last six weeks
         </span>
 
         {quiet ? (
-          <p className="mt-4 text-[12px] text-black/40">
+          <p className="mt-4 text-[12px] text-black/55">
             Nothing has been ticked off in six weeks.
           </p>
         ) : (
@@ -32,7 +32,7 @@ export function DeliveryPulse({ weeks }: { weeks: DeliveryWeek[] }) {
                   <span
                     className={cn(
                       "font-mono text-[10px] tabular-nums",
-                      now ? "text-gd-green-deep" : "text-black/35",
+                      now ? "text-gd-green-deep" : "text-black/55",
                     )}
                   >
                     {week.done}
@@ -47,7 +47,7 @@ export function DeliveryPulse({ weeks }: { weeks: DeliveryWeek[] }) {
                   <span
                     className={cn(
                       "font-mono text-[9px] tracking-[0.08em]",
-                      now ? "text-gd-green-deep" : "text-black/30",
+                      now ? "text-gd-green-deep" : "text-black/55",
                     )}
                   >
                     {week.label}

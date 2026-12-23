@@ -141,7 +141,7 @@ export function WeekBoardArea({
             <span className="hidden sm:inline">Idea Board</span>
           </Button>
 
-          <span className="font-mono text-[10px] tracking-[0.14em] text-black/35 uppercase">
+          <span className="font-mono text-[10px] tracking-[0.14em] text-black/55 uppercase">
             Week {week.number} work
           </span>
 

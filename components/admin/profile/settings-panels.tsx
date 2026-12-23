@@ -93,7 +93,7 @@ const SECTIONS = [
 ] as const;
 
 const STRENGTH = [
-  { label: "—", bar: "bg-black/15", ink: "text-black/40" },
+  { label: "—", bar: "bg-black/15", ink: "text-black/55" },
   { label: "Weak", bar: "bg-red-500", ink: "text-red-600" },
   { label: "Fair", bar: "bg-amber-500", ink: "text-amber-600" },
   { label: "Good", bar: "bg-lime-500", ink: "text-lime-700" },
@@ -131,7 +131,7 @@ function Panel({
         <h2
           className={cn(
             "mb-4 font-mono text-[9px] tracking-[0.16em] uppercase",
-            tone === "danger" ? "text-red-700" : "text-black/35",
+            tone === "danger" ? "text-red-700" : "text-black/55",
           )}
         >
           {title}
@@ -173,7 +173,7 @@ export function SettingsWorkspace({
       className="gap-6 max-sm:flex-col"
     >
       <div className="shrink-0 sm:w-52">
-        <span className="mb-1.5 block px-3 font-mono text-[9px] tracking-[0.16em] text-black/35 uppercase">
+        <span className="mb-1.5 block px-3 font-mono text-[9px] tracking-[0.16em] text-black/55 uppercase">
           Settings
         </span>
         <TabsList
@@ -287,7 +287,7 @@ function AccountPanel({ profile }: { profile: MyProfile }) {
         >
           {ROLE_LABELS[profile.role]}
         </Badge>
-        <span className="font-mono text-[10.5px] tracking-[0.14em] text-black/40 uppercase">
+        <span className="font-mono text-[10.5px] tracking-[0.14em] text-black/55 uppercase">
           Joined {formatDate(profile.createdAt.slice(0, 10))}
         </span>
         <Button
@@ -494,7 +494,7 @@ function NotificationsPanel({ profile }: { profile: MyProfile }) {
                   <span className="block text-[13.5px] font-semibold text-black/85">
                     {row.title}
                   </span>
-                  <span className="mt-0.5 block text-[12px] font-normal text-black/50">
+                  <span className="mt-0.5 block text-[12px] font-normal text-black/55">
                     {row.body}
                   </span>
                 </span>
@@ -564,7 +564,7 @@ function SessionRow({ session }: { session: MySession }) {
           "grid size-8 shrink-0 place-items-center rounded-lg",
           session.current
             ? "bg-brand/12 text-gd-green-deep"
-            : "bg-black/[0.05] text-black/45",
+            : "bg-black/[0.05] text-black/55",
         )}
       >
         <DeviceIcon kind={session.device.kind} />
@@ -625,12 +625,12 @@ function SessionsPanel({ sessions }: { sessions: MySession[] }) {
           ))}
         </ul>
       ) : (
-        <p className="text-[12px] text-black/40">
+        <p className="text-[12px] text-black/55">
           No sessions on record for this account.
         </p>
       )}
 
-      <p className="mt-3 text-[11.5px] text-black/40">
+      <p className="mt-3 text-[11.5px] text-black/55">
         Last-active time follows token refresh, roughly hourly, so it reads as
         &ldquo;around then&rdquo; rather than to the minute.
       </p>
@@ -915,7 +915,7 @@ function PersonSessionRow({
           "grid size-8 shrink-0 place-items-center rounded-lg",
           session.current
             ? "bg-brand/12 text-gd-green-deep"
-            : "bg-black/[0.05] text-black/45",
+            : "bg-black/[0.05] text-black/55",
         )}
       >
         <DeviceIcon kind={session.device.kind} />
@@ -1002,7 +1002,7 @@ function PersonCard({
             type="button"
             aria-label={`${open ? "Collapse" : "Expand"} ${person.name}`}
             className={cn(
-              "grid size-6 shrink-0 place-items-center rounded-md text-black/45 transition duration-150 hover:bg-black/[0.06] hover:text-black",
+              "grid size-6 shrink-0 place-items-center rounded-md text-black/55 transition duration-150 hover:bg-black/[0.06] hover:text-black",
               FOCUS_RING,
             )}
           >
@@ -1041,7 +1041,7 @@ function PersonCard({
               </span>
             ) : null}
           </p>
-          <p className="mt-0.5 truncate text-[11.5px] text-black/50">
+          <p className="mt-0.5 truncate text-[11.5px] text-black/55">
             {person.email} ·{" "}
             <b className="font-semibold text-black/70">
               {count} active device{count === 1 ? "" : "s"}
@@ -1095,7 +1095,7 @@ function PersonCard({
             ))}
           </ul>
         ) : (
-          <p className="px-3.5 py-3.5 text-[12px] text-black/40">
+          <p className="px-3.5 py-3.5 text-[12px] text-black/55">
             No device is signed in to this account.
           </p>
         )}
@@ -1129,7 +1129,7 @@ function UserSessionsPanel({ people }: { people: PersonSessions[] }) {
     <Panel title={`Signed in · ${live} device${live === 1 ? "" : "s"}`}>
       <div className="mb-3.5 flex flex-wrap items-center gap-2.5">
         <div className="relative min-w-45 flex-1">
-          <Search className="pointer-events-none absolute top-1/2 left-3 size-3.75 -translate-y-1/2 text-black/40" />
+          <Search className="pointer-events-none absolute top-1/2 left-3 size-3.75 -translate-y-1/2 text-black/55" />
           <Input
             variant="admin"
             value={query}
@@ -1176,7 +1176,7 @@ function UserSessionsPanel({ people }: { people: PersonSessions[] }) {
           ))}
         </div>
       ) : (
-        <p className="py-2 text-[12px] text-black/40">
+        <p className="py-2 text-[12px] text-black/55">
           Nobody matches “{query}”.
         </p>
       )}

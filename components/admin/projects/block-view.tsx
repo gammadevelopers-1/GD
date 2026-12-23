@@ -135,7 +135,7 @@ export function BlockView({
             ) : (
               <div
                 key={index}
-                className="flex h-20 items-center justify-center rounded-xl border border-dashed border-black/12 text-[11px] text-black/35"
+                className="flex h-20 items-center justify-center rounded-xl border border-dashed border-black/12 text-[11px] text-black/55"
               >
                 Image unavailable
               </div>
@@ -150,12 +150,12 @@ export function BlockView({
                 rel="noreferrer noopener"
                 className="flex items-center gap-2.5 rounded-xl border border-black/[0.08] px-3 py-2.5 transition hover:border-black/20 hover:bg-white"
               >
-                <FileText className="size-4 shrink-0 text-black/40" />
+                <FileText className="size-4 shrink-0 text-black/55" />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[13px] font-medium">
                     {block.name}
                   </span>
-                  <span className="block text-[10px] text-black/35">
+                  <span className="block text-[10px] text-black/55">
                     {formatBytes(block.size)}
                   </span>
                 </span>
@@ -172,7 +172,7 @@ export function BlockView({
                 <span className="text-gd-green-deep min-w-0 flex-1 truncate text-[13px] font-medium">
                   {block.name}
                 </span>
-                <span className="shrink-0 text-[10px] text-black/40">
+                <span className="shrink-0 text-[10px] text-black/55">
                   open on Technical
                 </span>
               </div>

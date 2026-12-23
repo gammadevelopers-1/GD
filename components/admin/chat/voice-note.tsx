@@ -134,7 +134,7 @@ export function VoiceNote({ file }: { file: ChatFile }) {
             className="absolute inset-0 h-full cursor-pointer opacity-0"
           />
         </div>
-        <span className="text-[11px] text-black/45 tabular-nums">
+        <span className="text-[11px] text-black/55 tabular-nums">
           {clock(time > 0 ? time : length)}
         </span>
       </div>

@@ -68,7 +68,7 @@ export function ProjectKeys({
           <h2 className="text-foreground text-sm font-semibold">
             Keys and values
           </h2>
-          <p className="mt-0.5 text-xs text-black/50">
+          <p className="mt-0.5 text-xs text-black/55">
             Envs, passwords, anything important. Stored encrypted; only the team
             can see them.
           </p>
@@ -93,8 +93,8 @@ export function ProjectKeys({
         </ul>
       ) : !adding ? (
         <div className="flex flex-col items-center gap-2 px-6 py-10 text-center">
-          <KeyRound className="size-5 text-black/30" />
-          <p className="text-xs text-black/50">Nothing stored yet.</p>
+          <KeyRound className="size-5 text-black/55" />
+          <p className="text-xs text-black/55">Nothing stored yet.</p>
         </div>
       ) : null}
 
@@ -196,7 +196,7 @@ function SecretRow({
         <p className="text-foreground truncate font-mono text-[13px] font-medium">
           {secret.key}
         </p>
-        <p className="mt-0.5 text-[11px] text-black/40">
+        <p className="mt-0.5 text-[11px] text-black/55">
           {secret.updatedBy ? `${secret.updatedBy} · ` : ""}
           {when.format(new Date(secret.updatedAt))}
         </p>
@@ -208,7 +208,7 @@ function SecretRow({
             {value || " "}
           </pre>
         ) : (
-          <p className="px-0.5 pt-1 font-mono text-[13px] tracking-[0.2em] text-black/35 select-none">
+          <p className="px-0.5 pt-1 font-mono text-[13px] tracking-[0.2em] text-black/55 select-none">
             ••••••••••••
           </p>
         )}

@@ -101,7 +101,7 @@ async function ProfileBody({ viewer }: { viewer: Viewer }) {
           <Card className="bg-gd-panel border-black/[0.07] py-0 shadow-none">
             <CardContent className="p-5">
               <div className="mb-4 flex items-center justify-between gap-3">
-                <h2 className="font-mono text-[9px] tracking-[0.16em] text-black/35 uppercase">
+                <h2 className="font-mono text-[9px] tracking-[0.16em] text-black/55 uppercase">
                   Projects · {profile.projects.length}
                 </h2>
                 <Link
@@ -127,7 +127,7 @@ async function ProfileBody({ viewer }: { viewer: Viewer }) {
                           {project.name}
                         </span>
                         {project.responsibility ? (
-                          <span className="shrink-0 truncate text-[11px] text-black/40">
+                          <span className="shrink-0 truncate text-[11px] text-black/55">
                             {project.responsibility}
                           </span>
                         ) : null}
@@ -136,7 +136,7 @@ async function ProfileBody({ viewer }: { viewer: Viewer }) {
                   ))}
                 </ul>
               ) : (
-                <p className="text-[12px] text-black/40">
+                <p className="text-[12px] text-black/55">
                   You are not on a project yet.
                 </p>
               )}
@@ -146,7 +146,7 @@ async function ProfileBody({ viewer }: { viewer: Viewer }) {
 
         <Card className="bg-gd-panel border-black/[0.07] py-0 shadow-none">
           <CardContent className="p-5">
-            <h2 className="mb-4 font-mono text-[9px] tracking-[0.16em] text-black/35 uppercase">
+            <h2 className="mb-4 font-mono text-[9px] tracking-[0.16em] text-black/55 uppercase">
               Your record
             </h2>
 
@@ -205,7 +205,7 @@ async function ProfileBody({ viewer }: { viewer: Viewer }) {
 
             {profile.documents.length ? (
               <>
-                <h2 className="mt-6 mb-3 font-mono text-[9px] tracking-[0.16em] text-black/35 uppercase">
+                <h2 className="mt-6 mb-3 font-mono text-[9px] tracking-[0.16em] text-black/55 uppercase">
                   Documents · {profile.documents.length}
                 </h2>
                 <ul className="space-y-2">
@@ -217,7 +217,7 @@ async function ProfileBody({ viewer }: { viewer: Viewer }) {
                         CARD_HOVER,
                       )}
                     >
-                      <FileText className="size-4 shrink-0 text-black/35" />
+                      <FileText className="size-4 shrink-0 text-black/55" />
                       <span className="min-w-0 flex-1 truncate text-[13px] text-black/80">
                         {document.fileName}
                       </span>
@@ -238,7 +238,7 @@ async function ProfileBody({ viewer }: { viewer: Viewer }) {
               </>
             ) : null}
 
-            <p className="mt-5 text-[11.5px] text-black/40">
+            <p className="mt-5 text-[11.5px] text-black/55">
               The Super Admin keeps these details. Ask them to change anything
               here.
             </p>

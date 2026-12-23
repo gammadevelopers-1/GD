@@ -43,7 +43,7 @@ export function AuditHistory({ entries }: { entries: ProjectAuditEntry[] }) {
     <section className={cn(PANEL, "px-5 py-5 sm:px-6")}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
-          <History className="size-4 text-black/45" />
+          <History className="size-4 text-black/55" />
           <h2 className="text-[15.5px] font-semibold tracking-[-0.025em]">
             Audit history
           </h2>
@@ -150,7 +150,7 @@ function AuditRow({ entry }: { entry: ProjectAuditEntry }) {
             </span>
           </p>
 
-          <span className="inline-flex shrink-0 items-center gap-1.5 font-mono text-[10px] text-black/40 tabular-nums">
+          <span className="inline-flex shrink-0 items-center gap-1.5 font-mono text-[10px] text-black/55 tabular-nums">
             <Clock3 className="size-3" />
             {shortStamp(occurred)}
           </span>
@@ -158,7 +158,7 @@ function AuditRow({ entry }: { entry: ProjectAuditEntry }) {
 
         <div className="mt-1.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 pl-0 sm:pl-[3.6rem]">
           {place ? (
-            <span className="text-[11.5px] text-black/45">{place}</span>
+            <span className="text-[11.5px] text-black/55">{place}</span>
           ) : (
             <span />
           )}
@@ -168,7 +168,7 @@ function AuditRow({ entry }: { entry: ProjectAuditEntry }) {
             onClick={() => setOpen((was) => !was)}
             aria-expanded={open}
             className={cn(
-              "inline-flex cursor-pointer items-center gap-1 rounded text-[11.5px] text-black/50 transition-colors duration-150 hover:text-black",
+              "inline-flex cursor-pointer items-center gap-1 rounded text-[11.5px] text-black/55 transition-colors duration-150 hover:text-black",
               FOCUS_RING,
             )}
           >
@@ -189,7 +189,7 @@ function AuditRow({ entry }: { entry: ProjectAuditEntry }) {
           <Fact label="Who">
             {entry.actorEmail ?? entry.actor}
             {role ? (
-              <span className="ml-1.5 font-mono text-[10px] text-black/40">
+              <span className="ml-1.5 font-mono text-[10px] text-black/55">
                 {role}
               </span>
             ) : null}
@@ -215,7 +215,7 @@ function Fact({
 }) {
   return (
     <div className="flex flex-col gap-0.5 sm:flex-row sm:gap-3">
-      <dt className="shrink-0 font-mono text-[8.5px] tracking-[0.1em] text-black/40 uppercase sm:w-24 sm:pt-1">
+      <dt className="shrink-0 font-mono text-[8.5px] tracking-[0.1em] text-black/55 uppercase sm:w-24 sm:pt-1">
         {label}
       </dt>
       <dd className="m-0 min-w-0 flex-1 text-xs break-words text-black/80">

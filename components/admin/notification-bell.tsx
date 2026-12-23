@@ -79,7 +79,7 @@ export function NotificationBell({ inbox }: { inbox: Inbox }) {
         >
           <Bell className="size-4" strokeWidth={1.6} />
           {shown.unread ? (
-            <span className="bg-gd-green absolute top-0 right-0 grid min-w-3.5 place-items-center rounded-full px-1 font-mono text-[8px] leading-3.5 font-semibold text-white tabular-nums max-md:top-1 max-md:right-1">
+            <span className="bg-brand text-gd-ink absolute top-0 right-0 grid min-w-3.5 place-items-center rounded-full px-1 font-mono text-[8px] leading-3.5 font-semibold tabular-nums max-md:top-1 max-md:right-1">
               {shown.unread > 9 ? "9+" : shown.unread}
             </span>
           ) : null}
@@ -93,7 +93,7 @@ export function NotificationBell({ inbox }: { inbox: Inbox }) {
         className="w-88 max-w-[calc(100vw-1.5rem)] p-0"
       >
         <div className="flex items-center justify-between gap-3 border-b border-black/[0.07] px-3.5 py-2.5">
-          <span className="font-mono text-[9px] tracking-[0.16em] text-black/35 uppercase">
+          <span className="font-mono text-[9px] tracking-[0.16em] text-black/55 uppercase">
             Notifications
           </span>
           {shown.unread ? (
@@ -121,7 +121,7 @@ export function NotificationBell({ inbox }: { inbox: Inbox }) {
                     className={cn(
                       "mt-0.5 grid size-7 shrink-0 place-items-center rounded-lg",
                       item.read
-                        ? "bg-black/[0.05] text-black/40"
+                        ? "bg-black/[0.05] text-black/55"
                         : "bg-brand/12 text-gd-green-deep",
                     )}
                   >
@@ -140,12 +140,12 @@ export function NotificationBell({ inbox }: { inbox: Inbox }) {
                       >
                         {item.title}
                       </span>
-                      <span className="shrink-0 font-mono text-[10px] text-black/35 tabular-nums">
+                      <span className="shrink-0 font-mono text-[10px] text-black/55 tabular-nums">
                         {timeAgo(item.createdAt)}
                       </span>
                     </span>
                     {item.body ? (
-                      <span className="mt-0.5 line-clamp-4 block text-[11.5px] leading-[1.45] whitespace-pre-line text-black/45">
+                      <span className="mt-0.5 line-clamp-4 block text-[11.5px] leading-[1.45] whitespace-pre-line text-black/55">
                         {item.body}
                       </span>
                     ) : null}
@@ -189,7 +189,7 @@ export function NotificationBell({ inbox }: { inbox: Inbox }) {
             })}
           </ul>
         ) : (
-          <p className="px-3.5 py-8 text-center text-[12px] text-black/40">
+          <p className="px-3.5 py-8 text-center text-[12px] text-black/55">
             Nothing yet.
           </p>
         )}

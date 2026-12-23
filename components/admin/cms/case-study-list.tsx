@@ -26,7 +26,7 @@ import { cn } from "@/lib/utils";
 
 const STATUS_STYLE: Record<CaseRecord["status"], string> = {
   published: "bg-green-600/10 text-green-800",
-  draft: "bg-black/[0.055] text-black/50",
+  draft: "bg-black/[0.055] text-black/55",
   archived: "bg-amber-600/10 text-amber-800",
 };
 
@@ -79,7 +79,7 @@ export function CaseStudyList({ records }: { records: readonly CaseRecord[] }) {
   const live = records.filter((row) => row.status !== "archived");
 
   return (
-    <div className="overflow-hidden rounded-[20px] border border-black/[0.07] bg-gd-panel">
+    <div className="bg-gd-panel overflow-hidden rounded-[20px] border border-black/[0.07]">
       {records.map((record, i) => {
         const { study } = record;
         const archived = record.status === "archived";
@@ -101,12 +101,12 @@ export function CaseStudyList({ records }: { records: readonly CaseRecord[] }) {
                   {STATUS_LABEL[record.status]}
                 </span>
                 {study.named ? null : (
-                  <span className="shrink-0 rounded-full bg-black/[0.045] px-2.5 py-1 text-[9px] font-semibold text-black/45">
+                  <span className="shrink-0 rounded-full bg-black/[0.045] px-2.5 py-1 text-[9px] font-semibold text-black/55">
                     Anonymous
                   </span>
                 )}
               </div>
-              <p className="mt-1 truncate font-mono text-[9px] text-black/35">
+              <p className="mt-1 truncate font-mono text-[9px] text-black/55">
                 /work/{study.slug} · {study.client || "no client set"}
               </p>
             </div>

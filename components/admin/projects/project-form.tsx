@@ -355,7 +355,7 @@ function Field({
           {error}
         </p>
       ) : hint ? (
-        <p className="text-[11px] text-black/35">{hint}</p>
+        <p className="text-[11px] text-black/55">{hint}</p>
       ) : null}
     </div>
   );

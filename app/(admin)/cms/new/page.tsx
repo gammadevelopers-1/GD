@@ -8,7 +8,7 @@ export default async function NewCaseStudyPage() {
   return (
     <div className="mx-auto max-w-[900px]">
       <PageHeading title="New case study" />
-      <p className="mt-2 mb-6 text-[12.5px] text-black/50">
+      <p className="mt-2 mb-6 text-[12.5px] text-black/55">
         It is saved as a draft. Nothing appears on the site until you put it
         live.
       </p>

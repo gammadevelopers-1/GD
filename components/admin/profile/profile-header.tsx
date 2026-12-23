@@ -133,13 +133,13 @@ export function ProfileHeader({
             <dd className="font-display text-[22px] leading-none font-semibold tracking-[-0.03em] tabular-nums">
               {stat.value}
               {stat.suffix ? (
-                <span className="text-[13px] font-medium text-black/40">
+                <span className="text-[13px] font-medium text-black/55">
                   {" "}
                   {stat.suffix}
                 </span>
               ) : null}
             </dd>
-            <dt className="mt-1.5 font-mono text-[9.5px] tracking-[0.14em] text-black/40 uppercase">
+            <dt className="mt-1.5 font-mono text-[9.5px] tracking-[0.14em] text-black/55 uppercase">
               {stat.label}
             </dt>
           </div>

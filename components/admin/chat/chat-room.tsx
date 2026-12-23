@@ -613,7 +613,7 @@ export function ChatRoom({
               aria-live="polite"
               className={cn(
                 "h-4 truncate text-xs leading-4 tabular-nums",
-                writing.length ? "text-gd-green-ink" : "text-black/50",
+                writing.length ? "text-gd-green-ink" : "text-black/55",
               )}
             >
               {writing.length
@@ -698,7 +698,7 @@ export function ChatRoom({
                           />
                         ) : null}
                         {newAuthor ? (
-                          <span className="mb-1 px-1 text-[11px] text-black/45">
+                          <span className="mb-1 px-1 text-[11px] text-black/55">
                             {mine ? "You" : message.authorName}
                             <span className="ml-1.5 tabular-nums">
                               {timeFormat.format(new Date(message.createdAt))}
@@ -723,7 +723,7 @@ export function ChatRoom({
                   );
                 })
               ) : (
-                <p className="grid h-full place-items-center text-xs text-black/40">
+                <p className="grid h-full place-items-center text-xs text-black/55">
                   No messages yet
                 </p>
               )}

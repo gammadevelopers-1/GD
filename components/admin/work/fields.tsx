@@ -17,7 +17,7 @@ import {
 } from "@/lib/work/tasks";
 
 export const FIELD_LABEL =
-  "mb-1.5 block font-mono text-[9px] tracking-[0.16em] text-black/45 uppercase";
+  "mb-1.5 block font-mono text-[9px] tracking-[0.16em] text-black/55 uppercase";
 
 export const SELECT = cn(INPUT, "h-10 md:h-8 appearance-none bg-white pr-8");
 
@@ -221,7 +221,7 @@ export function SelectShell({ children }: { children: React.ReactNode }) {
       <svg
         aria-hidden
         viewBox="0 0 12 12"
-        className="pointer-events-none absolute top-1/2 right-3 size-3 -translate-y-1/2 text-black/40"
+        className="pointer-events-none absolute top-1/2 right-3 size-3 -translate-y-1/2 text-black/55"
       >
         <path
           d="M3 4.5 6 7.5 9 4.5"

@@ -97,7 +97,7 @@ function LeadRow({ lead }: { lead: ContactLead }) {
               {lead.name} · {lead.roleTitle}
             </span>
           </span>
-          <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-black/45">
+          <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-black/55">
             <span>{lead.headcount} staff</span>
             <Dot />
             <span>{lead.budget}</span>
@@ -128,14 +128,14 @@ function LeadRow({ lead }: { lead: ContactLead }) {
           {LEAD_STATUS_LABEL[lead.status]}
         </Badge>
 
-        <span className="hidden shrink-0 font-mono text-[10px] tracking-[0.04em] text-black/40 md:inline">
+        <span className="hidden shrink-0 font-mono text-[10px] tracking-[0.04em] text-black/55 md:inline">
           {stamp(lead.createdAt)}
         </span>
 
         <ChevronDown
           aria-hidden
           className={cn(
-            "size-4 shrink-0 text-black/35 transition-transform duration-200",
+            "size-4 shrink-0 text-black/55 transition-transform duration-200",
             open && "rotate-180",
           )}
         />
@@ -187,7 +187,7 @@ function LeadDetail({ lead }: { lead: ContactLead }) {
       </dl>
 
       <div className="mt-4 rounded-xl border border-black/[0.07] bg-white p-3.5">
-        <h3 className="font-mono text-[9px] tracking-[0.16em] text-black/45 uppercase">
+        <h3 className="font-mono text-[9px] tracking-[0.16em] text-black/55 uppercase">
           What they want solved
         </h3>
         <p className="mt-2 text-[13px] leading-[1.6] whitespace-pre-wrap text-black/80">
@@ -197,7 +197,7 @@ function LeadDetail({ lead }: { lead: ContactLead }) {
 
       {lead.ownerNote ? (
         <div className="mt-2 rounded-xl border border-black/[0.07] bg-black/[0.02] p-3.5">
-          <h3 className="font-mono text-[9px] tracking-[0.16em] text-black/45 uppercase">
+          <h3 className="font-mono text-[9px] tracking-[0.16em] text-black/55 uppercase">
             Internal note
           </h3>
           <p className="mt-2 text-[13px] leading-[1.6] whitespace-pre-wrap text-black/70">
@@ -208,7 +208,7 @@ function LeadDetail({ lead }: { lead: ContactLead }) {
 
       <Triage lead={lead} />
 
-      <p className="mt-3 font-mono text-[10px] tracking-[0.04em] text-black/35">
+      <p className="mt-3 font-mono text-[10px] tracking-[0.04em] text-black/55">
         Received {stamp(lead.createdAt)} UTC
         {lead.sourcePath ? ` · ${lead.sourcePath}` : ""}
         {lead.handledBy ? ` · last touched by ${lead.handledBy}` : ""}
@@ -221,7 +221,7 @@ function LeadDetail({ lead }: { lead: ContactLead }) {
 function Fact({ label, value }: { label: string; value: string }) {
   return (
     <div>
-      <dt className="font-mono text-[9px] tracking-[0.16em] text-black/40 uppercase">
+      <dt className="font-mono text-[9px] tracking-[0.16em] text-black/55 uppercase">
         {label}
       </dt>
       <dd className="mt-1 text-[13px] font-medium text-black/80">{value}</dd>
@@ -238,7 +238,7 @@ function Triage({ lead }: { lead: ContactLead }) {
         <input type="hidden" name="leadId" value={lead.id} />
 
         <label className="flex flex-col gap-1">
-          <span className="font-mono text-[9px] tracking-[0.16em] text-black/45 uppercase">
+          <span className="font-mono text-[9px] tracking-[0.16em] text-black/55 uppercase">
             Status
           </span>
           <FormSelect
@@ -255,7 +255,7 @@ function Triage({ lead }: { lead: ContactLead }) {
         </label>
 
         <label className="flex min-w-[200px] flex-1 flex-col gap-1">
-          <span className="font-mono text-[9px] tracking-[0.16em] text-black/45 uppercase">
+          <span className="font-mono text-[9px] tracking-[0.16em] text-black/55 uppercase">
             Add a note
           </span>
           <input
@@ -279,7 +279,7 @@ function Triage({ lead }: { lead: ContactLead }) {
             aria-live="polite"
             className={cn(
               "text-[11px]",
-              state.status === "error" ? "text-red-700" : "text-black/50",
+              state.status === "error" ? "text-red-700" : "text-black/55",
             )}
           >
             {state.message}

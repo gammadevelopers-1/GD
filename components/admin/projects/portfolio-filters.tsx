@@ -164,7 +164,7 @@ export function PortfolioFilters({
                 "focus-visible:ring-gd-green/40 rounded-full border px-3 py-1 text-[11px] font-medium transition duration-200 focus-visible:ring-2 focus-visible:outline-none",
                 active
                   ? "border-gd-panel-dark bg-gd-panel-dark text-white shadow-[0_6px_16px_-6px_rgba(20,23,26,0.55)]"
-                  : "hover:border-brand/45 border-black/8 bg-white text-black/50 hover:-translate-y-px hover:bg-white hover:text-black",
+                  : "hover:border-brand/45 border-black/8 bg-white text-black/55 hover:-translate-y-px hover:bg-white hover:text-black",
               )}
             >
               {PROJECT_STATUS_LABEL[status]}
@@ -185,7 +185,7 @@ export function PortfolioFilters({
               "focus-visible:ring-gd-green/40 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium transition focus-visible:ring-2 focus-visible:outline-none",
               query.includeArchived
                 ? "border-amber-300 bg-amber-100 text-amber-800"
-                : "border-dashed border-black/15 bg-white text-black/45 hover:text-black",
+                : "border-dashed border-black/15 bg-white text-black/55 hover:text-black",
             )}
           >
             <Archive className="size-3" />
@@ -199,7 +199,7 @@ export function PortfolioFilters({
             size="none"
             type="button"
             onClick={reset}
-            className="focus-visible:ring-gd-green/40 ml-auto inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold text-black/50 underline-offset-4 transition hover:text-black hover:underline focus-visible:ring-2 focus-visible:outline-none"
+            className="focus-visible:ring-gd-green/40 ml-auto inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold text-black/55 underline-offset-4 transition hover:text-black hover:underline focus-visible:ring-2 focus-visible:outline-none"
           >
             <X className="size-3" />
             Reset {filterCount} filter{filterCount === 1 ? "" : "s"}
@@ -268,7 +268,7 @@ function ViewButton({
         "focus-visible:ring-gd-green/40 grid size-8 place-items-center rounded-lg transition focus-visible:ring-2 focus-visible:outline-none",
         active
           ? "bg-gd-panel-dark text-white"
-          : "text-black/35 hover:bg-black/[0.04] hover:text-black/70",
+          : "text-black/55 hover:bg-black/[0.04] hover:text-black/70",
       )}
     >
       <Icon className="size-4" />

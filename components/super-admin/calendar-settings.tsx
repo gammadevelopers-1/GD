@@ -346,7 +346,7 @@ function Availability({
                         </div>
                       ))
                     ) : (
-                      <p className="flex h-9 items-center text-black/50 md:h-8">
+                      <p className="flex h-9 items-center text-black/55 md:h-8">
                         Not available
                       </p>
                     )}
@@ -470,7 +470,7 @@ function Availability({
               ))}
             </ul>
           ) : (
-            <p className="text-black/50">Nothing blocked</p>
+            <p className="text-black/55">Nothing blocked</p>
           )}
         </section>
       </div>

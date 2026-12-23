@@ -101,7 +101,7 @@ function AutoTextarea({
       variant="bare"
       onChange={(event) => onChange(event.target.value)}
       className={cn(
-        "w-full resize-none bg-transparent leading-6 outline-none placeholder:text-black/25",
+        "w-full resize-none bg-transparent leading-6 outline-none placeholder:text-black/50",
         className,
       )}
     />
@@ -313,7 +313,7 @@ export function BlockEditor({
       ))}
 
       {uploading ? (
-        <p className="flex items-center gap-2 px-2 text-[11px] text-black/45">
+        <p className="flex items-center gap-2 px-2 text-[11px] text-black/55">
           <Loader2 className="size-3 animate-spin" />
           Uploading {uploading}…
         </p>
@@ -340,12 +340,12 @@ export function BlockEditor({
                 FOCUS_RING,
               )}
             >
-              <entry.icon className="mt-0.5 size-3.5 shrink-0 text-black/40" />
+              <entry.icon className="mt-0.5 size-3.5 shrink-0 text-black/55" />
               <span className="min-w-0">
                 <span className="block text-[12px] font-medium">
                   {entry.label}
                 </span>
-                <span className="block truncate text-[10px] text-black/35">
+                <span className="block truncate text-[10px] text-black/55">
                   {entry.hint}
                 </span>
               </span>
@@ -366,7 +366,7 @@ export function BlockEditor({
       )}
 
       {!allowedTypes ? (
-        <p className="px-2 text-[10px] text-black/30">
+        <p className="px-2 text-[10px] text-black/55">
           Use **bold**, *italic* and `code` inside any text.
         </p>
       ) : null}
@@ -528,7 +528,7 @@ function BlockFields({
               className="max-h-80 w-auto max-w-full rounded-xl border border-black/[0.08]"
             />
           ) : (
-            <div className="flex h-24 items-center justify-center rounded-xl border border-dashed border-black/12 text-[11px] text-black/35">
+            <div className="flex h-24 items-center justify-center rounded-xl border border-dashed border-black/12 text-[11px] text-black/55">
               Image attached
             </div>
           )}
@@ -552,12 +552,12 @@ function BlockFields({
           rel="noreferrer noopener"
           className="flex items-center gap-2.5 rounded-xl border border-black/[0.08] px-3 py-2.5 transition hover:border-black/20 hover:bg-white"
         >
-          <FileText className="size-4 shrink-0 text-black/40" />
+          <FileText className="size-4 shrink-0 text-black/55" />
           <span className="min-w-0 flex-1">
             <span className="block truncate text-[13px] font-medium">
               {block.name}
             </span>
-            <span className="block text-[10px] text-black/35">
+            <span className="block text-[10px] text-black/55">
               {formatBytes(block.size)}
             </span>
           </span>
@@ -596,7 +596,7 @@ function BlockFields({
                   ]
             }
           />
-          <span className="shrink-0 text-[10px] text-black/40">
+          <span className="shrink-0 text-[10px] text-black/55">
             name only — open it on Technical
           </span>
         </div>

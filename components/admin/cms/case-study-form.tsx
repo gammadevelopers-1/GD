@@ -31,7 +31,7 @@ function Field({
     <label className="block space-y-1.5">
       <span className="block text-[12px] text-black/55">{label}</span>
       {hint ? (
-        <span className="block text-[11px] text-black/40">{hint}</span>
+        <span className="block text-[11px] text-black/55">{hint}</span>
       ) : null}
       {children}
     </label>
@@ -52,12 +52,12 @@ function Group({
   return (
     <section className="rounded-[16px] border border-black/[0.07] bg-white/60 p-5">
       <div className="mb-4 flex items-baseline gap-3">
-        <span className="font-mono text-[10px] text-black/35">{step}</span>
+        <span className="font-mono text-[10px] text-black/55">{step}</span>
         <div>
           <h2 className="text-[13px] font-semibold tracking-[-0.02em]">
             {title}
           </h2>
-          <p className="mt-0.5 text-[11.5px] text-black/45">{note}</p>
+          <p className="mt-0.5 text-[11.5px] text-black/55">{note}</p>
         </div>
       </div>
       <div className="space-y-4">{children}</div>
@@ -81,7 +81,7 @@ export function CaseStudyForm({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link
           href="/cms"
-          className="inline-flex items-center gap-2 text-[12px] text-black/50 transition-colors hover:text-black"
+          className="inline-flex items-center gap-2 text-[12px] text-black/55 transition-colors hover:text-black"
         >
           <ArrowLeft className="size-3.5" />
           All case studies

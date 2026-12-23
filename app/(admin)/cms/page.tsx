@@ -26,7 +26,7 @@ export default async function CmsPage() {
         </Link>
       </div>
 
-      <p className="mt-2 max-w-[70ch] text-[12.5px] text-black/50">
+      <p className="mt-2 max-w-[70ch] text-[12.5px] text-black/55">
         What is live here is what the website shows. Taking one off the site
         hides it from /work, the footer and search engines immediately.
       </p>

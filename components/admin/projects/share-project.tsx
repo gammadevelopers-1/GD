@@ -119,7 +119,7 @@ export function ShareProject({
               Create access
             </Button>
 
-            <p className="text-[11.5px] leading-5 text-black/40">
+            <p className="text-[11.5px] leading-5 text-black/55">
               A password is generated for them. It is shown to you once, on the
               next screen.
             </p>

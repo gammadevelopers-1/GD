@@ -510,7 +510,7 @@ function BoardTab({
         "inline-flex h-7 items-center gap-1.5 rounded-lg px-2.5 text-[11.5px] font-medium transition",
         on
           ? "bg-black/[0.07] text-black"
-          : "text-black/50 hover:bg-black/[0.04] hover:text-black",
+          : "text-black/55 hover:bg-black/[0.04] hover:text-black",
       )}
     >
       <Icon className="size-3.5" />

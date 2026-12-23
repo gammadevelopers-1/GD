@@ -80,11 +80,11 @@ function Picked({
         <div className="flex h-16 w-44 items-center gap-2 rounded-xl bg-white px-3">
           <FileIcon
             file={item.file}
-            className="size-4 shrink-0 text-black/50"
+            className="size-4 shrink-0 text-black/55"
           />
           <span className="min-w-0 text-xs">
             <span className="block truncate font-medium">{item.file.name}</span>
-            <span className="text-black/45 tabular-nums">
+            <span className="text-black/55 tabular-nums">
               {fileSize(item.file.size)}
             </span>
           </span>
@@ -187,7 +187,7 @@ export function ChatComposer({
       ) : null}
       {editing ? (
         <div className="mb-2 flex items-center gap-2 rounded-xl bg-white p-2 text-xs font-semibold">
-          <Pencil className="size-3.5 text-black/50" />
+          <Pencil className="size-3.5 text-black/55" />
           <span className="flex-1">Edit message</span>
           <Button
             type="button"
@@ -337,7 +337,7 @@ export function ChatComposer({
                 variant="ghost"
                 size="icon-sm"
                 aria-label="Emojis"
-                className="absolute right-1.5 bottom-1.5 text-black/50"
+                className="absolute right-1.5 bottom-1.5 text-black/55"
               >
                 <Smile />
               </Button>

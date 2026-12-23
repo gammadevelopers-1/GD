@@ -43,14 +43,14 @@ export function SuggestionsPanel({
           type="button"
           onClick={onClose}
           aria-label="Close suggestions"
-          className="ml-auto grid size-7 place-items-center rounded-lg text-black/40 transition hover:bg-black/[0.06] hover:text-black"
+          className="ml-auto grid size-7 place-items-center rounded-lg text-black/55 transition hover:bg-black/[0.06] hover:text-black"
         >
           <X className="size-3.5" />
         </Button>
       </div>
 
       <div className="p-4">
-        <p className="font-mono text-[9px] tracking-[0.14em] text-black/35 uppercase">
+        <p className="font-mono text-[9px] tracking-[0.14em] text-black/55 uppercase">
           Week {latest.weekNumber}
         </p>
         <ul className="mt-2 space-y-2">
@@ -76,7 +76,7 @@ function Earlier({ groups }: { groups: SuggestionGroup[] }) {
         type="button"
         onClick={() => setOpen((value) => !value)}
         aria-expanded={open}
-        className="mt-4 inline-flex items-center gap-1 text-[11px] font-semibold text-black/45 transition hover:text-black"
+        className="mt-4 inline-flex items-center gap-1 text-[11px] font-semibold text-black/55 transition hover:text-black"
       >
         <ChevronDown
           className={cn("size-3 transition", open && "rotate-180")}
@@ -86,7 +86,7 @@ function Earlier({ groups }: { groups: SuggestionGroup[] }) {
       {open
         ? groups.map((group) => (
             <div key={group.weekNumber} className="mt-3">
-              <p className="font-mono text-[9px] tracking-[0.14em] text-black/30 uppercase">
+              <p className="font-mono text-[9px] tracking-[0.14em] text-black/55 uppercase">
                 Week {group.weekNumber}
               </p>
               <ul className="mt-2 space-y-2">
@@ -126,14 +126,14 @@ function SuggestionRow({ item }: { item: SuggestionGroup["items"][number] }) {
           >
             {CARD_STATUS_LABEL[item.status]}
           </span>
-          <span className="text-[10px] text-black/35">
+          <span className="text-[10px] text-black/55">
             Week {item.weekNumber} · due {formatDate(item.weekDueOn)}
           </span>
         </span>
         {open ? (
-          <span className="mt-2 block border-t border-black/[0.06] pt-2 text-[11px] leading-4 text-black/50">
+          <span className="mt-2 block border-t border-black/[0.06] pt-2 text-[11px] leading-4 text-black/55">
             {item.reason ? <span className="block">{item.reason}</span> : null}
-            <span className="block text-black/35">
+            <span className="block text-black/55">
               Added by {item.createdBy ?? "someone on the team"}
             </span>
           </span>

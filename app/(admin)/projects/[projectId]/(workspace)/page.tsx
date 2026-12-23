@@ -173,7 +173,7 @@ function Overview({
           </p>
 
           <div className="mt-4">
-            <div className="flex items-center justify-between text-[11px] text-black/45">
+            <div className="flex items-center justify-between text-[11px] text-black/55">
               <span>Overall progress</span>
               <span className="font-mono">{project.progress}%</span>
             </div>
@@ -189,7 +189,7 @@ function Overview({
             <div className="mt-5 rounded-xl border border-black/[0.06] bg-black/[0.015] p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <CalendarRange className="size-4 text-black/35" />
+                  <CalendarRange className="size-4 text-black/55" />
                   <h3 className="text-sm font-semibold">
                     Week {project.currentWeek.number}
                   </h3>
@@ -203,7 +203,7 @@ function Overview({
                     </span>
                   ) : null}
                 </div>
-                <span className="font-mono text-[10px] text-black/40">
+                <span className="font-mono text-[10px] text-black/55">
                   {project.currentWeek.done}/{project.currentWeek.total} done ·
                   due {formatDate(project.currentWeek.dueOn)}
                 </span>
@@ -232,7 +232,7 @@ function Overview({
                           className={cn(
                             "min-w-0 truncate",
                             card.status === "completed"
-                              ? "text-black/35 line-through"
+                              ? "text-black/55 line-through"
                               : "text-black/70",
                           )}
                         >
@@ -252,7 +252,7 @@ function Overview({
                     ))}
                 </ul>
               ) : (
-                <p className="mt-3 text-[13px] text-black/40">
+                <p className="mt-3 text-[13px] text-black/55">
                   This week has no items yet.
                 </p>
               )}
@@ -285,7 +285,7 @@ function Overview({
                       {gap.action} →
                     </Link>
                   ) : (
-                    <span className="text-[11px] text-black/35">
+                    <span className="text-[11px] text-black/55">
                       {gap.action}
                     </span>
                   )}
@@ -475,7 +475,7 @@ function Panel({
   return (
     <section className="card-surface rounded-2xl border border-black/[0.06] p-5 hover:border-black/[0.12]">
       <div className="mb-5 flex items-center gap-2.5">
-        <Icon className="size-4 text-black/35" />
+        <Icon className="size-4 text-black/55" />
         <h2 className="text-[14px] font-semibold tracking-[-0.025em]">
           {title}
         </h2>

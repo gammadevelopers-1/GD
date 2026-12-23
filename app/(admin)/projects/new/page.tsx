@@ -43,7 +43,7 @@ export default async function NewProjectPage() {
         <h1 className="font-display mt-5 text-[1.75rem] leading-none font-semibold tracking-[-0.045em]">
           Create a project
         </h1>
-        <p className="mt-2.5 max-w-xl text-sm leading-6 text-black/45">
+        <p className="mt-2.5 max-w-xl text-sm leading-6 text-black/55">
           Delivery basics first. The team, weekly milestones and technical
           details are added inside the project once it exists.
         </p>

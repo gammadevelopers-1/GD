@@ -89,7 +89,7 @@ export function PeopleAccounts({
                   </select>
                 </SelectShell>
                 {busy === person.id ? (
-                  <Loader2 className="size-4 animate-spin text-black/40" />
+                  <Loader2 className="size-4 animate-spin text-black/55" />
                 ) : (
                   <span />
                 )}

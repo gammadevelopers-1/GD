@@ -408,7 +408,7 @@ function WeekRow({
               {week.focus ?? `Week ${week.number}`}
             </span>
             {week.focus ? (
-              <span className="shrink-0 font-mono text-[10px] text-black/40">
+              <span className="shrink-0 font-mono text-[10px] text-black/55">
                 W{week.number}
               </span>
             ) : null}
@@ -846,7 +846,7 @@ function RenameWeek({
         }}
         title={`Rename Week ${week.number}`}
         aria-label={`Rename Week ${week.number}`}
-        className="grid size-7 shrink-0 place-items-center rounded-lg text-black/40 transition hover:bg-black/[0.05] hover:text-black"
+        className="grid size-7 shrink-0 place-items-center rounded-lg text-black/55 transition hover:bg-black/[0.05] hover:text-black"
       >
         <Pencil className="size-3.5" />
       </Button>

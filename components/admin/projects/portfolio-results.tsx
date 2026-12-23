@@ -200,7 +200,7 @@ function ProjectCard({
       <div className="flex flex-1 flex-col p-5">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="truncate text-[11px] font-medium text-black/35">
+            <p className="truncate text-[11px] font-medium text-black/55">
               {project.clientName ?? "No client"}
             </p>
             {isOwner && project.clientAccess !== "none" ? (
@@ -223,7 +223,7 @@ function ProjectCard({
               </h3>
             ) : null}
           </div>
-          <span className="group-hover:bg-brand/15 group-hover:text-gd-green-deep grid size-7 shrink-0 place-items-center rounded-lg bg-black/[0.035] text-black/25 transition-colors duration-300">
+          <span className="group-hover:bg-brand/15 group-hover:text-gd-green-deep grid size-7 shrink-0 place-items-center rounded-lg bg-black/[0.035] text-black/55 transition-colors duration-300">
             <ArrowUpRight className="size-3.5 transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
           </span>
         </div>
@@ -256,7 +256,7 @@ function ProjectCard({
 
         <div className="mt-5">
           <div className="flex items-baseline justify-between gap-2">
-            <span className="truncate text-[12px] text-black/45">
+            <span className="truncate text-[12px] text-black/55">
               {project.currentWeek
                 ? `Week ${project.currentWeek.number} · ${project.currentWeek.done} of ${project.currentWeek.total}`
                 : "No plan yet"}
@@ -292,7 +292,7 @@ function ProjectCard({
             {project.dueOn ? (
               <>
                 {project.startsOn ? (
-                  <span className="font-normal text-black/35">
+                  <span className="font-normal text-black/55">
                     {formatDateShort(project.startsOn)} →{" "}
                   </span>
                 ) : null}
@@ -421,7 +421,7 @@ function ProjectRow({
       <div className="min-w-0">
         <p className="truncate text-[12px] text-black/60">
           {project.startsOn ? (
-            <span className="text-black/35">
+            <span className="text-black/55">
               {formatDateShort(project.startsOn)} →{" "}
             </span>
           ) : null}
@@ -440,7 +440,7 @@ function ProjectRow({
             className="h-1.5 w-full max-w-24 bg-black/[0.06]"
             indicatorClassName={cn("rounded-full", TONE_BAR[delivery.tone])}
           />
-          <span className="font-mono text-[11px] text-black/45">
+          <span className="font-mono text-[11px] text-black/55">
             {project.progress}%
           </span>
         </div>
@@ -467,7 +467,7 @@ function ProjectRow({
 function Avatar({ name }: { name: string | null }) {
   if (!name) {
     return (
-      <span className="grid size-6 shrink-0 place-items-center rounded-full border border-dashed border-black/15 text-[9px] text-black/25">
+      <span className="grid size-6 shrink-0 place-items-center rounded-full border border-dashed border-black/15 text-[9px] text-black/55">
         —
       </span>
     );
@@ -496,7 +496,7 @@ function Stat({
   return (
     <div className="card-surface flex items-start justify-between gap-3 rounded-2xl border border-black/[0.06] p-4 hover:border-black/[0.12]">
       <div className="min-w-0">
-        <p className="truncate text-[12px] font-medium text-black/45">
+        <p className="truncate text-[12px] font-medium text-black/55">
           {label}
         </p>
         <p className="mt-2 text-[26px] leading-none font-semibold tracking-[-0.05em]">
@@ -509,7 +509,7 @@ function Stat({
               ? "text-red-700"
               : tone === "warning"
                 ? "text-amber-700"
-                : "text-black/35",
+                : "text-black/55",
           )}
         >
           {note}

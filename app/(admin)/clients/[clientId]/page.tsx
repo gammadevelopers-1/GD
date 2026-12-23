@@ -27,7 +27,7 @@ export default async function ClientRecordPage({
     <div className="mx-auto max-w-[1100px]">
       <Link
         href="/clients"
-        className="mb-4 inline-flex items-center gap-1.5 text-[12px] text-black/45 transition hover:text-black"
+        className="mb-4 inline-flex items-center gap-1.5 text-[12px] text-black/55 transition hover:text-black"
       >
         <ArrowLeft className="size-3.5" />
         All clients
@@ -43,7 +43,7 @@ export default async function ClientRecordPage({
 
         <div className="space-y-4">
           <section className={cn(PANEL, "p-5")}>
-            <h2 className="font-mono text-[9px] tracking-[0.16em] text-black/35 uppercase">
+            <h2 className="font-mono text-[9px] tracking-[0.16em] text-black/55 uppercase">
               Projects
             </h2>
             {client.projects.length ? (
@@ -54,11 +54,11 @@ export default async function ClientRecordPage({
                       href={`/projects`}
                       className="flex items-center gap-3 rounded-xl border border-black/[0.07] bg-white px-3.5 py-2.5 transition hover:border-black/20"
                     >
-                      <FolderKanban className="size-4 shrink-0 text-black/35" />
+                      <FolderKanban className="size-4 shrink-0 text-black/55" />
                       <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-black/80">
                         {project.name}
                       </span>
-                      <span className="text-[11px] text-black/40 capitalize">
+                      <span className="text-[11px] text-black/55 capitalize">
                         {project.status}
                       </span>
                     </Link>
@@ -66,7 +66,7 @@ export default async function ClientRecordPage({
                 ))}
               </ul>
             ) : (
-              <p className="mt-4 text-[12px] text-black/40">
+              <p className="mt-4 text-[12px] text-black/55">
                 No projects for this client yet.
               </p>
             )}

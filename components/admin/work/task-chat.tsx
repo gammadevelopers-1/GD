@@ -136,12 +136,12 @@ export function TaskChat({
       locked={
         <div className="grid flex-1 place-items-center px-6 py-10 text-center">
           <div className="space-y-2">
-            <Lock className="mx-auto size-5 text-black/30" />
+            <Lock className="mx-auto size-5 text-black/55" />
             <p className="text-sm text-black/60">
               Only people on this task can see the chat.
             </p>
             {linked ? null : (
-              <p className="text-xs text-black/40">
+              <p className="text-xs text-black/55">
                 Your account is not linked to a name yet.
               </p>
             )}

@@ -146,7 +146,7 @@ export function OriginalToggle({
         "inline-flex h-5 shrink-0 items-center gap-1 rounded-full border px-1.5 font-mono text-[8.5px] leading-none tracking-[0.08em] uppercase transition duration-150",
         original
           ? TONE_SOFT.ok
-          : "border-black/10 text-black/45 hover:border-black/25 hover:text-black",
+          : "border-black/10 text-black/55 hover:border-black/25 hover:text-black",
         FOCUS_RING,
         className,
       )}
@@ -581,7 +581,7 @@ function SourceCard({
             <span className="block truncate text-[12.5px] font-semibold">
               {transcript.name}
             </span>
-            <span className="mt-0.5 block font-mono text-[10px] text-black/45">
+            <span className="mt-0.5 block font-mono text-[10px] text-black/55">
               {[
                 kindNoun(transcript.kind),
                 transcript.durationSeconds === null
@@ -627,7 +627,7 @@ function SourceCard({
 
       {transcript.points.length ? (
         <div className="flex flex-col gap-2.5">
-          <span className="flex items-center justify-between font-mono text-[9px] tracking-[0.14em] text-black/40 uppercase">
+          <span className="flex items-center justify-between font-mono text-[9px] tracking-[0.14em] text-black/55 uppercase">
             <span>Key points · by AI</span>
             <span>{transcript.points.length}</span>
           </span>
@@ -1076,7 +1076,7 @@ function AiChat({
             ),
           )
         ) : (
-          <p className="px-1 py-2 text-[12px] leading-relaxed text-black/45">
+          <p className="px-1 py-2 text-[12px] leading-relaxed text-black/55">
             Attach a recording, voice note, PDF, photo or document and the
             points are written into the transcript.
           </p>

@@ -68,7 +68,7 @@ export function ProjectHeader({
     <div className="space-y-4">
       <Link
         href="/tasks/projects"
-        className="inline-flex items-center gap-1.5 text-xs font-medium text-black/50 hover:text-black"
+        className="inline-flex items-center gap-1.5 text-xs font-medium text-black/55 hover:text-black"
       >
         <ArrowLeft className="size-3.5" />
         Projects
