@@ -14,7 +14,6 @@ import {
   ChevronRight,
   Contact,
   Download,
-  ExternalLink,
   FileUp,
   MoreHorizontal,
   Plus,
@@ -39,20 +38,22 @@ import {
   ToneBadge,
 } from "@/components/admin/sales/parts";
 import { keepWalk } from "@/components/admin/sales/lead-walk";
+import { ProfilePicker } from "@/components/admin/sales/profile-picker";
 import { useRangePick } from "@/components/admin/sales/use-range-pick";
+import type { Quick } from "@/components/admin/sales/lead-cells";
 import {
-  ProfileCell,
-  MeetingCell,
-  StarButton,
-  StageCell,
-  TemperatureCell,
-  type Quick,
-} from "@/components/admin/sales/lead-cells";
+  LeadItem,
+  LeadRow,
+  ROW_LINE,
+  type RowTools,
+  useScreen,
+} from "@/components/admin/sales/lead-rows";
 import { useMoveLead } from "@/components/admin/sales/use-move-lead";
 import { FormEnd, PersonForm } from "@/components/admin/sales/person-form";
 import { HoverLink, WaitIcon } from "@/components/admin/link-wait";
 import { useGo, useGoal, WaitArea } from "@/components/admin/sales/nav";
 import { LeadRowsSkeleton } from "@/components/admin/sales/skeletons";
+import { useSteady } from "@/components/admin/sales/use-steady";
 import { useSave } from "@/components/admin/sales/use-save";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -65,7 +66,6 @@ import {
 import {
   Table,
   TableBody,
-  TableCell,
   TableHead,
   TableHeader,
   TableRow,
@@ -83,7 +83,6 @@ import {
   PaginationContent,
   PaginationItem,
 } from "@/components/ui/pagination";
-import { dayKey } from "@/lib/booking/schedule";
 import {
   filterParams,
   LEAD_SORTS,
@@ -99,8 +98,6 @@ import {
   TEMPERATURES,
   type Stage,
 } from "@/lib/sales/stages";
-import { shortDay } from "@/lib/sales/status";
-import { cleanLinkedin } from "@/lib/sales/linkedin";
 import type { CampaignRow, Person, SalesOptions } from "@/lib/sales/types";
 import { cn } from "@/lib/utils";
 
@@ -113,9 +110,6 @@ const COLUMNS = [
   ["Profile", "w-[19.75%]"],
   ["Added", "w-18 pr-3 text-right @max-4xl:hidden"],
 ] as const;
-
-const ROW_LINE =
-  "border-0 bg-[linear-gradient(var(--color-border),var(--color-border))] bg-[length:calc(100%-1.5rem)_1px] bg-[position:center_bottom] bg-no-repeat";
 
 const count = (value: number) => value.toLocaleString("en-US");
 
@@ -243,16 +237,9 @@ export function LeadsScreen({
       window.removeEventListener("blur", away);
     };
   }, []);
-  const starProps = (index: number, keyboard: boolean) => {
-    const { ref, onMouseDown, onClick } = starPick.box(index);
-    return {
-      ref: keyboard ? ref : undefined,
-      onMouseDown,
-      onClick: (event: React.MouseEvent) => {
-        onClick(event);
-        if (!event.shiftKey) saveStars();
-      },
-    };
+  const star = (index: number, shift: boolean) => {
+    starPick.pick(index, shift);
+    if (!shift) saveStars();
   };
 
   const scoped = { ...filters, campaign: campaign.id };
@@ -376,15 +363,17 @@ export function LeadsScreen({
     });
   }, [ids, back, start, total, onward]);
 
-  const rowPick = (index: number) => ({
-    onMouseDown: (event: React.MouseEvent) => {
-      if (event.shiftKey) event.preventDefault();
-    },
-    onClick: (event: React.MouseEvent) => {
-      event.preventDefault();
-      pickRow(index, event.shiftKey);
-    },
-  });
+  const screen = useScreen();
+  const tools: RowTools = {
+    quick: useSteady(quick),
+    onMove: useSteady(move),
+    onPick: useSteady(pickRow),
+    onStar: useSteady(star),
+    setBox: useSteady((index: number, box: HTMLButtonElement | null) => {
+      boxes.current[index] = box;
+    }),
+    setStarBox: useSteady(starPick.setBox),
+  };
 
   const run = (change: BulkChange, done?: () => void) =>
     save(
@@ -522,150 +511,80 @@ export function LeadsScreen({
       <WaitArea path={path} fallback={<LeadRowsSkeleton />}>
         {leads.length ? (
           <>
-            <div
-              onKeyDown={(event) => {
-                onKeys(event);
-                starPick.onKeyDown(event);
-              }}
-              className="@container -mx-3 hidden md:block"
-            >
-              <Table className="table-fixed">
-                <TableHeader className="[&_tr]:border-0">
-                  <TableRow className={cn(ROW_LINE, "hover:bg-transparent")}>
-                    {canChange ? (
-                      <TableHead className="w-10 pl-3">
-                        <Checkbox
-                          checked={all}
-                          aria-label="Select this page"
-                          onCheckedChange={() => {
-                            mark(
-                              leads.map((lead) => lead.id),
-                              !all,
-                            );
-                            setAnchor(null);
-                          }}
-                        />
-                      </TableHead>
-                    ) : null}
-                    <TableHead className="w-9 px-0">
-                      <span className="sr-only">Star</span>
-                    </TableHead>
-                    {COLUMNS.map(([head, width]) => (
-                      <TableHead
-                        key={head}
-                        className={cn(
-                          "text-muted-foreground text-[13px] font-normal",
-                          width,
-                        )}
-                      >
-                        {head}
-                      </TableHead>
-                    ))}
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {leads.map((lead, index) => (
-                    <TableRow
-                      key={lead.id}
-                      data-state={picked.has(lead.id) ? "selected" : undefined}
-                      className={cn(
-                        ROW_LINE,
-                        "hover:bg-muted has-aria-expanded:bg-muted data-[state=selected]:bg-gd-green/[0.07]",
-                      )}
-                    >
+            {screen !== "phone" ? (
+              <div
+                onKeyDown={(event) => {
+                  onKeys(event);
+                  starPick.onKeyDown(event);
+                }}
+                className="@container -mx-3 hidden md:block"
+              >
+                <Table className="table-fixed">
+                  <TableHeader className="[&_tr]:border-0">
+                    <TableRow className={cn(ROW_LINE, "hover:bg-transparent")}>
                       {canChange ? (
-                        <TableCell className="pl-3">
+                        <TableHead className="w-10 pl-3">
                           <Checkbox
-                            checked={picked.has(lead.id)}
-                            aria-label={`Select ${lead.fullName}`}
-                            ref={(box) => {
-                              boxes.current[index] = box;
+                            checked={all}
+                            aria-label="Select this page"
+                            onCheckedChange={() => {
+                              mark(
+                                leads.map((lead) => lead.id),
+                                !all,
+                              );
+                              setAnchor(null);
                             }}
-                            {...rowPick(index)}
                           />
-                        </TableCell>
+                        </TableHead>
                       ) : null}
-                      <TableCell className="w-9 px-0">
-                        <StarButton
-                          on={stars.has(lead.id)}
-                          name={lead.fullName || "this lead"}
-                          {...starProps(index, true)}
-                        />
-                      </TableCell>
-                      <TableCell className="py-2.5">
-                        <PersonLink lead={lead} />
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex flex-col items-start">
-                          <StageCell
-                            lead={lead}
-                            today={options.today}
-                            quick={quick}
-                            onMove={move}
-                          />
-                          <MeetingCell
-                            lead={lead}
-                            timezone={options.settings.timezone}
-                          />
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <TemperatureCell lead={lead} quick={quick} />
-                      </TableCell>
-                      <TableCell>
-                        <ProfileCell
-                          lead={lead}
-                          options={options}
-                          quick={quick}
-                        />
-                      </TableCell>
-                      <TableCell className="text-muted-foreground pr-3 text-right text-[13px] tabular-nums @max-4xl:hidden">
-                        {shortDay(
-                          dayKey(lead.createdAt, options.settings.timezone),
-                        )}
-                      </TableCell>
+                      <TableHead className="w-9 px-0">
+                        <span className="sr-only">Star</span>
+                      </TableHead>
+                      {COLUMNS.map(([head, width]) => (
+                        <TableHead
+                          key={head}
+                          className={cn(
+                            "text-muted-foreground text-[13px] font-normal",
+                            width,
+                          )}
+                        >
+                          {head}
+                        </TableHead>
+                      ))}
                     </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
+                  </TableHeader>
+                  <TableBody>
+                    {leads.map((lead, index) => (
+                      <LeadRow
+                        key={lead.id}
+                        lead={lead}
+                        index={index}
+                        picked={picked.has(lead.id)}
+                        starred={stars.has(lead.id)}
+                        options={options}
+                        {...tools}
+                      />
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            ) : null}
 
-            <ul className="divide-border divide-y md:hidden">
-              {leads.map((lead, index) => (
-                <li key={lead.id} className="flex gap-3 py-3.5">
-                  {canChange ? (
-                    <Checkbox
-                      checked={picked.has(lead.id)}
-                      aria-label={`Select ${lead.fullName}`}
-                      {...rowPick(index)}
-                      className="mt-0.5"
-                    />
-                  ) : null}
-                  <div className="min-w-0 flex-1">
-                    <PersonLink lead={lead} />
-                    <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 pl-1.5">
-                      <StageCell
-                        lead={lead}
-                        today={options.today}
-                        quick={quick}
-                        onMove={move}
-                      />
-                      <TemperatureCell lead={lead} quick={quick} />
-                      <MeetingCell
-                        lead={lead}
-                        timezone={options.settings.timezone}
-                      />
-                    </div>
-                  </div>
-                  <StarButton
-                    on={stars.has(lead.id)}
-                    name={lead.fullName || "this lead"}
-                    className="-mt-1 -mr-1"
-                    {...starProps(index, false)}
+            {screen !== "desk" ? (
+              <ul className="divide-border divide-y md:hidden">
+                {leads.map((lead, index) => (
+                  <LeadItem
+                    key={lead.id}
+                    lead={lead}
+                    index={index}
+                    picked={picked.has(lead.id)}
+                    starred={stars.has(lead.id)}
+                    options={options}
+                    {...tools}
                   />
-                </li>
-              ))}
-            </ul>
+                ))}
+              </ul>
+            ) : null}
 
             {total > PAGE_SIZE ? (
               <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
@@ -745,72 +664,71 @@ export function LeadsScreen({
         )}
       </WaitArea>
 
-      {picked.size ? (
-        <div
-          role="status"
-          className={cn(
-            "bg-card animate-in fade-in-0 slide-in-from-bottom-2 sticky bottom-4 z-20 mx-auto mt-6 flex w-fit max-w-full flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border py-2 pr-2 pl-4 text-sm shadow-[0_12px_32px_-8px_rgba(23,32,27,0.28)] duration-200",
-            (pending || selecting) && "opacity-70",
-          )}
-        >
-          <span className="font-medium whitespace-nowrap tabular-nums">
-            {count(picked.size)} selected
+      <div
+        role="status"
+        className={cn(
+          "bg-card animate-in fade-in-0 slide-in-from-bottom-2 sticky bottom-4 z-20 mx-auto mt-6 w-fit max-w-full flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border py-2 pr-2 pl-4 text-sm shadow-[0_12px_32px_-8px_rgba(23,32,27,0.28)] duration-200",
+          picked.size ? "flex" : "hidden",
+          (pending || selecting) && "opacity-70",
+        )}
+      >
+        <span className="font-medium whitespace-nowrap tabular-nums">
+          {count(picked.size)} selected
+        </span>
+        {selecting || pending ? (
+          <span className="text-muted-foreground flex items-center gap-1.5">
+            <Spinner />
+            {pending ? "Saving" : "Picking"}
           </span>
-          {selecting || pending ? (
-            <span className="text-muted-foreground flex items-center gap-1.5">
-              <Spinner />
-              {pending ? "Saving" : "Picking"}
-            </span>
-          ) : all && picked.size < Math.min(total, MAX_PICK) ? (
-            <Button
-              type="button"
-              variant="link"
-              className="text-foreground px-0 underline"
-              disabled={pending}
-              onClick={() => grab(0, total, true)}
-            >
-              Select all {count(Math.min(total, MAX_PICK))}
-            </Button>
-          ) : (
-            <span className="text-muted-foreground hidden items-center gap-1.5 text-xs md:flex">
-              <Kbd>Shift</Kbd> + click picks many at once
-            </span>
-          )}
-          <span className="ml-auto flex items-center gap-1.5">
-            <Button
-              type="button"
-              size="lg"
-              disabled={pending}
-              onClick={() => setChanging(true)}
-            >
-              Change
-            </Button>
-            {canRemove ? (
-              <ConfirmButton
-                variant="ghost"
-                size="lg"
-                question={`Remove ${picked.size === 1 ? "this lead" : `these ${picked.size} leads`} from Sales?`}
-                note="Importing the same LinkedIn profile later brings a lead back."
-                confirm="Remove"
-                pending={pending}
-                onConfirm={() => run({ kind: "remove" })}
-              >
-                <Trash2 data-icon="inline-start" />
-                Remove
-              </ConfirmButton>
-            ) : null}
-            <Button
-              type="button"
+        ) : all && picked.size < Math.min(total, MAX_PICK) ? (
+          <Button
+            type="button"
+            variant="link"
+            className="text-foreground px-0 underline"
+            disabled={pending}
+            onClick={() => grab(0, total, true)}
+          >
+            Select all {count(Math.min(total, MAX_PICK))}
+          </Button>
+        ) : (
+          <span className="text-muted-foreground hidden items-center gap-1.5 text-xs md:flex">
+            <Kbd>Shift</Kbd> + click picks many at once
+          </span>
+        )}
+        <span className="ml-auto flex items-center gap-1.5">
+          <Button
+            type="button"
+            size="lg"
+            disabled={pending}
+            onClick={() => setChanging(true)}
+          >
+            Change
+          </Button>
+          {canRemove ? (
+            <ConfirmButton
               variant="ghost"
-              size="icon-lg"
-              aria-label="Clear selection"
-              onClick={none}
+              size="lg"
+              question={`Remove ${picked.size === 1 ? "this lead" : `these ${picked.size} leads`} from Sales?`}
+              note="Importing the same LinkedIn profile later brings a lead back."
+              confirm="Remove"
+              pending={pending}
+              onConfirm={() => run({ kind: "remove" })}
             >
-              <X />
-            </Button>
-          </span>
-        </div>
-      ) : null}
+              <Trash2 data-icon="inline-start" />
+              Remove
+            </ConfirmButton>
+          ) : null}
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-lg"
+            aria-label="Clear selection"
+            onClick={none}
+          >
+            <X />
+          </Button>
+        </span>
+      </div>
 
       {dialog}
       <FormDialog
@@ -835,49 +753,13 @@ export function LeadsScreen({
       >
         <BulkForm
           options={options}
+          canAdd={canImport}
           pending={pending}
           onCancel={() => setChanging(false)}
           onSave={(change) => run(change, () => setChanging(false))}
         />
       </FormDialog>
     </div>
-  );
-}
-
-function PersonLink({ lead }: { lead: Person }) {
-  const profile = cleanLinkedin(lead.linkedinUrl);
-  return (
-    <>
-      <span className="flex min-w-0 items-center gap-1">
-        <HoverLink
-          href={`/sales/people/${lead.id}`}
-          className="focus-visible:ring-ring/50 truncate rounded text-[15px] leading-5 font-medium underline-offset-4 outline-none hover:underline focus-visible:ring-3"
-        >
-          {lead.fullName || "No name"}
-        </HoverLink>
-        {profile ? (
-          <Button
-            asChild
-            variant="ghost"
-            size="icon-sm"
-            className="hover:text-foreground size-6 shrink-0 rounded-md text-[#87928c] [&_svg]:size-3.5"
-          >
-            <a
-              href={profile}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label={`Open ${lead.fullName || "this lead"} on LinkedIn`}
-              title="Open LinkedIn profile"
-            >
-              <ExternalLink />
-            </a>
-          </Button>
-        ) : null}
-      </span>
-      <span className="text-muted-foreground block truncate text-xs">
-        {[lead.jobTitle, lead.company].filter(Boolean).join(", ")}
-      </span>
-    </>
   );
 }
 
@@ -902,11 +784,13 @@ const CHANGES = {
 
 function BulkForm({
   options,
+  canAdd,
   pending,
   onCancel,
   onSave,
 }: {
   options: SalesOptions;
+  canAdd: boolean;
   pending: boolean;
   onCancel: () => void;
   onSave: (change: BulkChange) => void;
@@ -932,11 +816,12 @@ function BulkForm({
       .map(({ id, name }) => ({ value: id, label: name })),
   };
   const kinds = (Object.keys(CHANGES) as (keyof typeof CHANGES)[]).filter(
-    (item) => choices[item].length,
+    (item) => choices[item].length || (item === "profile" && canAdd),
   );
   const [kind, setKind] = useState<keyof typeof CHANGES>("stage");
   const [value, setValue] = useState<string>("request_sent");
   const pick = (next: string) => setValue(next);
+  const adds = kind === "profile" && canAdd;
 
   return (
     <form
@@ -956,7 +841,7 @@ function BulkForm({
             onChange={(next) => {
               const what = next as keyof typeof CHANGES;
               setKind(what);
-              pick(choices[what][0].value);
+              pick(choices[what][0]?.value ?? "");
             }}
             options={kinds.map((item) => ({
               value: item,
@@ -964,17 +849,29 @@ function BulkForm({
             }))}
           />
         </FormField>
+        {adds ? null : (
+          <FormField label="To">
+            <Choose
+              label="To"
+              value={value}
+              onChange={(next) => pick(next)}
+              options={choices[kind]}
+            />
+          </FormField>
+        )}
+      </div>
+      {adds ? (
         <FormField label="To">
-          <Choose
-            label="To"
+          <ProfilePicker
+            profiles={options.profiles}
             value={value}
-            onChange={(next) => pick(next)}
-            options={choices[kind]}
+            onChange={pick}
           />
         </FormField>
-      </div>
+      ) : null}
       <FormEnd
         pending={pending}
+        disabled={!value}
         label="Change"
         problem={null}
         onCancel={onCancel}

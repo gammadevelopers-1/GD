@@ -18,7 +18,15 @@ const FIELD =
   "h-[52px] w-full rounded-[12px] border bg-white px-4 text-[16px] text-ink outline-none transition-colors duration-200 ease-out placeholder:text-faint hover:border-line-strong focus:border-[rgba(13,119,40,0.55)] sm:text-[15px]";
 
 const CHOICE =
-  "border-line text-ink hover:border-line-strong has-data-[state=checked]:border-green-ink has-data-[state=checked]:bg-green-tint/45 flex min-h-[48px] cursor-pointer items-center gap-3 rounded-[12px] border bg-white px-4 py-2.5 text-[15px] transition-colors duration-150";
+  "text-ink flex min-h-[48px] cursor-pointer items-center gap-3 rounded-[12px] border px-4 py-2.5 text-[15px] transition-colors duration-150";
+
+const choice = (on: boolean) =>
+  cn(
+    CHOICE,
+    on
+      ? "border-green-ink bg-green-tint/45"
+      : "border-line hover:border-line-strong bg-white",
+  );
 
 const WIDE: QuestionKind[] = [
   "long_text",
@@ -168,7 +176,7 @@ function Question({
           className="grid gap-2.5 sm:grid-cols-2"
         >
           {question.options.map((option) => (
-            <label key={option} className={CHOICE}>
+            <label key={option} className={choice(list.includes(option))}>
               <Checkbox
                 checked={list.includes(option)}
                 onCheckedChange={(checked) =>
@@ -196,7 +204,7 @@ function Question({
           )}
         >
           {choicesOf(question).map((option) => (
-            <label key={option} className={CHOICE}>
+            <label key={option} className={choice(text === option)}>
               <RadioGroupItem
                 value={option}
                 className="data-[state=checked]:border-green-ink data-[state=checked]:bg-green-ink size-5"

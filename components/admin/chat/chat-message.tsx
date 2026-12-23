@@ -485,7 +485,7 @@ export const MessageBubble = memo(function MessageBubble({
         ) : null}
       </div>
 
-      <div className="flex shrink-0 text-black/55 opacity-0 transition-opacity duration-150 group-focus-within/message:opacity-100 group-hover/message:opacity-100 has-data-[state=open]:opacity-100 pointer-coarse:hidden">
+      <div className="flex shrink-0 text-black/55 opacity-0 transition-opacity duration-150 group-focus-within/message:opacity-100 group-hover/message:opacity-100 has-aria-expanded:opacity-100 pointer-coarse:hidden">
         {canWrite ? (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>

@@ -884,6 +884,37 @@ export async function addProfile(name: string): Promise<SalesResult<string>> {
   return save<string>("app_sales_add_profile", { profile_name: clean });
 }
 
+export async function renameProfile(
+  id: string,
+  name: string,
+): Promise<SalesResult> {
+  if (!isUuid(id)) return GONE;
+  const clean = String(name).trim().slice(0, 80);
+  if (!clean) return wrong("Type the profile name.");
+  const access = await getSalesAccess();
+  if (!access.setup) return wrong("You do not have access to this.");
+  const { profiles } = await getSalesOptions();
+  const old = profiles.find((item) => item.id === id);
+  if (!old) return GONE;
+  if (
+    profiles.some(
+      (item) =>
+        item.id !== id && item.name.toLowerCase() === clean.toLowerCase(),
+    )
+  )
+    return wrong(`${clean} is already in the list.`);
+  return save("app_sales_save_profile", {
+    target: id,
+    payload: {
+      name: clean,
+      linkedinUrl: old.linkedinUrl ?? "",
+      region: old.region,
+      industry: old.industry,
+      offer: old.offer,
+    },
+  });
+}
+
 export async function archiveSetup(
   what: "profile" | "campaign",
   id: string,

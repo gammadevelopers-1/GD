@@ -69,10 +69,12 @@ export function useRangePick(
     anchor.current = to;
   };
 
+  const setBox = (index: number, element: HTMLButtonElement | null) => {
+    boxes.current[index] = element;
+  };
+
   const box = (index: number) => ({
-    ref: (element: HTMLButtonElement | null) => {
-      boxes.current[index] = element;
-    },
+    ref: (element: HTMLButtonElement | null) => setBox(index, element),
     onMouseDown: (event: React.MouseEvent) => {
       if (event.shiftKey) event.preventDefault();
     },
@@ -90,5 +92,5 @@ export function useRangePick(
     onClick: (event: React.MouseEvent) => pick(index, event.shiftKey),
   });
 
-  return { box, row, onKeyDown };
+  return { box, row, pick, setBox, onKeyDown };
 }

@@ -12,6 +12,7 @@ import {
   Pencil,
   Plus,
   Trash2,
+  UserPlus,
 } from "lucide-react";
 
 import {
@@ -32,6 +33,7 @@ import {
   FormField,
 } from "@/components/admin/sales/controls";
 import { FormEnd } from "@/components/admin/sales/person-form";
+import { ProfilesDialog } from "@/components/admin/sales/profiles-dialog";
 import { useSave } from "@/components/admin/sales/use-save";
 import { HoverLink, WaitIcon } from "@/components/admin/link-wait";
 import { Button } from "@/components/ui/button";
@@ -50,7 +52,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { leadSplit } from "@/lib/sales/split";
-import type { CampaignRow } from "@/lib/sales/types";
+import type { CampaignRow, LinkedinProfile } from "@/lib/sales/types";
 import { cn } from "@/lib/utils";
 
 type Edit = (row: CampaignRow) => void;
@@ -69,12 +71,15 @@ function left(rows: CampaignRow[]) {
 
 export function CampaignsScreen({
   campaigns,
+  profiles,
   canEdit,
 }: {
   campaigns: CampaignRow[];
+  profiles: LinkedinProfile[];
   canEdit: boolean;
 }) {
   const [editing, setEditing] = useState<CampaignRow | "new" | null>(null);
+  const [listing, setListing] = useState(false);
   const active = campaigns.filter((item) => !item.archived);
   const archived = campaigns.filter((item) => item.archived);
   const create = canEdit ? (
@@ -90,6 +95,17 @@ export function CampaignsScreen({
         title="Campaigns"
         below={active.length ? left(active) : null}
       >
+        {canEdit ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="lg"
+            onClick={() => setListing(true)}
+          >
+            <UserPlus data-icon="inline-start" />
+            Add profile
+          </Button>
+        ) : null}
         {active.length ? create : null}
       </SalesHeading>
 
@@ -134,6 +150,11 @@ export function CampaignsScreen({
         </Collapsible>
       ) : null}
 
+      <ProfilesDialog
+        open={listing}
+        profiles={profiles}
+        onClose={() => setListing(false)}
+      />
       <FormDialog
         open={Boolean(editing)}
         onClose={() => setEditing(null)}
