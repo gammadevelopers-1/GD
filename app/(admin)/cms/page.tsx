@@ -5,6 +5,7 @@ import { FileText, Plus } from "lucide-react";
 import { CaseStudyList } from "@/components/admin/cms/case-study-list";
 import { ImportCaseStudies } from "@/components/admin/cms/import-case-studies";
 import { EmptyState } from "@/components/admin/empty-state";
+import { Button } from "@/components/ui/button";
 import { PageHeading } from "@/components/admin/page-heading";
 import { PanelSkeleton } from "@/components/admin/skeletons";
 import { requireRole } from "@/data/auth";
@@ -17,13 +18,12 @@ export default async function CmsPage() {
     <div className="mx-auto max-w-[1480px]">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <PageHeading title="Case studies" />
-        <Link
-          href="/cms/new"
-          className="inline-flex h-10 items-center gap-2 rounded-full bg-black px-5 text-[13px] font-semibold text-white transition-colors hover:bg-black/85 md:h-8"
-        >
-          <Plus className="size-4" />
-          New case study
-        </Link>
+        <Button asChild variant="admin-cta" size="admin-lg">
+          <Link href="/cms/new">
+            <Plus className="size-4" />
+            New case study
+          </Link>
+        </Button>
       </div>
 
       <p className="mt-2 max-w-[70ch] text-[12.5px] text-black/55">

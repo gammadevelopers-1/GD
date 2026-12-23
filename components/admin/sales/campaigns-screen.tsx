@@ -83,7 +83,12 @@ export function CampaignsScreen({
   const active = campaigns.filter((item) => !item.archived);
   const archived = campaigns.filter((item) => item.archived);
   const create = canEdit ? (
-    <Button type="button" size="lg" onClick={() => setEditing("new")}>
+    <Button
+      type="button"
+      variant="admin-cta"
+      size="lg"
+      onClick={() => setEditing("new")}
+    >
       <Plus data-icon="inline-start" />
       New campaign
     </Button>

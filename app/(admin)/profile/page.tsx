@@ -11,7 +11,7 @@ export default async function ProfilePage() {
   if (!profile) notFound();
 
   return (
-    <div className="mx-auto max-w-2xl">
+    <div className="mx-auto max-w-6xl">
       <PageHeading title="Profile" />
       <ProfileEditor
         key={`${profile.firstName} ${profile.lastName}`}

@@ -44,7 +44,7 @@ export default async function AttendancePage({
   const owner = viewer.role === "owner";
 
   return (
-    <div className="mx-auto max-w-5xl">
+    <div className="mx-auto max-w-6xl">
       <PageHeading title="Attendance" />
       {mine ? <Mine {...{ mine, month, today }} /> : null}
       {owner ? <Team {...{ viewer, month, today }} /> : null}

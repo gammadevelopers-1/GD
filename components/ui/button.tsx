@@ -85,6 +85,9 @@ function Button({
       data-slot="button"
       data-variant={variant}
       data-size={size}
+      data-button-fill={
+        variant === "admin-cta" || variant === "marketing" ? "" : undefined
+      }
       className={cn(buttonVariants({ variant, size, className }))}
       {...props}
     />

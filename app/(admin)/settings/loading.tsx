@@ -2,7 +2,7 @@ import { Shimmer } from "@/components/admin/skeletons";
 
 export default function SettingsLoading() {
   return (
-    <div className="mx-auto max-w-5xl" aria-busy role="status">
+    <div className="mx-auto max-w-6xl" aria-busy role="status">
       <span className="sr-only">Loading settings</span>
       <Shimmer className="mb-7 h-8 w-32 rounded-lg" />
       <div className="space-y-9">

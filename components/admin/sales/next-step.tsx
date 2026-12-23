@@ -116,7 +116,7 @@ export function NextStep({
   const button = (action: NextAction, strong: boolean) => {
     const look = {
       size: "lg",
-      variant: strong ? "default" : "outline",
+      variant: strong ? "admin-cta" : "outline",
       className: strong ? "max-sm:order-first max-sm:w-full" : ON_TINT,
     } as const;
     if (!canChange && action !== "meeting" && action !== "join") return null;

@@ -47,7 +47,7 @@ export default async function SettingsPage({
   if (!page) {
     if (params.tab) redirect("/settings");
     return (
-      <div className="mx-auto max-w-5xl">
+      <div className="mx-auto max-w-6xl">
         <PageHeading title="Settings" />
         <SettingsIndex items={mine} />
       </div>
@@ -55,7 +55,7 @@ export default async function SettingsPage({
   }
 
   return (
-    <div className={cn("mx-auto", page.wide ? "max-w-5xl" : "max-w-2xl")}>
+    <div className="mx-auto max-w-6xl">
       <HoverLink
         href="/settings"
         mark={false}

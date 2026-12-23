@@ -370,7 +370,12 @@ export function CalendarScreen({
             </TabsList>
           </Tabs>
           <WriteOnly>
-            <Button type="button" size="lg" onClick={bookNext}>
+            <Button
+              type="button"
+              variant="admin-cta"
+              size="lg"
+              onClick={bookNext}
+            >
               <CalendarPlus data-icon="inline-start" />
               <span>
                 Book<span className="max-sm:sr-only"> meeting</span>

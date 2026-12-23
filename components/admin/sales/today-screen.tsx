@@ -102,7 +102,7 @@ export function TodayScreen({
           ]}
         />
         {calendar.change ? (
-          <Button asChild size="lg">
+          <Button asChild variant="admin-cta" size="lg">
             <HoverLink href="/sales/calendar" mark={false}>
               <WaitIcon icon={CalendarPlus} data-icon="inline-start" />
               Book meeting

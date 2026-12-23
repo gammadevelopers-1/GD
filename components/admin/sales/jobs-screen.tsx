@@ -239,7 +239,7 @@ function CheckButton({ first }: { first?: boolean }) {
   return (
     <Button
       type="button"
-      variant={first ? "default" : "outline"}
+      variant={first ? "admin-cta" : "outline"}
       size="lg"
       disabled={pending}
       onClick={check}

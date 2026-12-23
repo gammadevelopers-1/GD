@@ -1242,7 +1242,7 @@ html[data-keys] body:has(.admin-shell) [data-sidebar="sidebar"] :focus-visible {
   content: "";
   pointer-events: none;
   transform: translate(-50%, -50%) scale(0);
-  transition: transform 880ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform 600ms cubic-bezier(0.16, 1, 0.3, 1);
   will-change: transform;
 }
 
@@ -1263,7 +1263,7 @@ html[data-keys] body:has(.admin-shell) [data-sidebar="sidebar"] :focus-visible {
     :focus-visible,
     :active
   ):not(:disabled) {
-  animation: button-fill-surface-seal 1ms linear 220ms forwards;
+  animation: button-fill-surface-seal 1ms linear 150ms forwards;
   color: var(--button-fill-hover-text) !important;
 }
 
@@ -1308,7 +1308,7 @@ html[data-keys] body:has(.admin-shell) [data-sidebar="sidebar"] :focus-visible {
     :active
   ):not(:disabled)::after {
   opacity: 1;
-  transition-delay: 220ms;
+  transition-delay: 150ms;
 }
 
 .button-fill-fx:disabled::before,

@@ -14,7 +14,6 @@ export type Setting = {
     | "employees";
   href?: string;
   needs?: "owner" | "sales";
-  wide?: boolean;
 };
 
 export const SETTINGS: Setting[] = [
@@ -82,6 +81,5 @@ export const SETTINGS: Setting[] = [
     text: "Every device the team is signed in on.",
     tab: "people",
     needs: "owner",
-    wide: true,
   },
 ];

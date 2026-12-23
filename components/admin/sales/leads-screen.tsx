@@ -452,7 +452,12 @@ export function LeadsScreen({
         }
       >
         <WriteOnly>
-          <Button type="button" size="lg" onClick={() => setAdding(true)}>
+          <Button
+            type="button"
+            variant="admin-cta"
+            size="lg"
+            onClick={() => setAdding(true)}
+          >
             <Plus data-icon="inline-start" />
             Add person
           </Button>

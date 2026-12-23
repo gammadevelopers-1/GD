@@ -438,6 +438,7 @@ export function ImportScreen({
             </Button>
             <Button
               type="button"
+              variant="admin-cta"
               size="lg"
               disabled={busy || (step === 1 ? !good.length : !sending)}
               onClick={() => void (step === 1 ? check() : run())}
@@ -541,7 +542,7 @@ function Done({
         </p>
       ) : null}
       <div className="mt-6 flex flex-wrap gap-2">
-        <Button asChild size="lg">
+        <Button asChild variant="admin-cta" size="lg">
           <HoverLink
             href={
               campaign ? `/sales/campaigns/${campaign.id}` : "/sales/campaigns"

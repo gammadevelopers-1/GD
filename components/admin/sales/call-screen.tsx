@@ -324,7 +324,7 @@ function MeetingStep({
       <Button
         type="button"
         size="lg"
-        variant={strong ? "default" : "outline"}
+        variant={strong ? "admin-cta" : "outline"}
         className={strong ? "max-sm:order-first max-sm:w-full" : ON_TINT}
         disabled={pending}
         onClick={() => {
@@ -347,7 +347,7 @@ function MeetingStep({
     <Button
       asChild
       size="lg"
-      variant={strong ? "default" : "outline"}
+      variant={strong ? "admin-cta" : "outline"}
       className={strong ? "max-sm:order-first max-sm:w-full" : ON_TINT}
     >
       <a href={call.meetUrl ?? ""} target="_blank" rel="noreferrer">
@@ -358,7 +358,7 @@ function MeetingStep({
   );
   const again =
     canChange && calendar.change ? (
-      <Button asChild size="lg" className="max-sm:w-full">
+      <Button asChild variant="admin-cta" size="lg" className="max-sm:w-full">
         <HoverLink
           href={`/sales/calendar?person=${call.personId}`}
           mark={false}
@@ -417,7 +417,7 @@ function MeetingStep({
           <Button
             asChild
             size="lg"
-            variant={canJoin ? "outline" : "default"}
+            variant={canJoin ? "outline" : "admin-cta"}
             className={canJoin ? ON_TINT : undefined}
           >
             <HoverLink

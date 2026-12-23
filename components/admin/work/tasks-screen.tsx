@@ -108,14 +108,15 @@ export function TasksScreen({
     );
   const canChange = useCanChange();
   const addButton = canChange ? (
-    <button
+    <Button
       type="button"
-      className={cn(BUTTON_PRIMARY, "h-10 md:h-8")}
+      variant="admin-cta"
+      size="admin-lg"
       onClick={() => setCreating(true)}
     >
       <Plus className="size-4" />
       New task
-    </button>
+    </Button>
   ) : null;
 
   return (
