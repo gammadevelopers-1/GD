@@ -136,7 +136,7 @@ export function AccountMenu({
                 aria-label="Settings"
                 aria-current={inSettings ? "page" : undefined}
                 className={cn(
-                  "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground absolute top-1.5 right-8 grid size-8 place-items-center rounded-lg transition-colors duration-150",
+                  "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground absolute top-1.5 right-8 z-20 grid size-8 place-items-center rounded-lg transition-colors duration-150",
                   inSettings &&
                     "bg-gd-green/14 text-gd-green-ink hover:bg-gd-green/20 hover:text-gd-green-ink",
                 )}
