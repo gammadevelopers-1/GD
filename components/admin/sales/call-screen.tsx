@@ -130,6 +130,9 @@ export function CallScreen({
               ? `${formatTime(call.startsAt, theirs)} for them in ${zoneCity(theirs)}. `
               : ""}
             Host: {call.host ?? settings.host}
+            {call.alsoTold?.length
+              ? `. Also emailed: ${call.alsoTold.join(", ")}`
+              : ""}
             {call.linked ? (
               <>
                 . Linked from Google Calendar. <UnlinkButton call={call} />

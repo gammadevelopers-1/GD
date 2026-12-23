@@ -1269,6 +1269,26 @@ check(
   (await refused(OWNER, "app_sales_meeting_inboxes", {})) !== "allowed",
   true,
 );
+const pickedOwner = async (also) => {
+  await db.query(
+    "update public.app_sales_meetings set also_ids = $1 where id = $2",
+    [also, again.id],
+  );
+  return call("server", "app_sales_meeting_inboxes", { target: again.id });
+};
+const usual = ["team@example.com", "second@example.com"];
+const withOwner = await pickedOwner([OWNER]);
+check(
+  "a picked teammate gets the emails too, others do not",
+  [withOwner.slice(0, 2), withOwner.length, await pickedOwner([])],
+  [usual, 3, usual],
+);
+check(
+  "someone without sales access is left out",
+  await pickedOwner([MEMBER]),
+  usual,
+);
+await pickedOwner([]);
 await call(OWNER, "app_sales_save_notify", { emails: [] });
 await db.query(
   "insert into public.app_sales_google (account_email, ciphertext, nonce, auth_tag, key_version) values ('host@example.com', 'x', 'x', 'x', 1) on conflict (id) do update set account_email = excluded.account_email",

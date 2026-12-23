@@ -35,6 +35,7 @@ import {
 } from "@/components/admin/sales/controls";
 import { DialogFooter } from "@/components/ui/dialog";
 import { FieldTitle } from "@/components/ui/field";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import {
   Item,
   ItemActions,
@@ -54,7 +55,12 @@ import {
 import { EMPTY_DOC } from "@/lib/projects/idea-doc";
 import { briefTemplate, notesOf, type Doc } from "@/lib/sales/brief";
 import { roleAtCompany } from "@/lib/sales/stages";
-import type { Campaign, Person, SalesSettings } from "@/lib/sales/types";
+import type {
+  Campaign,
+  Person,
+  SalesOptions,
+  SalesSettings,
+} from "@/lib/sales/types";
 import type { PersonInput } from "@/lib/sales/validate";
 import { cn } from "@/lib/utils";
 
@@ -72,6 +78,7 @@ export function BookDialog({
   startsAt,
   person,
   settings,
+  team,
   campaigns,
   onClose,
   onBooked,
@@ -80,6 +87,7 @@ export function BookDialog({
   startsAt: string | null;
   person: Person | null;
   settings: SalesSettings;
+  team: SalesOptions["team"];
   campaigns: Campaign[];
   onClose: () => void;
   onBooked: (startsAt: string) => void;
@@ -91,6 +99,7 @@ export function BookDialog({
           startsAt={startsAt}
           person={person}
           settings={settings}
+          team={team}
           campaigns={campaigns}
           onClose={onClose}
           onBooked={onBooked}
@@ -116,6 +125,7 @@ function BookForm({
   startsAt,
   person,
   settings,
+  team,
   campaigns,
   onClose,
   onBooked,
@@ -123,6 +133,7 @@ function BookForm({
   startsAt: string | null;
   person: Person | null;
   settings: SalesSettings;
+  team: SalesOptions["team"];
   campaigns: Campaign[];
   onClose: () => void;
   onBooked: (startsAt: string) => void;
@@ -144,6 +155,7 @@ function BookForm({
   const box = useRef<IdeaEditorHandle>(null);
   const [formatting, setFormatting] = useState<FormatState | null>(null);
   const [touched, setTouched] = useState(false);
+  const [also, setAlso] = useState<string[]>([]);
   const { pending, problem, setProblem, save } = useSave();
 
   const set = (change: Partial<PersonInput>) =>
@@ -199,6 +211,7 @@ function BookForm({
               startsAt: start,
               minutes,
               brief: JSON.parse(JSON.stringify(brief)),
+              also,
             }),
           {
             done: (answer) => {
@@ -326,6 +339,31 @@ function BookForm({
           placeholder="name@company.com"
           type="email"
         />
+      ) : null}
+
+      {team.length ? (
+        <FormField label="Also email">
+          <ToggleGroup
+            type="multiple"
+            variant="outline"
+            size="sm"
+            spacing={1.5}
+            aria-label="Also email"
+            value={also}
+            onValueChange={setAlso}
+            className="w-full flex-wrap"
+          >
+            {team.map((member) => (
+              <ToggleGroupItem
+                key={member.id}
+                value={member.id}
+                className="data-[state=on]:bg-foreground data-[state=on]:text-background max-w-full px-3 pointer-coarse:h-10"
+              >
+                <span className="truncate">{member.name}</span>
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
+        </FormField>
       ) : null}
 
       <div className="min-w-0">
