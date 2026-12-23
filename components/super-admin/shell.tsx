@@ -121,7 +121,7 @@ export function SuperAdminShell({
         </Sidebar>
 
         <SidebarInset className="text-foreground min-w-0 overflow-x-clip bg-transparent">
-          <header className="bg-background/50 sticky top-0 z-30 flex h-12 items-center px-4 backdrop-blur-xl sm:px-6 md:hidden">
+          <header className="sticky top-0 z-30 flex h-12 items-center px-4 backdrop-blur-xl sm:px-6 md:hidden">
             <SidebarTrigger className="-ml-2 size-10 text-black/60 hover:text-black" />
           </header>
           <div className="min-w-0 px-4 pt-2 pb-8 text-[13px] sm:px-6 sm:pb-10 md:pt-5 lg:px-8 xl:px-10">

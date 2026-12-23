@@ -87,7 +87,7 @@ export function NotificationBell({ inbox }: { inbox: Inbox }) {
       </PopoverTrigger>
 
       <PopoverContent
-        align="start"
+        align="end"
         sideOffset={8}
         collisionPadding={12}
         className="w-88 max-w-[calc(100vw-1.5rem)] p-0"

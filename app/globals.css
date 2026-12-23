@@ -321,9 +321,15 @@ body {
   }
 }
 
+body:has(.admin-shell:not([data-theme="dark"])),
+.admin-shell:not([data-theme="dark"]) {
+  --color-background: #fdfefc;
+  --color-sidebar: #fdfefc;
+}
+
 .admin-shell {
-  --shell-top: 3rem;
-  --glow: 8%;
+  --shell-top: 3.5rem;
+  --glow: 13%;
   isolation: isolate;
 
   &[data-theme="dark"] {
@@ -360,10 +366,6 @@ body {
         ),
         transparent 72%
       );
-  }
-
-  @media (min-width: 768px) {
-    --shell-top: 0rem;
   }
 }
 

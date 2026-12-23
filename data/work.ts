@@ -78,6 +78,7 @@ export type TaskFilters = {
   projectId: string | null;
   status: TaskStatus | null;
   search: string;
+  limit?: number;
 };
 
 export async function getTasks(filters: TaskFilters): Promise<WorkTask[]> {
@@ -86,7 +87,7 @@ export async function getTasks(filters: TaskFilters): Promise<WorkTask[]> {
     .from("app_work_tasks")
     .select(TASK_COLUMNS)
     .order("number", { ascending: false })
-    .limit(1000);
+    .limit(filters.limit ?? 1000);
 
   if (filters.range)
     query = query
@@ -117,15 +118,13 @@ export async function getTaskByNumber(number: number) {
   return data ? toTask(data as Row) : null;
 }
 
-export async function getProjectTasks(projectId: string) {
+export async function countProjectTasks(projectId: string) {
   const supabase = await createClient();
-  const { data } = await supabase
+  const { count } = await supabase
     .from("app_work_tasks")
-    .select(TASK_COLUMNS)
-    .eq("project_id", projectId)
-    .order("number", { ascending: false })
-    .limit(200);
-  return (data ?? []).map((row) => toTask(row as Row));
+    .select("id", { count: "exact", head: true })
+    .eq("project_id", projectId);
+  return count ?? 0;
 }
 
 export async function getWorkProject(id: string) {

@@ -92,12 +92,6 @@ export function ProjectHeader({
           }}
         />
         <div className="flex shrink-0 gap-2">
-          <Link
-            href={`/tasks?project=${id}&dates=all`}
-            className={cn(BUTTON_SECONDARY, "h-10 md:h-8")}
-          >
-            All its tasks
-          </Link>
           {canDelete ? (
             <button
               type="button"

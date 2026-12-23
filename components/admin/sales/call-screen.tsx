@@ -60,7 +60,7 @@ import { untilLabel } from "@/lib/sales/status";
 import type { Call, CallPage, Person, SalesOptions } from "@/lib/sales/types";
 import { cn } from "@/lib/utils";
 
-const BOX = "h-[70dvh] min-h-[28rem] rounded-2xl lg:h-[calc(100dvh-3rem)]";
+const BOX = "h-[70dvh] min-h-[28rem] rounded-2xl lg:h-[calc(100dvh-6rem)]";
 
 export function CallScreen({
   page,
@@ -246,7 +246,7 @@ function MeetingDocs({
       ref={box}
       value={tab}
       onValueChange={pick}
-      className="min-w-0 gap-0 lg:sticky lg:top-5"
+      className="min-w-0 gap-0 lg:sticky lg:top-[4.5rem]"
     >
       <TabsContent
         value="context"

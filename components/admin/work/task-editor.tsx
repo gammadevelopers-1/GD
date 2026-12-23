@@ -192,6 +192,10 @@ export function TaskEditor({
       ].sort((a, b) => a.name.localeCompare(b.name)),
     [initialProjects, made],
   );
+  const home = projects.find((item) => item.id === saved.projectId);
+  const back = home
+    ? { href: `/tasks/projects/${home.id}`, label: home.name }
+    : { href: "/tasks", label: "All tasks" };
 
   const ready =
     dirty &&
@@ -249,7 +253,7 @@ export function TaskEditor({
           return;
         }
         toast.success(`${taskCode(task.number)} deleted`);
-        router.push("/tasks");
+        router.push(back.href);
       })
       .catch(() => {
         setDeleting(false);
@@ -323,7 +327,7 @@ export function TaskEditor({
     <div data-sales="page" className="space-y-3">
       <div className="flex items-center gap-2 lg:hidden">
         <span className="mr-auto">
-          <BackLink href="/tasks">Tasks</BackLink>
+          <BackLink href={back.href}>{back.label}</BackLink>
         </span>
         <ToggleGroup
           type="single"
@@ -360,7 +364,7 @@ export function TaskEditor({
           )}
         >
           <div className="flex items-center justify-between gap-2 max-lg:hidden">
-            <BackLink href="/tasks">Tasks</BackLink>
+            <BackLink href={back.href}>{back.label}</BackLink>
             {tools}
           </div>
 
@@ -462,7 +466,7 @@ export function TaskEditor({
           extraIds={draft.extraIds}
           onExtras={(ids) => change("extraIds", ids, true)}
           className={cn(
-            "-mx-4 -mb-8 h-[calc(100dvh-var(--shell-top)-3.25rem-var(--chat-keyboard,0px))] sm:-mx-6 sm:-mb-10 md:h-[calc(100dvh-4rem-var(--chat-keyboard,0px))] lg:sticky lg:top-0 lg:-mt-5 lg:mr-[-2rem] lg:ml-0 lg:h-dvh lg:border-l lg:border-black/[0.07] xl:mr-[-2.5rem]",
+            "-mx-4 -mb-8 h-[calc(100dvh-var(--shell-top)-3.25rem-var(--chat-keyboard,0px))] sm:-mx-6 sm:-mb-10 md:h-[calc(100dvh-var(--shell-top)-3.5rem-var(--chat-keyboard,0px))] lg:sticky lg:top-(--shell-top) lg:-mt-3 lg:mr-[-2rem] lg:ml-0 lg:h-[calc(100dvh-var(--shell-top))] lg:border-l lg:border-black/[0.07] xl:mr-[-2.5rem]",
             view === "details" && "max-lg:hidden",
           )}
         />

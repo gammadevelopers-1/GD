@@ -3,14 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
-import {
-  FolderKanban,
-  ListChecks,
-  Plus,
-  Search,
-  Trash2,
-  X,
-} from "lucide-react";
+import { ListChecks, Plus, Search, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 
 import {
@@ -19,6 +12,7 @@ import {
   setTaskStatus,
 } from "@/app/(admin)/tasks/actions";
 import { EmptyState } from "@/components/admin/empty-state";
+import { BackLink } from "@/components/admin/sales/parts";
 import { PushPrompt } from "@/components/admin/push-prompt";
 import { Choose, ConfirmDialog } from "@/components/admin/sales/controls";
 import {
@@ -68,8 +62,6 @@ import {
   type WorkPerson,
   type WorkProject,
   type WorkTask,
-  weekKey,
-  weekRange,
 } from "@/lib/work/tasks";
 
 type FilterValues = {
@@ -89,6 +81,8 @@ export function TasksScreen({
   me,
   viewer,
   accounts,
+  usual,
+  inProject = false,
 }: {
   tasks: WorkTask[];
   people: WorkPerson[];
@@ -97,63 +91,78 @@ export function TasksScreen({
   viewer: { id: string; owner: boolean };
   accounts: Account[] | null;
   today: string;
+  usual: DayRange;
   filters: FilterValues;
+  inProject?: boolean;
 }) {
   const [creating, setCreating] = useState(false);
   const done = tasks.filter((task) => task.status === "done").length;
   const filtered =
     filters.range !== null ||
-    Boolean(filters.person || filters.project || filters.status || filters.q);
+    Boolean(
+      filters.person ||
+      (filters.project && !inProject) ||
+      filters.status ||
+      filters.q,
+    );
+  const addButton = (
+    <button
+      type="button"
+      className={cn(BUTTON_PRIMARY, "h-10 md:h-8")}
+      onClick={() => setCreating(true)}
+    >
+      <Plus className="size-4" />
+      New task
+    </button>
+  );
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <h1 className="font-display text-foreground text-2xl leading-8 font-semibold tracking-[-0.035em]">
-          Tasks
-        </h1>
-        <div className="flex gap-2">
-          {accounts ? (
-            <PeopleAccounts people={people} accounts={accounts} />
-          ) : null}
-          <Link
-            href="/tasks/projects"
-            aria-label="Projects"
-            className={cn(BUTTON_SECONDARY, "h-10 max-sm:px-3 md:h-8")}
-          >
-            <FolderKanban className="size-4" />
-            <span className="max-sm:sr-only">Projects</span>
-          </Link>
-          <button
-            type="button"
-            className={cn(BUTTON_PRIMARY, "h-10 md:h-8")}
-            onClick={() => setCreating(true)}
-          >
-            <Plus className="size-4" />
-            New task
-          </button>
-        </div>
-      </div>
+      {inProject ? null : (
+        <>
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+            <div className="space-y-2">
+              <BackLink href="/tasks/projects">Projects</BackLink>
+              <h1 className="font-display text-foreground text-2xl leading-8 font-semibold tracking-[-0.035em]">
+                All tasks
+              </h1>
+            </div>
+            <div className="flex gap-2">
+              {accounts ? (
+                <PeopleAccounts people={people} accounts={accounts} />
+              ) : null}
+              {addButton}
+            </div>
+          </div>
 
-      <div data-sales className="*:mb-0 empty:hidden">
-        <PushPrompt place="page" />
-      </div>
+          <div data-sales className="*:mb-0 empty:hidden">
+            <PushPrompt place="page" />
+          </div>
+        </>
+      )}
 
       <Filters
         people={people}
         projects={projects}
         today={today}
+        usual={usual}
         filters={filters}
+        inProject={inProject}
       />
 
-      <p className="px-1 text-xs text-black/50">
-        {tasks.length === 1 ? "1 task" : `${tasks.length} tasks`}
-        {tasks.length ? ` · ${done} done` : ""}
-      </p>
+      <div className="flex items-end justify-between gap-3">
+        <p className="px-1 text-xs text-black/50">
+          {tasks.length === 1 ? "1 task" : `${tasks.length} tasks`}
+          {tasks.length ? ` · ${done} done` : ""}
+        </p>
+        {inProject ? addButton : null}
+      </div>
 
       {tasks.length ? (
         <TaskTable
           tasks={tasks}
           canDelete={(task) => viewer.owner || task.createdBy === viewer.id}
+          inProject={inProject}
         />
       ) : (
         <EmptyState
@@ -161,7 +170,7 @@ export function TasksScreen({
           title={filtered ? "No tasks match" : "No tasks yet"}
           description={
             filtered
-              ? "Try other dates, person, project or status."
+              ? "Try other dates, person or status."
               : "Add the first one with New task."
           }
         />
@@ -187,18 +196,21 @@ function Filters({
   people,
   projects,
   today,
+  usual,
   filters,
+  inProject,
 }: {
   people: WorkPerson[];
   projects: WorkProject[];
   today: string;
+  usual: DayRange;
   filters: FilterValues;
+  inProject: boolean;
 }) {
   const router = useRouter();
   const pathname = usePathname();
   const [search, setSearch] = useState(filters.q);
   const [pending, startTransition] = useTransition();
-  const thisWeek = weekRange(weekKey(today));
 
   function go(change: Record<string, string | null>) {
     const next = new URLSearchParams(window.location.search);
@@ -216,11 +228,11 @@ function Filters({
   }
 
   function setRange(range: DayRange) {
-    const usual = same(range, thisWeek);
+    const plain = same(range, usual);
     go({
-      dates: range ? null : "all",
-      from: range && !usual ? range.from : null,
-      to: range && !usual ? range.to : null,
+      dates: range || plain ? null : "all",
+      from: range && !plain ? range.from : null,
+      to: range && !plain ? range.to : null,
     });
   }
 
@@ -233,8 +245,13 @@ function Filters({
   }, [search]);
 
   const active =
-    !same(filters.range, thisWeek) ||
-    Boolean(filters.person || filters.project || filters.status || filters.q);
+    !same(filters.range, usual) ||
+    Boolean(
+      filters.person ||
+      (filters.project && !inProject) ||
+      filters.status ||
+      filters.q,
+    );
 
   return (
     <section
@@ -270,19 +287,21 @@ function Filters({
           ...people.map((person) => ({ value: person.id, label: person.name })),
         ]}
       />
-      <Choose
-        label="Project"
-        className="sm:w-auto"
-        value={filters.project}
-        onChange={(project) => go({ project: project || null })}
-        options={[
-          { value: "", label: "All projects" },
-          ...projects.map((project) => ({
-            value: project.id,
-            label: project.name,
-          })),
-        ]}
-      />
+      {inProject ? null : (
+        <Choose
+          label="Project"
+          className="sm:w-auto"
+          value={filters.project}
+          onChange={(project) => go({ project: project || null })}
+          options={[
+            { value: "", label: "All projects" },
+            ...projects.map((project) => ({
+              value: project.id,
+              label: project.name,
+            })),
+          ]}
+        />
+      )}
       <Choose
         label="Status"
         className="sm:w-auto"
@@ -326,9 +345,11 @@ function Filters({
 function TaskTable({
   tasks,
   canDelete,
+  inProject,
 }: {
   tasks: WorkTask[];
   canDelete: (task: WorkTask) => boolean;
+  inProject: boolean;
 }) {
   const router = useRouter();
   const [target, setTarget] = useState<WorkTask | null>(null);
@@ -363,7 +384,9 @@ function TaskTable({
             <tr className="border-b border-black/[0.07] font-mono text-[9px] tracking-[0.16em] text-black/45 uppercase">
               <th className="w-20 px-4 py-3 font-medium">#</th>
               <th className="px-3 py-3 font-medium">Title</th>
-              <th className="px-3 py-3 font-medium">Project</th>
+              {inProject ? null : (
+                <th className="px-3 py-3 font-medium">Project</th>
+              )}
               <th className="px-3 py-3 font-medium">Person</th>
               <th className="px-3 py-3 font-medium">Date</th>
               <th className="px-3 py-3 font-medium">Week</th>
@@ -392,19 +415,21 @@ function TaskTable({
                     {task.title}
                   </Link>
                 </td>
-                <td className="px-3 py-3 whitespace-nowrap">
-                  {task.projectId ? (
-                    <Link
-                      href={`/tasks/projects/${task.projectId}`}
-                      onClick={(event) => event.stopPropagation()}
-                      className="text-black/70 underline decoration-black/20 underline-offset-2 hover:text-black hover:decoration-black/50"
-                    >
-                      {task.projectName}
-                    </Link>
-                  ) : (
-                    <span className="text-black/30">—</span>
-                  )}
-                </td>
+                {inProject ? null : (
+                  <td className="px-3 py-3 whitespace-nowrap">
+                    {task.projectId ? (
+                      <Link
+                        href={`/tasks/projects/${task.projectId}`}
+                        onClick={(event) => event.stopPropagation()}
+                        className="text-black/70 underline decoration-black/20 underline-offset-2 hover:text-black hover:decoration-black/50"
+                      >
+                        {task.projectName}
+                      </Link>
+                    ) : (
+                      <span className="text-black/30">—</span>
+                    )}
+                  </td>
+                )}
                 <td className="px-3 py-3 whitespace-nowrap text-black/70">
                   {task.personName ?? <span className="text-black/30">—</span>}
                 </td>

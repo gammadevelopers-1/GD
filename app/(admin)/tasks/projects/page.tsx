@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowLeft, FolderKanban } from "lucide-react";
+import { FolderKanban, ListChecks } from "lucide-react";
 
 import { EmptyState } from "@/components/admin/empty-state";
 import { NewProjectInline } from "@/components/admin/work/new-project-inline";
 import { requireViewer } from "@/data/auth";
 import { getProjectCounts } from "@/data/work";
-import { PANEL } from "@/lib/admin-ui";
+import { BUTTON_SECONDARY, PANEL } from "@/lib/admin-ui";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Projects" };
@@ -17,19 +17,17 @@ export default async function WorkProjectsPage() {
 
   return (
     <div className="space-y-5">
-      <Link
-        href="/tasks"
-        className="inline-flex items-center gap-1.5 text-xs font-medium text-black/50 hover:text-black"
-      >
-        <ArrowLeft className="size-3.5" />
-        Tasks
-      </Link>
-
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <h1 className="font-display text-foreground text-2xl leading-8 font-semibold tracking-[-0.035em]">
           Projects
         </h1>
-        <NewProjectInline />
+        <div className="flex gap-2">
+          <Link href="/tasks" className={cn(BUTTON_SECONDARY, "h-10 md:h-8")}>
+            <ListChecks className="size-4" />
+            All tasks
+          </Link>
+          <NewProjectInline />
+        </div>
       </div>
 
       {projects.length ? (

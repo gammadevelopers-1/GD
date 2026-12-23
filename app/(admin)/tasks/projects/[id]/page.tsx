@@ -1,22 +1,27 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { ProjectHeader } from "@/components/admin/work/project-header";
 import { ProjectKeys } from "@/components/admin/work/project-keys";
-import { StatusPill } from "@/components/admin/work/fields";
+import { TasksScreen } from "@/components/admin/work/tasks-screen";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { requireViewer } from "@/data/auth";
 import {
+  countProjectTasks,
   getProjectSecrets,
-  getProjectTasks,
+  getTasks,
+  getWorkPeople,
   getWorkProject,
+  getWorkProjects,
 } from "@/data/work";
-import { PANEL } from "@/lib/admin-ui";
 import { isUuid } from "@/lib/projects/validation";
-import { cn } from "@/lib/utils";
-import { dayLabel, taskCode, weekLabel } from "@/lib/work/tasks";
+import { readTaskFilters, type TaskParams } from "@/lib/work/filters";
+import { todayDay } from "@/lib/work/tasks";
 
-type Props = { params: Promise<{ id: string }> };
+type Props = {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<TaskParams>;
+};
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
@@ -24,86 +29,68 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: project?.name ?? "Project" };
 }
 
-export default async function WorkProjectPage({ params }: Props) {
+export default async function WorkProjectPage({ params, searchParams }: Props) {
   const viewer = await requireViewer();
   const { id } = await params;
   if (!isUuid(id)) notFound();
+  const filters = {
+    ...readTaskFilters(await searchParams, null),
+    project: id,
+  };
 
-  const [project, secrets, tasks] = await Promise.all([
+  const [project, secrets, tasks, total, people, projects] = await Promise.all([
     getWorkProject(id),
     getProjectSecrets(id),
-    getProjectTasks(id),
+    getTasks({
+      range: filters.range,
+      personId: filters.person || null,
+      projectId: id,
+      status: filters.status || null,
+      search: filters.q,
+    }),
+    countProjectTasks(id),
+    getWorkPeople(),
+    getWorkProjects(),
   ]);
   if (!project) notFound();
 
-  const recent = tasks.slice(0, 15);
-
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <ProjectHeader
         key={project.name}
         id={project.id}
         name={project.name}
-        taskCount={tasks.length}
+        taskCount={total}
         canDelete={viewer.role === "owner"}
       />
 
-      <ProjectKeys projectId={project.id} secrets={secrets} />
-
-      <section className={cn(PANEL, "overflow-hidden bg-white")}>
-        <div className="flex items-center justify-between border-b border-black/[0.07] px-4 py-3 sm:px-5">
-          <h2 className="text-foreground text-sm font-semibold">Tasks</h2>
-          <span className="text-xs text-black/45">
-            {tasks.length === 1 ? "1 task" : `${tasks.length} tasks`}
-          </span>
-        </div>
-        {recent.length ? (
-          <ul>
-            {recent.map((task) => (
-              <li
-                key={task.id}
-                className="border-b border-black/[0.05] last:border-0"
-              >
-                <Link
-                  href={`/tasks/${task.number}`}
-                  className="grid grid-cols-[4rem_minmax(0,1fr)_auto] items-center gap-3 px-4 py-2.5 transition-colors hover:bg-black/[0.025] sm:grid-cols-[4rem_minmax(0,1fr)_8rem_6rem_7.5rem] sm:px-5"
-                >
-                  <span className="font-mono text-xs text-black/50">
-                    {taskCode(task.number)}
-                  </span>
-                  <span className="text-foreground truncate text-sm font-medium">
-                    {task.title}
-                  </span>
-                  <span className="hidden truncate text-xs text-black/60 sm:block">
-                    {task.personName ?? "—"}
-                  </span>
-                  <span className="hidden font-mono text-[11px] text-black/50 sm:block">
-                    {weekLabel(task.date)}
-                    <span className="sr-only"> {dayLabel(task.date)}</span>
-                  </span>
-                  <span className="justify-self-end">
-                    <StatusPill status={task.status} />
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="px-5 py-8 text-center text-xs text-black/50">
-            No tasks on this project yet.
-          </p>
-        )}
-        {tasks.length > recent.length ? (
-          <div className="border-t border-black/[0.07] px-5 py-2.5 text-right">
-            <Link
-              href={`/tasks?project=${project.id}&dates=all`}
-              className="text-xs font-medium text-black/55 hover:text-black"
-            >
-              See all {tasks.length} →
-            </Link>
-          </div>
-        ) : null}
-      </section>
+      <Tabs data-sales defaultValue="tasks" className="gap-4">
+        <TabsList>
+          <TabsTrigger value="tasks" className="px-3">
+            Tasks
+          </TabsTrigger>
+          <TabsTrigger value="keys" className="px-3">
+            Keys
+          </TabsTrigger>
+        </TabsList>
+        <TabsContent value="tasks">
+          <TasksScreen
+            inProject
+            tasks={tasks}
+            people={people}
+            projects={projects}
+            today={todayDay()}
+            usual={null}
+            filters={filters}
+            me={people.find((item) => item.profileId === viewer.id)?.id ?? null}
+            viewer={{ id: viewer.id, owner: viewer.role === "owner" }}
+            accounts={null}
+          />
+        </TabsContent>
+        <TabsContent value="keys">
+          <ProjectKeys projectId={project.id} secrets={secrets} />
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }

@@ -173,7 +173,7 @@ export function TodaySkeleton() {
 
 export function CalendarSkeleton() {
   return (
-    <Waiting className="mx-auto -mb-8 flex h-[calc(100dvh-4.5rem)] min-h-[32rem] max-w-[1500px] flex-col sm:-mb-10 md:h-[calc(100dvh-2.25rem)]">
+    <Waiting className="mx-auto -mb-8 flex h-[calc(100dvh-5rem)] min-h-[32rem] max-w-[1500px] flex-col sm:-mb-10 md:h-[calc(100dvh-5.25rem)]">
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <Skeleton className="h-9 w-56 md:h-8" />
         <Skeleton className="ml-1 h-9 w-18 md:h-8" />

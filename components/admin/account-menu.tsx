@@ -2,7 +2,7 @@
 
 import { useTransition } from "react";
 import { usePathname } from "next/navigation";
-import { LogOut, Settings, UserRound } from "lucide-react";
+import { ChevronsUpDown, LogOut, Settings, UserRound } from "lucide-react";
 
 import { logout } from "@/app/(auth)/login/actions";
 import { SidebarLink } from "@/components/admin/sidebar-link";
@@ -64,13 +64,15 @@ export function AccountMenu({
               </span>
               {leaving ? (
                 <Spinner className="group-data-[collapsible=icon]:hidden" />
-              ) : null}
+              ) : (
+                <ChevronsUpDown className="group-data-[collapsible=icon]:hidden" />
+              )}
             </SidebarMenuButton>
           </DropdownMenuTrigger>
 
           <DropdownMenuContent
-            side={small ? "right" : "bottom"}
-            align="start"
+            side={small ? "right" : "top"}
+            align={small ? "end" : "start"}
             sideOffset={8}
             className="w-56 rounded-xl p-1.5"
           >

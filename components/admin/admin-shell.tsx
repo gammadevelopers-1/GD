@@ -14,9 +14,12 @@ import {
   ListTodo,
   Megaphone,
   MessagesSquare,
+  Settings,
+  UserRound,
   UsersRound,
 } from "lucide-react";
 import { WaitIcon } from "@/components/admin/link-wait";
+import { GlobalSearch } from "@/components/admin/global-search";
 import { KeyFocus } from "@/components/admin/key-focus";
 import { SidebarLink } from "@/components/admin/sidebar-link";
 import { ShellFrame } from "@/components/admin/theme-toggle";
@@ -27,7 +30,7 @@ import {
   SidebarGroup,
   SidebarGroupContent,
   SidebarGroupLabel,
-  SidebarHeader,
+  SidebarFooter,
   SidebarInset,
   SidebarMenu,
   SidebarMenuButton,
@@ -35,7 +38,6 @@ import {
   SidebarRail,
   SidebarSeparator,
   SidebarTrigger,
-  useSidebar,
 } from "@/components/ui/sidebar";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import type { AppRole, Viewer } from "@/data/auth";
@@ -92,9 +94,10 @@ const workspaceNav: NavItem[] = [
     roles: ["owner", "member", "finance"],
   },
   {
-    label: "Tasks",
-    href: "/tasks",
-    icon: ListChecks,
+    label: "Projects",
+    href: "/tasks/projects",
+    icon: FolderKanban,
+    also: "/tasks",
     roles: ["owner", "member", "finance"],
   },
   {
@@ -105,7 +108,7 @@ const workspaceNav: NavItem[] = [
     roles: ["owner", "member", "finance"],
   },
   {
-    label: "Projects",
+    label: "Client projects",
     href: "/projects",
     icon: FolderKanban,
     hidden: true,
@@ -165,6 +168,13 @@ export function AdminShell({
     items.filter((item) => !item.hidden && item.roles.includes(viewer.role));
   const salesItems = salesNav.filter((item) => sales[item.need]);
   const workspaceItems = allowed(workspaceNav);
+  const pages = [
+    ...workspaceItems,
+    { label: "All tasks", href: "/tasks", icon: ListChecks },
+    ...salesItems,
+    { label: "Profile", href: "/profile", icon: UserRound },
+    { label: "Settings", href: "/settings", icon: Settings },
+  ];
 
   return (
     <TooltipProvider>
@@ -174,15 +184,7 @@ export function AdminShell({
           collapsible="icon"
           className="border-r-0! group-data-[collapsible=icon]:[&_[data-sidebar=sidebar]]:overflow-hidden md:[&_[data-sidebar=sidebar]]:bg-transparent"
         >
-          <SidebarHeader className="flex-row items-center gap-0.5 pt-3 group-data-[collapsible=icon]:flex-col group-data-[collapsible=icon]:px-1">
-            <div className="min-w-0 flex-1 group-data-[collapsible=icon]:flex-none">
-              {account}
-            </div>
-            <BellSpot place="sidebar">{bell}</BellSpot>
-            <SidebarTrigger className="text-sidebar-foreground hover:text-sidebar-accent-foreground size-8 max-md:hidden" />
-          </SidebarHeader>
-
-          <SidebarContent>
+          <SidebarContent className="pt-2">
             {workspaceItems.length ? (
               <SidebarGroup className="group-data-[collapsible=icon]:p-1">
                 <SidebarGroupContent>
@@ -230,33 +232,27 @@ export function AdminShell({
             ) : null}
           </SidebarContent>
 
+          <SidebarFooter className="pb-3 group-data-[collapsible=icon]:p-1">
+            {account}
+          </SidebarFooter>
+
           <SidebarRail />
         </Sidebar>
 
         <SidebarInset className="text-foreground min-w-0 overflow-x-clip bg-transparent">
-          <header className="bg-background/50 sticky top-0 z-30 flex h-12 items-center justify-between px-4 backdrop-blur-xl sm:px-6 md:hidden">
-            <SidebarTrigger className="-ml-2 size-10 text-black/60 hover:text-black" />
-            <BellSpot place="top">{bell}</BellSpot>
+          <header className="sticky top-0 z-30 flex h-14 items-center gap-2 px-4 backdrop-blur-xl sm:px-6 lg:px-8 xl:px-10">
+            <SidebarTrigger className="-ml-2 size-10 shrink-0 text-black/60 hover:text-black md:size-8" />
+            <GlobalSearch pages={pages} />
+            <div className="ml-auto shrink-0">{bell}</div>
           </header>
 
-          <div className="min-w-0 px-4 pt-2 pb-8 sm:px-6 sm:pb-10 md:pt-5 lg:px-8 xl:px-10">
+          <div className="min-w-0 px-4 pt-2 pb-8 sm:px-6 sm:pb-10 md:pt-3 lg:px-8 xl:px-10">
             {children}
           </div>
         </SidebarInset>
       </ShellFrame>
     </TooltipProvider>
   );
-}
-
-function BellSpot({
-  place,
-  children,
-}: {
-  place: "sidebar" | "top";
-  children: React.ReactNode;
-}) {
-  const { isMobile } = useSidebar();
-  return isMobile === (place === "top") ? children : null;
 }
 
 function NavLink({
