@@ -6,7 +6,6 @@ import { ChevronsUpDown, LogOut, Settings, UserRound } from "lucide-react";
 
 import { logout } from "@/app/(auth)/login/actions";
 import { SidebarLink } from "@/components/admin/sidebar-link";
-import { ThemeItem } from "@/components/admin/theme-toggle";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -21,7 +20,14 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import { Spinner } from "@/components/ui/spinner";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import type { Viewer } from "@/data/auth";
+import { SIDEBAR_ITEM } from "@/lib/admin-ui";
+import { cn } from "@/lib/utils";
 
 const ITEM =
   "text-foreground focus:text-foreground h-9 gap-3 rounded-lg px-2.5 text-sm max-md:h-11 [&_svg]:size-4 [&_svg]:text-muted-foreground focus:[&_svg]:text-foreground";
@@ -37,11 +43,27 @@ export function AccountMenu({
   const { isMobile, state } = useSidebar();
   const [leaving, leave] = useTransition();
   const shown = viewer.displayName ?? viewer.fullName;
-  const active = /^\/(profile|settings)(\/|$)/.test(pathname);
+  const active = /^\/profile(\/|$)/.test(pathname);
+  const inSettings = /^\/settings(\/|$)/.test(pathname);
   const small = state === "collapsed" && !isMobile;
 
   return (
     <SidebarMenu>
+      {small ? (
+        <SidebarMenuItem>
+          <SidebarMenuButton
+            asChild
+            size="lg"
+            isActive={inSettings}
+            tooltip="Settings"
+            className={SIDEBAR_ITEM}
+          >
+            <SidebarLink href="/settings" aria-label="Settings">
+              <Settings />
+            </SidebarLink>
+          </SidebarMenuButton>
+        </SidebarMenuItem>
+      ) : null}
       <SidebarMenuItem>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -62,6 +84,7 @@ export function AccountMenu({
                   {viewer.email}
                 </span>
               </span>
+              <span className="size-8 shrink-0 group-data-[collapsible=icon]:hidden" />
               {leaving ? (
                 <Spinner className="group-data-[collapsible=icon]:hidden" />
               ) : (
@@ -95,13 +118,6 @@ export function AccountMenu({
                 Profile
               </SidebarLink>
             </DropdownMenuItem>
-            <DropdownMenuItem asChild className={ITEM}>
-              <SidebarLink href="/settings">
-                <Settings />
-                Settings
-              </SidebarLink>
-            </DropdownMenuItem>
-            <ThemeItem className={ITEM} />
             <DropdownMenuSeparator />
             <DropdownMenuItem
               className={ITEM}
@@ -112,6 +128,25 @@ export function AccountMenu({
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
+        {small ? null : (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <SidebarLink
+                href="/settings"
+                aria-label="Settings"
+                aria-current={inSettings ? "page" : undefined}
+                className={cn(
+                  "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground absolute top-1.5 right-8 grid size-8 place-items-center rounded-lg transition-colors duration-150",
+                  inSettings &&
+                    "bg-gd-green/14 text-gd-green-ink hover:bg-gd-green/20 hover:text-gd-green-ink",
+                )}
+              >
+                <Settings className="size-4" />
+              </SidebarLink>
+            </TooltipTrigger>
+            <TooltipContent>Settings</TooltipContent>
+          </Tooltip>
+        )}
       </SidebarMenuItem>
     </SidebarMenu>
   );

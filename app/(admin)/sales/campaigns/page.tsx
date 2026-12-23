@@ -6,10 +6,8 @@ import { getCampaigns, requireSales } from "@/data/sales";
 export const metadata: Metadata = { title: "Campaigns" };
 
 export default async function CampaignsPage() {
-  const [{ access }, campaigns] = await Promise.all([
-    requireSales(),
-    getCampaigns(),
-  ]);
+  const { access } = await requireSales("use", "sales_campaigns");
+  const campaigns = await getCampaigns();
 
   return <CampaignsScreen campaigns={campaigns} canEdit={access.setup} />;
 }

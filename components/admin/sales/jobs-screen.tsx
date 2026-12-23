@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
+import { useCanChange, WriteOnly } from "@/components/admin/can-change";
 import { Choice } from "@/components/admin/sales/filter-bar";
 import { LinkGroup, useGoal, WaitArea } from "@/components/admin/sales/nav";
 import {
@@ -84,6 +85,7 @@ export function JobsScreen({
   now: number;
 }) {
   const { go } = useGoal(JOBS_PATH);
+  const canChange = useCanChange();
   const { total, rows, boards } = list;
   const checked = checkedAt(boards);
   const pages = Math.max(1, Math.ceil(total / JOBS_PER_PAGE));
@@ -104,7 +106,7 @@ export function JobsScreen({
             : null
         }
       >
-        {checked ? <CheckButton /> : null}
+        {checked && canChange ? <CheckButton /> : null}
       </SalesHeading>
 
       <JobFilterBar
@@ -189,7 +191,9 @@ export function JobsScreen({
                   Clear filters
                 </Button>
               ) : (
-                <CheckButton first />
+                <WriteOnly>
+                  <CheckButton first />
+                </WriteOnly>
               )
             }
           />

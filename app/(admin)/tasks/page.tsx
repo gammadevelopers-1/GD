@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 import { TasksScreen } from "@/components/admin/work/tasks-screen";
-import { requireViewer } from "@/data/auth";
+import { requireTab } from "@/data/auth";
 import {
   getAccounts,
   getTasks,
@@ -18,7 +18,7 @@ export default async function TasksPage({
 }: {
   searchParams: Promise<TaskParams>;
 }) {
-  const viewer = await requireViewer();
+  const viewer = await requireTab("projects");
   const today = todayDay();
   const usual = weekRange(weekKey(today));
   const filters = readTaskFilters(await searchParams, usual);

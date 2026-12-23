@@ -140,6 +140,17 @@ export async function setAuthPassword(
   return result.ok ? { ok: true } : result;
 }
 
+export async function setAuthEmail(
+  userId: string,
+  email: string,
+): Promise<{ ok: true } | { ok: false; message: string }> {
+  const result = await call(`/auth/v1/admin/users/${userId}`, {
+    method: "PUT",
+    body: { email, email_confirm: true },
+  });
+  return result.ok ? { ok: true } : result;
+}
+
 export async function deleteAuthUser(userId: string) {
   await call(`/auth/v1/admin/users/${userId}`, { method: "DELETE" });
 }

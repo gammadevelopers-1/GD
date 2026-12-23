@@ -3,6 +3,7 @@ import type { RoleKind, Stage, Temperature } from "@/lib/sales/stages";
 
 export type SalesAccess = {
   use: boolean;
+  write: boolean;
   setup: boolean;
   review: boolean;
   owner: boolean;

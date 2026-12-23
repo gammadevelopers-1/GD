@@ -16,7 +16,7 @@ const TOO_LONG =
 
 export async function POST(request: Request) {
   const access = await getSalesAccess();
-  if (!access.use) return refuse("You do not have access to Sales.", 401);
+  if (!access.write) return refuse("You do not have access to Sales.", 401);
   if (!formatterReady())
     return refuse("The formatter is not set up on this site.", 503);
 

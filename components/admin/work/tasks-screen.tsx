@@ -11,6 +11,7 @@ import {
   deleteTask,
   setTaskStatus,
 } from "@/app/(admin)/tasks/actions";
+import { useCanChange } from "@/components/admin/can-change";
 import { EmptyState } from "@/components/admin/empty-state";
 import { BackLink } from "@/components/admin/sales/parts";
 import { PushPrompt } from "@/components/admin/push-prompt";
@@ -105,7 +106,8 @@ export function TasksScreen({
       filters.status ||
       filters.q,
     );
-  const addButton = (
+  const canChange = useCanChange();
+  const addButton = canChange ? (
     <button
       type="button"
       className={cn(BUTTON_PRIMARY, "h-10 md:h-8")}
@@ -114,7 +116,7 @@ export function TasksScreen({
       <Plus className="size-4" />
       New task
     </button>
-  );
+  ) : null;
 
   return (
     <div className="space-y-4">
@@ -161,7 +163,9 @@ export function TasksScreen({
       {tasks.length ? (
         <TaskTable
           tasks={tasks}
-          canDelete={(task) => viewer.owner || task.createdBy === viewer.id}
+          canDelete={(task) =>
+            viewer.owner || (canChange && task.createdBy === viewer.id)
+          }
           inProject={inProject}
         />
       ) : (
@@ -171,7 +175,9 @@ export function TasksScreen({
           description={
             filtered
               ? "Try other dates, person or status."
-              : "Add the first one with New task."
+              : canChange
+                ? "Add the first one with New task."
+                : "Tasks show here once someone adds them."
           }
         />
       )}
@@ -485,6 +491,7 @@ function TaskTable({
 
 function InlineStatus({ task }: { task: WorkTask }) {
   const router = useRouter();
+  const canChange = useCanChange();
   const [status, setStatus] = useState<TaskStatus>(task.status);
   const [pending, startTransition] = useTransition();
 
@@ -509,10 +516,12 @@ function InlineStatus({ task }: { task: WorkTask }) {
       <select
         aria-label={`Status of ${taskCode(task.number)}`}
         value={status}
-        disabled={pending}
+        disabled={pending || !canChange}
         onChange={(event) => change(event.target.value as TaskStatus)}
         className={cn(
-          "cursor-pointer appearance-none rounded-full border py-1 pr-7 pl-2.5 text-[11.5px] font-medium outline-none disabled:opacity-60",
+          "cursor-pointer appearance-none rounded-full border py-1 pr-7 pl-2.5 text-[11.5px] font-medium outline-none disabled:cursor-default",
+          pending && "opacity-60",
+          !canChange && "pr-2.5",
           TONE_SOFT[TASK_STATUS_TONE[status]],
         )}
       >
@@ -522,20 +531,22 @@ function InlineStatus({ task }: { task: WorkTask }) {
           </option>
         ))}
       </select>
-      <svg
-        aria-hidden
-        viewBox="0 0 12 12"
-        className="pointer-events-none absolute top-1/2 right-2.5 size-2.5 -translate-y-1/2 opacity-60"
-      >
-        <path
-          d="M3 4.5 6 7.5 9 4.5"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.5"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </svg>
+      {canChange ? (
+        <svg
+          aria-hidden
+          viewBox="0 0 12 12"
+          className="pointer-events-none absolute top-1/2 right-2.5 size-2.5 -translate-y-1/2 opacity-60"
+        >
+          <path
+            d="M3 4.5 6 7.5 9 4.5"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      ) : null}
     </div>
   );
 }

@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
+import { useCanChange, WriteOnly } from "@/components/admin/can-change";
 import {
   changeLeads,
   leadIds,
@@ -178,6 +179,7 @@ export function LeadsScreen({
   const router = useRouter();
   const path = `/sales/campaigns/${campaign.id}`;
   const go = useGo();
+  const canChange = useCanChange();
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const [anchor, setAnchor] = useState<number | null>(null);
   const [selecting, startSelecting] = useTransition();
@@ -460,10 +462,12 @@ export function LeadsScreen({
           </>
         }
       >
-        <Button type="button" size="lg" onClick={() => setAdding(true)}>
-          <Plus data-icon="inline-start" />
-          Add person
-        </Button>
+        <WriteOnly>
+          <Button type="button" size="lg" onClick={() => setAdding(true)}>
+            <Plus data-icon="inline-start" />
+            Add person
+          </Button>
+        </WriteOnly>
         {canImport ? (
           <Button asChild variant="outline" size="lg">
             <HoverLink
@@ -528,19 +532,21 @@ export function LeadsScreen({
               <Table className="table-fixed">
                 <TableHeader className="[&_tr]:border-0">
                   <TableRow className={cn(ROW_LINE, "hover:bg-transparent")}>
-                    <TableHead className="w-10 pl-3">
-                      <Checkbox
-                        checked={all}
-                        aria-label="Select this page"
-                        onCheckedChange={() => {
-                          mark(
-                            leads.map((lead) => lead.id),
-                            !all,
-                          );
-                          setAnchor(null);
-                        }}
-                      />
-                    </TableHead>
+                    {canChange ? (
+                      <TableHead className="w-10 pl-3">
+                        <Checkbox
+                          checked={all}
+                          aria-label="Select this page"
+                          onCheckedChange={() => {
+                            mark(
+                              leads.map((lead) => lead.id),
+                              !all,
+                            );
+                            setAnchor(null);
+                          }}
+                        />
+                      </TableHead>
+                    ) : null}
                     <TableHead className="w-9 px-0">
                       <span className="sr-only">Star</span>
                     </TableHead>
@@ -567,16 +573,18 @@ export function LeadsScreen({
                         "hover:bg-muted has-aria-expanded:bg-muted data-[state=selected]:bg-gd-green/[0.07]",
                       )}
                     >
-                      <TableCell className="pl-3">
-                        <Checkbox
-                          checked={picked.has(lead.id)}
-                          aria-label={`Select ${lead.fullName}`}
-                          ref={(box) => {
-                            boxes.current[index] = box;
-                          }}
-                          {...rowPick(index)}
-                        />
-                      </TableCell>
+                      {canChange ? (
+                        <TableCell className="pl-3">
+                          <Checkbox
+                            checked={picked.has(lead.id)}
+                            aria-label={`Select ${lead.fullName}`}
+                            ref={(box) => {
+                              boxes.current[index] = box;
+                            }}
+                            {...rowPick(index)}
+                          />
+                        </TableCell>
+                      ) : null}
                       <TableCell className="w-9 px-0">
                         <StarButton
                           on={stars.has(lead.id)}
@@ -625,12 +633,14 @@ export function LeadsScreen({
             <ul className="divide-border divide-y md:hidden">
               {leads.map((lead, index) => (
                 <li key={lead.id} className="flex gap-3 py-3.5">
-                  <Checkbox
-                    checked={picked.has(lead.id)}
-                    aria-label={`Select ${lead.fullName}`}
-                    {...rowPick(index)}
-                    className="mt-0.5"
-                  />
+                  {canChange ? (
+                    <Checkbox
+                      checked={picked.has(lead.id)}
+                      aria-label={`Select ${lead.fullName}`}
+                      {...rowPick(index)}
+                      className="mt-0.5"
+                    />
+                  ) : null}
                   <div className="min-w-0 flex-1">
                     <PersonLink lead={lead} />
                     <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 pl-1.5">
@@ -724,7 +734,13 @@ export function LeadsScreen({
             title={
               filtered ? "No leads match" : "No leads in this campaign yet"
             }
-            text={filtered ? "Change or clear the filters." : "Add one person."}
+            text={
+              filtered
+                ? "Change or clear the filters."
+                : canChange
+                  ? "Add one person."
+                  : "They show up here once they are added."
+            }
           />
         )}
       </WaitArea>

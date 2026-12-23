@@ -4,6 +4,13 @@ import { cache } from "react";
 import { forbidden, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { hasSupabaseConfig } from "@/lib/supabase/config";
+import {
+  canChange,
+  canSee,
+  GIVEN_TABS,
+  readTabAccess,
+  type TabAccess,
+} from "@/lib/team/tabs";
 
 export type AppRole = "owner" | "member" | "finance";
 
@@ -14,8 +21,18 @@ export type Viewer = {
   displayName: string | null;
   avatarPath: string | null;
   role: AppRole;
+  tabs: TabAccess;
   initials: string;
 };
+
+// Used only while the live database does not have tab_access yet.
+function tabsBefore(profile: Record<string, unknown>) {
+  return Object.fromEntries(
+    GIVEN_TABS.filter((tab) => !tab.group || profile.sales_access).map(
+      (tab) => [tab.key, "write"],
+    ),
+  );
+}
 
 export const getViewer = cache(async (): Promise<Viewer | null> => {
   if (!hasSupabaseConfig()) return null;
@@ -28,9 +45,7 @@ export const getViewer = cache(async (): Promise<Viewer | null> => {
 
   const { data: profile, error: profileError } = await supabase
     .from("app_profiles")
-    .select(
-      "id, full_name, display_name, avatar_path, role, is_active, archived_at",
-    )
+    .select("*")
     .eq("id", claims.sub)
     .eq("is_active", true)
     .is("archived_at", null)
@@ -45,11 +60,12 @@ export const getViewer = cache(async (): Promise<Viewer | null> => {
 
   return {
     id: String(profile.id),
-    email: typeof claims.email === "string" ? claims.email : "",
+    email: String(profile.email ?? claims.email ?? ""),
     fullName,
     displayName,
     avatarPath: profile.avatar_path ? String(profile.avatar_path) : null,
     role: profile.role as AppRole,
+    tabs: readTabAccess(profile.tab_access ?? tabsBefore(profile)),
     initials: (displayName ?? fullName)
       .split(/\s+/)
       .slice(0, 2)
@@ -69,4 +85,17 @@ export async function requireRole(roles: AppRole[]) {
   const viewer = await requireViewer();
   if (!roles.includes(viewer.role)) forbidden();
   return viewer;
+}
+
+export async function requireTab(key: string) {
+  const viewer = await requireViewer();
+  if (!canSee(viewer, key)) redirect("/dashboard");
+  return viewer;
+}
+
+export const VIEW_ONLY = "You can look at this, but not change it.";
+
+export async function mayChange(key: string) {
+  const viewer = await getViewer();
+  return Boolean(viewer && canChange(viewer, key));
 }

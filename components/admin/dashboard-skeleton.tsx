@@ -1,39 +1,24 @@
-import { CardGridSkeleton, Shimmer } from "@/components/admin/skeletons";
+import { PanelSkeleton, Shimmer } from "@/components/admin/skeletons";
 
-export function DashboardBodySkeleton({ money }: { money: boolean }) {
+export function DashboardBodySkeleton() {
   return (
     <div aria-busy role="status">
-      <span className="sr-only">Loading overview</span>
-
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <span className="sr-only">Loading dashboard</span>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {Array.from({ length: 4 }).map((_, index) => (
           <div
             key={index}
-            className="bg-gd-panel rounded-[20px] border border-black/[0.07] p-5"
+            className="bg-gd-panel rounded-2xl border border-black/[0.07] p-4"
           >
-            <Shimmer className="h-2 w-20" />
-            <Shimmer className="mt-4 h-7 w-24 rounded-lg" />
-            <Shimmer className="mt-3 h-2 w-28 bg-black/[0.045]" />
+            <Shimmer className="h-3 w-20" />
+            <Shimmer className="mt-3 h-7 w-12 rounded-lg" />
           </div>
         ))}
       </div>
-
-      {money ? (
-        <div className="mt-3 grid gap-3 sm:grid-cols-2">
-          {Array.from({ length: 2 }).map((_, index) => (
-            <div
-              key={index}
-              className="bg-gd-panel rounded-[20px] border border-black/[0.07] p-5"
-            >
-              <Shimmer className="h-2 w-24" />
-              <Shimmer className="mt-4 h-7 w-32 rounded-lg" />
-              <Shimmer className="mt-3 h-2 w-20 bg-black/[0.045]" />
-            </div>
-          ))}
-        </div>
-      ) : null}
-
-      <CardGridSkeleton className="mt-6" count={3} height="h-52" />
+      <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+        <PanelSkeleton lines={6} />
+        <PanelSkeleton lines={4} />
+      </div>
     </div>
   );
 }

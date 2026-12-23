@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { TaskEditor } from "@/components/admin/work/task-editor";
-import { requireViewer } from "@/data/auth";
+import { requireTab } from "@/data/auth";
 import {
   getTaskByNumber,
   getTaskExtraPeople,
@@ -10,6 +10,7 @@ import {
   getWorkPeople,
   getWorkProjects,
 } from "@/data/work";
+import { canChange } from "@/lib/team/tabs";
 import { taskCode } from "@/lib/work/tasks";
 
 type Props = { params: Promise<{ number: string }> };
@@ -25,7 +26,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function TaskPage({ params }: Props) {
-  const viewer = await requireViewer();
+  const viewer = await requireTab("projects");
   const number = parseNumber((await params).number);
   if (!number) notFound();
 
@@ -56,7 +57,10 @@ export default async function TaskPage({ params }: Props) {
       extraIds={extraIds}
       people={people}
       projects={projects}
-      canDelete={viewer.role === "owner" || task.createdBy === viewer.id}
+      canDelete={
+        viewer.role === "owner" ||
+        (canChange(viewer, "projects") && task.createdBy === viewer.id)
+      }
       chat={{
         me: viewer.id,
         owner: viewer.role === "owner",

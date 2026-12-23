@@ -7,10 +7,10 @@ import { RouteNotice } from "@/components/admin/route-notice";
 import {
   ShellAccount,
   ShellBell,
-  ShellChatCount,
+  ShellChat,
 } from "@/components/admin/shell-header";
 import { requireViewer } from "@/data/auth";
-import { getSalesAccess } from "@/data/sales";
+import { canSee } from "@/lib/team/tabs";
 import { readTheme, THEME_COOKIE } from "@/lib/theme";
 import { pushKey } from "@/lib/notifications/push";
 
@@ -22,22 +22,18 @@ export const metadata: Metadata = {
 export default async function AdminLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
-  const [viewer, sales, cookieStore] = await Promise.all([
-    requireViewer(),
-    getSalesAccess(),
-    cookies(),
-  ]);
+  const [viewer, cookieStore] = await Promise.all([requireViewer(), cookies()]);
   const defaultSidebarOpen =
     cookieStore.get("sidebar_state")?.value !== "false";
 
   return (
     <AdminShell
       viewer={viewer}
-      sales={sales}
       bell={<ShellBell viewer={viewer} />}
-      chatCount={<ShellChatCount viewer={viewer} />}
+      chat={canSee(viewer, "chat") ? <ShellChat viewer={viewer} /> : null}
       account={<ShellAccount viewer={viewer} />}
       defaultSidebarOpen={defaultSidebarOpen}
+      defaultSalesOpen={cookieStore.get("sales_nav")?.value !== "closed"}
       defaultTheme={readTheme(cookieStore.get(THEME_COOKIE)?.value)}
     >
       <OnlinePing />

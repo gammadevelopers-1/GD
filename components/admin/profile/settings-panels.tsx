@@ -1,7 +1,6 @@
 "use client";
 
 import Image from "next/image";
-import Link from "next/link";
 import {
   useActionState,
   useEffect,
@@ -12,8 +11,6 @@ import {
 import {
   Bell,
   BellOff,
-  CalendarCheck,
-  Check,
   ChevronRight,
   ChevronsDownUp,
   ChevronsUpDown,
@@ -23,49 +20,27 @@ import {
   Monitor,
   Search,
   Send,
-  ShieldCheck,
   Smartphone,
   Tablet,
-  UserRound,
-  UsersRound,
 } from "lucide-react";
 import {
-  changeMyPassword,
-  emailMyPasswordLink,
   endEveryUserSession,
   endUserSession,
   revokeSession,
-  saveMyNotifications,
   signOutEverywhere,
 } from "@/app/(admin)/settings/actions";
 import { ConfirmAction } from "@/components/admin/projects/modal";
+import { useInstall } from "@/components/admin/install-app";
 import { TurnOnPush } from "@/components/admin/push-prompt";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { Label } from "@/components/ui/label";
-import { PasswordInput } from "@/components/ui/password-input";
-import { Switch } from "@/components/ui/switch";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import type { MyProfile } from "@/data/profile";
 import type { MySession, PersonSessions } from "@/data/sessions";
 import { describeDevice } from "@/lib/sessions/user-agent";
 import { IDLE_FORM, type SimpleFormState } from "@/lib/projects/form-state";
-import { PASSWORD_MIN, ROLE_LABELS } from "@/lib/team/records";
-import { formatDate, timeAgo } from "@/lib/projects/format";
-import {
-  BUTTON_PRIMARY,
-  BUTTON_SECONDARY,
-  FOCUS_RING,
-  INPUT,
-  TONE_SOFT,
-} from "@/lib/admin-ui";
+import { ROLE_LABELS } from "@/lib/team/records";
+import { timeAgo } from "@/lib/projects/format";
+import { BUTTON_SECONDARY, FOCUS_RING, TONE_SOFT } from "@/lib/admin-ui";
 import {
   Collapsible,
   CollapsibleContent,
@@ -73,9 +48,6 @@ import {
 } from "@/components/ui/collapsible";
 import { toast } from "@/components/ui/sonner";
 import {
-  type DeviceKind,
-  deviceKind,
-  installApp,
   type PushState,
   testPush,
   turnPushOff,
@@ -83,31 +55,6 @@ import {
 } from "@/lib/hooks/use-push";
 import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
-
-const SECTIONS = [
-  { value: "account", label: "Account", icon: UserRound },
-  { value: "security", label: "Security", icon: ShieldCheck },
-  { value: "notifications", label: "Notifications", icon: Bell },
-  { value: "app", label: "App", icon: Smartphone },
-  { value: "sessions", label: "My sessions", icon: Monitor },
-] as const;
-
-const STRENGTH = [
-  { label: "—", bar: "bg-black/15", ink: "text-black/55" },
-  { label: "Weak", bar: "bg-red-500", ink: "text-red-600" },
-  { label: "Fair", bar: "bg-amber-500", ink: "text-amber-600" },
-  { label: "Good", bar: "bg-lime-500", ink: "text-lime-700" },
-  { label: "Strong", bar: "bg-gd-green", ink: "text-gd-green-ink" },
-];
-
-function scorePassword(value: string) {
-  let score = 0;
-  if (value.length >= PASSWORD_MIN) score += 1;
-  if (/[A-Z]/.test(value)) score += 1;
-  if (/[0-9]/.test(value)) score += 1;
-  if (/[^A-Za-z0-9]/.test(value)) score += 1;
-  return score;
-}
 
 function Panel({
   title,
@@ -139,400 +86,6 @@ function Panel({
         {children}
       </CardContent>
     </Card>
-  );
-}
-
-export function SettingsWorkspace({
-  profile,
-  sessions,
-  people,
-  tab,
-  calendar,
-}: {
-  profile: MyProfile;
-  sessions: MySession[];
-  people: PersonSessions[] | null;
-  tab?: string;
-  calendar?: React.ReactNode;
-}) {
-  const tabs = [
-    ...SECTIONS,
-    ...(calendar
-      ? [{ value: "google", label: "Sales", icon: CalendarCheck }]
-      : []),
-  ];
-  const first =
-    tabs.some((section) => section.value === tab) ||
-    (tab === "people" && people)
-      ? (tab as string)
-      : "account";
-  return (
-    <Tabs
-      orientation="vertical"
-      defaultValue={first}
-      className="gap-6 max-sm:flex-col"
-    >
-      <div className="shrink-0 sm:w-52">
-        <span className="mb-1.5 block px-3 font-mono text-[9px] tracking-[0.16em] text-black/55 uppercase">
-          Settings
-        </span>
-        <TabsList
-          variant="line"
-          className="h-fit w-full flex-col items-stretch gap-1 bg-transparent p-0 max-sm:grid max-sm:grid-cols-2"
-        >
-          {tabs.map((section) => (
-            <TabsTrigger
-              key={section.value}
-              value={section.value}
-              className="data-[state=active]:bg-brand/10 data-[state=active]:text-gd-green-deep data-[state=active]:hover:bg-brand/10 data-[state=active]:hover:text-gd-green-deep h-auto w-full justify-start gap-2.5 rounded-lg px-3 py-2 text-[13px] font-medium text-black/55 transition-colors duration-150 after:hidden hover:bg-black/[0.04] hover:text-black data-[state=active]:font-semibold"
-            >
-              <section.icon className="size-3.75" />
-              {section.label}
-            </TabsTrigger>
-          ))}
-
-          {people ? (
-            <span className="block sm:mt-2.5 sm:border-t sm:border-black/[0.08] sm:pt-2.5">
-              <TabsTrigger
-                value="people"
-                className="data-[state=active]:bg-brand/10 data-[state=active]:text-gd-green-deep data-[state=active]:hover:bg-brand/10 data-[state=active]:hover:text-gd-green-deep h-auto w-full justify-start gap-2.5 rounded-lg px-3 py-2 text-[13px] font-medium text-black/55 transition-colors duration-150 after:hidden hover:bg-black/[0.04] hover:text-black data-[state=active]:font-semibold"
-              >
-                <UsersRound className="size-3.75" />
-                User sessions
-                <span className="ml-auto rounded-full bg-black/[0.07] px-1.5 py-px font-mono text-[9px] text-black/55 tabular-nums">
-                  {people.length}
-                </span>
-              </TabsTrigger>
-            </span>
-          ) : null}
-        </TabsList>
-      </div>
-
-      <div className="min-w-0 flex-1">
-        <TabsContent value="account" className="max-w-[680px]">
-          <AccountPanel profile={profile} />
-        </TabsContent>
-        <TabsContent value="security" className="max-w-[680px]">
-          <PasswordPanel />
-        </TabsContent>
-        <TabsContent value="notifications" className="max-w-[680px]">
-          <NotificationsPanel profile={profile} />
-        </TabsContent>
-        <TabsContent value="app" className="max-w-[680px]">
-          <AppPanel />
-        </TabsContent>
-        <TabsContent value="sessions" className="max-w-[680px]">
-          <SessionsPanel sessions={sessions} />
-        </TabsContent>
-        {calendar ? (
-          <TabsContent value="google" className="max-w-[680px]">
-            {calendar}
-          </TabsContent>
-        ) : null}
-        {people ? (
-          <TabsContent value="people">
-            <UserSessionsPanel people={people} />
-          </TabsContent>
-        ) : null}
-      </div>
-    </Tabs>
-  );
-}
-
-function AccountPanel({ profile }: { profile: MyProfile }) {
-  return (
-    <Panel title="Account">
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div className="space-y-2">
-          <Label
-            htmlFor="account-email"
-            className="text-[12px] font-normal text-black/55"
-          >
-            Email
-          </Label>
-          <Input
-            variant="admin"
-            id="account-email"
-            value={profile.email ?? "Not recorded"}
-            readOnly
-            className={cn(
-              "h-10 cursor-default bg-black/[0.03] text-black/55 hover:border-black/[0.09] md:h-8",
-            )}
-          />
-        </div>
-
-        <div className="space-y-2">
-          <Label
-            htmlFor="account-full-name"
-            className="text-[12px] font-normal text-black/55"
-          >
-            Official name
-          </Label>
-          <Input
-            variant="admin"
-            id="account-full-name"
-            value={profile.fullName}
-            readOnly
-            className={cn(
-              "h-10 cursor-default bg-black/[0.03] text-black/55 hover:border-black/[0.09] md:h-8",
-            )}
-          />
-        </div>
-      </div>
-
-      <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-black/[0.06] pt-4">
-        <Badge
-          variant="outline"
-          className={cn("rounded-full font-semibold", TONE_SOFT.muted)}
-        >
-          {ROLE_LABELS[profile.role]}
-        </Badge>
-        <span className="font-mono text-[10.5px] tracking-[0.14em] text-black/55 uppercase">
-          Joined {formatDate(profile.createdAt.slice(0, 10))}
-        </span>
-        <Button
-          asChild
-          variant="outline"
-          className={cn(BUTTON_SECONDARY, "ml-auto h-9 px-3 text-xs md:h-8")}
-        >
-          <Link href="/profile">Edit profile</Link>
-        </Button>
-      </div>
-    </Panel>
-  );
-}
-
-function PasswordPanel() {
-  const [state, action, pending] = useActionState(changeMyPassword, IDLE_FORM);
-  const [mailing, startMailing] = useTransition();
-  const [current, setCurrent] = useState("");
-  const [password, setPassword] = useState("");
-  const [confirmation, setConfirmation] = useState("");
-
-  const missing = PASSWORD_MIN - password.length;
-  const tooShort = password.length > 0 && missing > 0;
-  const mismatch = confirmation.length > 0 && confirmation !== password;
-  const valid =
-    current.length > 0 &&
-    password.length >= PASSWORD_MIN &&
-    confirmation === password;
-  const score = password ? scorePassword(password) : 0;
-  const strength = STRENGTH[score];
-
-  return (
-    <Panel title="Password">
-      <form action={action} className="space-y-4">
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className="space-y-2 sm:col-span-2">
-            <Label
-              htmlFor="current-password"
-              className="text-[12px] font-normal text-black/55"
-            >
-              Current password
-            </Label>
-            <PasswordInput
-              id="current-password"
-              name="current"
-              autoComplete="current-password"
-              value={current}
-              onChange={(event) => setCurrent(event.target.value)}
-              className={cn(INPUT, "h-10 md:h-8")}
-              required
-            />
-          </div>
-
-          <div className="space-y-2">
-            <Label
-              htmlFor="new-password"
-              className="text-[12px] font-normal text-black/55"
-            >
-              New password
-            </Label>
-            <PasswordInput
-              id="new-password"
-              name="password"
-              autoComplete="new-password"
-              placeholder={`At least ${PASSWORD_MIN} characters`}
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              className={cn(INPUT, "h-10 md:h-8")}
-              required
-            />
-            {tooShort ? (
-              <span className="block text-[12px] text-red-700">
-                {missing} more character{missing === 1 ? "" : "s"} needed.
-              </span>
-            ) : null}
-          </div>
-
-          <div className="space-y-2">
-            <Label
-              htmlFor="confirm-password"
-              className="text-[12px] font-normal text-black/55"
-            >
-              Confirm password
-            </Label>
-            <PasswordInput
-              id="confirm-password"
-              name="confirmation"
-              autoComplete="new-password"
-              placeholder="Repeat password"
-              value={confirmation}
-              onChange={(event) => setConfirmation(event.target.value)}
-              className={cn(INPUT, "h-10 md:h-8")}
-              required
-            />
-            {mismatch ? (
-              <span className="block text-[12px] text-red-700">
-                Those two passwords do not match.
-              </span>
-            ) : null}
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2.5">
-          <div className="h-1.25 flex-1 overflow-hidden rounded-sm bg-black/[0.08]">
-            <span
-              className={cn(
-                "block h-full rounded-sm transition-[width,background-color] duration-250",
-                strength.bar,
-              )}
-              style={{ width: `${(score / 4) * 100}%` }}
-            />
-          </div>
-          <span
-            className={cn(
-              "w-13 text-right font-mono text-[10px] transition-colors duration-250",
-              strength.ink,
-            )}
-          >
-            {strength.label}
-          </span>
-        </div>
-
-        {state.status === "error" && state.message ? (
-          <p role="alert" className="text-[12px] text-red-700">
-            {state.message}
-          </p>
-        ) : null}
-
-        <div className="flex flex-wrap items-center gap-3">
-          <Button
-            type="submit"
-            disabled={pending || !valid}
-            className={cn(BUTTON_PRIMARY, "h-10 md:h-8")}
-          >
-            {pending ? <Loader2 className="size-4 animate-spin" /> : null}
-            Change password
-          </Button>
-          <Button
-            type="button"
-            variant="admin-secondary"
-            size="none"
-            disabled={mailing}
-            onClick={() =>
-              startMailing(async () => {
-                const result = await emailMyPasswordLink();
-                if (result.status === "success") toast.success(result.message);
-                else toast.error(result.message);
-              })
-            }
-            className="h-10 md:h-8"
-          >
-            {mailing ? <Loader2 className="size-4 animate-spin" /> : null}
-            Forgot it? Email me a link
-          </Button>
-
-          {state.status === "success" && state.message ? (
-            <span className="text-gd-green-ink flex items-center gap-1.5 text-[12px]">
-              <Check className="size-3.5" />
-              {state.message}
-            </span>
-          ) : null}
-        </div>
-      </form>
-    </Panel>
-  );
-}
-
-function NotificationsPanel({ profile }: { profile: MyProfile }) {
-  const [state, action, pending] = useActionState(
-    saveMyNotifications,
-    IDLE_FORM,
-  );
-
-  const rows = [
-    {
-      name: "notifyMilestones",
-      title: "Milestone & deadline reminders",
-      body: "When a project milestone is near or due.",
-      checked: profile.notifyMilestones,
-      hidden: true,
-    },
-    {
-      name: "notifyWeeklySummary",
-      title: "Weekly summary",
-      body: "A Monday digest of what moved last week.",
-      checked: profile.notifyWeeklySummary,
-      hidden: true,
-    },
-  ].filter((row) => !row.hidden);
-
-  return (
-    <div className="space-y-4">
-      <PushPanel />
-
-      {rows.length ? (
-        <Panel title="Email notifications">
-          <form action={action} className="space-y-3">
-            {rows.map((row) => (
-              <Label
-                key={row.name}
-                className="flex items-center gap-4 rounded-[13px] border border-black/[0.08] bg-white px-4 py-3 transition-colors duration-150 hover:border-black/20"
-              >
-                <span className="min-w-0 flex-1">
-                  <span className="block text-[13.5px] font-semibold text-black/85">
-                    {row.title}
-                  </span>
-                  <span className="mt-0.5 block text-[12px] font-normal text-black/55">
-                    {row.body}
-                  </span>
-                </span>
-                <Switch
-                  name={row.name}
-                  defaultChecked={row.checked}
-                  className="shrink-0"
-                />
-              </Label>
-            ))}
-
-            {state.status === "error" && state.message ? (
-              <p role="alert" className="text-[12px] text-red-700">
-                {state.message}
-              </p>
-            ) : null}
-
-            <div className="flex items-center gap-3 pt-1">
-              <Button
-                type="submit"
-                disabled={pending}
-                className={cn(BUTTON_PRIMARY, "h-10 md:h-8")}
-              >
-                {pending ? <Loader2 className="size-4 animate-spin" /> : null}
-                Save preferences
-              </Button>
-
-              {state.status === "success" && state.message ? (
-                <span className="text-gd-green-ink flex items-center gap-1.5 text-[12px]">
-                  <Check className="size-3.5" />
-                  {state.message}
-                </span>
-              ) : null}
-            </div>
-          </form>
-        </Panel>
-      ) : null}
-    </div>
   );
 }
 
@@ -613,7 +166,7 @@ function SessionRow({ session }: { session: MySession }) {
   );
 }
 
-function SessionsPanel({ sessions }: { sessions: MySession[] }) {
+export function SessionsPanel({ sessions }: { sessions: MySession[] }) {
   const [leaving, startLeaving] = useTransition();
 
   return (
@@ -686,7 +239,7 @@ const PUSH_COPY: Partial<Record<PushState, string>> = {
   on: "Tasks, chats, meetings and follow ups that need you.",
 };
 
-function PushPanel() {
+export function PushPanel() {
   const { state } = usePush();
   const [testing, startTest] = useTransition();
   const [stopping, startStop] = useTransition();
@@ -769,37 +322,12 @@ function PushPanel() {
   );
 }
 
-const INSTALL_STEPS: Record<DeviceKind, string[]> = {
-  apple: ["Tap the Share button.", "Tap Add to Home Screen.", "Tap Add."],
-  android: [
-    "Tap ⋮ at the top right of Chrome.",
-    "Tap Install app or Add to home screen.",
-    "Tap Install.",
-  ],
-  computer: [
-    "Open this page in Chrome or Edge.",
-    "Click the install icon at the right end of the address bar.",
-    "Click Install.",
-  ],
-};
-
-function AppPanel() {
-  const { installed, canInstall } = usePush();
-  const [device, setDevice] = useState<DeviceKind | null>(null);
-  const [pending, start] = useTransition();
-
-  function install() {
-    start(async () => {
-      if (canInstall) {
-        if (await installApp()) toast.success("App installed");
-        return;
-      }
-      setDevice(deviceKind());
-    });
-  }
+export function AppPanel() {
+  const { installed } = usePush();
+  const { install, pending, steps } = useInstall();
 
   return (
-    <Panel title="App">
+    <Panel title="This device">
       <div
         className={cn(
           "flex items-start gap-3.5 rounded-[14px] border p-4",
@@ -855,28 +383,7 @@ function AppPanel() {
         </div>
       </div>
 
-      <Dialog open={device !== null} onOpenChange={() => setDevice(null)}>
-        <DialogContent className="sm:max-w-sm">
-          <DialogHeader>
-            <DialogTitle>Install the app</DialogTitle>
-          </DialogHeader>
-          <ol className="space-y-2.5">
-            {(device ? INSTALL_STEPS[device] : []).map((step, index) => (
-              <li key={step} className="flex items-center gap-3 text-sm">
-                <span className="bg-muted grid size-6 shrink-0 place-items-center rounded-full text-[12px] font-semibold tabular-nums">
-                  {index + 1}
-                </span>
-                {step}
-              </li>
-            ))}
-          </ol>
-          {device === "apple" ? null : (
-            <p className="text-muted-foreground text-[12.5px]">
-              If Chrome shows Open in app, it is already installed.
-            </p>
-          )}
-        </DialogContent>
-      </Dialog>
+      {steps}
     </Panel>
   );
 }
@@ -1059,7 +566,7 @@ function PersonCard({
               </span>
             }
             confirmLabel="Sign out all"
-            question={`Every device ${person.name} is signed in on stops working within the hour.${person.isYou ? " The browser you are in now is left alone — end it from My sessions." : ""}`}
+            question={`Every device ${person.name} is signed in on stops working within the hour.${person.isYou ? " The browser you are in now is left alone. End it from Your devices." : ""}`}
             pending={ending}
             className={cn(
               BUTTON_SECONDARY,
@@ -1104,7 +611,7 @@ function PersonCard({
   );
 }
 
-function UserSessionsPanel({ people }: { people: PersonSessions[] }) {
+export function UserSessionsPanel({ people }: { people: PersonSessions[] }) {
   const [query, setQuery] = useState("");
   const [shut, setShut] = useState<Record<string, boolean>>({});
 

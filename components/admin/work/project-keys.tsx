@@ -19,6 +19,7 @@ import {
   revealSecret,
   saveSecret,
 } from "@/app/(admin)/tasks/actions";
+import { useCanChange, WriteOnly } from "@/components/admin/can-change";
 import { Field } from "@/components/admin/work/fields";
 import {
   Dialog,
@@ -60,6 +61,7 @@ export function ProjectKeys({
   secrets: Secret[];
 }) {
   const [adding, setAdding] = useState(false);
+  const canChange = useCanChange();
 
   return (
     <section className={cn(PANEL, "overflow-hidden bg-white")}>
@@ -73,7 +75,7 @@ export function ProjectKeys({
             can see them.
           </p>
         </div>
-        {!adding ? (
+        {!adding && canChange ? (
           <button
             type="button"
             className={cn(BUTTON_SECONDARY, "h-9 shrink-0 md:h-8")}
@@ -239,26 +241,28 @@ function SecretRow({
             <Copy className="size-4" />
           )}
         </button>
-        <button
-          type="button"
-          className={ICON_BUTTON}
-          title="Edit"
-          aria-label={`Edit ${secret.key}`}
-          disabled={pending}
-          onClick={edit}
-        >
-          <Pencil className="size-4" />
-        </button>
-        <button
-          type="button"
-          className={ICON_BUTTON_DANGER}
-          title="Delete"
-          aria-label={`Delete ${secret.key}`}
-          disabled={pending}
-          onClick={() => setConfirming(true)}
-        >
-          <Trash2 className="size-4" />
-        </button>
+        <WriteOnly>
+          <button
+            type="button"
+            className={ICON_BUTTON}
+            title="Edit"
+            aria-label={`Edit ${secret.key}`}
+            disabled={pending}
+            onClick={edit}
+          >
+            <Pencil className="size-4" />
+          </button>
+          <button
+            type="button"
+            className={ICON_BUTTON_DANGER}
+            title="Delete"
+            aria-label={`Delete ${secret.key}`}
+            disabled={pending}
+            onClick={() => setConfirming(true)}
+          >
+            <Trash2 className="size-4" />
+          </button>
+        </WriteOnly>
       </div>
 
       <Dialog open={confirming} onOpenChange={setConfirming}>

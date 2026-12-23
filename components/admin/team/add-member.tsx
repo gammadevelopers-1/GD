@@ -1,86 +1,156 @@
 "use client";
 
-import { useActionState, useState } from "react";
-import { AlertCircle, Loader2, Plus } from "lucide-react";
+import { useState, useTransition } from "react";
+import { Plus } from "lucide-react";
 import {
   createTeamMember,
   type CreateTeamState,
 } from "@/app/(admin)/team/actions";
 import { Modal } from "@/components/admin/projects/modal";
-import { MemberFields } from "@/components/admin/team/member-fields";
+import { AccessPicker } from "@/components/admin/team/access-picker";
 import { InviteComposer } from "@/components/admin/team/invite-composer";
-import { IDLE_TEAM_FORM } from "@/lib/team/records";
+import { MemberFields } from "@/components/admin/team/member-fields";
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
+import {
+  teamForm,
+  validateTeamRecord,
+  type TeamFieldErrors,
+  type TeamFormValues,
+} from "@/lib/team/records";
+import type { TabAccess } from "@/lib/team/tabs";
 
-const IDLE: CreateTeamState = IDLE_TEAM_FORM;
+const EMPTY: TeamFormValues = {
+  firstName: "",
+  lastName: "",
+  email: "",
+  role: "user",
+};
 
 export function AddMember() {
-  const [open, setOpen] = useState(false);
-  const [state, action, pending] = useActionState(createTeamMember, IDLE);
-  const [settled, setSettled] = useState(state);
-  const [stage, setStage] = useState<"form" | "invite">("form");
+  const [step, setStep] = useState<"form" | "access" | "invite" | null>(null);
+  const [values, setValues] = useState(EMPTY);
+  const [access, setAccess] = useState<TabAccess>({});
+  const [errors, setErrors] = useState<TeamFieldErrors>({});
+  const [problem, setProblem] = useState<string | null>(null);
+  const [draft, setDraft] = useState<CreateTeamState["draft"]>();
+  const [pending, start] = useTransition();
+  const close = () => setStep(null);
+  const owner = values.role === "owner";
 
-  if (settled !== state) {
-    setSettled(state);
-    if (state.draft) setStage("invite");
-  }
+  const create = () =>
+    start(async () => {
+      const result = await createTeamMember(teamForm(values, access));
+      if (result.draft) {
+        setDraft(result.draft);
+        setStep("invite");
+        return;
+      }
+      setErrors(result.fieldErrors);
+      setProblem(result.message);
+      if (Object.keys(result.fieldErrors).length) setStep("form");
+    });
 
-  const draft = stage === "invite" ? state.draft : undefined;
+  const next = () => {
+    const found = validateTeamRecord(values).errors;
+    setErrors(found);
+    setProblem(null);
+    if (Object.keys(found).length) return;
+    if (owner) create();
+    else setStep("access");
+  };
+
+  const alert = problem ? (
+    <p role="alert" className="text-destructive text-[13px]">
+      {problem}
+    </p>
+  ) : null;
 
   return (
     <>
       <Button
+        type="button"
         variant="admin-cta"
         size="none"
-        type="button"
-        onClick={() => {
-          setStage("form");
-          setOpen(true);
-        }}
         data-button-fill
         className="h-10 md:h-8"
+        onClick={() => {
+          setValues(EMPTY);
+          setAccess({});
+          setErrors({});
+          setProblem(null);
+          setStep("form");
+        }}
       >
         <Plus className="size-4" />
         <span className="button-fill-fx__label">Add team member</span>
       </Button>
 
+      <Modal open={step === "form"} onClose={close} title="Add team member">
+        <form
+          className="space-y-5"
+          noValidate
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!pending) next();
+          }}
+        >
+          <MemberFields
+            values={values}
+            errors={errors}
+            onChange={(name, value) => {
+              setValues({ ...values, [name]: value });
+              setErrors({ ...errors, [name]: undefined });
+            }}
+          />
+          {alert}
+          <div className="flex justify-end">
+            <Button type="submit" disabled={pending} className="h-10 md:h-8">
+              {pending ? <Spinner data-icon="inline-start" /> : null}
+              {owner ? "Create account" : "Next"}
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
       <Modal
-        open={open}
-        onClose={() => setOpen(false)}
-        size="lg"
-        title={draft ? `Invite ${draft.fullName}` : "Add a team member"}
+        open={step === "access"}
+        onClose={close}
+        title={`What can ${values.firstName} open?`}
       >
-        {draft ? (
-          <InviteComposer draft={draft} onDone={() => setOpen(false)} />
-        ) : (
-          <form action={action} className="space-y-5">
-            <MemberFields
-              defaults={state.values ?? {}}
-              errors={state.fieldErrors}
-            />
-
-            {state.status === "error" && state.message ? (
-              <p
-                role="alert"
-                className="flex items-start gap-2 text-[12px] text-red-700"
-              >
-                <AlertCircle className="mt-0.5 size-3.5 shrink-0" />
-                {state.message}
-              </p>
-            ) : null}
-
+        <div className="space-y-5">
+          <AccessPicker access={access} onChange={setAccess} />
+          {alert}
+          <div className="flex justify-between gap-2">
             <Button
-              variant="admin-primary"
-              size="none"
-              type="submit"
+              type="button"
+              variant="ghost"
               disabled={pending}
-              className="h-10 w-full md:h-8"
+              onClick={() => setStep("form")}
+              className="h-10 md:h-8"
             >
-              {pending ? <Loader2 className="size-4 animate-spin" /> : null}
+              Back
+            </Button>
+            <Button
+              type="button"
+              disabled={pending}
+              onClick={create}
+              className="h-10 md:h-8"
+            >
+              {pending ? <Spinner data-icon="inline-start" /> : null}
               Create account
             </Button>
-          </form>
-        )}
+          </div>
+        </div>
+      </Modal>
+
+      <Modal
+        open={step === "invite"}
+        onClose={close}
+        size="lg"
+        title={`Invite ${draft?.fullName ?? ""}`}
+      >
+        {draft ? <InviteComposer draft={draft} onDone={close} /> : null}
       </Modal>
     </>
   );

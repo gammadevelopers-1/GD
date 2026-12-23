@@ -116,7 +116,7 @@ export function GlobalSearch({ pages }: { pages: SearchPage[] }) {
         size="none"
         aria-keyshortcuts="Meta+K Control+K"
         onClick={() => setOpen(true)}
-        className="text-muted-foreground h-10 w-full max-w-md min-w-0 shrink justify-start gap-2 rounded-full bg-white/60 px-3.5 text-[13px] font-normal md:h-9 dark:bg-white/40"
+        className="text-gd-green-ink hover:text-gd-green-ink border-gd-green/25 bg-gd-green/8 hover:bg-gd-green/14 dark:border-gd-green/25 dark:bg-gd-green/8 dark:hover:bg-gd-green/14 h-10 w-full max-w-md min-w-0 shrink justify-start gap-2 rounded-full px-3.5 text-[13px] font-normal md:h-9"
       >
         <Search className="size-4" />
         Search

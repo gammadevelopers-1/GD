@@ -1,0 +1,155 @@
+import {
+  BriefcaseBusiness,
+  CalendarDays,
+  CircleGauge,
+  FolderKanban,
+  KanbanSquare,
+  ListTodo,
+  Megaphone,
+  MessagesSquare,
+  UsersRound,
+  type LucideIcon,
+} from "lucide-react";
+
+export type TabLevel = "read" | "write";
+export type TabAccess = Record<string, TabLevel>;
+
+export type Tab = {
+  key: string;
+  label: string;
+  href: string;
+  icon: LucideIcon;
+  group?: "Sales";
+  exact?: boolean;
+  also?: string;
+  // open: everyone has it. owner: only the Super Admin has it.
+  fixed?: "open" | "owner";
+  // Shown in the top bar instead of the sidebar.
+  topBar?: boolean;
+};
+
+// The sidebar, the page checks and the access boxes for a person all read this
+// list, so a new tab only has to be added here. Sales tabs start with sales_.
+export const TABS: Tab[] = [
+  {
+    key: "dashboard",
+    label: "Dashboard",
+    href: "/dashboard",
+    icon: CircleGauge,
+    fixed: "open",
+  },
+  {
+    key: "projects",
+    label: "Projects",
+    href: "/tasks/projects",
+    icon: FolderKanban,
+    also: "/tasks",
+  },
+  {
+    key: "team",
+    label: "Team",
+    href: "/team",
+    icon: UsersRound,
+    fixed: "owner",
+  },
+  {
+    key: "chat",
+    label: "Team chat",
+    href: "/chat",
+    icon: MessagesSquare,
+    topBar: true,
+  },
+  {
+    key: "sales_today",
+    label: "Today",
+    href: "/sales",
+    icon: ListTodo,
+    group: "Sales",
+    exact: true,
+  },
+  {
+    key: "sales_campaigns",
+    label: "Campaigns",
+    href: "/sales/campaigns",
+    icon: Megaphone,
+    group: "Sales",
+    also: "/sales/people/",
+  },
+  {
+    key: "sales_pipeline",
+    label: "Pipeline",
+    href: "/sales/pipeline",
+    icon: KanbanSquare,
+    group: "Sales",
+  },
+  {
+    key: "sales_calendar",
+    label: "Calendar",
+    href: "/sales/calendar",
+    icon: CalendarDays,
+    group: "Sales",
+    also: "/sales/meetings/",
+  },
+  {
+    key: "sales_jobs",
+    label: "Jobs",
+    href: "/sales/jobs",
+    icon: BriefcaseBusiness,
+    group: "Sales",
+  },
+];
+
+export const GIVEN_TABS = TABS.filter((tab) => !tab.fixed);
+
+export function readTabAccess(value: unknown): TabAccess {
+  if (!value || typeof value !== "object") return {};
+  const access: TabAccess = {};
+  for (const { key } of GIVEN_TABS) {
+    const level = (value as Record<string, unknown>)[key];
+    if (level === "read" || level === "write") access[key] = level;
+  }
+  return access;
+}
+
+type Person = { role: string; tabs: TabAccess };
+
+export function canSee(person: Person, key: string) {
+  if (person.role === "owner") return true;
+  const fixed = TABS.find((tab) => tab.key === key)?.fixed;
+  return fixed ? fixed === "open" : Boolean(person.tabs[key]);
+}
+
+export function canChange(person: Person, key: string) {
+  return person.role === "owner" || person.tabs[key] === "write";
+}
+
+export const isSalesTab = (key: string) => key.startsWith("sales_");
+
+export function canSeeSales(person: Person) {
+  return person.role === "owner" || Object.keys(person.tabs).some(isSalesTab);
+}
+
+export function canChangeSales(person: Person) {
+  return (
+    person.role === "owner" ||
+    Object.entries(person.tabs).some(
+      ([key, level]) => isSalesTab(key) && level === "write",
+    )
+  );
+}
+
+export function isTabPath(tab: Tab, pathname: string) {
+  return (
+    pathname === tab.href ||
+    (!tab.exact && pathname.startsWith(`${tab.href}/`)) ||
+    Boolean(tab.also && pathname.startsWith(tab.also))
+  );
+}
+
+export function canChangePath(person: Person, pathname: string) {
+  // Every Sales tab opens these, so any Sales tab with Write is enough.
+  if (/^\/sales\/(people|meetings|import|settings)(\/|$)/.test(pathname))
+    return canChangeSales(person);
+  const tab = TABS.find((item) => isTabPath(item, pathname));
+  return !tab || Boolean(tab.fixed) || canChange(person, tab.key);
+}

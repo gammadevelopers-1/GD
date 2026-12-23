@@ -4,6 +4,7 @@ import { useState, useSyncExternalStore } from "react";
 import { Copy, Link2, Link2Off } from "lucide-react";
 import { toast } from "sonner";
 
+import { useCanChange, WriteOnly } from "@/components/admin/can-change";
 import { shareBrief, shareNotes } from "@/app/(admin)/sales/actions";
 import { useSave } from "@/components/admin/sales/use-save";
 import { Problem } from "@/components/admin/sales/parts";
@@ -39,6 +40,7 @@ export function ShareBrief({
   token: string | null;
 }) {
   const { share, path } = KINDS[kind];
+  const canChange = useCanChange();
   const copy = async (token: string) => {
     try {
       await navigator.clipboard.writeText(
@@ -55,6 +57,8 @@ export function ShareBrief({
     () => window.location.origin,
     () => "",
   );
+
+  if (!token && !canChange) return null;
 
   return (
     <Popover
@@ -101,28 +105,30 @@ export function ShareBrief({
                 </InputGroupButton>
               </InputGroupAddon>
             </InputGroup>
-            <Button
-              variant="ghost"
-              size="sm"
-              disabled={pending}
-              onClick={() =>
-                save(() => share(target, false), {
-                  notice: "Link turned off",
-                  done: () => {
-                    setToken(null);
-                    setOpen(false);
-                  },
-                })
-              }
-              className="hover:text-destructive text-red-700/80 hover:bg-red-50"
-            >
-              {pending ? (
-                <Spinner data-icon="inline-start" />
-              ) : (
-                <Link2Off data-icon="inline-start" />
-              )}
-              Turn off link
-            </Button>
+            <WriteOnly>
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={pending}
+                onClick={() =>
+                  save(() => share(target, false), {
+                    notice: "Link turned off",
+                    done: () => {
+                      setToken(null);
+                      setOpen(false);
+                    },
+                  })
+                }
+                className="hover:text-destructive text-red-700/80 hover:bg-red-50"
+              >
+                {pending ? (
+                  <Spinner data-icon="inline-start" />
+                ) : (
+                  <Link2Off data-icon="inline-start" />
+                )}
+                Turn off link
+              </Button>
+            </WriteOnly>
             {problem ? <Problem>{problem.message}</Problem> : null}
           </div>
         ) : problem ? (

@@ -1,8 +1,19 @@
+"use client";
+
+import { useState } from "react";
 import Link from "next/link";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Search } from "lucide-react";
+import { FormSelect } from "@/components/common/form-select";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+} from "@/components/ui/input-group";
 import type { TeamAccountState, TeamMember } from "@/data/team";
+import { FOCUS_RING, INPUT, PANEL, TONE_SOFT, type Tone } from "@/lib/admin-ui";
+import { initials } from "@/lib/projects/format";
 import { ROLE_LABELS } from "@/lib/team/records";
-import { PANEL, ROW_HOVER, TONE_SOFT, type Tone } from "@/lib/admin-ui";
 import { cn } from "@/lib/utils";
 
 const STATE_LABELS: Record<TeamAccountState, string> = {
@@ -19,112 +30,135 @@ const STATE_TONES: Record<TeamAccountState, Tone> = {
   archived: "danger",
 };
 
+const COLUMNS =
+  "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 px-4 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1.4fr)_8rem_8rem_1rem]";
+
 export function TeamList({ members }: { members: TeamMember[] }) {
+  const [query, setQuery] = useState("");
+  const [role, setRole] = useState("");
+  const needle = query.trim().toLowerCase();
+  const shown = members.filter(
+    (member) =>
+      (!role || member.role === role) &&
+      `${member.fullName} ${member.email ?? ""} ${ROLE_LABELS[member.role]}`
+        .toLowerCase()
+        .includes(needle),
+  );
+  const roles = [...new Set(members.map((member) => member.role))];
+
   return (
     <>
-      <div className={cn(PANEL, "hidden overflow-hidden md:block")}>
-        <table className="w-full border-collapse text-left">
-          <thead>
-            <tr className="border-b border-black/[0.07]">
-              <Th>Name</Th>
-              <Th>Role</Th>
-              <Th>Projects</Th>
-              <Th>Account</Th>
-              <th className="w-10" />
-            </tr>
-          </thead>
-          <tbody>
-            {members.map((member) => (
-              <tr
-                key={member.id}
-                className={cn(
-                  "border-b border-black/[0.05] last:border-0",
-                  ROW_HOVER,
-                )}
-              >
-                <td className="px-4 py-3">
-                  <Link
-                    href={`/team/${member.id}`}
-                    className="flex items-center gap-3"
-                  >
-                    <Avatar name={member.fullName} dimmed={!member.isActive} />
-                    <span className="min-w-0">
-                      <span className="block truncate text-[13.5px] font-semibold tracking-[-0.02em]">
-                        {member.fullName}
-                      </span>
-                      <span className="block truncate text-[11.5px] text-black/60">
-                        {member.jobTitle ?? member.email ?? "No job title"}
-                      </span>
-                    </span>
-                  </Link>
-                </td>
-                <td className="px-4 py-3 text-[12.5px] text-black/70">
-                  {ROLE_LABELS[member.role]}
-                </td>
-                <td className="px-4 py-3 font-mono text-[12.5px] text-black/70">
-                  {member.projectCount}
-                </td>
-                <td className="px-4 py-3">
-                  <StateBadge state={member.state} />
-                </td>
-                <td className="px-4 py-3">
-                  <Link
-                    href={`/team/${member.id}`}
-                    aria-label={`Open ${member.fullName}`}
-                    className="grid size-7 place-items-center rounded-lg text-black/55 transition hover:bg-black/[0.05] hover:text-black"
-                  >
-                    <ChevronRight className="size-4" />
-                  </Link>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      <div className="mb-4 flex flex-wrap gap-2">
+        <InputGroup className="h-10 min-w-48 flex-1 sm:max-w-72 md:h-8">
+          <InputGroupAddon>
+            <Search />
+          </InputGroupAddon>
+          <InputGroupInput
+            type="search"
+            aria-label="Search people"
+            placeholder="Name or email"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+        </InputGroup>
+        <FormSelect
+          ariaLabel="Role"
+          value={role}
+          onValueChange={setRole}
+          triggerClassName={cn(INPUT, "h-10! w-36 md:h-8!")}
+          options={[
+            { value: "", label: "All roles" },
+            ...roles.map((item) => ({
+              value: item,
+              label: ROLE_LABELS[item],
+            })),
+          ]}
+        />
       </div>
 
-      <div className="grid gap-3 md:hidden">
-        {members.map((member) => (
-          <Link
-            key={member.id}
-            href={`/team/${member.id}`}
-            className={cn(PANEL, "block p-4")}
+      {shown.length ? (
+        <div className={cn(PANEL, "overflow-hidden bg-white")}>
+          <div
+            className={cn(
+              COLUMNS,
+              "text-muted-foreground hidden border-b border-black/[0.07] py-2.5 text-xs md:grid",
+            )}
           >
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex min-w-0 items-center gap-3">
-                <Avatar name={member.fullName} dimmed={!member.isActive} />
-                <div className="min-w-0">
-                  <p className="truncate text-[14px] font-semibold tracking-[-0.02em]">
-                    {member.fullName}
-                  </p>
-                  <p className="truncate text-[11.5px] text-black/60">
-                    {member.jobTitle ?? member.email ?? "No job title"}
-                  </p>
-                </div>
-              </div>
-              <StateBadge state={member.state} />
-            </div>
-            <dl className="mt-4 flex gap-6">
-              <div>
-                <dt className="font-mono text-[9px] tracking-[0.14em] text-black/55 uppercase">
-                  Role
-                </dt>
-                <dd className="mt-1 text-[12.5px] text-black/70">
-                  {ROLE_LABELS[member.role]}
-                </dd>
-              </div>
-              <div>
-                <dt className="font-mono text-[9px] tracking-[0.14em] text-black/55 uppercase">
-                  Projects
-                </dt>
-                <dd className="mt-1 font-mono text-[12.5px] text-black/70">
-                  {member.projectCount}
-                </dd>
-              </div>
-            </dl>
-          </Link>
-        ))}
-      </div>
+            <span>Name</span>
+            <span>Email</span>
+            <span>Role</span>
+            <span>Account</span>
+          </div>
+          <ul className="divide-y divide-black/[0.06]">
+            {shown.map((member) => (
+              <li key={member.id}>
+                <Link
+                  href={`/team/${member.id}`}
+                  className={cn(
+                    COLUMNS,
+                    "py-3 transition-colors duration-150 hover:bg-black/[0.025]",
+                    FOCUS_RING,
+                    "focus-visible:ring-inset",
+                  )}
+                >
+                  <span className="flex min-w-0 items-center gap-3">
+                    <Face member={member} />
+                    <span className="min-w-0">
+                      <span className="block truncate text-sm font-medium">
+                        {member.fullName}
+                      </span>
+                      <span className="text-muted-foreground block truncate text-[13px] md:hidden">
+                        {member.email}
+                      </span>
+                      <span className="text-muted-foreground block text-[13px] md:hidden">
+                        {ROLE_LABELS[member.role]}
+                      </span>
+                    </span>
+                  </span>
+                  <span className="text-muted-foreground hidden truncate text-[13px] md:block">
+                    {member.email}
+                  </span>
+                  <span className="hidden text-[13px] md:block">
+                    {ROLE_LABELS[member.role]}
+                  </span>
+                  <span>
+                    <StateBadge state={member.state} />
+                  </span>
+                  <ChevronRight className="text-muted-foreground hidden size-4 md:block" />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : (
+        <p className="text-muted-foreground py-8 text-center text-sm">
+          Nobody matches.
+        </p>
+      )}
     </>
+  );
+}
+
+export function Face({
+  member,
+  className,
+}: {
+  member: Pick<TeamMember, "fullName" | "photo" | "isActive">;
+  className?: string;
+}) {
+  return (
+    <Avatar
+      className={cn(
+        "size-9 shrink-0 rounded-full",
+        !member.isActive && "opacity-50",
+        className,
+      )}
+    >
+      {member.photo ? <AvatarImage src={member.photo} alt="" /> : null}
+      <AvatarFallback className="bg-brand text-gd-ink text-xs font-semibold">
+        {initials(member.fullName)}
+      </AvatarFallback>
+    </Avatar>
   );
 }
 
@@ -132,41 +166,11 @@ export function StateBadge({ state }: { state: TeamAccountState }) {
   return (
     <span
       className={cn(
-        "inline-flex rounded-full border px-2.5 py-1 text-[10px] font-semibold",
+        "inline-flex rounded-full border px-2.5 py-0.5 text-[11px] font-medium whitespace-nowrap",
         TONE_SOFT[STATE_TONES[state]],
       )}
     >
       {STATE_LABELS[state]}
     </span>
   );
-}
-
-function Avatar({ name, dimmed }: { name: string; dimmed?: boolean }) {
-  return (
-    <span
-      className={cn(
-        "bg-gd-panel-dark text-brand grid size-9 shrink-0 place-items-center rounded-xl text-[11px] font-semibold",
-        dimmed && "opacity-40",
-      )}
-    >
-      {initials(name)}
-    </span>
-  );
-}
-
-function Th({ children }: { children: React.ReactNode }) {
-  return (
-    <th className="px-4 py-2.5 font-mono text-[9px] font-medium tracking-[0.14em] text-black/55 uppercase">
-      {children}
-    </th>
-  );
-}
-
-function initials(name: string) {
-  return name
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part[0])
-    .join("")
-    .toUpperCase();
 }

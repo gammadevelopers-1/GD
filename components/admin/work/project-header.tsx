@@ -7,6 +7,7 @@ import { ArrowLeft, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { deleteProject, renameProject } from "@/app/(admin)/tasks/actions";
+import { useCanChange } from "@/components/admin/can-change";
 import {
   Dialog,
   DialogContent,
@@ -30,6 +31,7 @@ export function ProjectHeader({
   canDelete: boolean;
 }) {
   const router = useRouter();
+  const canChange = useCanChange();
   const [name, setName] = useState(savedName);
   const [confirming, setConfirming] = useState(false);
   const [pending, startTransition] = useTransition();
@@ -80,7 +82,7 @@ export function ProjectHeader({
           className="font-display! text-foreground w-full rounded-xl border border-transparent bg-transparent px-1 text-2xl! leading-tight! font-semibold! tracking-[-0.035em] outline-none hover:border-black/[0.08] focus:border-black/20 focus:bg-white"
           value={name}
           maxLength={120}
-          disabled={pending}
+          disabled={pending || !canChange}
           onChange={(event) => setName(event.target.value)}
           onBlur={rename}
           onKeyDown={(event) => {

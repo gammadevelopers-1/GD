@@ -3,7 +3,7 @@
   "name": "Gamma Developers",
   "short_name": "Gamma Developers",
   "description": "Tasks, chats, leads and meetings for the Gamma Developers team.",
-  "start_url": "/sales",
+  "start_url": "/dashboard",
   "scope": "/",
   "display": "standalone",
   "background_color": "#212322",

@@ -21,7 +21,6 @@ import {
   type TeamFormState,
   fromTeamRole,
   readTeamForm,
-  teamErrorSummary,
   teamFormError,
   teamFormSuccess,
   validateTeamRecord,
@@ -31,6 +30,7 @@ import {
   formError,
   formSuccess,
 } from "@/lib/projects/form-state";
+import { readTabAccess } from "@/lib/team/tabs";
 import { isUuid } from "@/lib/projects/validation";
 
 export type InviteDraft = {
@@ -142,8 +142,15 @@ async function addressIsTaken(email: string) {
   return null;
 }
 
+function readAccess(formData: FormData) {
+  try {
+    return readTabAccess(JSON.parse(String(formData.get("access") ?? "{}")));
+  } catch {
+    return {};
+  }
+}
+
 export async function createTeamMember(
-  _state: CreateTeamState,
   formData: FormData,
 ): Promise<CreateTeamState> {
   const viewer = await requireRole(["owner"]);
@@ -151,11 +158,7 @@ export async function createTeamMember(
   const { errors, parsed } = validateTeamRecord(values);
 
   if (!parsed) {
-    return teamFormError(
-      teamErrorSummary(errors) ?? "Check the form.",
-      errors,
-      values,
-    );
+    return teamFormError("Check the form.", errors, values);
   }
 
   if (!adminConfigured()) {
@@ -206,12 +209,12 @@ export async function createTeamMember(
   const { data: settled, error: profileError } = await supabase
     .from("app_profiles")
     .update({
-      full_name: parsed.fullName,
+      first_name: parsed.firstName,
+      last_name: parsed.lastName,
       email: parsed.email,
       role: access.role,
       member_type: access.memberType,
-      job_title: parsed.jobTitle,
-      phone: parsed.phone,
+      tab_access: readAccess(formData),
       created_by: viewer.id,
     })
     .eq("id", created.id)
@@ -230,36 +233,6 @@ export async function createTeamMember(
     );
   }
 
-  const employment = {
-    profile_id: created.id,
-    employment_type: parsed.employmentType,
-    start_date: parsed.startDate,
-    salary_amount: parsed.salaryAmount,
-    cnic: parsed.cnic,
-    bank_account_title: parsed.bankAccountTitle,
-    bank_account_number: parsed.bankAccountNumber,
-    bank_name: parsed.bankName,
-  };
-
-  const hasEmployment = Object.entries(employment).some(
-    ([key, value]) => key !== "profile_id" && value !== null,
-  );
-
-  if (hasEmployment) {
-    const { error: employmentError } = await supabase
-      .from("app_employment_private")
-      .upsert(employment, { onConflict: "profile_id" });
-
-    if (employmentError) {
-      refresh();
-      return teamFormError(
-        `${parsed.fullName} was added, but the employment details did not save. Add them from their record.`,
-        {},
-        null,
-      );
-    }
-  }
-
   refresh(created.id);
   const base = await resolveLinkBase();
 
@@ -271,7 +244,6 @@ export async function createTeamMember(
       email: parsed.email,
       ...buildInviteEmail({
         fullName: parsed.fullName,
-        jobTitle: parsed.jobTitle,
         role: parsed.role,
         invitedBy: viewer.fullName,
         origin: base.ok ? base.origin : null,
@@ -281,22 +253,17 @@ export async function createTeamMember(
 }
 
 export async function updateTeamMember(
-  _state: TeamFormState,
+  profileId: string,
   formData: FormData,
 ): Promise<TeamFormState> {
   const viewer = await requireRole(["owner"]);
-  const profileId = String(formData.get("profileId") ?? "");
   if (!isUuid(profileId)) return teamFormError("That person was not found.");
 
   const values = readTeamForm(formData);
   const { errors, parsed } = validateTeamRecord(values);
 
   if (!parsed) {
-    return teamFormError(
-      teamErrorSummary(errors) ?? "Check the form.",
-      errors,
-      values,
-    );
+    return teamFormError("Check the form.", errors, values);
   }
 
   const supabase = await createClient();
@@ -322,35 +289,16 @@ export async function updateTeamMember(
   const { error: profileError } = await supabase
     .from("app_profiles")
     .update({
-      full_name: parsed.fullName,
+      first_name: parsed.firstName,
+      last_name: parsed.lastName,
+      display_name: null,
       role: access.role,
       member_type: access.memberType,
-      job_title: parsed.jobTitle,
-      phone: parsed.phone,
+      tab_access: readAccess(formData),
     })
     .eq("id", profileId);
 
   if (profileError) return teamFormError("Those details could not be saved.");
-
-  const { error: employmentError } = await supabase
-    .from("app_employment_private")
-    .upsert(
-      {
-        profile_id: profileId,
-        employment_type: parsed.employmentType,
-        start_date: parsed.startDate,
-        salary_amount: parsed.salaryAmount,
-        cnic: parsed.cnic,
-        bank_account_title: parsed.bankAccountTitle,
-        bank_account_number: parsed.bankAccountNumber,
-        bank_name: parsed.bankName,
-      },
-      { onConflict: "profile_id" },
-    );
-
-  if (employmentError) {
-    return teamFormError("The employment details could not be saved.");
-  }
 
   refresh(profileId);
   return teamFormSuccess("Saved.");

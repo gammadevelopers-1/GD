@@ -22,7 +22,7 @@ export default async function SalesLayout({
         description="Run supabase/migrations/202612140001_sales.sql in the Supabase SQL editor, then reload this page."
       />
     );
-  if (!access.use) redirect("/tasks");
+  if (!access.use) redirect("/dashboard");
   return (
     <div data-sales="page" className="contents">
       <SalesNav>{children}</SalesNav>

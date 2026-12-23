@@ -4,7 +4,6 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { hasSupabaseConfig } from "@/lib/supabase/config";
 import { withoutSpaces } from "@/lib/auth/spaces";
-import { SALES_HOME } from "@/lib/sales/stages";
 
 export type LoginState = { error?: string };
 
@@ -51,10 +50,7 @@ export async function login(
   }
 
   if (next.startsWith("/") && !next.startsWith("//")) redirect(next);
-  const { data: access } = await supabase.rpc("app_sales_access");
-  redirect(
-    (access as { use?: boolean } | null)?.use ? SALES_HOME : "/dashboard",
-  );
+  redirect("/dashboard");
 }
 
 export async function logout() {

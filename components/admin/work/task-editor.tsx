@@ -23,6 +23,7 @@ import {
   updateTask,
 } from "@/app/(admin)/tasks/actions";
 import { ConfirmDialog } from "@/components/admin/sales/controls";
+import { Fields, WriteOnly } from "@/components/admin/can-change";
 import { BackLink, Panel } from "@/components/admin/sales/parts";
 import { Face } from "@/components/admin/work/face";
 import { TaskChat, type ChatMember } from "@/components/admin/work/task-chat";
@@ -368,86 +369,88 @@ export function TaskEditor({
             {tools}
           </div>
 
-          <header
-            className={cn(
-              "rounded-2xl p-5 transition-colors duration-300 sm:p-6",
-              STATUS_TINT[draft.status],
-            )}
-          >
-            <p className="text-muted-foreground text-[13px] leading-5 tabular-nums">
-              {taskCode(task.number)}
-            </p>
-            <Textarea
-              variant="bare"
-              aria-label="Title"
-              rows={1}
-              value={draft.title}
-              maxLength={200}
-              placeholder="Task title"
-              onChange={(event) =>
-                change("title", event.target.value.replace(/\n/g, " "))
-              }
-              onBlur={() => {
-                if (!draft.title.trim()) change("title", saved.title);
-              }}
-              onKeyDown={(event) => {
-                if (event.key === "Enter") {
-                  event.preventDefault();
-                  event.currentTarget.blur();
+          <Fields className="space-y-4">
+            <header
+              className={cn(
+                "rounded-2xl p-5 transition-colors duration-300 sm:p-6",
+                STATUS_TINT[draft.status],
+              )}
+            >
+              <p className="text-muted-foreground text-[13px] leading-5 tabular-nums">
+                {taskCode(task.number)}
+              </p>
+              <Textarea
+                variant="bare"
+                aria-label="Title"
+                rows={1}
+                value={draft.title}
+                maxLength={200}
+                placeholder="Task title"
+                onChange={(event) =>
+                  change("title", event.target.value.replace(/\n/g, " "))
                 }
-              }}
-              className="placeholder:text-muted-foreground/60 -mx-1.5 mt-1 field-sizing-content w-[calc(100%+0.75rem)] resize-none rounded-lg px-1.5 py-0 text-2xl leading-8 font-semibold tracking-[-0.03em] hover:bg-white/60 focus:bg-white"
-            />
-            <div className="mt-4 flex flex-wrap items-center gap-2">
-              <StatusMenu
-                value={draft.status}
-                onChange={(status) => change("status", status, true)}
+                onBlur={() => {
+                  if (!draft.title.trim()) change("title", saved.title);
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") {
+                    event.preventDefault();
+                    event.currentTarget.blur();
+                  }
+                }}
+                className="placeholder:text-muted-foreground/60 -mx-1.5 mt-1 field-sizing-content w-[calc(100%+0.75rem)] resize-none rounded-lg px-1.5 py-0 text-2xl leading-8 font-semibold tracking-[-0.03em] hover:bg-white/60 focus:bg-white"
               />
-              <PersonPick
-                label="Assigned to"
-                people={people}
-                value={draft.personId}
-                onChange={(id) => change("personId", id, true)}
-              />
-              <PersonPick
-                label="Manager"
-                people={people}
-                value={draft.managerId}
-                onChange={(id) => change("managerId", id, true)}
-              />
-              <ProjectPick
-                projects={projects}
-                value={draft.projectId}
-                onChange={(id) => change("projectId", id, true)}
-                onCreated={(project) => setMade((list) => [...list, project])}
-              />
-              <DatePick
-                value={draft.date}
-                onChange={(day) => change("date", day, true)}
-              />
-            </div>
-          </header>
+              <div className="mt-4 flex flex-wrap items-center gap-2">
+                <StatusMenu
+                  value={draft.status}
+                  onChange={(status) => change("status", status, true)}
+                />
+                <PersonPick
+                  label="Assigned to"
+                  people={people}
+                  value={draft.personId}
+                  onChange={(id) => change("personId", id, true)}
+                />
+                <PersonPick
+                  label="Manager"
+                  people={people}
+                  value={draft.managerId}
+                  onChange={(id) => change("managerId", id, true)}
+                />
+                <ProjectPick
+                  projects={projects}
+                  value={draft.projectId}
+                  onChange={(id) => change("projectId", id, true)}
+                  onCreated={(project) => setMade((list) => [...list, project])}
+                />
+                <DatePick
+                  value={draft.date}
+                  onChange={(day) => change("date", day, true)}
+                />
+              </div>
+            </header>
 
-          <Panel soft title="Description">
-            <Textarea
-              variant="bare"
-              aria-label="Description"
-              value={draft.description}
-              maxLength={20000}
-              placeholder="What needs doing, and what done looks like"
-              onChange={(event) => change("description", event.target.value)}
-              className="placeholder:text-muted-foreground/70 field-sizing-content min-h-36 resize-none text-[15px] leading-7"
-            />
-          </Panel>
+            <Panel soft title="Description">
+              <Textarea
+                variant="bare"
+                aria-label="Description"
+                value={draft.description}
+                maxLength={20000}
+                placeholder="What needs doing, and what done looks like"
+                onChange={(event) => change("description", event.target.value)}
+                className="placeholder:text-muted-foreground/70 field-sizing-content min-h-36 resize-none text-[15px] leading-7"
+              />
+            </Panel>
 
-          <Panel soft title="Links">
-            <Links
-              videoUrl={draft.videoUrl}
-              links={draft.links}
-              onVideo={(value, now) => change("videoUrl", value, now)}
-              onLinks={(value) => change("links", value, true)}
-            />
-          </Panel>
+            <Panel soft title="Links">
+              <Links
+                videoUrl={draft.videoUrl}
+                links={draft.links}
+                onVideo={(value, now) => change("videoUrl", value, now)}
+                onLinks={(value) => change("links", value, true)}
+              />
+            </Panel>
+          </Fields>
         </div>
 
         <TaskChat
@@ -871,50 +874,54 @@ function Links({
                     {link}
                   </span>
                 )}
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-xs"
-                  aria-label={`Remove ${link}`}
-                  className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
-                  onClick={() =>
-                    onLinks(list.filter((item) => item !== link).join("\n"))
-                  }
-                >
-                  <X />
-                </Button>
+                <WriteOnly>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-xs"
+                    aria-label={`Remove ${link}`}
+                    className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
+                    onClick={() =>
+                      onLinks(list.filter((item) => item !== link).join("\n"))
+                    }
+                  >
+                    <X />
+                  </Button>
+                </WriteOnly>
               </li>
             );
           })}
         </ul>
       ) : null}
 
-      <InputGroup className="h-9 bg-white md:h-8">
-        <InputGroupAddon>
-          <Plus />
-        </InputGroupAddon>
-        <InputGroupInput
-          aria-label="Add a link"
-          value={adding}
-          maxLength={2000}
-          placeholder="Add a link: Figma, docs, tickets"
-          onChange={(event) => setAdding(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === "Enter") {
-              event.preventDefault();
-              add(adding);
-            }
-          }}
-          onBlur={() => add(adding)}
-          onPaste={(event) => {
-            const text = event.clipboardData.getData("text");
-            if (text.includes("\n")) {
-              event.preventDefault();
-              add(text);
-            }
-          }}
-        />
-      </InputGroup>
+      <WriteOnly>
+        <InputGroup className="h-9 bg-white md:h-8">
+          <InputGroupAddon>
+            <Plus />
+          </InputGroupAddon>
+          <InputGroupInput
+            aria-label="Add a link"
+            value={adding}
+            maxLength={2000}
+            placeholder="Add a link: Figma, docs, tickets"
+            onChange={(event) => setAdding(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                event.preventDefault();
+                add(adding);
+              }
+            }}
+            onBlur={() => add(adding)}
+            onPaste={(event) => {
+              const text = event.clipboardData.getData("text");
+              if (text.includes("\n")) {
+                event.preventDefault();
+                add(text);
+              }
+            }}
+          />
+        </InputGroup>
+      </WriteOnly>
     </div>
   );
 }

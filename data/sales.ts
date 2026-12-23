@@ -1,7 +1,7 @@
 import "server-only";
 
 import { cache } from "react";
-import { forbidden } from "next/navigation";
+import { forbidden, redirect } from "next/navigation";
 
 import { requireViewer } from "@/data/auth";
 import {
@@ -16,6 +16,7 @@ import {
   type JobFilters,
   type JobList,
 } from "@/lib/sales/jobs";
+import { canSee } from "@/lib/team/tabs";
 import type {
   AccessRow,
   Board,
@@ -35,6 +36,7 @@ import { createClient } from "@/lib/supabase/server";
 
 const NO_ACCESS: SalesAccess = {
   use: false,
+  write: false,
   setup: false,
   review: false,
   owner: false,
@@ -62,11 +64,15 @@ export const getSalesAccess = cache(
   },
 );
 
-export async function requireSales(need: "use" | "setup" | "review" = "use") {
+export async function requireSales(
+  need: "use" | "setup" | "review" = "use",
+  tab?: string,
+) {
   const [viewer, access] = await Promise.all([
     requireViewer(),
     getSalesAccess(),
   ]);
+  if (tab && !canSee(viewer, tab)) redirect("/dashboard");
   if (!access[need]) forbidden();
   return { viewer, access };
 }

@@ -152,6 +152,13 @@ export function startGateway({ port, restPort, folder }) {
       await dev("drop_account", { target: one[1] });
       return { json: {} };
     }
+    if (one && request.method === "PUT") {
+      if (body.password)
+        await dev("set_password", { target: one[1], secret: body.password });
+      if (body.email)
+        await dev("set_email", { target: one[1], address: body.email });
+      return { json: publicUser(await dev("account", { target: one[1] })) };
+    }
     if (path === "/admin/users" && request.method === "POST")
       return { json: publicUser(await dev("add_account", { payload: body })) };
     return { status: 404, json: { msg: "Not part of the local portal." } };

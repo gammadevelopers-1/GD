@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Copy } from "lucide-react";
 import { toast } from "sonner";
 
+import { useCanChange, WriteOnly } from "@/components/admin/can-change";
 import { finishUpload, startUpload } from "@/app/(admin)/sales/actions";
 import {
   IdeaEditor,
@@ -74,6 +75,7 @@ export function DocBox({
   const [uploading, setUploading] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const [formatting, setFormatting] = useState<FormatState | null>(null);
+  const canChange = useCanChange();
   const { pending, problem, save } = useSave();
 
   if (initial !== seen) {
@@ -209,7 +211,9 @@ export function DocBox({
           >
             {status}
           </span>
-          <FormatButton editor={editor} onProgress={setFormatting} />
+          <WriteOnly>
+            <FormatButton editor={editor} onProgress={setFormatting} />
+          </WriteOnly>
           <Button
             type="button"
             variant="ghost"
@@ -243,8 +247,8 @@ export function DocBox({
             key={round}
             ref={editor}
             initialDoc={start}
-            editable
-            placeholder={placeholder}
+            editable={canChange}
+            placeholder={canChange ? placeholder : "Nothing written yet"}
             attachEndpoint="/api/sales/attachment"
             onAttach={() => picker.current?.click()}
             attaching={Boolean(uploading)}

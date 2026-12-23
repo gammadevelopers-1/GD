@@ -13,8 +13,10 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
+import { useCanChange, WriteOnly } from "@/components/admin/can-change";
 import { removeStep, saveStep, tickStep } from "@/app/(admin)/sales/actions";
 import {
+  Nothing,
   Panel,
   Problem,
   SubmitButton,
@@ -240,6 +242,7 @@ function StepTitle({ step, done }: { step: Step; done: boolean }) {
   const [draft, setDraft] = useState<string | null>(null);
   const dropped = useRef(false);
   const { pending, save } = useSave();
+  const canChange = useCanChange();
   const follow = isFollowUp(step);
 
   const commit = () => {
@@ -295,13 +298,14 @@ function StepTitle({ step, done }: { step: Step; done: boolean }) {
       type="button"
       variant="bare"
       size="none"
-      title="Click to edit"
+      title={canChange ? "Click to edit" : undefined}
+      disabled={!canChange}
       onClick={() => {
         dropped.current = false;
         setDraft(step.title);
       }}
       className={cn(
-        "hover:bg-muted -ml-[5px] inline rounded px-1 text-left text-sm! leading-5 break-words whitespace-normal",
+        "hover:bg-muted -ml-[5px] inline rounded px-1 text-left text-sm! leading-5 break-words whitespace-normal disabled:opacity-100",
         RING,
         done
           ? "text-muted-foreground font-normal! line-through"
@@ -334,6 +338,7 @@ export function StepRow({
   showPerson?: boolean;
 }) {
   const [editing, setEditing] = useState(false);
+  const canChange = useCanChange();
   const { pending, save } = useSave();
   const [done, show] = useOptimistic(Boolean(step.doneAt));
   const follow = isFollowUp(step);
@@ -363,7 +368,7 @@ export function StepRow({
     >
       <Checkbox
         checked={done}
-        disabled={pending}
+        disabled={pending || !canChange}
         aria-label={
           done ? `Open ${step.title} again` : `Mark ${step.title} done`
         }
@@ -376,39 +381,41 @@ export function StepRow({
         </div>
         <StepMeta step={step} today={today} showPerson={showPerson} />
       </div>
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            type="button"
-            aria-label={`Options for ${step.title}`}
-            className="-my-1"
-          >
-            <MoreHorizontal />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          <DropdownMenuItem onSelect={() => setEditing(true)}>
-            <Pencil />
-            Edit
-          </DropdownMenuItem>
-          <DropdownMenuItem
-            variant="destructive"
-            onSelect={() =>
-              save(() => removeStep(step.id), {
-                notice: follow
-                  ? "Follow ups stopped"
-                  : `${labelOf(step)} deleted`,
-                loud: true,
-              })
-            }
-          >
-            <Trash2 />
-            {follow && !done ? "Stop follow ups" : "Delete"}
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
+      <WriteOnly>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              type="button"
+              aria-label={`Options for ${step.title}`}
+              className="-my-1"
+            >
+              <MoreHorizontal />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem onSelect={() => setEditing(true)}>
+              <Pencil />
+              Edit
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              variant="destructive"
+              onSelect={() =>
+                save(() => removeStep(step.id), {
+                  notice: follow
+                    ? "Follow ups stopped"
+                    : `${labelOf(step)} deleted`,
+                  loud: true,
+                })
+              }
+            >
+              <Trash2 />
+              {follow && !done ? "Stop follow ups" : "Delete"}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </WriteOnly>
       <FormDialog
         open={editing}
         onClose={() => setEditing(false)}
@@ -604,6 +611,7 @@ export function ActionItems({
   today: string;
   soft?: boolean;
 }) {
+  const canChange = useCanChange();
   const open = steps.filter((step) => !step.doneAt).length;
   return (
     <Panel
@@ -617,7 +625,9 @@ export function ActionItems({
         ) : null
       }
     >
-      <QuickAdd personId={personId} meetingId={meetingId} today={today} />
+      <WriteOnly>
+        <QuickAdd personId={personId} meetingId={meetingId} today={today} />
+      </WriteOnly>
       {steps.length ? (
         <ul className="divide-border -my-1 divide-y">
           {groupSteps(steps).map((group) => (
@@ -629,7 +639,9 @@ export function ActionItems({
             />
           ))}
         </ul>
-      ) : null}
+      ) : canChange ? null : (
+        <Nothing>None yet.</Nothing>
+      )}
     </Panel>
   );
 }

@@ -7,6 +7,7 @@ import {
   type NotificationKind,
 } from "@/lib/notifications/kinds";
 import { createClient } from "@/lib/supabase/server";
+import { canSee, canSeeSales } from "@/lib/team/tabs";
 import type { Viewer } from "@/data/auth";
 
 export type Notification = {
@@ -32,6 +33,13 @@ const INBOX_LIMIT = 30;
 export const getMyNotifications = cache(
   async (viewer: Viewer): Promise<Inbox> => {
     const supabase = await createClient();
+    const allowed = (kind: NotificationKind) =>
+      kind === "team_chat"
+        ? canSee(viewer, "chat")
+        : kind.startsWith("task_")
+          ? canSee(viewer, "projects")
+          : canSeeSales(viewer);
+    const bellKinds = BELL_KINDS.filter(allowed);
 
     const [{ data, error }, { count }, { data: latest }, { count: chat }] =
       await Promise.all([
@@ -41,20 +49,20 @@ export const getMyNotifications = cache(
             "id, kind, title, body, href, created_at, read_at, actor:actor_id(full_name, display_name)",
           )
           .eq("profile_id", viewer.id)
-          .in("kind", BELL_KINDS)
+          .in("kind", bellKinds)
           .order("created_at", { ascending: false })
           .limit(INBOX_LIMIT),
         supabase
           .from("app_notifications")
           .select("id", { count: "exact", head: true })
           .eq("profile_id", viewer.id)
-          .in("kind", BELL_KINDS)
+          .in("kind", bellKinds)
           .is("read_at", null),
         supabase
           .from("app_notifications")
           .select("created_at")
           .eq("profile_id", viewer.id)
-          .in("kind", NEEDED_KINDS)
+          .in("kind", NEEDED_KINDS.filter(allowed))
           .order("created_at", { ascending: false })
           .limit(1)
           .maybeSingle(),

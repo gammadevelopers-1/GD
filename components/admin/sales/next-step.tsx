@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
+import { useCanChange, useTab } from "@/components/admin/can-change";
 import {
   finishMeeting,
   logMessage,
@@ -53,6 +54,8 @@ export function NextStep({
 }) {
   const { today, settings } = options;
   const { timezone } = settings;
+  const canChange = useCanChange();
+  const calendar = useTab("sales_calendar");
   const { pending, save } = useSave();
   const { move, moving, dialog } = useMoveLead();
   const [pressed, setPressed] = useState<NextAction | null>(null);
@@ -116,15 +119,16 @@ export function NextStep({
       variant: strong ? "default" : "outline",
       className: strong ? "max-sm:order-first max-sm:w-full" : ON_TINT,
     } as const;
+    if (!canChange && action !== "meeting" && action !== "join") return null;
     if (action === "book")
-      return (
+      return calendar.change ? (
         <Button key={action} asChild {...look}>
           <HoverLink href={`/sales/calendar?person=${person.id}`} mark={false}>
             <WaitIcon icon={CalendarPlus} data-icon="inline-start" />
             Book meeting
           </HoverLink>
         </Button>
-      );
+      ) : null;
     if (action === "link")
       return onLink ? (
         <Button key={action} type="button" {...look} onClick={onLink}>

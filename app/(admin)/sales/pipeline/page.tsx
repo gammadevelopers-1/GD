@@ -12,8 +12,8 @@ export default async function PipelinePage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const filters = { ...readFilters(await searchParams), stage: null };
-  const [{ access }, board, options] = await Promise.all([
-    requireSales(),
+  const { access } = await requireSales("use", "sales_pipeline");
+  const [board, options] = await Promise.all([
     getBoard(filters),
     getSalesOptions(),
   ]);

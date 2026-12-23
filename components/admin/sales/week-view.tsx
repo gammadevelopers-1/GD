@@ -10,6 +10,7 @@ import {
   Video,
 } from "lucide-react";
 
+import { useCanChange } from "@/components/admin/can-change";
 import { linkEvent } from "@/app/(admin)/sales/actions";
 
 import { HoverLink } from "@/components/admin/link-wait";
@@ -123,6 +124,7 @@ export function WeekView({
   onCancel: (call: Call) => void;
 }) {
   const { timezone } = settings;
+  const canChange = useCanChange();
   const grid = useRef<HTMLDivElement>(null);
   const justDragged = useRef(false);
   const [drag, setDrag] = useState<{
@@ -380,7 +382,7 @@ export function WeekView({
                   background: `repeating-linear-gradient(to bottom, transparent 0, transparent ${hour - 1}px, var(--color-border) ${hour - 1}px, var(--color-border) ${hour}px)`,
                 }}
               />
-              {past < DAY_MINUTES ? (
+              {past < DAY_MINUTES && canChange ? (
                 <Slots
                   day={day}
                   past={past}
@@ -641,7 +643,9 @@ function GooglePopover({
   const { pending, problem, setProblem, save } = useSave();
   const lastDay = event.allDay ? addDays(event.endsAt, -1) : event.endsAt;
   const over = !event.allDay && new Date(event.endsAt).getTime() <= now;
-  const canLink = !event.allDay && !event.hidden && Boolean(event.link);
+  const canChange = useCanChange();
+  const canLink =
+    canChange && !event.allDay && !event.hidden && Boolean(event.link);
   const toggle = (next: boolean) => {
     setOpen(next);
     if (!next) {
@@ -710,7 +714,7 @@ function GooglePopover({
                 Link to a lead
               </Button>
             ) : null}
-            {event.canMove && onMove && !over ? (
+            {canChange && event.canMove && onMove && !over ? (
               <Button
                 type="button"
                 variant="outline"
@@ -809,7 +813,8 @@ function EventBlock({
   const px = scaled(hour);
   const tall = px(place.end - place.top) >= 40;
   const over = new Date(call.endsAt).getTime() <= now;
-  const movable = call.status === "booked" && !over;
+  const canChange = useCanChange();
+  const movable = canChange && call.status === "booked" && !over;
   const name = call.name || "No name";
 
   return (
@@ -895,7 +900,7 @@ function EventBlock({
               </a>
             </Button>
           ) : null}
-          {call.status === "booked" && !over ? (
+          {movable ? (
             <Button
               type="button"
               variant="outline"
@@ -905,7 +910,7 @@ function EventBlock({
               Reschedule
             </Button>
           ) : null}
-          {call.status === "booked" && !over ? (
+          {movable ? (
             <Button
               type="button"
               variant="outline"

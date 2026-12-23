@@ -19,6 +19,7 @@ import {
   reactToMessage,
   startChatUpload,
 } from "@/app/(admin)/chat/actions";
+import { useCanChange } from "@/components/admin/can-change";
 import {
   ChatComposer,
   EmojiPanel,
@@ -169,6 +170,7 @@ export function ChatRoom({
   className?: string;
 }) {
   const router = useRouter();
+  const canChange = useCanChange();
   const { people: crowd, typing } = useChatPeople(room, open, firstCrowd);
   const others = crowd.filter(
     (person) =>
@@ -588,7 +590,7 @@ export function ChatRoom({
         className,
       )}
       onDragOver={(event) => {
-        if (!open || !hasFiles(event)) return;
+        if (!open || !canChange || !hasFiles(event)) return;
         event.preventDefault();
         setDragging(true);
       }}
@@ -597,7 +599,7 @@ export function ChatRoom({
           setDragging(false);
       }}
       onDrop={(event) => {
-        if (!open || !hasFiles(event)) return;
+        if (!open || !canChange || !hasFiles(event)) return;
         event.preventDefault();
         setDragging(false);
         void addFiles([...event.dataTransfer.files]);
@@ -715,6 +717,7 @@ export function ChatRoom({
                           names={names}
                           me={me}
                           canDelete={mine || owner}
+                          canWrite={canChange}
                           flash={flash === message.id}
                           actions={actions}
                         />
@@ -744,36 +747,38 @@ export function ChatRoom({
             ) : null}
           </div>
 
-          <ChatComposer
-            inputRef={inputRef}
-            me={me}
-            crowd={others}
-            text={text}
-            picked={picked}
-            reading={reading}
-            replyTo={replyTo}
-            editing={editing}
-            onText={(value) => {
-              setText(value);
-              typing(Boolean(value.trim()));
-            }}
-            onFiles={(files) => void addFiles(files)}
-            onRemove={removeFile}
-            onCancelReply={() => setReplyTo(null)}
-            onCancelEdit={stopEditing}
-            onEditLast={() => {
-              const last = messages.findLast(
-                (item) =>
-                  item.authorId === me &&
-                  !item.sending &&
-                  !item.deleted &&
-                  item.body,
-              );
-              if (last) actions.edit(last);
-            }}
-            onSend={() => void send()}
-            onVoice={(voice) => void send(voice)}
-          />
+          {canChange ? (
+            <ChatComposer
+              inputRef={inputRef}
+              me={me}
+              crowd={others}
+              text={text}
+              picked={picked}
+              reading={reading}
+              replyTo={replyTo}
+              editing={editing}
+              onText={(value) => {
+                setText(value);
+                typing(Boolean(value.trim()));
+              }}
+              onFiles={(files) => void addFiles(files)}
+              onRemove={removeFile}
+              onCancelReply={() => setReplyTo(null)}
+              onCancelEdit={stopEditing}
+              onEditLast={() => {
+                const last = messages.findLast(
+                  (item) =>
+                    item.authorId === me &&
+                    !item.sending &&
+                    !item.deleted &&
+                    item.body,
+                );
+                if (last) actions.edit(last);
+              }}
+              onSend={() => void send()}
+              onVoice={(voice) => void send(voice)}
+            />
+          ) : null}
           {dragging ? (
             <div className="border-gd-green-edge pointer-events-none absolute inset-2 z-10 grid place-items-center rounded-xl border-2 border-dashed bg-white/90 text-sm font-medium">
               <span className="flex items-center gap-2">
@@ -824,7 +829,7 @@ export function ChatRoom({
                     <span className="min-w-0 flex-1 truncate font-medium">
                       {item.id === me ? "You" : item.name}
                     </span>
-                    {item.id === me && reactionsOf ? (
+                    {item.id === me && reactionsOf && canChange ? (
                       <Button
                         type="button"
                         variant="ghost"

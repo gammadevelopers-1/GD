@@ -11,6 +11,7 @@ import {
   Video,
 } from "lucide-react";
 
+import { useCanChange, useTab, WriteOnly } from "@/components/admin/can-change";
 import {
   finishMeeting,
   markNoShow,
@@ -79,6 +80,7 @@ export function CallScreen({
   const cancelled = call.status === "cancelled";
   const live = call.status === "booked" && !ended;
 
+  const calendar = useTab("sales_calendar");
   const role = roleAtCompany(call.context);
   const theirs =
     call.timezone && call.timezone !== timezone ? call.timezone : null;
@@ -87,9 +89,13 @@ export function CallScreen({
     <div className="mx-auto max-w-6xl">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
         <BackLink
-          href={`/sales/calendar?date=${dayKey(call.startsAt, timezone)}`}
+          href={
+            calendar.see
+              ? `/sales/calendar?date=${dayKey(call.startsAt, timezone)}`
+              : `/sales/people/${call.personId}`
+          }
         >
-          Calendar
+          {calendar.see ? "Calendar" : call.name || "Lead"}
         </BackLink>
         <div className="flex items-center gap-2">
           <Button asChild variant="outline" size="lg">
@@ -135,7 +141,10 @@ export function CallScreen({
               : ""}
             {call.linked ? (
               <>
-                . Linked from Google Calendar. <UnlinkButton call={call} />
+                . Linked from Google Calendar.{" "}
+                <WriteOnly>
+                  <UnlinkButton call={call} />
+                </WriteOnly>
               </>
             ) : null}
           </p>
@@ -307,30 +316,33 @@ function MeetingStep({
   const started = new Date(call.startsAt).getTime() <= now;
   const ended = new Date(call.endsAt).getTime() <= now;
   const canJoin = Boolean(call.meetUrl) && !ended;
+  const canChange = useCanChange();
+  const calendar = useTab("sales_calendar");
 
-  const mark = (kind: "held" | "no_show", label: string, strong: boolean) => (
-    <Button
-      type="button"
-      size="lg"
-      variant={strong ? "default" : "outline"}
-      className={strong ? "max-sm:order-first max-sm:w-full" : ON_TINT}
-      disabled={pending}
-      onClick={() => {
-        setPressed(kind);
-        save(() => (kind === "held" ? finishMeeting : markNoShow)(call.id), {
-          notice: kind === "held" ? "Meeting done" : "Marked as no show",
-          loud: true,
-        });
-      }}
-    >
-      {pending && pressed === kind ? (
-        <Spinner data-icon="inline-start" />
-      ) : strong ? (
-        <Check data-icon="inline-start" />
-      ) : null}
-      {label}
-    </Button>
-  );
+  const mark = (kind: "held" | "no_show", label: string, strong: boolean) =>
+    canChange ? (
+      <Button
+        type="button"
+        size="lg"
+        variant={strong ? "default" : "outline"}
+        className={strong ? "max-sm:order-first max-sm:w-full" : ON_TINT}
+        disabled={pending}
+        onClick={() => {
+          setPressed(kind);
+          save(() => (kind === "held" ? finishMeeting : markNoShow)(call.id), {
+            notice: kind === "held" ? "Meeting done" : "Marked as no show",
+            loud: true,
+          });
+        }}
+      >
+        {pending && pressed === kind ? (
+          <Spinner data-icon="inline-start" />
+        ) : strong ? (
+          <Check data-icon="inline-start" />
+        ) : null}
+        {label}
+      </Button>
+    ) : null;
   const join = (strong: boolean) => (
     <Button
       asChild
@@ -344,14 +356,18 @@ function MeetingStep({
       </a>
     </Button>
   );
-  const again = (
-    <Button asChild size="lg" className="max-sm:w-full">
-      <HoverLink href={`/sales/calendar?person=${call.personId}`} mark={false}>
-        <WaitIcon icon={CalendarPlus} data-icon="inline-start" />
-        Book a new time
-      </HoverLink>
-    </Button>
-  );
+  const again =
+    canChange && calendar.change ? (
+      <Button asChild size="lg" className="max-sm:w-full">
+        <HoverLink
+          href={`/sales/calendar?person=${call.personId}`}
+          mark={false}
+        >
+          <WaitIcon icon={CalendarPlus} data-icon="inline-start" />
+          Book a new time
+        </HoverLink>
+      </Button>
+    ) : null;
 
   let line: string;
   let late = false;
@@ -386,29 +402,33 @@ function MeetingStep({
     line = untilLabel(call.startsAt, now, timezone);
     buttons = (
       <>
-        <Button
-          type="button"
-          variant="outline"
-          size="lg"
-          className={ON_TINT}
-          onClick={() => setCancelling(true)}
-        >
-          Cancel meeting
-        </Button>
-        <Button
-          asChild
-          size="lg"
-          variant={canJoin ? "outline" : "default"}
-          className={canJoin ? ON_TINT : undefined}
-        >
-          <HoverLink
-            href={`/sales/calendar?move=${call.id}&date=${dayKey(call.startsAt, timezone)}`}
-            mark={false}
+        <WriteOnly>
+          <Button
+            type="button"
+            variant="outline"
+            size="lg"
+            className={ON_TINT}
+            onClick={() => setCancelling(true)}
           >
-            <WaitIcon icon={CalendarClock} data-icon="inline-start" />
-            Reschedule
-          </HoverLink>
-        </Button>
+            Cancel meeting
+          </Button>
+        </WriteOnly>
+        {canChange && calendar.change ? (
+          <Button
+            asChild
+            size="lg"
+            variant={canJoin ? "outline" : "default"}
+            className={canJoin ? ON_TINT : undefined}
+          >
+            <HoverLink
+              href={`/sales/calendar?move=${call.id}&date=${dayKey(call.startsAt, timezone)}`}
+              mark={false}
+            >
+              <WaitIcon icon={CalendarClock} data-icon="inline-start" />
+              Reschedule
+            </HoverLink>
+          </Button>
+        ) : null}
         {canJoin ? join(true) : null}
         <CancelDialog
           call={call}
@@ -453,20 +473,22 @@ function SyncNotice({ call, connected }: { call: Call; connected: boolean }) {
         This meeting is not in Google Calendar yet.
         {call.syncError ? ` ${call.syncError}` : ""}
       </span>
-      <Button
-        type="button"
-        variant="outline"
-        className="border-transparent"
-        disabled={pending}
-        onClick={() => save(() => retrySync(call.id), { loud: true })}
-      >
-        {pending ? (
-          <Spinner data-icon="inline-start" />
-        ) : (
-          <RefreshCw data-icon="inline-start" />
-        )}
-        Try again
-      </Button>
+      <WriteOnly>
+        <Button
+          type="button"
+          variant="outline"
+          className="border-transparent"
+          disabled={pending}
+          onClick={() => save(() => retrySync(call.id), { loud: true })}
+        >
+          {pending ? (
+            <Spinner data-icon="inline-start" />
+          ) : (
+            <RefreshCw data-icon="inline-start" />
+          )}
+          Try again
+        </Button>
+      </WriteOnly>
     </div>
   );
 }

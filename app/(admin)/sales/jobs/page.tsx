@@ -15,7 +15,8 @@ export default async function JobsPage({
   const query = await searchParams;
   const filters = readJobFilters(query);
   const page = readPage(query);
-  const [list] = await Promise.all([getJobs(filters, page), requireSales()]);
+  await requireSales("use", "sales_jobs");
+  const list = await getJobs(filters, page);
 
   return (
     <JobsScreen

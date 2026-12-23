@@ -6,6 +6,7 @@ import {
   AlarmClock,
   Bell,
   CalendarCheck,
+  CheckCheck,
   ListChecks,
   MessageCircle,
   NotebookPen,
@@ -13,11 +14,14 @@ import {
   UserPlus,
 } from "lucide-react";
 import { markNotificationsRead } from "@/app/(admin)/notifications/actions";
+import { TOP_ICON, TopBadge } from "@/components/admin/top-bar";
 import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
 import { PushPrompt } from "@/components/admin/push-prompt";
 import type { Inbox } from "@/data/notifications";
 import type { NotificationKind } from "@/lib/notifications/kinds";
@@ -64,75 +68,65 @@ export function NotificationBell({ inbox }: { inbox: Inbox }) {
   }
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
+    <Sheet open={open} onOpenChange={setOpen}>
+      <SheetTrigger asChild>
         <Button
-          variant="bare"
-          size="none"
+          variant="ghost"
+          size="icon"
           type="button"
+          title="Notifications"
           aria-label={
             shown.unread
               ? `Notifications, ${shown.unread} unread`
               : "Notifications"
           }
-          className="focus-visible:ring-gd-green/40 relative grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg text-black/60 transition-colors duration-150 hover:bg-black/[0.06] hover:text-black focus-visible:ring-2 focus-visible:outline-none data-[state=open]:bg-black/[0.06] max-md:size-10"
+          className={TOP_ICON}
         >
-          <Bell className="size-4" strokeWidth={1.6} />
-          {shown.unread ? (
-            <span className="bg-brand text-gd-ink absolute top-0 right-0 grid min-w-3.5 place-items-center rounded-full px-1 font-mono text-[8px] leading-3.5 font-semibold tabular-nums max-md:top-1 max-md:right-1">
-              {shown.unread > 9 ? "9+" : shown.unread}
-            </span>
-          ) : null}
+          <Bell />
+          <TopBadge count={shown.unread} />
         </Button>
-      </PopoverTrigger>
+      </SheetTrigger>
 
-      <PopoverContent
-        align="end"
-        sideOffset={8}
-        collisionPadding={12}
-        className="w-88 max-w-[calc(100vw-1.5rem)] p-0"
+      <SheetContent
+        aria-describedby={undefined}
+        className="gap-0 data-[side=right]:w-full data-[side=right]:sm:max-w-md"
       >
-        <div className="flex items-center justify-between gap-3 border-b border-black/[0.07] px-3.5 py-2.5">
-          <span className="font-mono text-[9px] tracking-[0.16em] text-black/55 uppercase">
+        <SheetHeader className="flex-row items-center gap-3 border-b border-black/[0.07] py-3.5 pr-14 pl-5">
+          <SheetTitle className="mr-auto text-lg font-semibold tracking-[-0.02em]">
             Notifications
-          </span>
+          </SheetTitle>
           {shown.unread ? (
-            <Button
-              variant="bare"
-              size="none"
-              type="button"
-              onClick={readAll}
-              className="text-gd-green-deep hover:text-gd-green-ink focus-visible:ring-gd-green/40 cursor-pointer rounded-md text-[11.5px] font-semibold transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
-            >
+            <Button variant="ghost" size="sm" type="button" onClick={readAll}>
+              <CheckCheck />
               Mark all read
             </Button>
           ) : null}
-        </div>
+        </SheetHeader>
 
         <PushPrompt place="bell" />
 
         {shown.items.length ? (
-          <ul className="max-h-96 overflow-y-auto py-1">
+          <ul className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2">
             {shown.items.map((item) => {
               const Icon = ICONS[item.kind] ?? Bell;
               const row = (
                 <>
                   <span
                     className={cn(
-                      "mt-0.5 grid size-7 shrink-0 place-items-center rounded-lg",
+                      "grid size-9 shrink-0 place-items-center rounded-xl",
                       item.read
                         ? "bg-black/[0.05] text-black/55"
                         : "bg-brand/12 text-gd-green-deep",
                     )}
                   >
-                    <Icon className="size-3.5" strokeWidth={1.7} />
+                    <Icon className="size-4" strokeWidth={1.7} />
                   </span>
 
                   <span className="min-w-0 flex-1">
                     <span className="flex items-start gap-2">
                       <span
                         className={cn(
-                          "min-w-0 flex-1 truncate text-[13px]",
+                          "line-clamp-2 min-w-0 flex-1 text-sm leading-5",
                           item.read
                             ? "font-medium text-black/65"
                             : "font-semibold text-black/85",
@@ -140,12 +134,12 @@ export function NotificationBell({ inbox }: { inbox: Inbox }) {
                       >
                         {item.title}
                       </span>
-                      <span className="shrink-0 font-mono text-[10px] text-black/55 tabular-nums">
+                      <span className="shrink-0 text-xs leading-5 text-black/55 tabular-nums">
                         {timeAgo(item.createdAt)}
                       </span>
                     </span>
                     {item.body ? (
-                      <span className="mt-0.5 line-clamp-4 block text-[11.5px] leading-[1.45] whitespace-pre-line text-black/55">
+                      <span className="mt-0.5 line-clamp-4 text-[13px] leading-5 whitespace-pre-line text-black/60">
                         {item.body}
                       </span>
                     ) : null}
@@ -158,7 +152,7 @@ export function NotificationBell({ inbox }: { inbox: Inbox }) {
               );
 
               const shared =
-                "flex w-full items-start gap-2.5 px-3.5 py-2.5 text-left transition-colors duration-150 hover:bg-black/[0.03]";
+                "flex w-full items-start gap-3 rounded-xl px-3 py-3 text-left whitespace-normal transition-colors duration-150 hover:bg-black/[0.04]";
 
               return (
                 <li key={item.id}>
@@ -189,11 +183,12 @@ export function NotificationBell({ inbox }: { inbox: Inbox }) {
             })}
           </ul>
         ) : (
-          <p className="px-3.5 py-8 text-center text-[12px] text-black/55">
-            Nothing yet.
-          </p>
+          <div className="grid flex-1 place-content-center justify-items-center gap-2 p-8 text-sm text-black/55">
+            <Bell className="size-5" />
+            Nothing yet
+          </div>
         )}
-      </PopoverContent>
-    </Popover>
+      </SheetContent>
+    </Sheet>
   );
 }

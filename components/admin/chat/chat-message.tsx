@@ -299,6 +299,7 @@ export const MessageBubble = memo(function MessageBubble({
   names,
   me,
   canDelete,
+  canWrite,
   flash,
   actions,
 }: {
@@ -307,6 +308,7 @@ export const MessageBubble = memo(function MessageBubble({
   names: RegExp;
   me: string;
   canDelete: boolean;
+  canWrite: boolean;
   flash: boolean;
   actions: MessageActions;
 }) {
@@ -324,7 +326,11 @@ export const MessageBubble = memo(function MessageBubble({
 
   const big = !quote && !message.files.length && isBigEmoji(message.body);
   const items = [
-    { label: "Reply", icon: Reply, run: () => actions.reply(message) },
+    canWrite && {
+      label: "Reply",
+      icon: Reply,
+      run: () => actions.reply(message),
+    },
     message.body && {
       label: "Copy",
       icon: Copy,
@@ -336,7 +342,8 @@ export const MessageBubble = memo(function MessageBubble({
             toast.error("Could not copy.", { position: "top-center" }),
           ),
     },
-    mine &&
+    canWrite &&
+      mine &&
       !message.files.some(isVoice) && {
         label: "Edit",
         icon: Pencil,
@@ -347,12 +354,13 @@ export const MessageBubble = memo(function MessageBubble({
       icon: Download,
       run: () => downloadAll(message),
     },
-    canDelete && {
-      label: "Delete",
-      icon: Trash2,
-      danger: true,
-      run: () => actions.remove(message.id),
-    },
+    canWrite &&
+      canDelete && {
+        label: "Delete",
+        icon: Trash2,
+        danger: true,
+        run: () => actions.remove(message.id),
+      },
   ].filter((item) => typeof item === "object");
 
   const bubble = (
@@ -413,7 +421,7 @@ export const MessageBubble = memo(function MessageBubble({
 
   return (
     <SwipeRow
-      onSwipe={() => actions.reply(message)}
+      onSwipe={() => canWrite && actions.reply(message)}
       className={cn(
         "group/message relative flex w-full touch-pan-y items-center gap-1",
         mine && "flex-row-reverse",
@@ -430,26 +438,30 @@ export const MessageBubble = memo(function MessageBubble({
             {bubble}
           </ContextMenuTrigger>
           <ContextMenuContent className="min-w-52">
-            <div className="flex items-center">
-              {QUICK_EMOJIS.map((emoji) => (
-                <ContextMenuItem
-                  key={emoji}
-                  aria-label={`React ${emoji}`}
-                  onSelect={() => actions.react(message.id, emoji)}
-                  className="size-9 justify-center p-0 text-xl"
-                >
-                  {emoji}
-                </ContextMenuItem>
-              ))}
-              <ContextMenuItem
-                aria-label="More emojis"
-                onSelect={() => actions.moreEmojis(message.id)}
-                className="size-9 justify-center p-0"
-              >
-                <Plus />
-              </ContextMenuItem>
-            </div>
-            <ContextMenuSeparator />
+            {canWrite ? (
+              <>
+                <div className="flex items-center">
+                  {QUICK_EMOJIS.map((emoji) => (
+                    <ContextMenuItem
+                      key={emoji}
+                      aria-label={`React ${emoji}`}
+                      onSelect={() => actions.react(message.id, emoji)}
+                      className="size-9 justify-center p-0 text-xl"
+                    >
+                      {emoji}
+                    </ContextMenuItem>
+                  ))}
+                  <ContextMenuItem
+                    aria-label="More emojis"
+                    onSelect={() => actions.moreEmojis(message.id)}
+                    className="size-9 justify-center p-0"
+                  >
+                    <Plus />
+                  </ContextMenuItem>
+                </div>
+                <ContextMenuSeparator />
+              </>
+            ) : null}
             {items.map((item) => (
               <ContextMenuItem
                 key={item.label}
@@ -467,39 +479,41 @@ export const MessageBubble = memo(function MessageBubble({
           <Reactions
             message={message}
             me={me}
-            onReact={actions.react}
+            onReact={canWrite ? actions.react : actions.showReactions}
             onShow={actions.showReactions}
           />
         ) : null}
       </div>
 
       <div className="flex shrink-0 text-black/55 opacity-0 transition-opacity duration-150 group-focus-within/message:opacity-100 group-hover/message:opacity-100 has-data-[state=open]:opacity-100 pointer-coarse:hidden">
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon-sm" aria-label="React">
-              <SmilePlus />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="center" className="flex w-auto min-w-0">
-            {QUICK_EMOJIS.map((emoji) => (
+        {canWrite ? (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="icon-sm" aria-label="React">
+                <SmilePlus />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="center" className="flex w-auto min-w-0">
+              {QUICK_EMOJIS.map((emoji) => (
+                <DropdownMenuItem
+                  key={emoji}
+                  aria-label={`React ${emoji}`}
+                  onSelect={() => actions.react(message.id, emoji)}
+                  className="size-9 justify-center p-0 text-xl"
+                >
+                  {emoji}
+                </DropdownMenuItem>
+              ))}
               <DropdownMenuItem
-                key={emoji}
-                aria-label={`React ${emoji}`}
-                onSelect={() => actions.react(message.id, emoji)}
-                className="size-9 justify-center p-0 text-xl"
+                aria-label="More emojis"
+                onSelect={() => actions.moreEmojis(message.id)}
+                className="size-9 justify-center p-0"
               >
-                {emoji}
+                <Plus />
               </DropdownMenuItem>
-            ))}
-            <DropdownMenuItem
-              aria-label="More emojis"
-              onSelect={() => actions.moreEmojis(message.id)}
-              className="size-9 justify-center p-0"
-            >
-              <Plus />
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        ) : null}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="ghost" size="icon-sm" aria-label="More">

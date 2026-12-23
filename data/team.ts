@@ -3,39 +3,27 @@ import "server-only";
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 import type { Viewer } from "@/data/auth";
-import {
-  toTeamRole,
-  type EmploymentType,
-  type TeamRole,
-} from "@/lib/team/records";
+import { photoUrl } from "@/data/profile";
+import { toTeamRole, type TeamRole } from "@/lib/team/records";
+import { readTabAccess, type TabAccess } from "@/lib/team/tabs";
 
 export type TeamAccountState = "active" | "invited" | "created" | "archived";
 
 export type TeamMember = {
   id: string;
+  firstName: string;
+  lastName: string;
   fullName: string;
   email: string | null;
   role: TeamRole;
-  jobTitle: string | null;
-  phone: string | null;
+  photo: string | null;
+  tabs: TabAccess;
   isActive: boolean;
   archivedAt: string | null;
   invitedAt: string | null;
   activatedAt: string | null;
   createdAt: string;
-  projectCount: number;
   state: TeamAccountState;
-};
-
-export type TeamEmployment = {
-  employmentType: EmploymentType | null;
-  startDate: string | null;
-  salaryAmount: number | null;
-  salaryCurrency: string;
-  cnic: string | null;
-  bankAccountTitle: string | null;
-  bankAccountNumber: string | null;
-  bankName: string | null;
 };
 
 export type TeamDocument = {
@@ -50,16 +38,12 @@ export type TeamDocument = {
 };
 
 export type TeamPerson = TeamMember & {
-  employment: TeamEmployment;
   documents: TeamDocument[];
-  projects: Array<{
-    id: string;
-    publicId: string;
-    name: string;
-    responsibility: string | null;
-  }>;
   deleteBlocker: string | null;
 };
+
+const MEMBER_COLUMNS =
+  "id, first_name, last_name, full_name, email, role, member_type, avatar_path, tab_access, is_active, archived_at, invited_at, activated_at, created_at";
 
 const DOCUMENTS_BUCKET = "app-private-documents";
 
@@ -75,23 +59,21 @@ function accountState(row: {
   return "created";
 }
 
-function toMember(
-  row: Record<string, unknown>,
-  projectCount: number,
-): TeamMember {
+function toMember(row: Record<string, unknown>): TeamMember {
   return {
     id: String(row.id),
+    firstName: String(row.first_name ?? ""),
+    lastName: String(row.last_name ?? ""),
     fullName: String(row.full_name),
     email: row.email ? String(row.email) : null,
     role: toTeamRole(row.role, row.member_type),
-    jobTitle: row.job_title ? String(row.job_title) : null,
-    phone: row.phone ? String(row.phone) : null,
+    photo: row.avatar_path ? photoUrl(String(row.avatar_path)) : null,
+    tabs: readTabAccess(row.tab_access),
     isActive: Boolean(row.is_active),
     archivedAt: row.archived_at ? String(row.archived_at) : null,
     invitedAt: row.invited_at ? String(row.invited_at) : null,
     activatedAt: row.activated_at ? String(row.activated_at) : null,
     createdAt: String(row.created_at),
-    projectCount,
     state: accountState(
       row as {
         archived_at: unknown;
@@ -108,28 +90,11 @@ export const getTeamDirectory = cache(
     if (viewer.role !== "owner") return [];
 
     const supabase = await createClient();
-    const [profilesResult, membershipResult] = await Promise.all([
-      supabase
-        .from("app_profiles")
-        .select(
-          "id, full_name, email, role, member_type, job_title, phone, is_active, archived_at, invited_at, activated_at, created_at",
-        )
-        .order("full_name"),
-      supabase
-        .from("app_project_members")
-        .select("profile_id, project_id")
-        .is("archived_at", null),
-    ]);
-
-    const counts = new Map<string, number>();
-    for (const row of membershipResult.data ?? []) {
-      const key = String(row.profile_id);
-      counts.set(key, (counts.get(key) ?? 0) + 1);
-    }
-
-    return (profilesResult.data ?? []).map((row) =>
-      toMember(row, counts.get(String(row.id)) ?? 0),
-    );
+    const { data } = await supabase
+      .from("app_profiles")
+      .select(MEMBER_COLUMNS)
+      .order("full_name");
+    return (data ?? []).map(toMember);
   },
 );
 
@@ -141,40 +106,23 @@ export const getTeamPerson = cache(
 
     const { data: profile } = await supabase
       .from("app_profiles")
-      .select(
-        "id, full_name, email, role, member_type, job_title, phone, is_active, archived_at, invited_at, activated_at, created_at",
-      )
+      .select(MEMBER_COLUMNS)
       .eq("id", profileId)
       .maybeSingle();
 
     if (!profile) return null;
 
-    const [employmentResult, documentsResult, membershipResult, blockerResult] =
-      await Promise.all([
-        supabase
-          .from("app_employment_private")
-          .select(
-            "employment_type, start_date, salary_amount, salary_currency, cnic, bank_account_title, bank_account_number, bank_name",
-          )
-          .eq("profile_id", profileId)
-          .maybeSingle(),
-        supabase
-          .from("app_documents")
-          .select(
-            "id, document_type, file_name, storage_path, mime_type, size_bytes, created_at",
-          )
-          .eq("profile_id", profileId)
-          .is("archived_at", null)
-          .order("created_at", { ascending: false }),
-        supabase
-          .from("app_project_members")
-          .select(
-            "project_id, responsibility, app_projects(id, public_id, name)",
-          )
-          .eq("profile_id", profileId)
-          .is("archived_at", null),
-        supabase.rpc("app_team_member_deletable", { target: profileId }),
-      ]);
+    const [documentsResult, blockerResult] = await Promise.all([
+      supabase
+        .from("app_documents")
+        .select(
+          "id, document_type, file_name, storage_path, mime_type, size_bytes, created_at",
+        )
+        .eq("profile_id", profileId)
+        .is("archived_at", null)
+        .order("created_at", { ascending: false }),
+      supabase.rpc("app_team_member_deletable", { target: profileId }),
+    ]);
 
     const documentRows = documentsResult.data ?? [];
     const signed = new Map<string, string>();
@@ -192,32 +140,8 @@ export const getTeamPerson = cache(
       }
     }
 
-    const employment = employmentResult.data;
-
     return {
-      ...toMember(profile, (membershipResult.data ?? []).length),
-      employment: {
-        employmentType: employment?.employment_type
-          ? (String(employment.employment_type) as EmploymentType)
-          : null,
-        startDate: employment?.start_date
-          ? String(employment.start_date)
-          : null,
-        salaryAmount:
-          employment?.salary_amount === null ||
-          employment?.salary_amount === undefined
-            ? null
-            : Number(employment.salary_amount),
-        salaryCurrency: String(employment?.salary_currency ?? "PKR"),
-        cnic: employment?.cnic ? String(employment.cnic) : null,
-        bankAccountTitle: employment?.bank_account_title
-          ? String(employment.bank_account_title)
-          : null,
-        bankAccountNumber: employment?.bank_account_number
-          ? String(employment.bank_account_number)
-          : null,
-        bankName: employment?.bank_name ? String(employment.bank_name) : null,
-      },
+      ...toMember(profile),
       documents: documentRows.map((row) => ({
         id: String(row.id),
         documentType: String(row.document_type),
@@ -236,24 +160,6 @@ export const getTeamPerson = cache(
         : blockerResult.error
           ? "that could not be checked"
           : null,
-      projects: (membershipResult.data ?? []).flatMap((row) => {
-        const project = row.app_projects as unknown as {
-          id: string;
-          public_id: string;
-          name: string;
-        } | null;
-        if (!project) return [];
-        return [
-          {
-            id: String(project.id),
-            publicId: String(project.public_id),
-            name: String(project.name),
-            responsibility: row.responsibility
-              ? String(row.responsibility)
-              : null,
-          },
-        ];
-      }),
     };
   },
 );

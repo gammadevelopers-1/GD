@@ -11,8 +11,8 @@ export default async function SalesTodayPage({
   searchParams: Promise<{ view?: string }>;
 }) {
   const everyone = (await searchParams).view === "everyone";
-  const [{ access }, data, options] = await Promise.all([
-    requireSales(),
+  const { access } = await requireSales("use", "sales_today");
+  const [data, options] = await Promise.all([
     getToday(!everyone),
     getSalesOptions(),
   ]);

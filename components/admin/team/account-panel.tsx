@@ -53,7 +53,6 @@ export function AccountPanel({
         <Row label="Email" value={person.email ?? "Not recorded"} />
         <Row label="Invited" value={stamp(person.invitedAt)} />
         <Row label="First signed in" value={stamp(person.activatedAt)} />
-        <Row label="Projects" value={String(person.projectCount)} />
       </dl>
 
       <div className="mt-5 flex flex-wrap gap-2">

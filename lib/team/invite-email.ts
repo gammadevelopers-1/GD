@@ -3,13 +3,11 @@ import type { InviteEmail } from "@/lib/invites/email";
 
 export function buildInviteEmail({
   fullName,
-  jobTitle,
   role,
   invitedBy,
   origin,
 }: {
   fullName: string;
-  jobTitle: string;
   role: TeamRole;
   invitedBy: string;
   origin: string | null;
@@ -22,7 +20,7 @@ export function buildInviteEmail({
     body: [
       `Hi ${firstName},`,
       "",
-      `You have an account on the Gamma Developers portal as ${jobTitle} (${ROLE_LABELS[role]}).`,
+      `You have an account on the Gamma Developers portal as ${ROLE_LABELS[role]}.`,
       "",
       "1. Set your password with the link at the end of this email. It works for 24 hours.",
       `2. Sign in at ${signIn} with this email address and your new password.`,

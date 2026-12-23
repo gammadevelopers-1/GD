@@ -10,6 +10,7 @@ import {
   Trash2,
 } from "lucide-react";
 
+import { useCanChange, useTab, WriteOnly } from "@/components/admin/can-change";
 import {
   removePerson,
   saveNotes,
@@ -74,7 +75,11 @@ export function PersonScreen({
   const router = useRouter();
   const [removing, setRemoving] = useState(false);
   const [linking, setLinking] = useState(false);
-  const onLink = options.google ? () => setLinking(true) : undefined;
+  const canChange = useCanChange();
+  const seesCampaigns = useTab("sales_campaigns").see;
+  const seesPipeline = useTab("sales_pipeline").see;
+  const onLink =
+    options.google && canChange ? () => setLinking(true) : undefined;
   const { pending, problem, save } = useSave();
   const { save: saveOne } = useSave();
   const { move, dialog } = useMoveLead();
@@ -86,9 +91,13 @@ export function PersonScreen({
   const booked = meetings.find((call) => call.status === "booked") ?? null;
   const role = [roleText(person), person.company].filter(Boolean).join(", ");
   const name = person.fullName || "No name";
-  const home = person.campaignId
-    ? `/sales/campaigns/${person.campaignId}`
-    : "/sales/campaigns";
+  const home = !seesCampaigns
+    ? seesPipeline
+      ? "/sales/pipeline"
+      : "/sales"
+    : person.campaignId
+      ? `/sales/campaigns/${person.campaignId}`
+      : "/sales/campaigns";
 
   return (
     <div className="mx-auto max-w-6xl">
@@ -96,9 +105,13 @@ export function PersonScreen({
         id={person.id}
         back={{
           href: home,
-          label: person.campaignId
-            ? person.campaign || "Untitled campaign"
-            : "Campaigns",
+          label: !seesCampaigns
+            ? seesPipeline
+              ? "Pipeline"
+              : "Sales"
+            : person.campaignId
+              ? person.campaign || "Untitled campaign"
+              : "Campaigns",
         }}
       >
         <ShareBrief
@@ -283,16 +296,18 @@ function NameLine({
         {name || "No name"}
       </h1>
       {children}
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon"
-        aria-label="Edit name"
-        onClick={() => setDraft(name)}
-        className="opacity-0 transition-opacity duration-150 group-hover/name:opacity-100 hover:bg-white/70 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
-      >
-        <Pencil />
-      </Button>
+      <WriteOnly>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          aria-label="Edit name"
+          onClick={() => setDraft(name)}
+          className="opacity-0 transition-opacity duration-150 group-hover/name:opacity-100 hover:bg-white/70 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
+        >
+          <Pencil />
+        </Button>
+      </WriteOnly>
     </div>
   );
 }
@@ -311,12 +326,14 @@ function Meetings({
   onLink?: () => void;
 }) {
   const open = meetings.some((call) => call.status === "booked");
+  const canChange = useCanChange();
+  const calendar = useTab("sales_calendar");
   return (
     <Panel
       soft
       title="Meetings"
       action={
-        open ? null : (
+        open || !canChange ? null : (
           <div className="flex gap-1">
             {onLink ? (
               <Button type="button" variant="ghost" size="sm" onClick={onLink}>
@@ -324,12 +341,14 @@ function Meetings({
                 Link booking
               </Button>
             ) : null}
-            <Button asChild variant="ghost" size="sm">
-              <HoverLink href={`/sales/calendar?person=${personId}`}>
-                <CalendarPlus data-icon="inline-start" />
-                Book
-              </HoverLink>
-            </Button>
+            {calendar.change ? (
+              <Button asChild variant="ghost" size="sm">
+                <HoverLink href={`/sales/calendar?person=${personId}`}>
+                  <CalendarPlus data-icon="inline-start" />
+                  Book
+                </HoverLink>
+              </Button>
+            ) : null}
           </div>
         )
       }
@@ -361,6 +380,7 @@ function MeetingRow({
   timezone: string;
   now: number;
 }) {
+  const calendar = useTab("sales_calendar");
   const coming =
     call.status === "booked" && new Date(call.endsAt).getTime() > now;
   const small =
@@ -379,12 +399,14 @@ function MeetingRow({
       </div>
       {coming ? (
         <p className="mt-1 flex flex-wrap gap-x-3 text-[13px] leading-5">
-          <HoverLink
-            href={`/sales/calendar?date=${dayKey(call.startsAt, timezone)}`}
-            className={small}
-          >
-            Show on calendar
-          </HoverLink>
+          {calendar.see ? (
+            <HoverLink
+              href={`/sales/calendar?date=${dayKey(call.startsAt, timezone)}`}
+              className={small}
+            >
+              Show on calendar
+            </HoverLink>
+          ) : null}
           {call.googleLink ? (
             <a
               href={call.googleLink}
@@ -427,6 +449,7 @@ function Details({
   keep: Keep;
 }) {
   const { save } = useSave();
+  const canChange = useCanChange();
   const [campaign, showCampaign] = useOptimistic(person.campaignId);
   const campaigns = options.campaigns.filter(
     (item) => !item.archived || item.id === person.campaignId,
@@ -493,7 +516,11 @@ function Details({
           maxLength={8000}
           onSave={(background) => keep({ background })}
         />
-        {campaigns.length ? (
+        {!canChange ? (
+          person.campaign ? (
+            <Row label="Campaign">{person.campaign}</Row>
+          ) : null
+        ) : campaigns.length ? (
           <Row label="Campaign">
             <Choose
               label="Campaign"

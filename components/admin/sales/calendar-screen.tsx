@@ -11,6 +11,7 @@ import {
   X,
 } from "lucide-react";
 
+import { useCanChange, WriteOnly } from "@/components/admin/can-change";
 import { moveGoogleEvent, rescheduleCall } from "@/app/(admin)/sales/actions";
 import { HoverLink } from "@/components/admin/link-wait";
 import { CancelDialog } from "@/components/admin/sales/cancel-dialog";
@@ -146,6 +147,7 @@ export function CalendarScreen({
   const { settings, today, team } = options;
   const { timezone } = settings;
   const { goal, go } = useGoal(PATH);
+  const canChange = useCanChange();
   const { outside, reading } = useOutside(late);
   const aimed = goal?.get("date");
   const day = goal ? (isDateKey(aimed) ? aimed : today) : loadedDay;
@@ -154,8 +156,10 @@ export function CalendarScreen({
       ? "day"
       : "week"
     : loadedView;
-  const person = goal && !goal.get("person") ? null : loadedPerson;
-  const moving = goal && !goal.get("move") ? null : loadedMoving;
+  const person =
+    !canChange || (goal && !goal.get("person")) ? null : loadedPerson;
+  const moving =
+    !canChange || (goal && !goal.get("move")) ? null : loadedMoving;
   const week = useMemo(() => weekOf(day), [day]);
   const days = useMemo(
     () => (view === "day" ? [day] : week),
@@ -365,12 +369,14 @@ export function CalendarScreen({
               </TabsTrigger>
             </TabsList>
           </Tabs>
-          <Button type="button" size="lg" onClick={bookNext}>
-            <CalendarPlus data-icon="inline-start" />
-            <span>
-              Book<span className="max-sm:sr-only"> meeting</span>
-            </span>
-          </Button>
+          <WriteOnly>
+            <Button type="button" size="lg" onClick={bookNext}>
+              <CalendarPlus data-icon="inline-start" />
+              <span>
+                Book<span className="max-sm:sr-only"> meeting</span>
+              </span>
+            </Button>
+          </WriteOnly>
         </div>
       </div>
 

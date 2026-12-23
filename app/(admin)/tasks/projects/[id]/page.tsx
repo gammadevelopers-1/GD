@@ -5,7 +5,7 @@ import { ProjectHeader } from "@/components/admin/work/project-header";
 import { ProjectKeys } from "@/components/admin/work/project-keys";
 import { TasksScreen } from "@/components/admin/work/tasks-screen";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { requireViewer } from "@/data/auth";
+import { requireTab } from "@/data/auth";
 import {
   countProjectTasks,
   getProjectSecrets,
@@ -30,7 +30,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function WorkProjectPage({ params, searchParams }: Props) {
-  const viewer = await requireViewer();
+  const viewer = await requireTab("projects");
   const { id } = await params;
   if (!isUuid(id)) notFound();
   const filters = {

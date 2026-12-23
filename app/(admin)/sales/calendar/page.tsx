@@ -56,7 +56,7 @@ export default async function SalesCalendarPage({
   searchParams: Promise<Record<string, string | undefined>>;
 }) {
   const [{ access }, options, params] = await Promise.all([
-    requireSales(),
+    requireSales("use", "sales_calendar"),
     getSalesOptions(),
     searchParams,
   ]);

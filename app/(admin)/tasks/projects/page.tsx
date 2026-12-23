@@ -2,9 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { FolderKanban, ListChecks } from "lucide-react";
 
+import { WriteOnly } from "@/components/admin/can-change";
 import { EmptyState } from "@/components/admin/empty-state";
 import { NewProjectInline } from "@/components/admin/work/new-project-inline";
-import { requireViewer } from "@/data/auth";
+import { requireTab } from "@/data/auth";
 import { getProjectCounts } from "@/data/work";
 import { BUTTON_SECONDARY, PANEL } from "@/lib/admin-ui";
 import { cn } from "@/lib/utils";
@@ -12,7 +13,7 @@ import { cn } from "@/lib/utils";
 export const metadata: Metadata = { title: "Projects" };
 
 export default async function WorkProjectsPage() {
-  await requireViewer();
+  await requireTab("projects");
   const projects = await getProjectCounts();
 
   return (
@@ -26,7 +27,9 @@ export default async function WorkProjectsPage() {
             <ListChecks className="size-4" />
             All tasks
           </Link>
-          <NewProjectInline />
+          <WriteOnly>
+            <NewProjectInline />
+          </WriteOnly>
         </div>
       </div>
 

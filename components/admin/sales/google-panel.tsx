@@ -87,7 +87,7 @@ export function GoogleSettings({
 
   return (
     <Panel
-      title="Google Calendar"
+      title="Google account"
       action={
         google ? (
           google.lastError ? (

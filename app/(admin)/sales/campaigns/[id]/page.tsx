@@ -26,8 +26,8 @@ export default async function CampaignPage({
   const sort = readSort(query);
   const page = readPage(query);
   const size = readSize(query);
-  const [{ access }, campaigns, leads, options] = await Promise.all([
-    requireSales(),
+  const { access } = await requireSales("use", "sales_campaigns");
+  const [campaigns, leads, options] = await Promise.all([
     getCampaigns(),
     getLeads({ ...filters, campaign: id }, sort, (page - 1) * size, size),
     getSalesOptions(),

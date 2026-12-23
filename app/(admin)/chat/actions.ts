@@ -3,7 +3,7 @@
 import { randomUUID } from "node:crypto";
 import { after } from "next/server";
 
-import { getViewer } from "@/data/auth";
+import { getViewer, mayChange, VIEW_ONLY } from "@/data/auth";
 import { getTeamMessages } from "@/data/team-chat";
 import { MESSAGE_COLUMNS, toMessage, toReactions } from "@/data/work";
 import {
@@ -26,6 +26,8 @@ type Result<T> = { ok: true; data: T } | { ok: false; error: string };
 
 const OFFLINE = "That did not work. Try again, or sign in again.";
 
+const tabOf = (room: ChatRoomId) => (room === "team" ? "chat" : "projects");
+
 const fail = (error: string) => ({ ok: false as const, error });
 
 export async function startChatUpload(
@@ -34,6 +36,7 @@ export async function startChatUpload(
 ): Promise<Result<{ path: string; url: string }>> {
   const viewer = await getViewer();
   if (!viewer) return fail(OFFLINE);
+  if (!(await mayChange(tabOf(room)))) return fail(VIEW_ONLY);
   if (room !== "team" && !isUuid(room)) return fail("That chat was not found.");
   if (!file.size) return fail(`${file.name} is empty.`);
   if (file.size > CHAT_FILE_MAX) return fail("Files can be up to 50 MB.");
@@ -56,7 +59,7 @@ export async function reactToMessage(
   id: string,
   emoji: string,
 ): Promise<Result<ChatReaction[]>> {
-  if (!(await getViewer())) return fail(OFFLINE);
+  if (!(await mayChange(tabOf(room)))) return fail(VIEW_ONLY);
   if (!isUuid(id)) return fail("That message was not found.");
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("app_chat_react", {
@@ -73,7 +76,7 @@ export async function editChatMessage(
   id: string,
   body: string,
 ): Promise<Result<null>> {
-  if (!(await getViewer())) return fail(OFFLINE);
+  if (!(await mayChange(tabOf(room)))) return fail(VIEW_ONLY);
   if (!isUuid(id)) return fail("That message was not found.");
   const supabase = await createClient();
   const { error } = await supabase.rpc("app_chat_edit", {
@@ -94,7 +97,7 @@ export async function deleteChatMessage(
   room: ChatRoomId,
   id: string,
 ): Promise<Result<null>> {
-  if (!(await getViewer())) return fail(OFFLINE);
+  if (!(await mayChange(tabOf(room)))) return fail(VIEW_ONLY);
   if (!isUuid(id)) return fail("That message was not found.");
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("app_chat_delete", {
@@ -110,7 +113,7 @@ export async function deleteChatMessage(
 export async function sendTeamMessage(
   draft: ChatDraft,
 ): Promise<Result<{ message: ChatMessage }>> {
-  if (!(await getViewer())) return fail(OFFLINE);
+  if (!(await mayChange("chat"))) return fail(VIEW_ONLY);
   const clean = cleanDraft(draft);
   if (!clean.ok) return clean;
 

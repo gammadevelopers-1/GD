@@ -8,6 +8,7 @@ import {
   markTaskChatRead,
   sendTaskMessage,
 } from "@/app/(admin)/tasks/actions";
+import { WriteOnly } from "@/components/admin/can-change";
 import { ChatRoom } from "@/components/admin/chat/chat-room";
 import { Face } from "@/components/admin/work/face";
 import { Button } from "@/components/ui/button";
@@ -124,13 +125,15 @@ export function TaskChat({
               );
             })}
           </div>
-          <ChatPeople
-            people={people}
-            members={members}
-            fixedIds={fixedIds}
-            extraIds={extraIds}
-            onExtras={onExtras}
-          />
+          <WriteOnly>
+            <ChatPeople
+              people={people}
+              members={members}
+              fixedIds={fixedIds}
+              extraIds={extraIds}
+              onExtras={onExtras}
+            />
+          </WriteOnly>
         </>
       )}
       locked={

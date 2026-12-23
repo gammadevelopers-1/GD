@@ -1,28 +1,26 @@
 "use client";
 
+import { useMemo, useState } from "react";
 import { usePathname } from "next/navigation";
 import {
-  BriefcaseBusiness,
-  Building2,
-  CalendarDays,
-  CircleGauge,
-  FilePenLine,
-  FolderKanban,
-  Inbox,
-  KanbanSquare,
+  ChevronDown,
+  Eye,
   ListChecks,
-  ListTodo,
-  Megaphone,
-  MessagesSquare,
   Settings,
   UserRound,
-  UsersRound,
 } from "lucide-react";
+import { CanChangeProvider } from "@/components/admin/can-change";
 import { WaitIcon } from "@/components/admin/link-wait";
 import { GlobalSearch } from "@/components/admin/global-search";
 import { KeyFocus } from "@/components/admin/key-focus";
 import { SidebarLink } from "@/components/admin/sidebar-link";
 import { ShellFrame } from "@/components/admin/theme-toggle";
+import { InstallButton, ThemeButton } from "@/components/admin/top-bar";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
 import type { Theme } from "@/lib/theme";
 import {
   Sidebar,
@@ -40,138 +38,61 @@ import {
   SidebarTrigger,
 } from "@/components/ui/sidebar";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import type { AppRole, Viewer } from "@/data/auth";
+import type { Viewer } from "@/data/auth";
 import { SIDEBAR_ITEM } from "@/lib/admin-ui";
-import type { SalesAccess } from "@/lib/sales/types";
+import {
+  canChange as canEditTab,
+  canChangePath,
+  canSee,
+  isTabPath,
+  TABS,
+  type Tab,
+} from "@/lib/team/tabs";
 import { cn } from "@/lib/utils";
-
-type NavLinkItem = {
-  label: string;
-  href: string;
-  icon: typeof CircleGauge;
-  inProgress?: boolean;
-  exact?: boolean;
-  also?: string;
-};
-
-type NavItem = NavLinkItem & { roles: AppRole[]; hidden?: boolean };
-
-const salesNav: (NavLinkItem & { need: "use" | "setup" | "review" })[] = [
-  { label: "Today", href: "/sales", icon: ListTodo, need: "use", exact: true },
-  {
-    label: "Campaigns",
-    href: "/sales/campaigns",
-    icon: Megaphone,
-    need: "use",
-    also: "/sales/people/",
-  },
-  {
-    label: "Pipeline",
-    href: "/sales/pipeline",
-    icon: KanbanSquare,
-    need: "use",
-  },
-  {
-    label: "Calendar",
-    href: "/sales/calendar",
-    icon: CalendarDays,
-    need: "use",
-    also: "/sales/meetings/",
-  },
-  {
-    label: "Jobs",
-    href: "/sales/jobs",
-    icon: BriefcaseBusiness,
-    need: "use",
-  },
-];
-
-const workspaceNav: NavItem[] = [
-  {
-    label: "Team chat",
-    href: "/chat",
-    icon: MessagesSquare,
-    roles: ["owner", "member", "finance"],
-  },
-  {
-    label: "Projects",
-    href: "/tasks/projects",
-    icon: FolderKanban,
-    also: "/tasks",
-    roles: ["owner", "member", "finance"],
-  },
-  {
-    label: "Overview",
-    href: "/dashboard",
-    icon: CircleGauge,
-    hidden: true,
-    roles: ["owner", "member", "finance"],
-  },
-  {
-    label: "Client projects",
-    href: "/projects",
-    icon: FolderKanban,
-    hidden: true,
-    roles: ["owner", "member"],
-  },
-  {
-    label: "Team",
-    href: "/team",
-    icon: UsersRound,
-    roles: ["owner"],
-  },
-  {
-    label: "Clients",
-    href: "/clients",
-    icon: Building2,
-    hidden: true,
-    roles: ["owner"],
-  },
-  {
-    label: "Contact leads",
-    href: "/leads",
-    icon: Inbox,
-    hidden: true,
-    roles: ["owner"],
-  },
-  {
-    label: "CMS",
-    href: "/cms",
-    icon: FilePenLine,
-    hidden: true,
-    roles: ["owner"],
-    inProgress: true,
-  },
-];
 
 export function AdminShell({
   viewer,
-  sales,
   bell,
-  chatCount,
+  chat,
   account,
   defaultSidebarOpen,
+  defaultSalesOpen,
   defaultTheme,
   children,
 }: {
   viewer: Viewer;
-  sales: SalesAccess;
   bell: React.ReactNode;
-  chatCount: React.ReactNode;
+  chat: React.ReactNode;
   account: React.ReactNode;
   defaultSidebarOpen: boolean;
+  defaultSalesOpen: boolean;
   defaultTheme: Theme;
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
-  const allowed = (items: NavItem[]) =>
-    items.filter((item) => !item.hidden && item.roles.includes(viewer.role));
-  const salesItems = salesNav.filter((item) => sales[item.need]);
-  const workspaceItems = allowed(workspaceNav);
+  const canChange = canChangePath(viewer, pathname);
+  const mine = TABS.filter((tab) => canSee(viewer, tab.key));
+  const levels = useMemo(
+    () =>
+      Object.fromEntries(
+        TABS.filter((tab) => canSee(viewer, tab.key)).map((tab) => [
+          tab.key,
+          canEditTab(viewer, tab.key) ? ("write" as const) : ("read" as const),
+        ]),
+      ),
+    [viewer],
+  );
+  const access = useMemo(
+    () => ({ here: canChange, levels }),
+    [canChange, levels],
+  );
+  const main = mine.filter((tab) => !tab.group && !tab.topBar);
+  const sales = mine.filter((tab) => tab.group === "Sales");
   const pages = [
-    ...workspaceItems,
-    { label: "All tasks", href: "/tasks", icon: ListChecks },
-    ...salesItems,
+    ...mine,
+    ...(canSee(viewer, "projects")
+      ? [{ label: "All tasks", href: "/tasks", icon: ListChecks }]
+      : []),
     { label: "Profile", href: "/profile", icon: UserRound },
     { label: "Settings", href: "/settings", icon: Settings },
   ];
@@ -185,49 +106,24 @@ export function AdminShell({
           className="border-r-0! group-data-[collapsible=icon]:[&_[data-sidebar=sidebar]]:overflow-hidden md:[&_[data-sidebar=sidebar]]:bg-transparent"
         >
           <SidebarContent className="pt-2">
-            {workspaceItems.length ? (
-              <SidebarGroup className="group-data-[collapsible=icon]:p-1">
-                <SidebarGroupContent>
-                  <SidebarMenu className="gap-0.5">
-                    {workspaceItems.map((item) => (
-                      <NavLink
-                        key={item.href}
-                        item={item}
-                        badge={item.href === "/chat" ? chatCount : null}
-                        pathname={pathname}
-                      />
-                    ))}
-                  </SidebarMenu>
-                </SidebarGroupContent>
-              </SidebarGroup>
-            ) : null}
+            <SidebarGroup className="group-data-[collapsible=icon]:p-1">
+              <SidebarGroupContent>
+                <SidebarMenu className="gap-0.5">
+                  {main.map((tab) => (
+                    <NavLink key={tab.key} tab={tab} pathname={pathname} />
+                  ))}
+                </SidebarMenu>
+              </SidebarGroupContent>
+            </SidebarGroup>
 
-            {salesItems.length ? (
+            {sales.length ? (
               <>
-                {workspaceItems.length ? (
-                  <SidebarSeparator className="mx-4.5 my-1 h-px group-data-[collapsible=icon]:mx-1" />
-                ) : null}
-                <SidebarGroup
-                  className={cn(
-                    "group-data-[collapsible=icon]:p-1",
-                    workspaceItems.length && "pt-0",
-                  )}
-                >
-                  <SidebarGroupLabel className="text-sidebar-foreground h-7 px-2.5 text-xs font-normal">
-                    Sales
-                  </SidebarGroupLabel>
-                  <SidebarGroupContent>
-                    <SidebarMenu className="gap-0.5">
-                      {salesItems.map((item) => (
-                        <NavLink
-                          key={item.href}
-                          item={item}
-                          pathname={pathname}
-                        />
-                      ))}
-                    </SidebarMenu>
-                  </SidebarGroupContent>
-                </SidebarGroup>
+                <SidebarSeparator className="mx-4.5 my-1 h-px group-data-[collapsible=icon]:mx-1" />
+                <SalesGroup defaultOpen={defaultSalesOpen}>
+                  {sales.map((tab) => (
+                    <NavLink key={tab.key} tab={tab} pathname={pathname} />
+                  ))}
+                </SalesGroup>
               </>
             ) : null}
           </SidebarContent>
@@ -243,11 +139,22 @@ export function AdminShell({
           <header className="sticky top-0 z-30 flex h-14 items-center gap-2 px-4 backdrop-blur-xl sm:px-6 lg:px-8 xl:px-10">
             <SidebarTrigger className="-ml-2 size-10 shrink-0 text-black/60 hover:text-black md:size-8" />
             <GlobalSearch pages={pages} />
-            <div className="ml-auto shrink-0">{bell}</div>
+            <div className="-mr-2 ml-auto flex shrink-0 items-center md:mr-0 md:gap-1.5">
+              {canChange ? null : (
+                <span className="bg-muted text-muted-foreground mr-1 flex h-7 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium max-sm:hidden">
+                  <Eye className="size-3.5" />
+                  View only
+                </span>
+              )}
+              <InstallButton />
+              <ThemeButton />
+              {chat}
+              {bell}
+            </div>
           </header>
 
           <div className="min-w-0 px-4 pt-2 pb-8 sm:px-6 sm:pb-10 md:pt-3 lg:px-8 xl:px-10">
-            {children}
+            <CanChangeProvider value={access}>{children}</CanChangeProvider>
           </div>
         </SidebarInset>
       </ShellFrame>
@@ -255,41 +162,66 @@ export function AdminShell({
   );
 }
 
-function NavLink({
-  item,
-  pathname,
-  badge,
+function SalesGroup({
+  defaultOpen,
+  children,
 }: {
-  item: NavLinkItem;
-  pathname: string;
-  badge?: React.ReactNode;
+  defaultOpen: boolean;
+  children: React.ReactNode;
 }) {
-  const active =
-    pathname === item.href ||
-    (!item.exact && pathname.startsWith(`${item.href}/`)) ||
-    Boolean(item.also && pathname.startsWith(item.also));
+  const [open, setOpen] = useState(defaultOpen);
 
+  return (
+    <Collapsible
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        document.cookie = `sales_nav=${next ? "open" : "closed"}; path=/; max-age=31536000; samesite=lax`;
+      }}
+    >
+      <SidebarGroup className="pt-0 group-data-[collapsible=icon]:p-1">
+        <SidebarGroupLabel
+          asChild
+          className="text-sidebar-foreground hover:bg-sidebar-accent h-8 px-2.5 text-xs font-normal group-data-[collapsible=icon]:hidden max-md:h-10"
+        >
+          <CollapsibleTrigger>
+            Sales
+            <ChevronDown
+              className={cn(
+                "ml-auto transition-transform duration-200 motion-reduce:transition-none",
+                !open && "-rotate-90",
+              )}
+            />
+          </CollapsibleTrigger>
+        </SidebarGroupLabel>
+        <CollapsibleContent
+          forceMount
+          className="group-data-[collapsible=icon]:block! data-[state=closed]:hidden"
+        >
+          <SidebarGroupContent>
+            <SidebarMenu className="gap-0.5">{children}</SidebarMenu>
+          </SidebarGroupContent>
+        </CollapsibleContent>
+      </SidebarGroup>
+    </Collapsible>
+  );
+}
+
+function NavLink({ tab, pathname }: { tab: Tab; pathname: string }) {
   return (
     <SidebarMenuItem>
       <SidebarMenuButton
         asChild
         size="lg"
-        isActive={active}
-        tooltip={item.label}
+        isActive={isTabPath(tab, pathname)}
+        tooltip={tab.label}
         className={SIDEBAR_ITEM}
       >
-        <SidebarLink href={item.href}>
-          <WaitIcon icon={item.icon} />
+        <SidebarLink href={tab.href}>
+          <WaitIcon icon={tab.icon} />
           <span className="group-data-[collapsible=icon]:hidden">
-            {item.label}
+            {tab.label}
           </span>
-          {badge}
-          {item.inProgress ? (
-            <span
-              title="In progress"
-              className="bg-brand/40 ml-auto size-1.5 rounded-full group-data-[collapsible=icon]:hidden"
-            />
-          ) : null}
         </SidebarLink>
       </SidebarMenuButton>
     </SidebarMenuItem>

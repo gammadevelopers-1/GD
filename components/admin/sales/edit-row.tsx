@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { Copy, ExternalLink } from "lucide-react";
 import { toast } from "sonner";
 
+import { useCanChange } from "@/components/admin/can-change";
 import { Problem } from "@/components/admin/sales/parts";
 import { useSave } from "@/components/admin/sales/use-save";
 import { Button } from "@/components/ui/button";
@@ -51,6 +52,7 @@ export function EditRow({
 >) {
   const [draft, setDraft] = useState<string | null>(null);
   const dropped = useRef(false);
+  const canChange = useCanChange();
   const { pending, problem, setProblem, save } = useSave();
 
   const close = () => {
@@ -118,6 +120,8 @@ export function EditRow({
       </div>
     );
 
+  if (!value && !canChange) return null;
+
   return (
     <div
       className={cn(
@@ -131,10 +135,11 @@ export function EditRow({
           type="button"
           variant="bare"
           size="none"
-          aria-label={`Edit ${label}`}
+          aria-label={canChange ? `Edit ${label}` : undefined}
+          disabled={!canChange}
           onClick={edit}
           className={cn(
-            "min-w-0 flex-1 cursor-text justify-start rounded text-left text-[13px] leading-6 font-normal",
+            "min-w-0 flex-1 cursor-text justify-start rounded text-left text-[13px] leading-6 font-normal disabled:opacity-100",
             long ? "line-clamp-6 block whitespace-pre-wrap" : "block truncate",
             value ? "text-foreground" : "text-muted-foreground",
           )}

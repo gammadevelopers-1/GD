@@ -3,6 +3,7 @@
 import { requireViewer } from "@/data/auth";
 import { findPeople, getSalesAccess } from "@/data/sales";
 import { getTasks, getWorkProjects } from "@/data/work";
+import { canSee } from "@/lib/team/tabs";
 import { roleAtCompany } from "@/lib/sales/stages";
 import { createClient } from "@/lib/supabase/server";
 import { TASK_STATUS_LABEL, taskCode } from "@/lib/work/tasks";
@@ -27,7 +28,7 @@ async function findTeam(query: string): Promise<SearchHit[]> {
   const supabase = await createClient();
   const { data } = await supabase
     .from("app_profiles")
-    .select("id, full_name, job_title")
+    .select("id, full_name, email")
     .is("archived_at", null)
     .ilike("full_name", `%${query.replace(/[%_\\]/g, "\\$&")}%`)
     .order("full_name")
@@ -35,7 +36,7 @@ async function findTeam(query: string): Promise<SearchHit[]> {
   return (data ?? []).map((row) => ({
     id: String(row.id),
     title: String(row.full_name),
-    note: String(row.job_title ?? ""),
+    note: String(row.email ?? ""),
     href: `/team/${row.id}`,
   }));
 }
@@ -46,16 +47,19 @@ export async function searchPortal(input: string): Promise<SearchResults> {
   if (!query) return { projects: [], tasks: [], leads: [], team: [] };
 
   const access = await getSalesAccess();
+  const work = canSee(viewer, "projects");
   const [projects, tasks, leads, team] = await Promise.all([
-    getWorkProjects(),
-    getTasks({
-      range: null,
-      personId: null,
-      projectId: null,
-      status: null,
-      search: query,
-      limit: LIMIT,
-    }),
+    work ? getWorkProjects() : [],
+    work
+      ? getTasks({
+          range: null,
+          personId: null,
+          projectId: null,
+          status: null,
+          search: query,
+          limit: LIMIT,
+        })
+      : [],
     access.use ? findPeople(query).catch(() => []) : [],
     viewer.role === "owner" ? findTeam(query) : [],
   ]);

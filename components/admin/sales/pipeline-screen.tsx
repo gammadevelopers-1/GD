@@ -3,6 +3,7 @@
 import { memo, useOptimistic, useState } from "react";
 import { FileUp, MoreHorizontal } from "lucide-react";
 
+import { useCanChange } from "@/components/admin/can-change";
 import { HoverLink, WaitIcon } from "@/components/admin/link-wait";
 import { FilterBar } from "@/components/admin/sales/filter-bar";
 import { WaitArea } from "@/components/admin/sales/nav";
@@ -189,11 +190,12 @@ const Card = memo(function Card({
   onDropped,
   onMove,
 }: CardProps) {
+  const canChange = useCanChange();
   const status = leadStatus(lead, options.today, now);
   const profile = options.profiles.find((item) => item.name === lead.profile);
   return (
     <li
-      draggable
+      draggable={canChange}
       onDragStart={(event) => {
         event.dataTransfer.effectAllowed = "move";
         event.dataTransfer.setData("text/plain", lead.fullName);
@@ -201,7 +203,8 @@ const Card = memo(function Card({
       }}
       onDragEnd={onDropped}
       className={cn(
-        "bg-card relative cursor-grab rounded-xl p-3 shadow-xs transition-shadow duration-150 [contain-intrinsic-size:auto_86px] [content-visibility:auto] hover:shadow-md active:cursor-grabbing",
+        "bg-card relative rounded-xl p-3 shadow-xs transition-shadow duration-150 [contain-intrinsic-size:auto_86px] [content-visibility:auto] hover:shadow-md",
+        canChange && "cursor-grab active:cursor-grabbing",
         lifted && "opacity-45",
       )}
     >
@@ -218,7 +221,7 @@ const Card = memo(function Card({
             {lead.company || "No company"}
           </p>
         </div>
-        <MoveMenu lead={lead} onMove={onMove} />
+        {canChange ? <MoveMenu lead={lead} onMove={onMove} /> : null}
       </div>
       <div className="mt-2 flex items-center gap-2 text-xs">
         <span

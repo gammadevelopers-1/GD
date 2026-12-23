@@ -14,7 +14,7 @@ export default async function TeamPage() {
   const viewer = await requireRole(["owner"]);
 
   return (
-    <div className="mx-auto max-w-[1480px]">
+    <div className="mx-auto max-w-6xl">
       <PageHeading title="Team" action={<AddMember />} />
 
       <Suspense fallback={<CardGridSkeleton count={6} height="h-40" />}>
@@ -43,9 +43,7 @@ async function TeamDirectory({ viewer }: { viewer: Viewer }) {
 
       {archived.length ? (
         <section className="mt-8">
-          <h2 className="font-mono text-[9px] tracking-[0.16em] text-black/55 uppercase">
-            Blocked
-          </h2>
+          <h2 className="text-base font-semibold">Blocked</h2>
           <div className="mt-3">
             <TeamList members={archived} />
           </div>

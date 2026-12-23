@@ -1,73 +1,213 @@
 "use client";
 
-import { useActionState } from "react";
-import { Check, Loader2 } from "lucide-react";
-import { saveMyProfile } from "@/app/(admin)/profile/actions";
-import { EDIT_FIELD_ID } from "@/components/admin/profile/profile-header";
+import { useActionState, useEffect, useState, useTransition } from "react";
+import { changeMyEmail, saveMyName } from "@/app/(admin)/profile/actions";
+import { PasswordForm } from "@/components/admin/profile/password-form";
+import { ProfileHeader } from "@/components/admin/profile/profile-header";
+import { SaveBar } from "@/components/admin/save-bar";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { Label } from "@/components/ui/label";
-import type { MyProfile } from "@/data/profile";
-import { IDLE_FORM } from "@/lib/projects/form-state";
-import { BUTTON_PRIMARY } from "@/lib/admin-ui";
-import { cn } from "@/lib/utils";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { EmailInput } from "@/components/ui/email-input";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { PasswordInput } from "@/components/ui/password-input";
+import { toast } from "@/components/ui/sonner";
+import { Spinner } from "@/components/ui/spinner";
+import type { MyProfile } from "@/data/profile";
+import { INPUT, PANEL } from "@/lib/admin-ui";
+import { IDLE_FORM } from "@/lib/projects/form-state";
+import { NAME_MAX } from "@/lib/team/records";
+import { cn } from "@/lib/utils";
 
 export function ProfileEditor({ profile }: { profile: MyProfile }) {
-  const [state, action, pending] = useActionState(saveMyProfile, IDLE_FORM);
+  const [first, setFirst] = useState(profile.firstName);
+  const [last, setLast] = useState(profile.lastName);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [saving, startSaving] = useTransition();
+  const [open, setOpen] = useState<"email" | "password" | null>(null);
+  const changed =
+    first.trim() !== profile.firstName || last.trim() !== profile.lastName;
+
+  const save = () =>
+    startSaving(async () => {
+      const result = await saveMyName(first, last);
+      if (result.status === "success") {
+        setProblem(null);
+        toast.success(result.message);
+      } else setProblem(result.message);
+    });
 
   return (
-    <Card className="bg-gd-panel border-black/[0.07] py-0 shadow-none">
-      <CardContent className="p-5">
-        <h2 className="mb-4 font-mono text-[9px] tracking-[0.16em] text-black/55 uppercase">
-          Edit details
-        </h2>
+    <>
+      <ProfileHeader profile={profile} />
 
-        <form action={action} className="space-y-5">
-          <div className="space-y-2">
-            <Label
-              htmlFor={EDIT_FIELD_ID}
-              className="text-[12px] font-normal text-black/55"
-            >
-              Display name
-            </Label>
-            <Input
-              variant="admin"
-              id={EDIT_FIELD_ID}
-              name="displayName"
-              defaultValue={profile.displayName ?? ""}
-              minLength={2}
-              maxLength={60}
-              placeholder={profile.fullName}
-              className={cn("h-10 md:h-8")}
-            />
-          </div>
+      <form
+        className={cn(PANEL, "grid gap-4 p-5 sm:grid-cols-2")}
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (changed) save();
+        }}
+      >
+        <div className="space-y-1.5">
+          <Label htmlFor="first-name" className="text-[13px]">
+            First name
+          </Label>
+          <Input
+            variant="admin"
+            id="first-name"
+            autoComplete="given-name"
+            maxLength={NAME_MAX}
+            value={first}
+            onChange={(event) => setFirst(event.target.value)}
+            className="h-10 md:h-8"
+          />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="last-name" className="text-[13px]">
+            Last name
+          </Label>
+          <Input
+            variant="admin"
+            id="last-name"
+            autoComplete="family-name"
+            maxLength={NAME_MAX}
+            value={last}
+            onChange={(event) => setLast(event.target.value)}
+            className="h-10 md:h-8"
+          />
+        </div>
+        <button type="submit" hidden />
+      </form>
 
-          {state.status === "error" && state.message ? (
-            <p role="alert" className="text-[12px] text-red-700">
-              {state.message}
-            </p>
-          ) : null}
+      <div className={cn(PANEL, "mt-4 divide-y divide-black/[0.07] px-5")}>
+        <Line label="Email" value={profile.email}>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setOpen("email")}
+            className="h-10 md:h-8"
+          >
+            Change email
+          </Button>
+        </Line>
+        <Line label="Password" value="••••••••••••">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setOpen("password")}
+            className="h-10 md:h-8"
+          >
+            Change password
+          </Button>
+        </Line>
+      </div>
 
-          <div className="flex items-center gap-3">
-            <Button
-              type="submit"
-              disabled={pending}
-              className={cn(BUTTON_PRIMARY, "h-10 md:h-8")}
-            >
-              {pending ? <Loader2 className="size-4 animate-spin" /> : null}
-              Save changes
-            </Button>
+      <SaveBar
+        show={changed}
+        saving={saving}
+        error={problem}
+        onSave={save}
+        onReset={() => {
+          setFirst(profile.firstName);
+          setLast(profile.lastName);
+          setProblem(null);
+        }}
+      />
 
-            {state.status === "success" && state.message ? (
-              <span className="text-gd-green-ink flex items-center gap-1.5 text-[12px]">
-                <Check className="size-3.5" />
-                {state.message}
-              </span>
-            ) : null}
-          </div>
-        </form>
-      </CardContent>
-    </Card>
+      <Dialog open={open !== null} onOpenChange={() => setOpen(null)}>
+        <DialogContent aria-describedby={undefined} className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>
+              {open === "password" ? "Change password" : "Change email"}
+            </DialogTitle>
+          </DialogHeader>
+          {open === "password" ? (
+            <PasswordForm onDone={() => setOpen(null)} />
+          ) : (
+            <EmailForm onDone={() => setOpen(null)} />
+          )}
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
+
+function Line({
+  label,
+  value,
+  children,
+}: {
+  label: string;
+  value: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 py-4">
+      <div className="min-w-0">
+        <p className="text-[13px] font-medium">{label}</p>
+        <p className="text-muted-foreground mt-0.5 text-sm break-all">
+          {value}
+        </p>
+      </div>
+      {children}
+    </div>
+  );
+}
+
+function EmailForm({ onDone }: { onDone: () => void }) {
+  const [state, action, pending] = useActionState(changeMyEmail, IDLE_FORM);
+  const [email, setEmail] = useState("");
+
+  useEffect(() => {
+    if (state.status !== "success") return;
+    toast.success(state.message);
+    onDone();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state]);
+
+  return (
+    <form action={action} className="space-y-4">
+      <div className="space-y-1.5">
+        <Label htmlFor="new-email" className="text-[13px]">
+          New email
+        </Label>
+        <EmailInput
+          variant="admin"
+          id="new-email"
+          name="email"
+          autoComplete="email"
+          value={email}
+          onChange={(event) => setEmail(event.target.value)}
+          required
+          className="h-10 md:h-8"
+        />
+      </div>
+      <div className="space-y-1.5">
+        <Label htmlFor="email-password" className="text-[13px]">
+          Your password
+        </Label>
+        <PasswordInput
+          id="email-password"
+          name="current"
+          autoComplete="current-password"
+          required
+          className={cn(INPUT, "h-10 md:h-8")}
+        />
+      </div>
+      {state.status === "error" ? (
+        <p role="alert" className="text-destructive text-[13px]">
+          {state.message}
+        </p>
+      ) : null}
+      <Button type="submit" disabled={pending} className="h-10 md:h-8">
+        {pending ? <Spinner data-icon="inline-start" /> : null}
+        Change email
+      </Button>
+    </form>
   );
 }

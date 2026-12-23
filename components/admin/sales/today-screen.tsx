@@ -9,6 +9,7 @@ import {
   Video,
 } from "lucide-react";
 
+import { useTab, WriteOnly } from "@/components/admin/can-change";
 import {
   finishMeeting,
   logMessage,
@@ -72,6 +73,7 @@ export function TodayScreen({
 }) {
   const { today, settings, team } = options;
   const { timezone } = settings;
+  const calendar = useTab("sales_calendar");
   const calls = data.meetings.filter(
     (call) => call.status === "booked" && new Date(call.endsAt).getTime() > now,
   );
@@ -99,12 +101,14 @@ export function TodayScreen({
             },
           ]}
         />
-        <Button asChild size="lg">
-          <HoverLink href="/sales/calendar" mark={false}>
-            <WaitIcon icon={CalendarPlus} data-icon="inline-start" />
-            Book meeting
-          </HoverLink>
-        </Button>
+        {calendar.change ? (
+          <Button asChild size="lg">
+            <HoverLink href="/sales/calendar" mark={false}>
+              <WaitIcon icon={CalendarPlus} data-icon="inline-start" />
+              Book meeting
+            </HoverLink>
+          </Button>
+        ) : null}
       </SalesHeading>
 
       <PushPrompt place="page" />
@@ -237,34 +241,36 @@ function EndedMeeting({
       <span className="text-destructive mr-1 text-[15px] font-medium max-sm:w-full">
         Was the meeting held?
       </span>
-      <Button
-        type="button"
-        variant="outline"
-        size="lg"
-        className={ON_TINT}
-        disabled={pending}
-        onClick={() => answer("no_show")}
-      >
-        {pending && pressed === "no_show" ? (
-          <Spinner data-icon="inline-start" />
-        ) : null}
-        No show
-      </Button>
-      <Button
-        type="button"
-        variant="outline"
-        size="lg"
-        className={ON_TINT}
-        disabled={pending}
-        onClick={() => answer("held")}
-      >
-        {pending && pressed === "held" ? (
-          <Spinner data-icon="inline-start" />
-        ) : (
-          <Check data-icon="inline-start" />
-        )}
-        Meeting done
-      </Button>
+      <WriteOnly>
+        <Button
+          type="button"
+          variant="outline"
+          size="lg"
+          className={ON_TINT}
+          disabled={pending}
+          onClick={() => answer("no_show")}
+        >
+          {pending && pressed === "no_show" ? (
+            <Spinner data-icon="inline-start" />
+          ) : null}
+          No show
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          size="lg"
+          className={ON_TINT}
+          disabled={pending}
+          onClick={() => answer("held")}
+        >
+          {pending && pressed === "held" ? (
+            <Spinner data-icon="inline-start" />
+          ) : (
+            <Check data-icon="inline-start" />
+          )}
+          Meeting done
+        </Button>
+      </WriteOnly>
     </Band>
   );
 }
@@ -397,7 +403,7 @@ function ToDo({
         canSetUp ? (
           <Button asChild variant="ghost" size="icon" title="Follow up days">
             <HoverLink
-              href="/settings?tab=google"
+              href="/settings?tab=follow-ups"
               aria-label="Follow up days"
               mark={false}
             >
@@ -551,41 +557,43 @@ function MessageRow({
             </a>
           </Button>
         ) : null}
-        <Button
-          type="button"
-          variant="outline"
-          size="lg"
-          className={ON_TINT}
-          disabled={pending}
-          onClick={onReplied}
-        >
-          They replied
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          size="lg"
-          className={ON_TINT}
-          disabled={pending}
-          onClick={() =>
-            save(
-              () =>
-                logMessage(lead.id, {
-                  direction: "sent",
-                  body: "",
-                  date: today,
-                }),
-              {
-                soon: onSent,
-                notice: `Message ${number} sent`,
-                loud: true,
-              },
-            )
-          }
-        >
-          <Check data-icon="inline-start" />
-          Sent
-        </Button>
+        <WriteOnly>
+          <Button
+            type="button"
+            variant="outline"
+            size="lg"
+            className={ON_TINT}
+            disabled={pending}
+            onClick={onReplied}
+          >
+            They replied
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="lg"
+            className={ON_TINT}
+            disabled={pending}
+            onClick={() =>
+              save(
+                () =>
+                  logMessage(lead.id, {
+                    direction: "sent",
+                    body: "",
+                    date: today,
+                  }),
+                {
+                  soon: onSent,
+                  notice: `Message ${number} sent`,
+                  loud: true,
+                },
+              )
+            }
+          >
+            <Check data-icon="inline-start" />
+            Sent
+          </Button>
+        </WriteOnly>
       </span>
     </li>
   );

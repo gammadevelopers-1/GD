@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 
 import { TeamChat } from "@/components/admin/chat/team-chat";
-import { requireViewer } from "@/data/auth";
+import { requireTab } from "@/data/auth";
 import { getChatPeople, getTeamMessages } from "@/data/team-chat";
 
 export const metadata: Metadata = { title: "Team chat" };
 
 export default async function ChatPage() {
-  const viewer = await requireViewer();
+  const viewer = await requireTab("chat");
   const [{ messages, hasEarlier }, people] = await Promise.all([
     getTeamMessages(),
     getChatPeople("team"),

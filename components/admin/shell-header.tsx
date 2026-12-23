@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { AccountMenu } from "@/components/admin/account-menu";
 import { NotificationBell } from "@/components/admin/notification-bell";
+import { ChatButton } from "@/components/admin/top-bar";
 import { getMyNotifications } from "@/data/notifications";
 import { createClient } from "@/lib/supabase/server";
 import type { Viewer } from "@/data/auth";
@@ -34,20 +35,12 @@ export function ShellBell({ viewer }: { viewer: Viewer }) {
 
 async function ChatCount({ viewer }: { viewer: Viewer }) {
   const { chatUnread } = await getMyNotifications(viewer);
-  if (!chatUnread) return null;
-  return (
-    <span
-      aria-label={`${chatUnread} unread`}
-      className="bg-brand text-gd-ink ml-auto grid h-5 min-w-5 place-items-center rounded-full px-1.5 text-[11px] font-semibold tabular-nums group-data-[collapsible=icon]:hidden"
-    >
-      {chatUnread > 99 ? "99+" : chatUnread}
-    </span>
-  );
+  return <ChatButton unread={chatUnread} />;
 }
 
-export function ShellChatCount({ viewer }: { viewer: Viewer }) {
+export function ShellChat({ viewer }: { viewer: Viewer }) {
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<ChatButton unread={0} />}>
       <ChatCount viewer={viewer} />
     </Suspense>
   );

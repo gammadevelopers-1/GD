@@ -1,11 +1,10 @@
 "use server";
 
-import { createClient as createPlainClient } from "@supabase/supabase-js";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireRole, requireViewer } from "@/data/auth";
 import { createClient } from "@/lib/supabase/server";
-import { getSupabaseConfig } from "@/lib/supabase/config";
+import { isPassword } from "@/lib/auth/check-password";
 import { withoutSpaces } from "@/lib/auth/spaces";
 import { emailPasswordLink } from "@/lib/team/password-link";
 import { PASSWORD_MIN } from "@/lib/team/records";
@@ -33,7 +32,7 @@ export async function changeMyPassword(
   if (password !== confirmation) {
     return formError("Those two passwords do not match.");
   }
-  if (!(await isMyPassword(viewer.email, current))) {
+  if (!(await isPassword(viewer.email, current))) {
     return formError("Your current password is not right.");
   }
 
@@ -47,41 +46,12 @@ export async function changeMyPassword(
   return formSuccess("Password changed.");
 }
 
-async function isMyPassword(email: string, password: string) {
-  const { url, publishableKey } = getSupabaseConfig();
-  const plain = createPlainClient(url, publishableKey, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-  const { error } = await plain.auth.signInWithPassword({ email, password });
-  if (error) return false;
-  await plain.auth.signOut({ scope: "local" });
-  return true;
-}
-
 export async function emailMyPasswordLink(): Promise<SimpleFormState> {
   const viewer = await requireViewer();
   const result = await emailPasswordLink(viewer.email);
   return result.sent
     ? formSuccess(`Link sent to ${viewer.email}.`)
     : formError(result.message);
-}
-
-export async function saveMyNotifications(
-  _state: SimpleFormState,
-  formData: FormData,
-): Promise<SimpleFormState> {
-  await requireViewer();
-
-  const supabase = await createClient();
-  const { error } = await supabase.rpc("app_update_my_notifications", {
-    milestones: formData.get("notifyMilestones") === "on",
-    weekly: formData.get("notifyWeeklySummary") === "on",
-  });
-
-  if (error) return formError("Those preferences could not be saved.");
-
-  revalidatePath("/settings");
-  return formSuccess("Saved.");
 }
 
 export async function signOutEverywhere() {

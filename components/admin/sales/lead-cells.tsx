@@ -3,6 +3,7 @@
 import { useOptimistic } from "react";
 import { Check, ChevronDown, Send, Star } from "lucide-react";
 
+import { useCanChange, useTab } from "@/components/admin/can-change";
 import {
   changeLeads,
   logMessage,
@@ -59,6 +60,18 @@ function CellMenu({
   solid?: boolean;
   children: React.ReactNode;
 }) {
+  const canChange = useCanChange();
+  if (!canChange)
+    return (
+      <span
+        className={cn(
+          "inline-flex h-7 max-w-full min-w-0 items-center text-[13px]",
+          solid && "h-8 rounded-lg bg-white px-2.5 shadow-xs",
+        )}
+      >
+        <span className="min-w-0 truncate">{trigger}</span>
+      </span>
+    );
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -122,6 +135,17 @@ export function StarButton({
   name: string;
   className?: string;
 } & Omit<React.ComponentProps<"button">, "children">) {
+  const canChange = useCanChange();
+  if (!canChange)
+    return on ? (
+      <span
+        role="img"
+        aria-label="Starred"
+        className="grid size-7 shrink-0 place-items-center text-amber-600"
+      >
+        <Star className="size-4 fill-current" />
+      </span>
+    ) : null;
   return (
     <Toggle
       pressed={on}
@@ -262,6 +286,7 @@ export function MeetingCell({
   lead: Person;
   timezone: string;
 }) {
+  const calendar = useTab("sales_calendar");
   const look = cn(
     "hover:text-foreground text-muted-foreground rounded text-[13px] leading-[18px] whitespace-nowrap tabular-nums underline-offset-4 hover:underline",
     RING,
@@ -273,7 +298,7 @@ export function MeetingCell({
         {formatTime(lead.meeting.startsAt, timezone)}
       </HoverLink>
     );
-  if (lead.stage !== "meeting_booked") return null;
+  if (lead.stage !== "meeting_booked" || !calendar.change) return null;
   return (
     <HoverLink href={`/sales/calendar?person=${lead.id}`} className={look}>
       Book meeting

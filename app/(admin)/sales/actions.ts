@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 
+import { VIEW_ONLY } from "@/data/auth";
 import {
   findPeople,
   getCall,
@@ -369,7 +370,7 @@ export async function bookCall(input: {
   if (!Array.isArray(also) || also.length > 30 || !also.every(isUuid))
     return wrong("Pick people from the list.");
   const access = await getSalesAccess();
-  if (!access.use) return wrong("You do not have access to Sales.");
+  if (!access.write) return wrong(VIEW_ONLY);
   const read = readPerson(input.person);
   if (!read.ok) return read;
   const brief = checkDoc(input.brief ?? { type: "doc", content: [] });
@@ -408,7 +409,7 @@ export async function rescheduleCall(
 ): Promise<SalesResult<GoogleAnswer>> {
   if (!isUuid(id)) return GONE;
   const access = await getSalesAccess();
-  if (!access.use) return wrong("You do not have access to Sales.");
+  if (!access.write) return wrong(VIEW_ONLY);
   const [page, { settings }] = await Promise.all([
     getCall(id),
     getSalesOptions(),
@@ -496,7 +497,7 @@ export async function moveGoogleEvent(
 ): Promise<SalesResult> {
   if (!/^\w{5,1024}$/.test(id)) return GONE;
   const access = await getSalesAccess();
-  if (!access.use) return wrong("You do not have access to Sales.");
+  if (!access.write) return wrong(VIEW_ONLY);
   const [event, { settings }] = await Promise.all([
     findEvent(id),
     getSalesOptions(),
@@ -541,7 +542,7 @@ export async function calendarEvents(
 ): Promise<SalesResult<LinkOption[]>> {
   if (!isUuid(personId)) return GONE;
   const access = await getSalesAccess();
-  if (!access.use) return wrong("You do not have access to Sales.");
+  if (!access.write) return wrong(VIEW_ONLY);
   const now = Date.now();
   const [page, found] = await Promise.all([
     getPerson(personId),
@@ -590,7 +591,7 @@ export async function linkEvent(
 ): Promise<SalesResult<{ id: string }>> {
   if (!isUuid(personId) || !/^\w{5,1024}$/.test(id)) return GONE;
   const access = await getSalesAccess();
-  if (!access.use) return wrong("You do not have access to Sales.");
+  if (!access.write) return wrong(VIEW_ONLY);
   const found = await eventToLink(id);
   if (!found.ok) return wrong(found.problem);
   const linked = await write<Call>("app_sales_link_event", {
@@ -724,7 +725,7 @@ export async function saveMeetingEmails(emails: string[]) {
 export async function retrySync(id: string): Promise<SalesResult> {
   if (!isUuid(id)) return GONE;
   const access = await getSalesAccess();
-  if (!access.use) return wrong("You do not have access to Sales.");
+  if (!access.write) return wrong(VIEW_ONLY);
   const [page, { settings }] = await Promise.all([
     getCall(id),
     getSalesOptions(),
@@ -775,7 +776,7 @@ export async function leadIds(
   count: number,
 ): Promise<string[]> {
   const access = await getSalesAccess();
-  if (!access.use) return [];
+  if (!access.write) return [];
   const skip = Math.max(0, Math.floor(Number(from)) || 0);
   const take = Math.min(1000, Math.max(1, Math.floor(Number(count)) || 1));
   const order = sort in LEAD_SORTS ? sort : "newest";

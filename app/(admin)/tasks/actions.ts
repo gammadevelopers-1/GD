@@ -2,7 +2,13 @@
 
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
-import { getViewer, requireRole, requireViewer } from "@/data/auth";
+import {
+  getViewer,
+  mayChange,
+  requireRole,
+  requireViewer,
+  VIEW_ONLY,
+} from "@/data/auth";
 import { MESSAGE_COLUMNS, toMessage } from "@/data/work";
 import {
   CHAT_BUCKET,
@@ -89,7 +95,7 @@ function parseTask(input: TaskInput) {
 export async function createTask(
   input: TaskInput,
 ): Promise<ActionResult<{ number: number }>> {
-  await requireViewer();
+  if (!(await mayChange("projects"))) return fail(VIEW_ONLY);
   const parsed = parseTask(input);
   if ("error" in parsed) return fail(parsed.error ?? "Check the task.");
 
@@ -110,7 +116,7 @@ export async function updateTask(
   id: string,
   input: TaskInput,
 ): Promise<ActionResult> {
-  await requireViewer();
+  if (!(await mayChange("projects"))) return fail(VIEW_ONLY);
   if (!isUuid(id)) return fail("That task was not found.");
   const parsed = parseTask(input);
   if ("error" in parsed) return fail(parsed.error ?? "Check the task.");
@@ -156,8 +162,7 @@ export async function sendTaskMessage(
   taskId: string,
   draft: ChatDraft,
 ): Promise<ActionResult<{ message: TaskMessage }>> {
-  if (!(await getViewer()))
-    return fail("That did not work. Try again, or sign in again.");
+  if (!(await mayChange("projects"))) return fail(VIEW_ONLY);
   if (!isUuid(taskId)) return fail("That task was not found.");
   const clean = cleanDraft(draft);
   if (!clean.ok) return clean;
@@ -245,7 +250,7 @@ export async function setTaskStatus(
   id: string,
   status: TaskStatus,
 ): Promise<ActionResult> {
-  await requireViewer();
+  if (!(await mayChange("projects"))) return fail(VIEW_ONLY);
   if (!isUuid(id) || !isTaskStatus(status)) return fail("That did not work.");
 
   const supabase = await createClient();
@@ -262,7 +267,7 @@ export async function setTaskStatus(
 }
 
 export async function deleteTask(id: string): Promise<ActionResult> {
-  await requireViewer();
+  if (!(await mayChange("projects"))) return fail(VIEW_ONLY);
   if (!isUuid(id)) return fail("That task was not found.");
 
   const supabase = await createClient();
@@ -293,7 +298,7 @@ export async function deleteTask(id: string): Promise<ActionResult> {
 export async function createProject(
   name: string,
 ): Promise<ActionResult<{ id: string; name: string }>> {
-  await requireViewer();
+  if (!(await mayChange("projects"))) return fail(VIEW_ONLY);
   const clean = cleanText(name, 120);
   if (!clean) return fail("Give the project a name.");
 
@@ -315,7 +320,7 @@ export async function renameProject(
   id: string,
   name: string,
 ): Promise<ActionResult> {
-  await requireViewer();
+  if (!(await mayChange("projects"))) return fail(VIEW_ONLY);
   if (!isUuid(id)) return fail("That project was not found.");
   const clean = cleanText(name, 120);
   if (!clean) return fail("Give the project a name.");
@@ -356,7 +361,7 @@ export async function saveSecret(
   key: string,
   value: string | null,
 ): Promise<ActionResult> {
-  await requireViewer();
+  if (!(await mayChange("projects"))) return fail(VIEW_ONLY);
   if (!isUuid(projectId)) return fail("That project was not found.");
   if (secretId !== null && !isUuid(secretId))
     return fail("That key was not found.");
@@ -397,7 +402,7 @@ export async function deleteSecret(
   projectId: string,
   secretId: string,
 ): Promise<ActionResult> {
-  await requireViewer();
+  if (!(await mayChange("projects"))) return fail(VIEW_ONLY);
   if (!isUuid(secretId)) return fail("That key was not found.");
 
   const supabase = await createClient();
