@@ -362,8 +362,12 @@ export async function bookCall(input: {
   startsAt: string;
   minutes?: number;
   brief?: unknown;
+  also?: string[];
 }): Promise<SalesResult<{ id: string } & GoogleAnswer>> {
   if (input.personId && !isUuid(input.personId)) return GONE;
+  const also = input.also ?? [];
+  if (!Array.isArray(also) || also.length > 30 || !also.every(isUuid))
+    return wrong("Pick people from the list.");
   const access = await getSalesAccess();
   if (!access.use) return wrong("You do not have access to Sales.");
   const read = readPerson(input.person);
@@ -383,6 +387,7 @@ export async function bookCall(input: {
     slot_start: slot.startsAt,
     slot_end: slot.endsAt,
     brief,
+    also,
   });
   if (!booked.ok) return booked;
   after(pushNews);

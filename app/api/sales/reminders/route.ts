@@ -43,10 +43,13 @@ export async function POST(request: Request) {
   const pushing = pushNews();
   const sent = await Promise.all([
     ...soon.map((call) =>
-      mailTeam(buildCallEmail("soon", { call, origin, timezone })),
+      mailTeam(call.id, buildCallEmail("soon", { call, origin, timezone })),
     ),
     ...notes.map((call) =>
-      mailTeam(buildCallEmail("notes_due", { call, origin, timezone })),
+      mailTeam(
+        call.id,
+        buildCallEmail("notes_due", { call, origin, timezone }),
+      ),
     ),
     ...digest.map((person) =>
       mail(person.email, buildDigestEmail(person, origin)),

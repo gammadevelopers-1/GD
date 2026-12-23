@@ -8,8 +8,10 @@ import { adminRpc } from "@/lib/supabase/admin";
 
 type Claim = { kind: CallEmailKind; before: string | null };
 
-export async function mailTeam(email: BuiltEmail) {
-  const result = await adminRpc("app_sales_meeting_inboxes", {});
+export async function mailTeam(callId: string, email: BuiltEmail) {
+  const result = await adminRpc("app_sales_meeting_inboxes", {
+    target: callId,
+  });
   const inboxes =
     result.ok && Array.isArray(result.data)
       ? (result.data as unknown[]).filter(
@@ -58,6 +60,7 @@ export async function tellPushed(
         `${call.name || "The lead"} got no invite. Open the meeting and press Try again.`,
       ];
   const sent = await mailTeam(
+    call.id,
     buildCallEmail(claimed.kind, {
       call: { ...call, meetUrl: pushed.meetUrl },
       origin: context.origin,
@@ -80,6 +83,7 @@ export async function tellCancelled(
   context: { origin: string | null; timezone: string; reason?: string | null },
 ) {
   await mailTeam(
+    call.id,
     buildCallEmail("cancelled", {
       call,
       origin: context.origin,

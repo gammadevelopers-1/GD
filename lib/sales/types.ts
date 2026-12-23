@@ -183,6 +183,7 @@ export type Call = Interval & {
   temperature: Temperature;
   timezone: string | null;
   email: string | null;
+  alsoTold?: string[];
 };
 
 export type StepKind = "task" | "follow_up";
