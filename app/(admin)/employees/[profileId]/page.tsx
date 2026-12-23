@@ -78,9 +78,15 @@ export default async function EmployeePage({
 
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         <EmployeeForm
-          key={JSON.stringify([employee.record, employee.keepsAttendance])}
+          key={JSON.stringify([
+            employee.record,
+            employee.keepsAttendance,
+            employee.workDays,
+            settings.workDays,
+          ])}
           employee={employee}
           usualLeaves={settings.leavesPerYear}
+          teamDays={settings.workDays}
         />
         <EmployeeFiles
           profileId={employee.id}

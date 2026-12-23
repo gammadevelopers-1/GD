@@ -19,6 +19,7 @@ export type EmployeeFile = {
 
 export type EmployeeDetail = Employee & {
   keepsAttendance: boolean;
+  workDays: number[] | null;
   files: EmployeeFile[];
 };
 
@@ -26,7 +27,7 @@ export const DOCUMENTS_BUCKET = "app-private-documents";
 
 const PROFILE_COLUMNS = `${MEMBER_COLUMNS}, job_title, phone`;
 const PRIVATE_COLUMNS =
-  "profile_id, start_date, salary_amount, cnic, bank_account_title, bank_account_number, bank_name, leaves_per_year, keeps_attendance";
+  "profile_id, start_date, salary_amount, cnic, bank_account_title, bank_account_number, bank_name, leaves_per_year, keeps_attendance, work_days";
 
 type Row = Record<string, unknown>;
 
@@ -120,6 +121,7 @@ export async function getEmployee(
     keepsAttendance:
       (details.data?.keeps_attendance as boolean | null | undefined) ??
       person.role !== "owner",
+    workDays: (details.data?.work_days as number[] | null | undefined) ?? null,
     files: documents.data.map((row) => ({
       id: String(row.id),
       kind: kindOf(row),

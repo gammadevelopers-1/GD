@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { requireRole } from "@/data/auth";
 import { DOCUMENTS_BUCKET } from "@/data/employees";
-import type { PeopleSettings } from "@/lib/attendance/days";
+import { areWorkDays, type PeopleSettings } from "@/lib/attendance/days";
 import {
   type SimpleFormState,
   formError,
@@ -31,6 +31,7 @@ const TYPE_OF: Record<FileKind, string> = {
 
 function refresh(profileId: string) {
   revalidatePath("/employees");
+  revalidatePath("/attendance");
   revalidatePath(`/employees/${profileId}`);
 }
 
@@ -38,12 +39,15 @@ export async function saveEmployee(
   profileId: string,
   values: EmployeeValues,
   keepsAttendance: boolean,
+  workDays: number[] | null,
 ): Promise<SimpleFormState & { errors?: EmployeeErrors }> {
   await requireRole(["owner"]);
   if (!isUuid(profileId)) return formError("That person was not found.");
   const { errors, record } = checkEmployee(values);
   if (Object.keys(errors).length)
     return { ...formError("Check the form."), errors };
+  if (workDays && !areWorkDays(workDays))
+    return formError("Choose at least one working day.");
 
   const supabase = await createClient();
   const { error: detailsError } = await supabase
@@ -59,6 +63,7 @@ export async function saveEmployee(
         bank_name: record.bankName,
         leaves_per_year: record.leavesPerYear,
         keeps_attendance: Boolean(keepsAttendance),
+        work_days: workDays && [...new Set(workDays)].sort(),
       },
       { onConflict: "profile_id" },
     );
@@ -171,7 +176,7 @@ export async function savePeopleSettings(
     return formError("Leaves must be a number from 0 to 365.");
   if (salaryDay !== null && !between(salaryDay, 1, 31))
     return formError("The salary date must be from 1 to 31.");
-  if (!workDays.length || !workDays.every((day) => between(day, 1, 7)))
+  if (!areWorkDays(workDays))
     return formError("Choose at least one working day.");
 
   const supabase = await createClient();

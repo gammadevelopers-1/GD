@@ -2,12 +2,12 @@
 
 import { useState, useTransition } from "react";
 import { savePeopleSettings } from "@/app/(admin)/employees/actions";
+import { WorkDays } from "@/components/admin/employees/work-days";
 import { SaveBar } from "@/components/admin/save-bar";
 import { Input } from "@/components/ui/input";
 import { toast } from "@/components/ui/sonner";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { PANEL } from "@/lib/admin-ui";
-import { WEEK_DAYS, type PeopleSettings } from "@/lib/attendance/days";
+import type { PeopleSettings } from "@/lib/attendance/days";
 import { cn } from "@/lib/utils";
 
 export function PeopleSettingsForm({ settings }: { settings: PeopleSettings }) {
@@ -70,25 +70,10 @@ export function PeopleSettingsForm({ settings }: { settings: PeopleSettings }) {
         </label>
         <div className="space-y-1.5 sm:col-span-2">
           <span className="block text-[13px] font-medium">Working days</span>
-          <ToggleGroup
-            type="multiple"
-            aria-label="Working days"
+          <WorkDays
             value={values.days}
-            onValueChange={(days) =>
-              setValues({ ...values, days: [...days].sort() })
-            }
-            className="flex-wrap justify-start gap-1.5"
-          >
-            {WEEK_DAYS.map((name, index) => (
-              <ToggleGroupItem
-                key={name}
-                value={String(index + 1)}
-                className="data-[state=on]:bg-gd-green/20 data-[state=on]:text-gd-green-ink h-10 rounded-lg border border-black/[0.09] px-3 text-[13px] md:h-8"
-              >
-                {name}
-              </ToggleGroupItem>
-            ))}
-          </ToggleGroup>
+            onChange={(days) => setValues({ ...values, days })}
+          />
         </div>
       </div>
       <button type="submit" hidden />

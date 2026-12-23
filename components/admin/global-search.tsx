@@ -58,7 +58,7 @@ export function GlobalSearch({ pages }: { pages: SearchPage[] }) {
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.key.toLowerCase() !== "k") return;
+      if (event.defaultPrevented || event.key?.toLowerCase() !== "k") return;
       if (!(event.metaKey || event.ctrlKey) || event.shiftKey || event.altKey)
         return;
       event.preventDefault();

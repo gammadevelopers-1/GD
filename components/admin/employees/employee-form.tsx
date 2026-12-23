@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { saveEmployee } from "@/app/(admin)/employees/actions";
+import { WorkDays } from "@/components/admin/employees/work-days";
 import { SaveBar } from "@/components/admin/save-bar";
 import { FormDatePicker } from "@/components/common/form-date-picker";
 import { Input } from "@/components/ui/input";
@@ -29,18 +30,24 @@ const asText = (record: EmployeeRecord) =>
 export function EmployeeForm({
   employee,
   usualLeaves,
+  teamDays,
 }: {
   employee: EmployeeDetail;
   usualLeaves: number;
+  teamDays: number[];
 }) {
   const saved = asText(employee.record);
   const [values, setValues] = useState(saved);
   const [keeps, setKeeps] = useState(employee.keepsAttendance);
+  const usualDays = teamDays.map(String).sort();
+  const savedDays = employee.workDays?.map(String).sort() ?? usualDays;
+  const [days, setDays] = useState(savedDays);
   const [errors, setErrors] = useState<EmployeeErrors>({});
   const [problem, setProblem] = useState<string | null>(null);
   const [saving, start] = useTransition();
   const changed =
     keeps !== employee.keepsAttendance ||
+    days.join() !== savedDays.join() ||
     EMPLOYEE_FIELDS.some((name) => values[name].trim() !== saved[name]);
 
   const change = (name: EmployeeField, value: string) => {
@@ -54,7 +61,13 @@ export function EmployeeForm({
     setProblem(null);
     if (Object.keys(found).length) return;
     start(async () => {
-      const result = await saveEmployee(employee.id, values, keeps);
+      const result = await saveEmployee(
+        employee.id,
+        values,
+        keeps,
+        // The team's own days are saved as empty, so this person follows the team.
+        days.join() === usualDays.join() ? null : days.map(Number),
+      );
       setErrors(result.errors ?? {});
       if (result.status !== "success") return setProblem(result.message);
       setValues(asText(record));
@@ -129,6 +142,14 @@ export function EmployeeForm({
             <span className="text-[13px] font-medium">Keep attendance</span>
             <Switch checked={keeps} onCheckedChange={setKeeps} />
           </label>
+          {keeps ? (
+            <div className="space-y-1.5 sm:col-span-2">
+              <span className="block text-[13px] font-medium">
+                Working days
+              </span>
+              <WorkDays value={days} onChange={setDays} />
+            </div>
+          ) : null}
         </Group>
       </div>
       <button type="submit" hidden />
@@ -141,6 +162,7 @@ export function EmployeeForm({
         onReset={() => {
           setValues(saved);
           setKeeps(employee.keepsAttendance);
+          setDays(savedDays);
           setErrors({});
           setProblem(null);
         }}

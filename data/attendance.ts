@@ -44,6 +44,7 @@ export async function getTotals(
         present: Number(row.present),
         off: Number(row.off),
         absent: Number(row.absent),
+        workDays: (row.work_days as number[]).map(Number),
       },
     ]),
   );
@@ -74,8 +75,7 @@ export async function getPersonMonth(
 ): Promise<PersonMonth | null> {
   const supabase = await createClient();
   const year = month.slice(0, 4);
-  const [settings, inMonth, inYear, marked] = await Promise.all([
-    getPeopleSettings(),
+  const [inMonth, inYear, marked] = await Promise.all([
     getTotals(`${month}-01`, lastDay(month), profileId),
     getTotals(`${year}-01-01`, `${year}-12-31`, profileId),
     supabase
@@ -93,7 +93,7 @@ export async function getPersonMonth(
     days: marked.data.map(toDay),
     month: totals,
     year: yearly,
-    workDays: settings.workDays,
+    workDays: totals.workDays,
   };
 }
 

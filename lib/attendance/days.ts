@@ -15,6 +15,7 @@ export type Totals = {
   present: number;
   off: number;
   absent: number;
+  workDays: number[];
 };
 
 export type PeopleSettings = {
@@ -24,6 +25,10 @@ export type PeopleSettings = {
 };
 
 export const WEEK_DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+
+export const areWorkDays = (days: number[]) =>
+  days.length > 0 &&
+  days.every((day) => Number.isInteger(day) && day >= 1 && day <= 7);
 
 const at = (day: string) => new Date(`${day}T12:00:00Z`);
 const key = (date: Date) => date.toISOString().slice(0, 10);
