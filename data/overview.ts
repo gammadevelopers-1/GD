@@ -6,7 +6,7 @@ import { getTeamDirectory } from "@/data/team";
 import { getProjectCounts, getTasks, getWorkPeople } from "@/data/work";
 import type { Call } from "@/lib/sales/types";
 import { canSee } from "@/lib/team/tabs";
-import type { WorkTask } from "@/lib/work/tasks";
+import type { WorkPerson, WorkTask } from "@/lib/work/tasks";
 import { todayDay } from "@/lib/work/tasks";
 
 const WEEK = 7 * 24 * 60 * 60 * 1000;
@@ -16,7 +16,8 @@ export type Overview = {
   work: {
     mine: WorkTask[];
     everyone: WorkTask[];
-    projects: { id: string; name: string; open: number; done: number }[];
+    people: WorkPerson[];
+    projects: Awaited<ReturnType<typeof getProjectCounts>>;
   } | null;
   meetings: Call[] | null;
   sales: { messages: number; followUps: number; toAnswer: number } | null;
@@ -42,6 +43,7 @@ async function getWork(viewer: Viewer): Promise<Overview["work"]> {
   const everyone = tasks.filter((task) => task.status !== "done");
   return {
     everyone,
+    people,
     mine: everyone.filter((task) => task.personId && me.has(task.personId)),
     projects: projects
       .filter((project) => project.open)

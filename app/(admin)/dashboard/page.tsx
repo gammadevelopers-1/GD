@@ -4,6 +4,7 @@ import { DashboardBodySkeleton } from "@/components/admin/dashboard-skeleton";
 import { EmptyState } from "@/components/admin/empty-state";
 import { HoverLink } from "@/components/admin/link-wait";
 import { PageHeading } from "@/components/admin/page-heading";
+import { Face } from "@/components/admin/work/face";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { requireViewer, type Viewer } from "@/data/auth";
@@ -127,7 +128,15 @@ async function DashboardBody({ viewer }: { viewer: Viewer }) {
             {tasks.length ? (
               <ul className="-mx-2">
                 {tasks.slice(0, FEW).map((task) => (
-                  <TaskRow key={task.id} task={task} showPerson={owner} />
+                  <TaskRow
+                    key={task.id}
+                    task={task}
+                    showPerson={owner}
+                    photo={
+                      work?.people.find((item) => item.id === task.personId)
+                        ?.photo
+                    }
+                  />
                 ))}
               </ul>
             ) : (
@@ -252,9 +261,11 @@ function Nothing({ children }: { children: React.ReactNode }) {
 function TaskRow({
   task,
   showPerson,
+  photo,
 }: {
   task: WorkTask;
   showPerson: boolean;
+  photo?: string | null;
 }) {
   return (
     <li>
@@ -271,11 +282,15 @@ function TaskRow({
             {task.title}
           </span>
           <span className="text-muted-foreground block truncate text-[13px]">
-            {[task.projectName, showPerson ? task.personName : null]
-              .filter(Boolean)
-              .join(", ") || "No project"}
+            {task.projectName ?? "No project"}
           </span>
         </span>
+        {showPerson && task.personName ? (
+          <span className="text-muted-foreground flex max-w-36 shrink-0 items-center gap-1.5 text-[13px]">
+            <Face name={task.personName} photo={photo} />
+            <span className="truncate max-sm:sr-only">{task.personName}</span>
+          </span>
+        ) : null}
         <span
           className={cn(
             "shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-medium",

@@ -1,8 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { useSelectedLayoutSegment } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
+import { BackLink } from "@/components/admin/back-link";
 import { ProjectTabs } from "@/components/admin/projects/project-tabs";
 
 // The frame every project tab sits inside. It lives in the layout, so switching
@@ -29,13 +28,9 @@ export function ProjectShell({
 
   return (
     <div className="mx-auto max-w-[1480px]">
-      <Link
-        href="/projects"
-        prefetch
-        className="mb-4 inline-flex items-center gap-2 text-xs font-medium text-black/55 transition hover:text-black"
-      >
-        <ArrowLeft className="size-3.5" /> All projects
-      </Link>
+      <BackLink href="/projects" className="mb-4">
+        All projects
+      </BackLink>
 
       <div>
         <section className="panel-dark overflow-hidden rounded-[20px] border border-black/[0.07] text-white">

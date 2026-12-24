@@ -2,9 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Download, MessagesSquare, Moon, Sun } from "lucide-react";
+import { MessagesSquare, Moon, Sun } from "lucide-react";
 
-import { useInstall } from "@/components/admin/install-app";
 import { useTheme } from "@/components/admin/theme-toggle";
 import { Button } from "@/components/ui/button";
 import {
@@ -12,7 +11,6 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { usePush } from "@/lib/hooks/use-push";
 import { cn } from "@/lib/utils";
 
 export const TOP_ICON =
@@ -27,34 +25,6 @@ export function TopBadge({ count }: { count: number }) {
     >
       {count > 99 ? "99+" : count}
     </span>
-  );
-}
-
-export function InstallButton() {
-  const { state, installed } = usePush();
-  const { install, pending, steps } = useInstall();
-  if (installed) return null;
-
-  return (
-    <>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            aria-label="Install app"
-            disabled={pending}
-            onClick={install}
-            className={cn(TOP_ICON, state === "loading" && "invisible")}
-          >
-            <Download />
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent>Install app</TooltipContent>
-      </Tooltip>
-      {steps}
-    </>
   );
 }
 

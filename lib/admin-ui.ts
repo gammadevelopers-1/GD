@@ -23,6 +23,10 @@ export const ICON_DARK_QUIET = "text-white/45";
 export const PANEL =
   "rounded-[20px] border border-black/[0.07] bg-gd-panel transition-colors duration-200";
 
+// A box that stands out from the page.
+export const RAISED =
+  "rounded-2xl border border-black/[0.09] shadow-[0_1px_2px_rgba(20,23,26,0.05),0_10px_28px_-12px_rgba(20,23,26,0.18)]";
+
 export const CARD_HOVER =
   "transition duration-200 hover:-translate-y-0.5 hover:border-black/[0.12] hover:shadow-[0_18px_44px_rgba(20,23,26,0.07)]";
 

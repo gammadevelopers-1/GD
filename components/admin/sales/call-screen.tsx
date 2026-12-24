@@ -20,6 +20,7 @@ import {
   saveTranscript,
 } from "@/app/(admin)/sales/actions";
 import { HoverLink, WaitIcon } from "@/components/admin/link-wait";
+import { BackLink } from "@/components/admin/back-link";
 import { CancelDialog } from "@/components/admin/sales/cancel-dialog";
 import { DocBox } from "@/components/admin/sales/doc-box";
 import { UnlinkButton } from "@/components/admin/sales/link-event";
@@ -30,12 +31,7 @@ import {
   TemperatureCell,
   type Quick,
 } from "@/components/admin/sales/lead-cells";
-import {
-  BackLink,
-  MEETING_TINT,
-  ON_TINT,
-  Panel,
-} from "@/components/admin/sales/parts";
+import { MEETING_TINT, ON_TINT, Panel } from "@/components/admin/sales/parts";
 import { ActionItems } from "@/components/admin/sales/steps";
 import { useMoveLead } from "@/components/admin/sales/use-move-lead";
 import { useSave } from "@/components/admin/sales/use-save";

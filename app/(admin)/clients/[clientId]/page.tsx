@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, FolderKanban } from "lucide-react";
+import { FolderKanban } from "lucide-react";
+import { BackLink } from "@/components/admin/back-link";
 import { AccountsPanel } from "@/components/admin/clients/accounts-panel";
 import { ContactsPanel } from "@/components/admin/clients/contacts-panel";
 import { CompanyPanel } from "@/components/admin/clients/company-panel";
@@ -25,13 +26,9 @@ export default async function ClientRecordPage({
 
   return (
     <div className="mx-auto max-w-[1100px]">
-      <Link
-        href="/clients"
-        className="mb-4 inline-flex items-center gap-1.5 text-[12px] text-black/55 transition hover:text-black"
-      >
-        <ArrowLeft className="size-3.5" />
+      <BackLink href="/clients" className="mb-4">
         All clients
-      </Link>
+      </BackLink>
 
       <PageHeading title={client.name} />
 

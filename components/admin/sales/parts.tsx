@@ -1,9 +1,7 @@
-import Link from "next/link";
-import { AlertCircle, ChevronLeft, type LucideIcon } from "lucide-react";
+import { AlertCircle, type LucideIcon } from "lucide-react";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
-import { WaitIcon } from "@/components/admin/link-wait";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -33,24 +31,6 @@ import { cn } from "@/lib/utils";
 
 export const RING =
   "outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
-
-export function BackLink({
-  href,
-  children,
-}: {
-  href: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <Link
-      href={href}
-      className="text-muted-foreground hover:text-foreground mb-1 -ml-1 inline-flex items-center gap-1 rounded-md pr-1.5 text-[13px] leading-6 transition-colors duration-150"
-    >
-      <WaitIcon icon={ChevronLeft} className="size-4" />
-      {children}
-    </Link>
-  );
-}
 
 export function SalesHeading({
   title,

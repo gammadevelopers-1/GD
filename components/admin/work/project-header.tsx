@@ -1,12 +1,12 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { ArrowLeft, Trash2 } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { deleteProject, renameProject } from "@/app/(admin)/tasks/actions";
+import { BackLink } from "@/components/admin/back-link";
 import { useCanChange } from "@/components/admin/can-change";
 import { ProjectLogoPicker } from "@/components/admin/work/project-logo";
 import {
@@ -73,13 +73,7 @@ export function ProjectHeader({
 
   return (
     <div className="space-y-4">
-      <Link
-        href="/tasks/projects"
-        className="inline-flex items-center gap-1.5 text-xs font-medium text-black/55 hover:text-black"
-      >
-        <ArrowLeft className="size-3.5" />
-        Projects
-      </Link>
+      <BackLink href="/tasks/projects">Projects</BackLink>
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex min-w-0 flex-1 items-center gap-3">

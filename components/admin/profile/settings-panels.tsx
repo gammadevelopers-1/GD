@@ -377,7 +377,7 @@ export function AppPanel() {
               ) : (
                 <Download className="size-3.5" />
               )}
-              Install app
+              Download app
             </Button>
           )}
         </div>

@@ -3,7 +3,7 @@ import "server-only";
 import { MESSAGE_COLUMNS, toMessage } from "@/data/work";
 import { createClient } from "@/lib/supabase/server";
 import type { ChatRoomId } from "@/lib/chat/messages";
-import type { ChatPerson } from "@/lib/chat/people";
+import { chatPhotoUrl, type ChatPerson } from "@/lib/chat/people";
 import type { TaskMessage } from "@/lib/work/tasks";
 
 const PAGE = 100;
@@ -39,9 +39,7 @@ export async function getChatPeople(
   return ((data ?? []) as Record<string, unknown>[]).map((row) => ({
     id: String(row.id),
     name: String(row.name),
-    photo: row.avatar_path
-      ? `/api/chat/photo?${new URLSearchParams({ path: String(row.avatar_path) })}`
-      : null,
+    photo: chatPhotoUrl(row.avatar_path),
     seenAt: row.seen_at ? String(row.seen_at) : null,
     online: Boolean(row.online),
     typing: Boolean(row.is_typing),

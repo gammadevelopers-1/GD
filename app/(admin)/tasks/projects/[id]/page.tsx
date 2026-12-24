@@ -47,6 +47,7 @@ export default async function WorkProjectPage({ params, searchParams }: Props) {
       projectId: id,
       status: filters.status || null,
       search: filters.q,
+      oldestFirst: true,
     }),
     countProjectTasks(id),
     getWorkPeople(),

@@ -1,6 +1,6 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, SlidersHorizontal } from "lucide-react";
+import { SlidersHorizontal } from "lucide-react";
+import { BackLink } from "@/components/admin/back-link";
 import { ArchiveControl } from "@/components/admin/projects/lifecycle-controls";
 import { ProjectForm } from "@/components/admin/projects/project-form";
 import { requireRole } from "@/data/auth";
@@ -55,12 +55,9 @@ export default async function EditProjectPage({
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
-      <Link
-        href={projectTabHref(project.publicId, returnTab)}
-        className="inline-flex items-center gap-2 text-xs font-medium text-black/42 transition hover:text-black"
-      >
-        <ArrowLeft className="size-3.5" /> {project.name}
-      </Link>
+      <BackLink href={projectTabHref(project.publicId, returnTab)}>
+        {project.name}
+      </BackLink>
 
       <div className="card-surface rounded-2xl border border-black/[0.06] p-5 sm:p-7">
         <span className="bg-gd-panel-dark text-brand grid size-11 place-items-center rounded-xl">

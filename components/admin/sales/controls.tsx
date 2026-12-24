@@ -134,9 +134,11 @@ export function DatePicker({
   label,
   value,
   onChange,
+  from,
   placeholder = "Pick a date",
 }: {
   label: string;
+  from?: string;
   value: string;
   onChange: (value: string) => void;
   placeholder?: string;
@@ -168,9 +170,13 @@ export function DatePicker({
           mode="single"
           selected={date}
           defaultMonth={date}
+          disabled={
+            from ? { before: parseDate(from) ?? new Date() } : undefined
+          }
           onSelect={(next) => {
-            onChange(serialiseDate(next));
             setOpen(false);
+            // A second click on the same day clears it; keep it when a day is needed.
+            if (next || !from) onChange(serialiseDate(next));
           }}
         />
       </PopoverContent>

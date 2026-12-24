@@ -12,10 +12,11 @@ import {
 import { CanChangeProvider } from "@/components/admin/can-change";
 import { WaitIcon } from "@/components/admin/link-wait";
 import { GlobalSearch } from "@/components/admin/global-search";
+import { DownloadApp } from "@/components/admin/install-app";
 import { KeyFocus } from "@/components/admin/key-focus";
 import { SidebarLink } from "@/components/admin/sidebar-link";
 import { ShellFrame } from "@/components/admin/theme-toggle";
-import { InstallButton, ThemeButton } from "@/components/admin/top-bar";
+import { ThemeButton } from "@/components/admin/top-bar";
 import {
   Collapsible,
   CollapsibleContent,
@@ -129,6 +130,7 @@ export function AdminShell({
           </SidebarContent>
 
           <SidebarFooter className="pb-3 group-data-[collapsible=icon]:p-1">
+            <DownloadApp />
             {account}
           </SidebarFooter>
 
@@ -146,7 +148,6 @@ export function AdminShell({
                   View only
                 </span>
               )}
-              <InstallButton />
               <ThemeButton />
               {chat}
               {bell}

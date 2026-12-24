@@ -12,6 +12,7 @@ import {
 import { WriteOnly } from "@/components/admin/can-change";
 import { ChatRoom } from "@/components/admin/chat/chat-room";
 import { Face } from "@/components/admin/work/face";
+import { PersonName } from "@/components/admin/work/pickers";
 import { Button } from "@/components/ui/button";
 import {
   Command,
@@ -31,6 +32,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import type { ChatPerson } from "@/lib/chat/people";
 import type { TaskMessage, WorkPerson } from "@/lib/work/tasks";
 
 export type ChatMember = {
@@ -38,6 +40,7 @@ export type ChatMember = {
   name: string;
   role: string | null;
   linked: boolean;
+  photo: string | null;
 };
 
 export function TaskChat({
@@ -97,6 +100,21 @@ export function TaskChat({
     },
     [taskId, me, router, seenUpdates],
   );
+  // Faces before the first check of who is here comes back.
+  const [firstCrowd] = useState<ChatPerson[]>(() =>
+    people.flatMap((person) =>
+      person.profileId
+        ? {
+            id: person.profileId,
+            name: person.name,
+            photo: person.photo ?? null,
+            seenAt: null,
+            online: false,
+            typing: false,
+          }
+        : [],
+    ),
+  );
   const markRead = useCallback(() => markTaskChatRead(number), [number]);
 
   return (
@@ -111,6 +129,7 @@ export function TaskChat({
       sendMessage={(draft) => sendTaskMessage(taskId, draft)}
       markRead={markRead}
       className={className}
+      crowd={firstCrowd}
       memberIds={people
         .filter((person) => members.some((member) => member.id === person.id))
         .flatMap((person) => person.profileId ?? [])}
@@ -130,7 +149,7 @@ export function TaskChat({
                         big
                         name={member.name}
                         linked={member.linked}
-                        photo={account?.photo}
+                        photo={account?.photo ?? member.photo}
                         online={account?.online}
                         className="ring-muted ring-2"
                       />
@@ -231,11 +250,7 @@ function ChatPeople({
                       )
                     }
                   >
-                    <Face
-                      name={person.name}
-                      linked={Boolean(person.profileId)}
-                    />
-                    <span className="truncate">{person.name}</span>
+                    <PersonName person={person} />
                     {fixed ? (
                       <span className="text-muted-foreground text-xs">
                         {roleOf(person.id)}

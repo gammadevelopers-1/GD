@@ -30,7 +30,37 @@ export function isTaskStatus(value: unknown): value is TaskStatus {
   return TASK_STATUSES.includes(value as TaskStatus);
 }
 
-export type WorkPerson = { id: string; name: string; profileId: string | null };
+export const TASK_PRIORITIES = ["low", "medium", "high", "urgent"] as const;
+
+export type TaskPriority = (typeof TASK_PRIORITIES)[number];
+
+export const TASK_PRIORITY_LABEL: Record<TaskPriority, string> = {
+  low: "Low",
+  medium: "Medium",
+  high: "High",
+  urgent: "Urgent",
+};
+
+export function isTaskPriority(value: unknown): value is TaskPriority {
+  return TASK_PRIORITIES.includes(value as TaskPriority);
+}
+
+export const MAX_HOURS = 1000;
+
+// null when empty, undefined when it is not a number of hours.
+export function readHours(value: unknown): number | null | undefined {
+  const text = String(value ?? "").trim();
+  if (!text) return null;
+  const hours = Math.round(Number(text.replace(",", ".")) * 100) / 100;
+  return hours > 0 && hours <= MAX_HOURS ? hours : undefined;
+}
+
+export type WorkPerson = {
+  id: string;
+  name: string;
+  profileId: string | null;
+  photo?: string | null;
+};
 // logo: the picture's public address, or null for the first letter.
 // logoDark: the one for dark mode; without it dark mode shows logo.
 export type WorkProject = {
@@ -54,6 +84,8 @@ export type WorkTask = {
   managerName: string | null;
   date: string;
   status: TaskStatus;
+  priority: TaskPriority;
+  expectedHours: number | null;
   description: string;
   videoUrl: string | null;
   links: string;
@@ -156,12 +188,13 @@ export function weekOptions(today = todayDay()) {
   return options;
 }
 
+const WEEKDAYS = "Sun Mon Tue Wed Thu Fri Sat".split(" ");
+const MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
+
+// "Mon 28 Dec"
 export function dayLabel(day: string) {
-  return new Intl.DateTimeFormat("en-GB", {
-    day: "numeric",
-    month: "short",
-    timeZone: "UTC",
-  }).format(parseDay(day));
+  const date = parseDay(day);
+  return `${WEEKDAYS[date.getUTCDay()]} ${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]}`;
 }
 
 export function shortRange(key: string) {

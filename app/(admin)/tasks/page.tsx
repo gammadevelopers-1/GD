@@ -30,6 +30,7 @@ export default async function TasksPage({
       projectId: filters.project || null,
       status: filters.status || null,
       search: filters.q,
+      oldestFirst: true,
     }),
     getWorkPeople(),
     getWorkProjects(),

@@ -1,9 +1,11 @@
 import "server-only";
 
 import type { ChatFile, ChatQuote, ChatReaction } from "@/lib/chat/messages";
+import { chatPhotoUrl } from "@/lib/chat/people";
 import { createClient } from "@/lib/supabase/server";
 import { projectLogoUrl, type TaskFile, type TaskKey } from "@/lib/work/resources";
 import {
+  isTaskPriority,
   isTaskStatus,
   type Account,
   type TaskMessage,
@@ -14,7 +16,7 @@ import {
 } from "@/lib/work/tasks";
 
 const TASK_COLUMNS =
-  "id, number, title, project_id, person_id, manager_id, task_date, status, description, video_url, links, link_titles, created_by, updated_at, project:app_work_projects(name, logo_path, logo_dark_path), person:person_id(name), manager:manager_id(name)";
+  "id, number, title, project_id, person_id, manager_id, task_date, status, priority, expected_hours, description, video_url, links, link_titles, created_by, updated_at, project:app_work_projects(name, logo_path, logo_dark_path), person:person_id(name), manager:manager_id(name)";
 
 type Row = Record<string, unknown>;
 
@@ -56,6 +58,9 @@ function toTask(row: Row): WorkTask {
     managerName: nameOf(row.manager),
     date: String(row.task_date),
     status: isTaskStatus(row.status) ? row.status : "todo",
+    priority: isTaskPriority(row.priority) ? row.priority : "medium",
+    expectedHours:
+      row.expected_hours == null ? null : Number(row.expected_hours),
     description: String(row.description ?? ""),
     videoUrl: row.video_url ? String(row.video_url) : null,
     links: String(row.links ?? ""),
@@ -67,16 +72,12 @@ function toTask(row: Row): WorkTask {
 
 export async function getWorkPeople(): Promise<WorkPerson[]> {
   const supabase = await createClient();
-  const { data } = await supabase
-    .from("app_work_people")
-    .select("id, name, profile_id")
-    .eq("is_active", true)
-    .order("sort")
-    .order("name");
-  return (data ?? []).map((row) => ({
+  const { data } = await supabase.rpc("app_work_people_list");
+  return ((data as Row[] | null) ?? []).map((row) => ({
     id: String(row.id),
     name: String(row.name),
     profileId: row.profile_id ? String(row.profile_id) : null,
+    photo: chatPhotoUrl(row.avatar_path),
   }));
 }
 
@@ -101,6 +102,7 @@ export type TaskFilters = {
   status: TaskStatus | null;
   search: string;
   limit?: number;
+  oldestFirst?: boolean;
 };
 
 export async function getTasks(filters: TaskFilters): Promise<WorkTask[]> {
@@ -127,7 +129,8 @@ export async function getTasks(filters: TaskFilters): Promise<WorkTask[]> {
   }
 
   const { data } = await query;
-  return (data ?? []).map((row) => toTask(row as Row));
+  const tasks = (data ?? []).map((row) => toTask(row as Row));
+  return filters.oldestFirst ? tasks.reverse() : tasks;
 }
 
 export async function getTaskByNumber(number: number) {

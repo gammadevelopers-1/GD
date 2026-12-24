@@ -1,8 +1,8 @@
 "use client";
 
+import { BackLink } from "@/components/admin/back-link";
 import { useActionState } from "react";
-import Link from "next/link";
-import { AlertCircle, ArrowLeft, Check, Loader2 } from "lucide-react";
+import { AlertCircle, Check, Loader2 } from "lucide-react";
 
 import { saveCaseStudy } from "@/app/(admin)/cms/actions";
 import { Button } from "@/components/ui/button";
@@ -79,13 +79,7 @@ export function CaseStudyForm({
       {id ? <input type="hidden" name="id" value={id} /> : null}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Link
-          href="/cms"
-          className="inline-flex items-center gap-2 text-[12px] text-black/55 transition-colors hover:text-black"
-        >
-          <ArrowLeft className="size-3.5" />
-          All case studies
-        </Link>
+        <BackLink href="/cms">All case studies</BackLink>
 
         <div className="flex items-center gap-3">
           {state.status === "error" ? (

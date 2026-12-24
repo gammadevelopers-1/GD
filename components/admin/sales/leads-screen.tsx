@@ -28,10 +28,10 @@ import {
   leadIds,
   type BulkChange,
 } from "@/app/(admin)/sales/actions";
+import { BackLink } from "@/components/admin/back-link";
 import { CsvDrop, holdFile } from "@/components/admin/sales/csv-drop";
 import { FilterBar } from "@/components/admin/sales/filter-bar";
 import {
-  BackLink,
   Blank,
   RING,
   SalesHeading,
@@ -422,7 +422,9 @@ export function LeadsScreen({
 
   return (
     <div className="mx-auto max-w-6xl">
-      <BackLink href="/sales/campaigns">Campaigns</BackLink>
+      <BackLink href="/sales/campaigns" className="mb-3">
+        Campaigns
+      </BackLink>
       <SalesHeading
         title={campaign.name || "Untitled campaign"}
         note={

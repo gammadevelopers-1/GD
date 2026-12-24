@@ -1,5 +1,5 @@
-import Link from "next/link";
-import { ArrowLeft, FolderPlus } from "lucide-react";
+import { FolderPlus } from "lucide-react";
+import { BackLink } from "@/components/admin/back-link";
 import { ProjectForm } from "@/components/admin/projects/project-form";
 import { requireRole } from "@/data/auth";
 import { getProjectFormOptions } from "@/data/project-detail";
@@ -29,12 +29,9 @@ export default async function NewProjectPage() {
 
   return (
     <div className="mx-auto max-w-3xl">
-      <Link
-        href="/projects"
-        className="mb-5 inline-flex items-center gap-2 text-xs font-medium text-black/42 transition hover:text-black"
-      >
-        <ArrowLeft className="size-3.5" /> Projects
-      </Link>
+      <BackLink href="/projects" className="mb-5">
+        Projects
+      </BackLink>
 
       <div className="card-surface rounded-2xl border border-black/[0.06] p-5 sm:p-7">
         <span className="bg-gd-panel-dark text-brand grid size-11 place-items-center rounded-xl">

@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
+import { BackLink } from "@/components/admin/back-link";
 import { SettingsIndex } from "@/components/admin/profile/settings-index";
 import {
   AppPanel,
@@ -14,7 +15,6 @@ import { GoogleSettings } from "@/components/admin/sales/google-panel";
 import { MeetingEmails } from "@/components/admin/sales/meeting-emails";
 import { PageHeading } from "@/components/admin/page-heading";
 import { PanelSkeleton } from "@/components/admin/skeletons";
-import { HoverLink } from "@/components/admin/link-wait";
 import { getPeopleSettings } from "@/data/attendance";
 import { requireViewer } from "@/data/auth";
 import { getAllSessions, getMySessions } from "@/data/sessions";
@@ -23,7 +23,6 @@ import { PANEL } from "@/lib/admin-ui";
 import { CONNECT_MESSAGES, type ConnectMessage } from "@/lib/sales/connect";
 import { SETTINGS, type Setting } from "@/lib/settings/pages";
 import { cn } from "@/lib/utils";
-import { ArrowLeft } from "lucide-react";
 
 export const metadata = { title: "Settings" };
 
@@ -56,14 +55,9 @@ export default async function SettingsPage({
 
   return (
     <div className="mx-auto max-w-6xl">
-      <HoverLink
-        href="/settings"
-        mark={false}
-        className="text-muted-foreground hover:text-foreground mb-3 inline-flex items-center gap-1.5 text-[13px]"
-      >
-        <ArrowLeft className="size-3.5" />
+      <BackLink href="/settings" className="mb-3">
         Settings
-      </HoverLink>
+      </BackLink>
       <PageHeading title={page.title} />
       <Suspense fallback={<PanelSkeleton lines={4} />}>
         <SettingBody

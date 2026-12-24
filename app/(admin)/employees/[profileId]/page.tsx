@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
+import { BackLink } from "@/components/admin/back-link";
 import { PersonMonthView } from "@/components/admin/attendance/person-month";
 import { EmployeeFiles } from "@/components/admin/employees/files";
 import { EmployeeForm } from "@/components/admin/employees/employee-form";
@@ -48,14 +48,9 @@ export default async function EmployeePage({
 
   return (
     <div className="mx-auto max-w-6xl">
-      <HoverLink
-        href="/employees"
-        mark={false}
-        className="text-muted-foreground hover:text-foreground mb-4 inline-flex items-center gap-1.5 text-[13px]"
-      >
-        <ArrowLeft className="size-3.5" />
+      <BackLink href="/employees" className="mb-4">
         Employees
-      </HoverLink>
+      </BackLink>
 
       <div className="mb-6 flex flex-wrap items-center gap-x-3.5 gap-y-3">
         <Face member={employee} className="size-12" />

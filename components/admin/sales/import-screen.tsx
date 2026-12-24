@@ -4,10 +4,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, ChevronLeft, ChevronRight } from "lucide-react";
 
 import { checkImport, importLeads } from "@/app/(admin)/sales/actions";
+import { BackLink } from "@/components/admin/back-link";
 import { Choose, FormField } from "@/components/admin/sales/controls";
 import { CsvDrop, takeFile } from "@/components/admin/sales/csv-drop";
 import {
-  BackLink,
   Figure,
   Problem,
   SalesHeading,
@@ -227,6 +227,7 @@ export function ImportScreen({
   return (
     <div className="mx-auto max-w-6xl">
       <BackLink
+        className="mb-3"
         href={
           campaignId ? `/sales/campaigns/${campaignId}` : "/sales/campaigns"
         }

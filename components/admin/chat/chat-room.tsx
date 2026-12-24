@@ -607,7 +607,7 @@ export function ChatRoom({
         void addFiles([...event.dataTransfer.files]);
       }}
     >
-      <header className="flex h-14 shrink-0 items-center gap-3 border-b border-black/[0.06] px-4">
+      <header className="flex h-14 shrink-0 items-center gap-3 border-b border-black/[0.07] bg-white/70 px-4">
         <div className="min-w-0 flex-1">
           <Heading className="text-[15px] leading-5 font-semibold">
             {title}
@@ -677,8 +677,10 @@ export function ChatRoom({
                       Date.parse(before.createdAt) >
                       5 * 60_000;
                   const dayLine = newDay ? (
-                    <p className="text-muted-foreground py-3 text-center text-xs">
-                      {dayFormat.format(new Date(message.createdAt))}
+                    <p className="py-3 text-center">
+                      <span className="text-muted-foreground inline-block rounded-full border border-black/[0.07] bg-white px-2.5 py-0.5 text-[11px] font-medium shadow-xs">
+                        {dayFormat.format(new Date(message.createdAt))}
+                      </span>
                     </p>
                   ) : null;
                   if (message.activity)
@@ -688,6 +690,7 @@ export function ChatRoom({
                         <UpdateLine
                           message={message}
                           me={me}
+                          photo={photos.get(message.authorId ?? "")?.photo}
                           time={timeFormat.format(
                             new Date(message.createdAt),
                           )}
@@ -700,18 +703,24 @@ export function ChatRoom({
                       <div
                         className={cn(
                           "relative flex flex-col",
-                          mine ? "items-end" : "items-start pl-9",
+                          mine ? "items-end pr-9" : "items-start pl-9",
                           newAuthor && !newDay && "pt-2",
                         )}
                       >
-                        {newAuthor && !mine ? (
+                        {newAuthor ? (
                           <Face
                             big
-                            name={message.authorName}
+                            name={
+                              photos.get(message.authorId ?? "")?.name ??
+                              message.authorName
+                            }
                             photo={photos.get(message.authorId ?? "")?.photo}
-                            online={photos.get(message.authorId ?? "")?.online}
+                            online={
+                              !mine && photos.get(message.authorId ?? "")?.online
+                            }
                             className={cn(
-                              "absolute left-0",
+                              "absolute",
+                              mine ? "right-0" : "left-0",
                               newDay ? "top-0" : "top-2",
                             )}
                           />

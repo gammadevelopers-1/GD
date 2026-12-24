@@ -7,6 +7,7 @@ import { toast } from "sonner";
 
 import { linkPerson } from "@/app/(admin)/tasks/actions";
 import { SELECT, SelectShell } from "@/components/admin/work/fields";
+import { PersonName } from "@/components/admin/work/pickers";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -67,8 +68,8 @@ export function PeopleAccounts({
                 key={person.id}
                 className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_1rem] items-center gap-3 py-2"
               >
-                <span className="text-foreground truncate text-sm font-medium">
-                  {person.name}
+                <span className="text-foreground flex min-w-0 text-sm font-medium">
+                  <PersonName person={person} />
                 </span>
                 <SelectShell>
                   <select

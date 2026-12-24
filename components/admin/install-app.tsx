@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { Download } from "lucide-react";
 
 import {
   Dialog,
@@ -8,6 +9,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+} from "@/components/ui/sidebar";
 import { toast } from "@/components/ui/sonner";
 import {
   type DeviceKind,
@@ -45,7 +51,7 @@ export function useInstall() {
     <Dialog open={device !== null} onOpenChange={() => setDevice(null)}>
       <DialogContent aria-describedby={undefined} className="sm:max-w-sm">
         <DialogHeader>
-          <DialogTitle>Install the app</DialogTitle>
+          <DialogTitle>Download the app</DialogTitle>
         </DialogHeader>
         <ol className="space-y-2.5">
           {(device ? STEPS[device] : []).map((step, index) => (
@@ -67,4 +73,31 @@ export function useInstall() {
   );
 
   return { install, pending, steps };
+}
+
+export function DownloadApp() {
+  const { state, installed } = usePush();
+  const { install, pending, steps } = useInstall();
+  if (installed || state === "loading") return null;
+
+  return (
+    <SidebarMenu>
+      <SidebarMenuItem>
+        <SidebarMenuButton
+          type="button"
+          size="lg"
+          tooltip="Download app"
+          disabled={pending}
+          onClick={install}
+          className="border-gd-green-edge/30 bg-gd-green/10 text-gd-green-ink hover:bg-gd-green/20 hover:text-gd-green-ink active:bg-gd-green/20 active:text-gd-green-ink h-9 justify-center gap-2 rounded-lg border text-[13px] font-semibold group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:px-0! max-md:h-11 [&_svg]:size-4"
+        >
+          <Download />
+          <span className="group-data-[collapsible=icon]:hidden">
+            Download app
+          </span>
+        </SidebarMenuButton>
+      </SidebarMenuItem>
+      {steps}
+    </SidebarMenu>
+  );
 }

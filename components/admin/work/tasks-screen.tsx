@@ -13,7 +13,8 @@ import {
 } from "@/app/(admin)/tasks/actions";
 import { useCanChange } from "@/components/admin/can-change";
 import { EmptyState } from "@/components/admin/empty-state";
-import { BackLink } from "@/components/admin/sales/parts";
+import { BackLink } from "@/components/admin/back-link";
+import { rememberList } from "@/components/admin/work/came-from";
 import { PushPrompt } from "@/components/admin/push-prompt";
 import { Choose, ConfirmDialog } from "@/components/admin/sales/controls";
 import {
@@ -23,12 +24,17 @@ import {
 } from "@/components/admin/work/date-range";
 import { PeopleAccounts } from "@/components/admin/work/people-accounts";
 import { ProjectLogo } from "@/components/admin/work/project-logo";
+import { Field } from "@/components/admin/work/fields";
 import {
-  Field,
-  PersonSelect,
-  ProjectSelect,
-  StatusSelect,
-} from "@/components/admin/work/fields";
+  DatePick,
+  HoursInput,
+  PersonName,
+  PersonPick,
+  PriorityMark,
+  PriorityMenu,
+  ProjectPick,
+  StatusMenu,
+} from "@/components/admin/work/pickers";
 import {
   Dialog,
   DialogContent,
@@ -57,9 +63,11 @@ import {
   TASK_STATUS_LABEL,
   TASK_STATUS_TONE,
   dayLabel,
+  readHours,
   taskCode,
   weekLabel,
   type Account,
+  type TaskPriority,
   type TaskStatus,
   type WorkPerson,
   type WorkProject,
@@ -98,6 +106,7 @@ export function TasksScreen({
   inProject?: boolean;
 }) {
   const [creating, setCreating] = useState(false);
+  useEffect(rememberList);
   const done = tasks.filter((task) => task.status === "done").length;
   const filtered =
     filters.range !== null ||
@@ -165,6 +174,7 @@ export function TasksScreen({
       {tasks.length ? (
         <TaskTable
           tasks={tasks}
+          people={people}
           canDelete={(task) =>
             viewer.owner || (canChange && task.createdBy === viewer.id)
           }
@@ -177,9 +187,11 @@ export function TasksScreen({
           description={
             filtered
               ? "Try other dates, person or status."
-              : canChange
-                ? "Add the first one with New task."
-                : "Tasks show here once someone adds them."
+              : !me && !viewer.owner
+                ? "You see your own tasks here. Your account is not linked to a name yet, ask the Super Admin."
+                : canChange
+                  ? "Add the first one with New task."
+                  : "Tasks show here once someone adds them."
           }
         />
       )}
@@ -292,7 +304,10 @@ function Filters({
         onChange={(person) => go({ person: person || null })}
         options={[
           { value: "", label: "Everyone" },
-          ...people.map((person) => ({ value: person.id, label: person.name })),
+          ...people.map((person) => ({
+            value: person.id,
+            label: <PersonName person={person} />,
+          })),
         ]}
       />
       {inProject ? null : (
@@ -352,10 +367,12 @@ function Filters({
 
 function TaskTable({
   tasks,
+  people,
   canDelete,
   inProject,
 }: {
   tasks: WorkTask[];
+  people: WorkPerson[];
   canDelete: (task: WorkTask) => boolean;
   inProject: boolean;
 }) {
@@ -387,15 +404,19 @@ function TaskTable({
   return (
     <div className={cn(PANEL, "overflow-hidden bg-white")}>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[820px] text-left text-sm">
+        <table className="w-full min-w-[1060px] text-left text-sm">
           <thead>
             <tr className="border-b border-black/[0.07] font-mono text-[9px] tracking-[0.16em] text-black/55 uppercase">
               <th className="w-20 px-4 py-3 font-medium">#</th>
-              <th className="px-3 py-3 font-medium">Title</th>
+              <th className="min-w-52 px-3 py-3 font-medium">Title</th>
               {inProject ? null : (
                 <th className="px-3 py-3 font-medium">Project</th>
               )}
               <th className="px-3 py-3 font-medium">Person</th>
+              <th className="px-3 py-3 font-medium">Priority</th>
+              <th className="px-3 py-3 font-medium whitespace-nowrap">
+                Expected hours
+              </th>
               <th className="px-3 py-3 font-medium">Date</th>
               <th className="px-3 py-3 font-medium">Week</th>
               <th className="px-4 py-3 font-medium">Status</th>
@@ -447,7 +468,31 @@ function TaskTable({
                   </td>
                 )}
                 <td className="px-3 py-3 whitespace-nowrap text-black/70">
-                  {task.personName ?? <span className="text-black/55">—</span>}
+                  {task.personId && task.personName ? (
+                    <PersonName
+                      person={
+                        people.find(
+                          (person) => person.id === task.personId,
+                        ) ?? {
+                          id: task.personId,
+                          name: task.personName,
+                          profileId: null,
+                        }
+                      }
+                    />
+                  ) : (
+                    <span className="text-black/55">No one</span>
+                  )}
+                </td>
+                <td className="px-3 py-3 text-black/70">
+                  <PriorityMark priority={task.priority} />
+                </td>
+                <td className="px-3 py-3 whitespace-nowrap text-black/70 tabular-nums">
+                  {task.expectedHours === null ? (
+                    <span className="text-black/55">Not set</span>
+                  ) : (
+                    `${task.expectedHours}h`
+                  )}
                 </td>
                 <td className="px-3 py-3 whitespace-nowrap text-black/70">
                   {dayLabel(task.date)}
@@ -588,6 +633,8 @@ function NewTaskDialog({
   const [managerId, setManagerId] = useState<string | null>(defaults.managerId);
   const [date, setDate] = useState(today);
   const [status, setStatus] = useState<TaskStatus>("todo");
+  const [priority, setPriority] = useState<TaskPriority>("medium");
+  const [hours, setHours] = useState("");
   const [pending, startTransition] = useTransition();
 
   useEffect(() => setProjects(initialProjects), [initialProjects]);
@@ -600,11 +647,18 @@ function NewTaskDialog({
     setManagerId(defaults.managerId);
     setDate(today);
     setStatus("todo");
+    setPriority("medium");
+    setHours("");
     // Reset only when the dialog opens.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   function save(keepOpen: boolean) {
+    const expectedHours = readHours(hours);
+    if (expectedHours === undefined) {
+      toast.error("Expected hours should be a number, like 4 or 1.5.");
+      return;
+    }
     startTransition(async () => {
       const result = await createTask({
         title,
@@ -613,6 +667,8 @@ function NewTaskDialog({
         managerId,
         date,
         status,
+        priority,
+        expectedHours,
       });
       if (!result.ok) {
         toast.error(result.error);
@@ -620,8 +676,10 @@ function NewTaskDialog({
       }
       toast.success(`${taskCode(result.data.number)} added`);
       router.refresh();
-      if (keepOpen) setTitle("");
-      else onOpenChange(false);
+      if (keepOpen) {
+        setTitle("");
+        setHours("");
+      } else onOpenChange(false);
     });
   }
 
@@ -655,25 +713,27 @@ function NewTaskDialog({
           </Field>
 
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Assigned to" htmlFor="new-task-person">
-              <PersonSelect
-                id="new-task-person"
+            <Field label="Assigned to">
+              <PersonPick
+                look="field"
+                label="Assigned to"
                 people={people}
                 value={personId}
                 onChange={setPersonId}
               />
             </Field>
-            <Field label="Manager" htmlFor="new-task-manager">
-              <PersonSelect
-                id="new-task-manager"
+            <Field label="Manager">
+              <PersonPick
+                look="field"
+                label="Manager"
                 people={people}
                 value={managerId}
                 onChange={setManagerId}
               />
             </Field>
-            <Field label="Project" htmlFor="new-task-project">
-              <ProjectSelect
-                id="new-task-project"
+            <Field label="Project">
+              <ProjectPick
+                look="field"
                 projects={projects}
                 value={projectId}
                 onChange={setProjectId}
@@ -686,24 +746,25 @@ function NewTaskDialog({
                 }
               />
             </Field>
-            <Field label="Date" htmlFor="new-task-date">
-              <input
-                id="new-task-date"
-                type="date"
-                className={cn(INPUT, "h-10 md:h-8")}
-                value={date}
-                onChange={(event) => setDate(event.target.value)}
-              />
-              <p className="mt-1 px-1 text-[11px] text-black/55">
-                {date ? weekLabel(date) : ""}
-              </p>
+            <Field label={`Date, ${weekLabel(date)}`}>
+              <DatePick look="field" value={date} onChange={setDate} />
             </Field>
-            <Field label="Status" htmlFor="new-task-status">
-              <StatusSelect
-                id="new-task-status"
-                value={status}
-                onChange={setStatus}
+            <Field label="Priority">
+              <PriorityMenu
+                look="field"
+                value={priority}
+                onChange={setPriority}
               />
+            </Field>
+            <Field label="Expected hours" htmlFor="new-task-hours">
+              <HoursInput
+                id="new-task-hours"
+                value={hours}
+                onChange={setHours}
+              />
+            </Field>
+            <Field label="Status">
+              <StatusMenu look="field" value={status} onChange={setStatus} />
             </Field>
           </div>
 

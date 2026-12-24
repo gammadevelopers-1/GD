@@ -1,6 +1,5 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
+import { BackLink } from "@/components/admin/back-link";
 import { AccountPanel } from "@/components/admin/team/account-panel";
 import { PersonEditor } from "@/components/admin/team/person-editor";
 import { Face } from "@/components/admin/team/team-list";
@@ -38,13 +37,9 @@ export default async function TeamPersonPage({
 
   return (
     <div className="mx-auto max-w-6xl">
-      <Link
-        href="/team"
-        className="mb-4 inline-flex items-center gap-1.5 text-[12px] text-black/55 transition hover:text-black"
-      >
-        <ArrowLeft className="size-3.5" />
+      <BackLink href="/team" className="mb-4">
         Team
-      </Link>
+      </BackLink>
 
       <div className="flex items-start gap-3.5">
         <Face member={person} className="size-12" />

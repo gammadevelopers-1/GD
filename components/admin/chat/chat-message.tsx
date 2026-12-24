@@ -15,6 +15,7 @@ import {
 import { toast } from "sonner";
 
 import { ChatFiles, type OpenImages } from "@/components/admin/chat/chat-files";
+import { Face } from "@/components/admin/work/face";
 import { Button } from "@/components/ui/button";
 import {
   ContextMenu,
@@ -217,10 +218,12 @@ function Linked({ text, names }: { text: string; names: RegExp }) {
 export function UpdateLine({
   message,
   me,
+  photo,
   time,
 }: {
   message: ChatMessage;
   me: string;
+  photo?: string | null;
   time: string;
 }) {
   const who = message.authorId === me ? "You" : message.authorName;
@@ -236,6 +239,11 @@ export function UpdateLine({
   const href = titled ? safeHref(titled[2]) : rest ? safeHref(rest) : null;
   return (
     <p className="text-muted-foreground mx-auto max-w-[92%] px-2 py-1 text-center text-xs leading-5 break-words">
+      <Face
+        name={message.authorName}
+        photo={photo}
+        className="mr-1.5 inline-flex align-middle data-[size=sm]:size-5"
+      />
       <span className="text-foreground font-medium">{who}</span> {words}
       {link ? (
         <>
@@ -422,7 +430,7 @@ export const MessageBubble = memo(function MessageBubble({
               message.files.length ? "p-1.5" : "px-3 py-2",
               mine
                 ? "border-gd-green-edge/25 bg-gd-green/14"
-                : "border-transparent bg-white shadow-xs",
+                : "border-black/[0.06] bg-white shadow-sm",
             ],
         message.sending && "opacity-60",
         flash && "ring-gd-green-edge/50 ring-2",

@@ -6,6 +6,7 @@ import { toast } from "sonner";
 
 import { saveSettings } from "@/app/(super-admin)/super-admin/actions";
 import { TimezonePicker } from "@/components/booking/timezone-picker";
+import { DatePicker } from "@/components/admin/sales/controls";
 import { FormSelect } from "@/components/common/form-select";
 import { QuestionsEditor } from "@/components/super-admin/questions-editor";
 import { Field, PanelTitle, TabBar } from "@/components/super-admin/parts";
@@ -420,17 +421,14 @@ function Availability({
                   key={row.key}
                   className="flex flex-wrap items-center gap-2 rounded-[14px] border border-black/[0.06] bg-white/60 p-2.5"
                 >
-                  <Input
-                    type="date"
-                    variant="admin"
-                    aria-label="Date"
-                    min={today}
-                    value={row.date}
-                    onChange={(event) =>
-                      editRow(row.key, { date: event.target.value })
-                    }
-                    className="h-9 w-[148px] tabular-nums md:h-8"
-                  />
+                  <div className="w-44">
+                    <DatePicker
+                      label="Date"
+                      from={today}
+                      value={row.date}
+                      onChange={(date) => editRow(row.key, { date })}
+                    />
+                  </div>
                   <TimeInput
                     label="From"
                     value={row.from}

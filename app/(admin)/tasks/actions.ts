@@ -34,14 +34,21 @@ import {
   type TaskFile,
 } from "@/lib/work/resources";
 import {
+  isTaskPriority,
   isTaskStatus,
+  readHours,
   type TaskMessage,
+  type TaskPriority,
   type TaskStatus,
 } from "@/lib/work/tasks";
 
 export type ActionResult<T = undefined> =
   | ({ ok: true } & (T extends undefined ? object : { data: T }))
   | { ok: false; error: string };
+
+// They may not see that project, so it says how to get to it.
+const NAME_TAKEN =
+  "There is already a project with that name. If you can't see it, ask for a task in it.";
 
 const fail = (error: string) => ({ ok: false as const, error });
 
@@ -75,6 +82,8 @@ export type TaskInput = {
   extraIds?: string[];
   date: string;
   status: TaskStatus;
+  priority: TaskPriority;
+  expectedHours: number | null;
   description?: string;
   videoUrl?: string | null;
   links?: string;
@@ -104,6 +113,11 @@ function parseTask(input: TaskInput) {
   const date = cleanDay(input.date);
   if (!date) return { error: "Pick a date." } as const;
   if (!isTaskStatus(input.status)) return { error: "Pick a status." } as const;
+  if (!isTaskPriority(input.priority))
+    return { error: "Pick a priority." } as const;
+  const hours = readHours(input.expectedHours);
+  if (hours === undefined)
+    return { error: "Expected hours can be up to 1000." } as const;
   const videoUrl = cleanText(input.videoUrl, 2000) || null;
   const links = String(input.links ?? "").slice(0, 5000);
   return {
@@ -116,6 +130,8 @@ function parseTask(input: TaskInput) {
         : null),
       task_date: date,
       status: input.status,
+      priority: input.priority,
+      expected_hours: hours,
       description: String(input.description ?? "").slice(0, 20000),
       video_url: videoUrl,
       links,
@@ -149,13 +165,24 @@ export async function createTask(
 export async function updateTask(
   id: string,
   input: TaskInput,
-): Promise<ActionResult> {
+): Promise<ActionResult<{ left: boolean }>> {
+  const viewer = await requireViewer();
   if (!(await mayChange("projects"))) return fail(VIEW_ONLY);
   if (!isUuid(id)) return fail("That task was not found.");
   const parsed = parseTask(input);
   if ("error" in parsed) return fail(parsed.error ?? "Check the task.");
 
   const supabase = await createClient();
+  let extraIds = input.extraIds;
+  let left = false;
+  if (extraIds && viewer.role !== "owner") {
+    const place = await placeOnTask(id, viewer.id, parsed.row, extraIds);
+    extraIds = place.extraIds;
+    left = place.left;
+  }
+  if (extraIds && !(await addExtraPeople(id, extraIds)))
+    return fail("The people in the chat could not be saved.");
+
   const { data, error } = await supabase
     .from("app_work_tasks")
     .update(parsed.row)
@@ -164,17 +191,50 @@ export async function updateTask(
     .maybeSingle();
 
   if (error || !data) return fail("The task could not be saved.");
-  if (input.extraIds) {
-    const saved = await saveExtraPeople(id, input.extraIds);
-    if (!saved) return fail("The people in the chat could not be saved.");
-  }
+  if (extraIds && !(await removeExtraPeople(id, extraIds)))
+    return fail("The people in the chat could not be saved.");
   after(pushNews);
-  refresh([`/tasks/${data.number}`]);
-  return { ok: true };
+  // Someone who left can not open this page again, so it is not reloaded.
+  if (!left) refresh([`/tasks/${data.number}`]);
+  return { ok: true, data: { left } };
 }
 
-async function saveExtraPeople(taskId: string, ids: string[]) {
-  const wanted = [...new Set(ids.filter(isUuid))].slice(0, 30);
+// Only people on a task see it. Whoever hands their task to someone else stays
+// in its chat; whoever takes themselves out of the chat leaves the task.
+async function placeOnTask(
+  taskId: string,
+  profileId: string,
+  next: { person_id: string | null; manager_id?: string | null },
+  extraIds: string[],
+) {
+  const supabase = await createClient();
+  const [{ data: mine }, { data: task }] = await Promise.all([
+    supabase
+      .from("app_work_people")
+      .select("id")
+      .eq("profile_id", profileId)
+      .maybeSingle(),
+    supabase
+      .from("app_work_tasks")
+      .select("person_id, manager_id, created_by")
+      .eq("id", taskId)
+      .maybeSingle(),
+  ]);
+  if (!mine || !task) return { extraIds, left: false };
+  const managerId =
+    next.manager_id === undefined ? task.manager_id : next.manager_id;
+  if ([next.person_id, managerId, ...extraIds].includes(mine.id))
+    return { extraIds, left: false };
+  if ([task.person_id, task.manager_id].includes(mine.id))
+    return { extraIds: [...extraIds, String(mine.id)], left: false };
+  return { extraIds, left: task.created_by !== profileId };
+}
+
+const cleanPeople = (ids: string[]) =>
+  [...new Set(ids.filter(isUuid))].slice(0, 30);
+
+async function removeExtraPeople(taskId: string, ids: string[]) {
+  const wanted = cleanPeople(ids);
   const supabase = await createClient();
   let remove = supabase
     .from("app_work_task_people")
@@ -182,9 +242,14 @@ async function saveExtraPeople(taskId: string, ids: string[]) {
     .eq("task_id", taskId);
   if (wanted.length)
     remove = remove.not("person_id", "in", `(${wanted.join(",")})`);
-  const { error: removeError } = await remove;
-  if (removeError) return false;
+  const { error } = await remove;
+  return !error;
+}
+
+async function addExtraPeople(taskId: string, ids: string[]) {
+  const wanted = cleanPeople(ids);
   if (!wanted.length) return true;
+  const supabase = await createClient();
   const { error } = await supabase.from("app_work_task_people").upsert(
     wanted.map((personId) => ({ task_id: taskId, person_id: personId })),
     { onConflict: "task_id,person_id", ignoreDuplicates: true },
@@ -351,7 +416,7 @@ export async function createProject(
     .single();
 
   if (error?.code === "23505")
-    return fail("There is already a project with that name.");
+    return fail(NAME_TAKEN);
   if (error || !data) return fail("The project could not be added.");
   refresh();
   return { ok: true, data: { id: String(data.id), name: String(data.name) } };
@@ -374,7 +439,7 @@ export async function renameProject(
     .select("id");
 
   if (error?.code === "23505")
-    return fail("There is already a project with that name.");
+    return fail(NAME_TAKEN);
   if (error || !data?.length) return fail("The name could not be saved.");
   refresh([`/tasks/projects/${id}`]);
   return { ok: true };

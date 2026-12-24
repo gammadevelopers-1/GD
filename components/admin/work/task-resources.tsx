@@ -14,6 +14,7 @@ import {
   Pencil,
   Plus,
   Presentation,
+  Search,
   Sheet,
   Type,
   Upload,
@@ -34,7 +35,7 @@ import {
 } from "@/components/admin/chat/chat-files";
 import { useCanChange } from "@/components/admin/can-change";
 import { ConfirmDialog } from "@/components/admin/sales/controls";
-import { Panel } from "@/components/admin/sales/parts";
+import { Face } from "@/components/admin/work/face";
 import { KeyList } from "@/components/admin/work/project-keys";
 import { Button } from "@/components/ui/button";
 import {
@@ -50,6 +51,7 @@ import {
 } from "@/components/ui/tooltip";
 import { fileKind, fileSize, type ChatFile } from "@/lib/chat/messages";
 import { pickFile, putFile, type PickedFile } from "@/lib/chat/upload";
+import { RAISED } from "@/lib/admin-ui";
 import { cn } from "@/lib/utils";
 import {
   WORK_FILES_AT_ONCE,
@@ -62,7 +64,7 @@ import {
   type TaskFile,
   type TaskKey,
 } from "@/lib/work/resources";
-import { linkList, safeHref } from "@/lib/work/tasks";
+import { linkList, safeHref, type WorkPerson } from "@/lib/work/tasks";
 
 type Upload = PickedFile & { sent: number };
 
@@ -125,16 +127,19 @@ export function TaskResources({
   taskId,
   me,
   onTask,
+  people,
   files: initialFiles,
   keys,
   videoUrl,
   links,
   linkTitles,
   onLinks,
+  className,
 }: {
   taskId: string;
   me: string;
   onTask: boolean;
+  people: WorkPerson[];
   files: TaskFile[];
   // null: this person is not on the task, so the keys stay hidden.
   keys: TaskKey[] | null;
@@ -142,6 +147,7 @@ export function TaskResources({
   links: string;
   linkTitles: Record<string, string>;
   onLinks: (next: LinkChange) => void;
+  className?: string;
 }) {
   const [files, setFiles] = useState(initialFiles);
   const [seenFiles, setSeenFiles] = useState(initialFiles);
@@ -156,14 +162,19 @@ export function TaskResources({
   // View-only people can open everything here but add or remove nothing.
   const canChange = useCanChange();
   const [askTitle, setAskTitle] = useState(0);
+  const [search, setSearch] = useState("");
 
   if (seenFiles !== initialFiles) {
     setSeenFiles(initialFiles);
     setFiles(initialFiles);
   }
 
-  const photos = files.filter((file) => fileKind(file) === "image");
-  const others = files.filter((file) => fileKind(file) !== "image");
+  const words = search.trim().toLowerCase();
+  const matches = (...texts: (string | null | undefined)[]) =>
+    texts.some((text) => text?.toLowerCase().includes(words));
+  const shownFiles = files.filter((file) => matches(file.name, file.addedByName));
+  const photos = shownFiles.filter((file) => fileKind(file) === "image");
+  const others = shownFiles.filter((file) => fileKind(file) !== "image");
   const photoUploads = uploads.filter((item) => fileKind(item.file) === "image");
   const otherUploads = uploads.filter((item) => fileKind(item.file) !== "image");
   const empty = !files.length && !uploads.length;
@@ -237,6 +248,13 @@ export function TaskResources({
     ...(videoUrl.trim() ? [{ value: videoUrl.trim(), video: true }] : []),
     ...linkList(links).map((value) => ({ value, video: false })),
   ].map((item) => ({ ...item, title: linkTitles[item.value] ?? "" }));
+
+  const shownLinks = items.filter((item) =>
+    matches(item.title, item.value, describeLink(item.value).label),
+  );
+  const shownKeys = keys?.filter((key) => matches(key.key)) ?? null;
+  const total = files.length + items.length + (keys?.length ?? 0);
+  const found = shownFiles.length + shownLinks.length + (shownKeys?.length ?? 0);
 
   // The first video link becomes the task's video; the rest go in the links.
   function addLinks(entries: NewLink[]) {
@@ -353,8 +371,9 @@ export function TaskResources({
   const canRemove = (file: TaskFile) => canChange && (onTask || file.addedBy === me);
 
   return (
-    <div
-      className="relative"
+    <section
+      aria-labelledby="task-resources"
+      className={cn(RAISED, "bg-muted relative flex flex-col", className)}
       onDragOver={(event) => {
         if (!canChange || !hasFiles(event)) return;
         event.preventDefault();
@@ -371,24 +390,43 @@ export function TaskResources({
         void upload([...event.dataTransfer.files]);
       }}
     >
-      <Panel
-        soft
-        title="Resources"
-        action={
-          canChange ? (
+      <header className="flex shrink-0 flex-wrap items-center gap-2 border-b border-black/[0.07] px-4 py-2.5 sm:px-5">
+        <h2 id="task-resources" className="mr-auto text-base font-semibold">
+          Resources
+        </h2>
+        {total ? (
+          <InputGroup className="h-9 bg-white max-sm:order-last max-sm:w-full sm:w-56 md:h-8">
+            <InputGroupAddon>
+              <Search />
+            </InputGroupAddon>
+            <InputGroupInput
+              type="search"
+              aria-label="Search resources"
+              placeholder="Search files, links, keys"
+              value={search}
+              maxLength={100}
+              onChange={(event) => setSearch(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Escape") setSearch("");
+              }}
+            />
+          </InputGroup>
+        ) : null}
+        {canChange ? (
           <Button
             type="button"
             variant="outline"
-            size="sm"
+            size="lg"
             className="bg-white"
             onClick={() => picker?.click()}
           >
             <Upload />
             Upload
           </Button>
-          ) : null
-        }
-      >
+        ) : null}
+      </header>
+
+      <div className="min-h-0 flex-1 px-4 py-4 sm:px-5 lg:overflow-y-auto lg:overscroll-contain">
         <input
           ref={setPicker}
           type="file"
@@ -403,9 +441,18 @@ export function TaskResources({
           }}
         />
 
+        {words && !found ? (
+          <p className="text-muted-foreground py-6 text-center text-[13px]">
+            Nothing matches &ldquo;{search.trim()}&rdquo;
+          </p>
+        ) : null}
         <div className="space-y-5">
           {/* Files and photos */}
-          <section aria-label="Files" className="space-y-2.5">
+          <section
+            aria-label="Files"
+            className="space-y-2.5"
+            hidden={Boolean(words) && !shownFiles.length}
+          >
             {empty && !canChange ? (
               <p className="text-muted-foreground text-xs">No files yet.</p>
             ) : empty ? (
@@ -504,10 +551,24 @@ export function TaskResources({
                             </span>
                             <span className="text-muted-foreground block truncate text-[11px] tabular-nums">
                               {fileSize(file.size)}
-                              {file.addedByName ? ` · ${file.addedByName}` : ""}
                               {` · ${dayFormat.format(new Date(file.createdAt))}`}
                             </span>
                           </a>
+                          {file.addedByName ? (
+                            <span className="text-muted-foreground flex max-w-32 shrink-0 items-center gap-1.5 text-xs">
+                              <Face
+                                name={file.addedByName}
+                                photo={
+                                  people.find(
+                                    (person) => person.profileId === file.addedBy,
+                                  )?.photo
+                                }
+                              />
+                              <span className="truncate max-sm:sr-only">
+                                {file.addedByName}
+                              </span>
+                            </span>
+                          ) : null}
                           <Button asChild variant="ghost" size="icon-sm">
                             <a
                               href={workFileUrl(file, true)}
@@ -562,7 +623,7 @@ export function TaskResources({
                   </ul>
                 ) : null}
 
-                {canChange ? (
+                {canChange && !words ? (
                   <p className="text-muted-foreground text-xs">
                     Paste a screenshot or drop files anywhere here to add more.
                   </p>
@@ -572,11 +633,18 @@ export function TaskResources({
           </section>
 
           {/* Links */}
-          <section aria-label="Links" className="space-y-2 border-t border-black/[0.07] pt-4">
+          <section
+            aria-label="Links"
+            className={cn(
+              "space-y-2",
+              (!words || shownFiles.length) && "border-t border-black/[0.07] pt-4",
+            )}
+            hidden={Boolean(words) && !shownLinks.length}
+          >
             <h3 className="text-muted-foreground text-xs font-medium">Links</h3>
             {items.length ? (
               <ul className="-mx-2">
-                {items.map((item) => (
+                {shownLinks.map((item) => (
                   <LinkRow
                     key={`${item.video}-${item.value}`}
                     item={item}
@@ -589,7 +657,7 @@ export function TaskResources({
             ) : !canChange ? (
               <p className="text-muted-foreground text-xs">No links yet.</p>
             ) : null}
-            {canChange ? (
+            {canChange && !words ? (
             <AddLink
               value={newLink}
               onChange={setNewLink}
@@ -604,7 +672,14 @@ export function TaskResources({
           </section>
 
           {/* Keys */}
-          <section aria-label="Keys and logins" className="border-t border-black/[0.07] pt-4">
+          <section
+            aria-label="Keys and logins"
+            className={cn(
+              (!words || shownFiles.length || shownLinks.length) &&
+                "border-t border-black/[0.07] pt-4",
+            )}
+            hidden={Boolean(words) && !shownKeys?.length}
+          >
             <div className="flex items-center justify-between gap-2">
               <h3 className="text-muted-foreground text-xs font-medium">Keys and logins</h3>
               {keys && !addingKey && canChange ? (
@@ -620,7 +695,7 @@ export function TaskResources({
                 </Button>
               ) : null}
             </div>
-            {keys ? (
+            {keys && shownKeys ? (
               <>
                 {!keys.length && !addingKey ? (
                   <p className="text-muted-foreground mt-1.5 text-xs leading-5">
@@ -630,7 +705,7 @@ export function TaskResources({
                 ) : null}
                 <KeyList
                   scope={{ kind: "task", id: taskId }}
-                  secrets={keys}
+                  secrets={shownKeys}
                   adding={addingKey}
                   onAdding={setAddingKey}
                   compact
@@ -644,7 +719,7 @@ export function TaskResources({
             )}
           </section>
         </div>
-      </Panel>
+      </div>
 
       {dragging ? (
         <div className="border-gd-green bg-gd-green/10 pointer-events-none absolute inset-0 grid place-items-center rounded-2xl border-2 border-dashed backdrop-blur-[1px]">
@@ -664,7 +739,7 @@ export function TaskResources({
         pending={removingNow}
         onConfirm={confirmRemove}
       />
-    </div>
+    </section>
   );
 }
 

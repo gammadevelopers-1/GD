@@ -2,51 +2,25 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import {
-  CalendarDays,
-  Check,
-  ChevronDown,
-  Copy,
-  FolderKanban,
-  Plus,
-  Trash2,
-} from "lucide-react";
+import { Copy, Check, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
-import {
-  createProject,
-  deleteTask,
-  updateTask,
-} from "@/app/(admin)/tasks/actions";
-import { ConfirmDialog } from "@/components/admin/sales/controls";
+import { deleteTask, updateTask } from "@/app/(admin)/tasks/actions";
+import { BackLink } from "@/components/admin/back-link";
 import { Fields } from "@/components/admin/can-change";
-import { BackLink } from "@/components/admin/sales/parts";
-import { Face } from "@/components/admin/work/face";
-import { ProjectLogo } from "@/components/admin/work/project-logo";
+import { ConfirmDialog } from "@/components/admin/sales/controls";
+import { useCameFrom } from "@/components/admin/work/came-from";
+import {
+  DatePick,
+  HoursPick,
+  PersonPick,
+  PriorityMenu,
+  ProjectPick,
+  StatusMenu,
+} from "@/components/admin/work/pickers";
 import { TaskChat, type ChatMember } from "@/components/admin/work/task-chat";
 import { TaskResources } from "@/components/admin/work/task-resources";
-import { parseDate, serialiseDate } from "@/components/common/form-date-picker";
 import { Button } from "@/components/ui/button";
-import { Calendar } from "@/components/ui/calendar";
-import {
-  Command,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-} from "@/components/ui/command";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -55,13 +29,14 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { FULL_BLEED, RAISED } from "@/lib/admin-ui";
 import { cn } from "@/lib/utils";
 import type { TaskFile, TaskKey } from "@/lib/work/resources";
 import {
-  TASK_STATUSES,
-  TASK_STATUS_LABEL,
   taskCode,
+  weekLabel,
   type TaskMessage,
+  type TaskPriority,
   type TaskStatus,
   type WorkPerson,
   type WorkProject,
@@ -76,6 +51,8 @@ type Draft = {
   extraIds: string[];
   date: string;
   status: TaskStatus;
+  priority: TaskPriority;
+  expectedHours: number | null;
   description: string;
   videoUrl: string;
   links: string;
@@ -86,31 +63,13 @@ type SaveState = "idle" | "saving" | "saved" | "failed";
 
 const TYPING_PAUSE = 800;
 
-const CHIP =
-  "h-8 max-w-full gap-1.5 bg-white px-2.5 text-[13px] font-normal shadow-xs hover:bg-white hover:shadow-md aria-expanded:bg-white";
-
-const STATUS_DOT: Record<TaskStatus, string> = {
-  todo: "bg-[#87928c]",
-  in_progress: "bg-blue-600",
-  in_review: "bg-amber-500",
-  done: "bg-gd-green",
-  blocked: "bg-red-600",
-};
-
 const STATUS_TINT: Record<TaskStatus, string> = {
-  todo: "bg-secondary",
-  in_progress: "bg-[oklch(0.97_0.014_255)]",
-  in_review: "bg-[oklch(0.97_0.014_95)]",
-  done: "bg-[oklch(0.97_0.014_150)]",
-  blocked: "bg-[oklch(0.97_0.014_12)]",
+  todo: "bg-muted",
+  in_progress: "bg-[oklch(0.97_0.014_255)] dark:bg-[oklch(0.28_0.035_255)]",
+  in_review: "bg-[oklch(0.97_0.014_95)] dark:bg-[oklch(0.28_0.035_95)]",
+  done: "bg-[oklch(0.97_0.014_150)] dark:bg-[oklch(0.28_0.035_150)]",
+  blocked: "bg-[oklch(0.97_0.014_12)] dark:bg-[oklch(0.28_0.035_12)]",
 };
-
-const dayFormat = new Intl.DateTimeFormat("en-GB", {
-  weekday: "short",
-  day: "numeric",
-  month: "short",
-  timeZone: "UTC",
-});
 
 function draftOf(task: WorkTask, extraIds: string[]): Draft {
   return {
@@ -121,6 +80,8 @@ function draftOf(task: WorkTask, extraIds: string[]): Draft {
     extraIds,
     date: task.date,
     status: task.status,
+    priority: task.priority,
+    expectedHours: task.expectedHours,
     description: task.description,
     videoUrl: task.videoUrl ?? "",
     links: task.links,
@@ -191,9 +152,13 @@ export function TaskEditor({
     [initialProjects, made],
   );
   const home = projects.find((item) => item.id === saved.projectId);
-  const back = home
-    ? { href: `/tasks/projects/${home.id}`, label: home.name }
-    : { href: "/tasks", label: "All tasks" };
+  const cameFrom = useCameFrom();
+  const lists = [
+    ...(home ? [{ href: `/tasks/projects/${home.id}`, label: home.name }] : []),
+    { href: "/tasks", label: "All tasks" },
+  ];
+  const list = lists.find((item) => cameFrom?.split("?")[0] === item.href);
+  const back = list && cameFrom ? { ...list, href: cameFrom } : lists[0];
 
   const ready =
     dirty &&
@@ -223,11 +188,16 @@ export function TaskEditor({
       }
       setSaved(snapshot);
       setState("saved");
+      if (result.data.left) {
+        toast.success(`You left ${taskCode(task.number)}`);
+        router.push("/tasks");
+        return;
+      }
       if (peopleKey(before) !== peopleKey(snapshot)) router.refresh();
     }, wait.current);
     wait.current = TYPING_PAUSE;
     return () => window.clearTimeout(timer);
-  }, [ready, draft, saved, retry, task.id, router]);
+  }, [ready, draft, saved, retry, task.id, task.number, router]);
 
   useEffect(() => {
     if (!dirty) return;
@@ -269,6 +239,7 @@ export function TaskEditor({
       name: person.name,
       role,
       linked: Boolean(person.profileId),
+      photo: person.photo ?? null,
     });
   };
   addMember(saved.personId, "doing it");
@@ -322,56 +293,64 @@ export function TaskEditor({
   );
 
   return (
-    <div data-sales="page" className="space-y-3">
-      <div className="flex items-center gap-2 lg:hidden">
-        <span className="mr-auto">
-          <BackLink href={back.href}>{back.label}</BackLink>
-        </span>
-        <ToggleGroup
-          type="single"
-          variant="outline"
-          size="sm"
-          spacing={0}
-          value={view}
-          onValueChange={(value) => {
-            if (value === "details" || value === "chat") setView(value);
-          }}
-          className="bg-white"
-        >
-          <ToggleGroupItem
-            value="details"
-            className="data-[state=on]:bg-foreground data-[state=on]:text-background px-3 text-xs"
+    <div
+      data-sales="page"
+      className={cn(
+        FULL_BLEED,
+        "flex flex-col gap-3 px-4 pt-2 pb-3 sm:px-6 md:pt-3 lg:px-8 lg:pb-5 xl:px-10",
+      )}
+    >
+      <div className="flex shrink-0 items-center gap-2.5">
+        <BackLink href={back.href} className="min-w-0 shrink">
+          {back.label}
+        </BackLink>
+        <p className="text-muted-foreground text-[13px] font-medium tabular-nums">
+          {taskCode(task.number)}
+        </p>
+        <div className="ml-auto flex shrink-0 items-center gap-2">
+          {tools}
+          <ToggleGroup
+            type="single"
+            variant="outline"
+            size="sm"
+            spacing={0}
+            value={view}
+            onValueChange={(value) => {
+              if (value === "details" || value === "chat") setView(value);
+            }}
+            className="bg-white lg:hidden"
           >
-            Details
-          </ToggleGroupItem>
-          <ToggleGroupItem
-            value="chat"
-            className="data-[state=on]:bg-foreground data-[state=on]:text-background px-3 text-xs"
-          >
-            Chat
-          </ToggleGroupItem>
-        </ToggleGroup>
+            <ToggleGroupItem
+              value="details"
+              className="data-[state=on]:bg-foreground data-[state=on]:text-background px-3 text-xs"
+            >
+              Details
+            </ToggleGroupItem>
+            <ToggleGroupItem
+              value="chat"
+              className="data-[state=on]:bg-foreground data-[state=on]:text-background px-3 text-xs"
+            >
+              Chat
+            </ToggleGroupItem>
+          </ToggleGroup>
+        </div>
       </div>
 
-      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(21rem,25rem)] xl:grid-cols-[minmax(0,1fr)_28rem]">
+      <div className="grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(21rem,25rem)] xl:grid-cols-[minmax(0,1fr)_28rem]">
+        {/* On a phone the two boxes scroll together, on a computer only Resources does. */}
         <div
           className={cn(
-            "min-w-0 space-y-4",
+            "flex min-h-0 min-w-0 flex-col gap-4 max-lg:-mx-1 max-lg:overflow-y-auto max-lg:overscroll-contain max-lg:px-1 max-lg:pb-3",
             view === "chat" && "max-lg:hidden",
           )}
         >
           <header
             className={cn(
-              "rounded-2xl p-5 transition-colors duration-300 sm:p-6",
+              RAISED,
+              "shrink-0 px-4 py-3.5 transition-colors duration-300 sm:px-5",
               STATUS_TINT[draft.status],
             )}
           >
-            <div className="-mt-2 -mr-2 flex items-center justify-between gap-2">
-              <p className="text-muted-foreground text-[13px] leading-5 tabular-nums">
-                {taskCode(task.number)}
-              </p>
-              {tools}
-            </div>
             {/* View-only people see the fields but can not change them. */}
             <Fields>
               <Textarea
@@ -393,12 +372,16 @@ export function TaskEditor({
                     event.currentTarget.blur();
                   }
                 }}
-                className="placeholder:text-muted-foreground/60 -mx-1.5 mt-1 field-sizing-content w-[calc(100%+0.75rem)] resize-none rounded-lg px-1.5 py-0 text-2xl leading-8 font-semibold tracking-[-0.03em] hover:bg-white/60 focus:bg-white"
+                className="placeholder:text-muted-foreground/60 -mx-1.5 field-sizing-content max-h-16 w-[calc(100%+0.75rem)] resize-none overflow-y-auto rounded-lg px-1.5 py-0 text-xl leading-8 font-semibold tracking-[-0.03em] hover:bg-white/60 focus:bg-white sm:text-2xl"
               />
-              <div className="mt-4 flex flex-wrap items-center gap-2">
+              <div className="mt-2.5 flex flex-wrap items-center gap-2">
                 <StatusMenu
                   value={draft.status}
                   onChange={(status) => change("status", status, true)}
+                />
+                <PriorityMenu
+                  value={draft.priority}
+                  onChange={(priority) => change("priority", priority, true)}
                 />
                 <PersonPick
                   label="Assigned to"
@@ -422,19 +405,24 @@ export function TaskEditor({
                   value={draft.date}
                   onChange={(day) => change("date", day, true)}
                 />
-              </div>
-              <div className="mt-4 border-t border-black/[0.07] pt-3">
-                <Textarea
-                  variant="bare"
-                  aria-label="Description"
-                  rows={1}
-                  value={draft.description}
-                  maxLength={20000}
-                  placeholder="What needs doing, and what done looks like"
-                  onChange={(event) => change("description", event.target.value)}
-                  className="placeholder:text-muted-foreground/70 field-sizing-content max-h-[8.75rem] min-h-0 resize-none overflow-y-auto text-[15px] leading-7"
+                <HoursPick
+                  value={draft.expectedHours}
+                  onChange={(hours) => change("expectedHours", hours, true)}
                 />
+                <span className="text-muted-foreground px-1 text-xs tabular-nums">
+                  {weekLabel(draft.date)}
+                </span>
               </div>
+              <Textarea
+                variant="bare"
+                aria-label="Description"
+                rows={1}
+                value={draft.description}
+                maxLength={20000}
+                placeholder="What needs doing, and what done looks like"
+                onChange={(event) => change("description", event.target.value)}
+                className="placeholder:text-muted-foreground/70 mt-3 field-sizing-content max-h-[4.5rem] min-h-0 resize-none overflow-y-auto border-t border-black/[0.07] pt-2.5 text-sm leading-6 max-lg:max-h-40"
+              />
             </Fields>
           </header>
 
@@ -442,6 +430,7 @@ export function TaskEditor({
             taskId={task.id}
             me={chat.me}
             onTask={chat.onTask}
+            people={people}
             files={files}
             keys={keys}
             videoUrl={draft.videoUrl}
@@ -451,6 +440,7 @@ export function TaskEditor({
               wait.current = 0;
               setDraft((current) => ({ ...current, ...next }));
             }}
+            className="lg:min-h-0 lg:flex-1"
           />
         </div>
 
@@ -470,7 +460,8 @@ export function TaskEditor({
           extraIds={draft.extraIds}
           onExtras={(ids) => change("extraIds", ids, true)}
           className={cn(
-            "-mx-4 -mb-8 h-[calc(100dvh-var(--shell-top)-3.25rem-var(--chat-keyboard,0px))] sm:-mx-6 sm:-mb-10 md:h-[calc(100dvh-var(--shell-top)-3.5rem-var(--chat-keyboard,0px))] lg:sticky lg:top-(--shell-top) lg:-mt-3 lg:mr-[-2rem] lg:ml-0 lg:h-[calc(100dvh-var(--shell-top))] lg:border-l lg:border-black/[0.07] xl:mr-[-2.5rem]",
+            RAISED,
+            "bg-muted h-full",
             view === "details" && "max-lg:hidden",
           )}
         />
@@ -526,293 +517,3 @@ function SaveNote({
   return null;
 }
 
-function StatusMenu({
-  value,
-  onChange,
-}: {
-  value: TaskStatus;
-  onChange: (status: TaskStatus) => void;
-}) {
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button
-          type="button"
-          variant="ghost"
-          aria-label={`Status: ${TASK_STATUS_LABEL[value]}`}
-          className={CHIP}
-        >
-          <span
-            aria-hidden
-            className={cn("size-2 rounded-full", STATUS_DOT[value])}
-          />
-          <span className="font-medium">{TASK_STATUS_LABEL[value]}</span>
-          <ChevronDown className="text-muted-foreground size-3" />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="min-w-44">
-        {TASK_STATUSES.map((status) => (
-          <DropdownMenuItem key={status} onSelect={() => onChange(status)}>
-            <span
-              aria-hidden
-              className={cn("size-2 rounded-full", STATUS_DOT[status])}
-            />
-            {TASK_STATUS_LABEL[status]}
-            {status === value ? <Check className="ml-auto" /> : null}
-          </DropdownMenuItem>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-}
-
-function PersonPick({
-  label,
-  people,
-  value,
-  onChange,
-}: {
-  label: string;
-  people: WorkPerson[];
-  value: string | null;
-  onChange: (id: string | null) => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const person = people.find((item) => item.id === value) ?? null;
-  const pick = (id: string | null) => {
-    setOpen(false);
-    if (id !== value) onChange(id);
-  };
-
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <Button
-          type="button"
-          variant="ghost"
-          aria-label={`${label}: ${person?.name ?? "no one"}`}
-          className={CHIP}
-        >
-          <span className="text-muted-foreground">{label}</span>
-          {person ? (
-            <>
-              <Face name={person.name} linked={Boolean(person.profileId)} />
-              <span className="truncate font-medium">{person.name}</span>
-            </>
-          ) : (
-            <span className="text-muted-foreground">No one</span>
-          )}
-          <ChevronDown className="text-muted-foreground size-3" />
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent align="start" collisionPadding={12} className="w-60 p-0">
-        <Command>
-          <CommandInput placeholder="Search people" />
-          <CommandList>
-            <CommandEmpty>No one found</CommandEmpty>
-            <CommandGroup>
-              <CommandItem
-                value="No one"
-                data-checked={value === null}
-                onSelect={() => pick(null)}
-              >
-                <span className="text-muted-foreground">No one</span>
-              </CommandItem>
-              {people.map((item) => (
-                <CommandItem
-                  key={item.id}
-                  value={item.name}
-                  data-checked={item.id === value}
-                  onSelect={() => pick(item.id)}
-                >
-                  <Face name={item.name} linked={Boolean(item.profileId)} />
-                  {item.name}
-                </CommandItem>
-              ))}
-            </CommandGroup>
-          </CommandList>
-        </Command>
-      </PopoverContent>
-    </Popover>
-  );
-}
-
-function ProjectPick({
-  projects,
-  value,
-  onChange,
-  onCreated,
-}: {
-  projects: WorkProject[];
-  value: string | null;
-  onChange: (id: string | null) => void;
-  onCreated: (project: WorkProject) => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const [search, setSearch] = useState("");
-  const [creating, setCreating] = useState(false);
-  const project = projects.find((item) => item.id === value) ?? null;
-  const typed = search.trim();
-  const exists = projects.some(
-    (item) => item.name.toLowerCase() === typed.toLowerCase(),
-  );
-
-  const pick = (id: string | null) => {
-    setOpen(false);
-    setSearch("");
-    if (id !== value) onChange(id);
-  };
-
-  function create() {
-    setCreating(true);
-    createProject(typed)
-      .then((result) => {
-        setCreating(false);
-        if (!result.ok) {
-          toast.error(result.error);
-          return;
-        }
-        onCreated(result.data);
-        pick(result.data.id);
-        toast.success(`${result.data.name} added`);
-      })
-      .catch(() => {
-        setCreating(false);
-        toast.error("The project was not added. Try again.");
-      });
-  }
-
-  return (
-    <Popover
-      open={open}
-      onOpenChange={(next) => {
-        setOpen(next);
-        if (!next) setSearch("");
-      }}
-    >
-      <PopoverTrigger asChild>
-        <Button
-          type="button"
-          variant="ghost"
-          aria-label={`Project: ${project?.name ?? "none"}`}
-          className={CHIP}
-        >
-          {project ? (
-            <ProjectLogo
-              name={project.name}
-              logo={project.logo}
-              logoDark={project.logoDark}
-              size="xs"
-            />
-          ) : (
-            <FolderKanban className="text-muted-foreground size-3.5" />
-          )}
-          <span
-            className={cn(
-              "truncate",
-              project ? "font-medium" : "text-muted-foreground",
-            )}
-          >
-            {project?.name ?? "No project"}
-          </span>
-          <ChevronDown className="text-muted-foreground size-3" />
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent align="start" collisionPadding={12} className="w-64 p-0">
-        <Command>
-          <CommandInput
-            placeholder="Search or add a project"
-            value={search}
-            onValueChange={setSearch}
-          />
-          <CommandList>
-            <CommandGroup>
-              <CommandItem
-                value="No project"
-                data-checked={value === null}
-                onSelect={() => pick(null)}
-              >
-                <span className="text-muted-foreground">No project</span>
-              </CommandItem>
-              {projects.map((item) => (
-                <CommandItem
-                  key={item.id}
-                  value={item.name}
-                  data-checked={item.id === value}
-                  onSelect={() => pick(item.id)}
-                >
-                  <ProjectLogo
-                    name={item.name}
-                    logo={item.logo}
-                    logoDark={item.logoDark}
-                    size="xs"
-                  />
-                  {item.name}
-                </CommandItem>
-              ))}
-              {typed && !exists ? (
-                <CommandItem
-                  value={`add ${typed}`}
-                  disabled={creating}
-                  onSelect={create}
-                  forceMount
-                >
-                  {creating ? <Spinner /> : <Plus />}
-                  Add &ldquo;{typed}&rdquo;
-                </CommandItem>
-              ) : null}
-            </CommandGroup>
-          </CommandList>
-        </Command>
-      </PopoverContent>
-    </Popover>
-  );
-}
-
-function DatePick({
-  value,
-  onChange,
-}: {
-  value: string;
-  onChange: (day: string) => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const date = parseDate(value);
-  const text = /^\d{4}-\d{2}-\d{2}$/.test(value)
-    ? dayFormat.format(new Date(`${value}T00:00:00Z`))
-    : "Pick a date";
-
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <Button
-          type="button"
-          variant="ghost"
-          aria-label={`Date: ${text}`}
-          className={CHIP}
-        >
-          <CalendarDays className="text-muted-foreground size-3.5" />
-          <span className="font-medium">{text}</span>
-          <ChevronDown className="text-muted-foreground size-3" />
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent
-        align="start"
-        collisionPadding={12}
-        className="w-auto p-0"
-      >
-        <Calendar
-          mode="single"
-          selected={date}
-          defaultMonth={date}
-          weekStartsOn={1}
-          onSelect={(next) => {
-            const day = serialiseDate(next);
-            setOpen(false);
-            if (day && day !== value) onChange(day);
-          }}
-        />
-      </PopoverContent>
-    </Popover>
-  );
-}

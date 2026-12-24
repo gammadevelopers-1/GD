@@ -7,7 +7,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 
 import { WaitIcon } from "@/components/admin/link-wait";
 import { useArrowKeys } from "@/components/admin/sales/nav";
-import { BackLink } from "@/components/admin/sales/parts";
+import { BackLink } from "@/components/admin/back-link";
 import { Button } from "@/components/ui/button";
 
 export type Walk = {

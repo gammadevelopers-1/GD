@@ -7,6 +7,12 @@ export type ChatPerson = {
   typing: boolean;
 };
 
+export function chatPhotoUrl(path: unknown) {
+  return path
+    ? `/api/chat/photo?${new URLSearchParams({ path: String(path) })}`
+    : null;
+}
+
 export const EVERYONE = ["everyone", "team", "all"];
 
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
