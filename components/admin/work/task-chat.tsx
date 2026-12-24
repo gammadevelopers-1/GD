@@ -4,7 +4,11 @@ import { useCallback, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Lock, UserPlus } from "lucide-react";
 
-import { loadTaskMessages, sendTaskMessage } from "@/app/(admin)/tasks/actions";
+import {
+  loadEarlierTaskMessages,
+  loadTaskMessages,
+  sendTaskMessage,
+} from "@/app/(admin)/tasks/actions";
 import { markChatRead } from "@/app/(admin)/chat/actions";
 import { WriteOnly } from "@/components/admin/can-change";
 import { ChatRoom } from "@/components/admin/chat/chat-room";
@@ -30,7 +34,12 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import type { ChatPerson } from "@/lib/chat/people";
-import type { TaskMessage, WorkPerson } from "@/lib/work/tasks";
+import {
+  TASK_MESSAGES_PAGE,
+  type TaskMessage,
+  type WorkPerson,
+} from "@/lib/work/tasks";
+import type { SearchScope } from "@/lib/hooks/use-search-scope";
 
 export type ChatMember = {
   id: string;
@@ -52,6 +61,7 @@ export function TaskChat({
   fixedIds,
   extraIds,
   onExtras,
+  scope,
   className,
 }: {
   taskId: string;
@@ -65,6 +75,7 @@ export function TaskChat({
   fixedIds: string[];
   extraIds: string[];
   onExtras: (ids: string[]) => void;
+  scope?: SearchScope;
   className?: string;
 }) {
   const router = useRouter();
@@ -111,6 +122,10 @@ export function TaskChat({
         : [],
     ),
   );
+  const loadEarlier = useCallback(
+    (before: string) => loadEarlierTaskMessages(taskId, before),
+    [taskId],
+  );
   const markRead = useCallback(() => markChatRead(taskId), [taskId]);
 
   return (
@@ -121,7 +136,10 @@ export function TaskChat({
       owner={owner}
       open={onTask}
       initial={initial}
+      hasEarlier={initial.length >= TASK_MESSAGES_PAGE}
       load={load}
+      loadEarlier={loadEarlier}
+      scope={scope}
       sendMessage={(draft) => sendTaskMessage(taskId, draft)}
       markRead={markRead}
       className={className}

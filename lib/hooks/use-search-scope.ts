@@ -3,6 +3,8 @@
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { useSearchParams } from "next/navigation";
 
+import type { SearchHit } from "@/lib/chat/search";
+
 export type SearchScope = {
   // Shown in the top bar's search as "in <label>".
   label: string;
@@ -10,6 +12,14 @@ export type SearchScope = {
   value: string;
   busy?: boolean;
   search: (text: string) => void;
+  // Things on the page that can be searched one at a time.
+  modes?: { value: string; label: string }[];
+  mode?: string;
+  setMode?: (mode: string) => void;
+  // Matches to list under the search box, the best one first.
+  hits?: SearchHit[];
+  at?: number;
+  goTo?: (index: number) => void;
 };
 
 let current: SearchScope | null = null;
@@ -35,18 +45,14 @@ export const useCurrentScope = () =>
   );
 
 // A page calls this and the search in the top bar searches that page.
-export function useSearchScope({
-  label,
-  placeholder,
-  value,
-  busy = false,
-  search,
-}: SearchScope) {
-  const latest = useRef(search);
+export function useSearchScope(scope: SearchScope) {
+  const { label, placeholder, value, busy = false, modes, mode } = scope;
+  const { hits, at } = scope;
+  const latest = useRef(scope);
   const mine = useRef<SearchScope | null>(null);
 
   useEffect(() => {
-    latest.current = search;
+    latest.current = scope;
   });
   useEffect(() => {
     mine.current = {
@@ -54,10 +60,16 @@ export function useSearchScope({
       placeholder,
       value,
       busy,
-      search: (text) => latest.current(text),
+      modes,
+      mode,
+      hits,
+      at,
+      search: (text) => latest.current.search(text),
+      setMode: (next) => latest.current.setMode?.(next),
+      goTo: (index) => latest.current.goTo?.(index),
     };
     set(mine.current);
-  }, [label, placeholder, value, busy]);
+  }, [label, placeholder, value, busy, modes, mode, hits, at]);
   useEffect(
     () => () => {
       if (current === mine.current) set(null);

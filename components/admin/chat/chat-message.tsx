@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
+import { Marked } from "@/components/admin/marked";
 import { ChatFiles, type OpenImages } from "@/components/admin/chat/chat-files";
 import { Face } from "@/components/admin/work/face";
 import { Button } from "@/components/ui/button";
@@ -178,7 +179,15 @@ function SwipeRow({
   );
 }
 
-function Linked({ text, names }: { text: string; names: RegExp }) {
+function Linked({
+  text,
+  names,
+  find,
+}: {
+  text: string;
+  names: RegExp;
+  find: string;
+}) {
   const parts = text.split(/(https?:\/\/[^\s]+)/g);
   return (
     <>
@@ -192,7 +201,7 @@ function Linked({ text, names }: { text: string; names: RegExp }) {
             rel="noopener noreferrer"
             className="break-all text-blue-800 underline decoration-blue-800/30 underline-offset-2 hover:decoration-blue-800"
           >
-            {part}
+            <Marked text={part} words={find} />
           </a>
         ) : (
           part.split(names).map((piece, at) =>
@@ -201,10 +210,12 @@ function Linked({ text, names }: { text: string; names: RegExp }) {
                 key={`${index}-${at}`}
                 className="text-gd-green-deep bg-gd-green/14 rounded px-0.5 font-medium"
               >
-                {piece}
+                <Marked text={piece} words={find} />
               </span>
             ) : (
-              <span key={`${index}-${at}`}>{piece}</span>
+              <span key={`${index}-${at}`}>
+                <Marked text={piece} words={find} />
+              </span>
             ),
           )
         );
@@ -357,6 +368,7 @@ export const MessageBubble = memo(function MessageBubble({
   canDelete,
   canWrite,
   flash,
+  find,
   actions,
 }: {
   message: Shown;
@@ -366,6 +378,7 @@ export const MessageBubble = memo(function MessageBubble({
   canDelete: boolean;
   canWrite: boolean;
   flash: boolean;
+  find: string;
   actions: MessageActions;
 }) {
   const mine = message.authorId === me;
@@ -455,7 +468,7 @@ export const MessageBubble = memo(function MessageBubble({
             message.files.length > 0 && "max-w-72 px-1.5 pt-1.5 pb-0.5",
           )}
         >
-          <Linked text={message.body} names={names} />
+          <Linked text={message.body} names={names} find={find} />
           {message.edited ? (
             <span className="ml-1.5 text-[11px] text-black/55">
               {mine ? "Edited by you" : `Edited by ${message.authorName}`}

@@ -147,6 +147,7 @@ export function TaskResources({
   links,
   linkTitles,
   onLinks,
+  find,
   className,
 }: {
   home: ResourceHome;
@@ -162,6 +163,8 @@ export function TaskResources({
   links: string;
   linkTitles: Record<string, string>;
   onLinks: (next: LinkChange) => void;
+  // Set when the top bar does the searching, so there is no box here.
+  find?: string;
   className?: string;
 }) {
   const [files, setFiles] = useState(initialFiles);
@@ -177,7 +180,8 @@ export function TaskResources({
   // View-only people can open everything here but add or remove nothing.
   const canChange = useCanChange();
   const [askTitle, setAskTitle] = useState(0);
-  const [search, setSearch] = useState("");
+  const [typed, setSearch] = useState("");
+  const search = find ?? typed;
   const section = useRef<HTMLElement>(null);
 
   if (seenFiles !== initialFiles) {
@@ -452,7 +456,7 @@ export function TaskResources({
         {heading ? (
           <h2 className="mr-auto text-base font-semibold">Resources</h2>
         ) : null}
-        {total ? (
+        {total && find === undefined ? (
           <InputGroup className="h-9 bg-white max-sm:order-last max-sm:w-full sm:w-56 md:h-8">
             <InputGroupAddon>
               <Search />

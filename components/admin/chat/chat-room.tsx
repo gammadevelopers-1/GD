@@ -10,7 +10,7 @@ import {
   useTransition,
 } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowDown, Paperclip } from "lucide-react";
+import { ArrowDown, ChevronDown, ChevronUp, Paperclip, X } from "lucide-react";
 import { toast } from "sonner";
 
 import {
@@ -20,6 +20,7 @@ import {
   startChatUpload,
 } from "@/app/(admin)/chat/actions";
 import { useCanChange } from "@/components/admin/can-change";
+import { PageScope } from "@/components/admin/page-scope";
 import {
   ChatComposer,
   EmojiPanel,
@@ -59,6 +60,8 @@ import {
 } from "@/lib/chat/messages";
 import { mentionPattern, type ChatPerson } from "@/lib/chat/people";
 import { pickFile, putFile, type PickedFile } from "@/lib/chat/upload";
+import { matchedText } from "@/lib/chat/search";
+import type { SearchScope } from "@/lib/hooks/use-search-scope";
 import { useChatPeople } from "@/lib/hooks/use-presence";
 import { cn } from "@/lib/utils";
 
@@ -67,6 +70,8 @@ type SendResult =
 
 const NOBODY: ChatPerson[] = [];
 const POLL_MS = 4000;
+// Messages shown above a match that was not on screen yet.
+const BEFORE_MATCH = 20;
 const ZONE = "Asia/Karachi";
 
 const timeFormat = new Intl.DateTimeFormat("en-GB", {
@@ -150,6 +155,7 @@ export function ChatRoom({
   loadEarlier,
   sendMessage,
   markRead,
+  scope,
   className,
 }: {
   title: string;
@@ -170,6 +176,8 @@ export function ChatRoom({
   ) => Promise<{ messages: ChatMessage[]; hasEarlier: boolean }>;
   sendMessage: (draft: ChatDraft) => Promise<SendResult>;
   markRead: () => Promise<number>;
+  // Set while the top bar searches this chat.
+  scope?: SearchScope;
   className?: string;
 }) {
   const router = useRouter();
@@ -213,7 +221,82 @@ export function ChatRoom({
     setMessages((list) => merge(list, initial));
   }
 
+  const words = open ? (scope?.value.trim() ?? "") : "";
+  const searching = Boolean(words);
+  // Older messages, loaded for the search but not on screen.
+  const [older, setOlder] = useState<{ items: Shown[]; done: boolean }>({
+    items: [],
+    done: false,
+  });
+  const [chosen, setChosen] = useState({ words: "", id: "" });
+  const digFrom = useRef<string | null>(null);
+
+  const hits = useMemo(() => {
+    if (!words) return undefined;
+    const shown = new Set(messages.map((item) => item.id));
+    return [...older.items.filter((item) => !shown.has(item.id)), ...messages]
+      .flatMap((item) => {
+        const text = item.sending ? null : matchedText(item, words);
+        if (!text) return [];
+        const when = new Date(item.createdAt);
+        return {
+          id: item.id,
+          title: item.authorId === me ? "You" : item.authorName,
+          text,
+          note: `${dayFormat.format(when)}, ${timeFormat.format(when)}`,
+        };
+      })
+      .reverse();
+  }, [words, older.items, messages, me]);
+  const at = hits?.findIndex((hit) => hit.id === chosen.id) ?? -1;
+  const current = searching && at >= 0 ? chosen.id : null;
+  const digging = searching && more && !older.done;
+
+  // Start at the newest match, and again when the words change.
+  if (hits?.length && (chosen.words !== words || at < 0))
+    setChosen({ words, id: hits[0].id });
+  // A match that is not on screen brings its part of the chat in.
+  if (current && !messages.some((item) => item.id === current)) {
+    const from = Math.max(
+      0,
+      older.items.findIndex((item) => item.id === current) - BEFORE_MATCH,
+    );
+    setMessages((list) => merge(list, older.items.slice(from), true));
+    setMore(from > 0 || !older.done);
+  }
+
+  useEffect(() => {
+    if (!searching || !loadEarlier || !digFrom.current) return;
+    let live = true;
+    const dig = async (start: string) => {
+      let items: Shown[] = [];
+      let before: string | null = start;
+      try {
+        while (before) {
+          const page = await loadEarlier(before);
+          if (!live) return;
+          items = [...page.messages, ...items];
+          before = page.hasEarlier
+            ? (page.messages[0]?.createdAt ?? null)
+            : null;
+          setOlder({ items, done: !before });
+        }
+      } catch {
+        if (!live) return;
+        warn("Older messages could not be searched.");
+        setOlder({ items, done: true });
+      }
+    };
+    void dig(digFrom.current);
+    return () => {
+      live = false;
+    };
+  }, [searching, loadEarlier]);
+
   useLayoutEffect(() => {
+    digFrom.current = more
+      ? (messages.find((item) => !item.sending)?.createdAt ?? null)
+      : null;
     sinceRef.current = lastChange(messages);
     knownRef.current = new Set(messages.map((item) => item.id));
     const list = listRef.current;
@@ -221,7 +304,19 @@ export function ChatRoom({
       list.scrollTop = list.scrollHeight - keepFrom.current;
       keepFrom.current = null;
     } else if (list && atBottom.current) list.scrollTop = list.scrollHeight;
-  }, [messages]);
+  }, [messages, more]);
+
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    const target = current && document.getElementById(`message-${current}`);
+    if (!list || !target) return;
+    atBottom.current = false;
+    const box = target.getBoundingClientRect();
+    list.scrollTop +=
+      box.top -
+      list.getBoundingClientRect().top -
+      Math.max(0, (list.clientHeight - box.height) / 2);
+  }, [current, words]);
 
   useEffect(() => {
     if (!open) return;
@@ -309,6 +404,11 @@ export function ChatRoom({
     document.addEventListener("visibilitychange", read);
     return () => document.removeEventListener("visibilitychange", read);
   }, [open, markRead, lastFromOthers, router]);
+
+  function goTo(index: number) {
+    const hit = hits?.[index];
+    if (hit) setChosen({ words, id: hit.id });
+  }
 
   function showEarlier() {
     const first = messages.find((item) => !item.sending);
@@ -652,6 +752,53 @@ export function ChatRoom({
         </div>
       </header>
 
+      {scope && open ? (
+        <PageScope {...scope} busy={digging} hits={hits} at={at} goTo={goTo} />
+      ) : null}
+      {scope && hits ? (
+        <div className="flex shrink-0 items-center gap-1 border-b border-black/[0.07] py-1 pr-2 pl-4">
+          <p
+            aria-live="polite"
+            className="text-muted-foreground min-w-0 flex-1 truncate text-xs tabular-nums"
+          >
+            {hits.length
+              ? `${at + 1} of ${hits.length}`
+              : digging
+                ? "Searching older messages"
+                : "No messages found"}
+          </p>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            aria-label="Older match"
+            disabled={at >= hits.length - 1}
+            onClick={() => goTo(at + 1)}
+          >
+            <ChevronUp />
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            aria-label="Newer match"
+            disabled={at <= 0}
+            onClick={() => goTo(at - 1)}
+          >
+            <ChevronDown />
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            aria-label="Close search"
+            onClick={() => scope.search("")}
+          >
+            <X />
+          </Button>
+        </div>
+      ) : null}
+
       {open ? (
         <>
           <div className="relative flex min-h-0 flex-1 flex-col">
@@ -762,7 +909,8 @@ export function ChatRoom({
                           me={me}
                           canDelete={mine || owner}
                           canWrite={canChange}
-                          flash={flash === message.id}
+                          flash={flash === message.id || current === message.id}
+                          find={words}
                           actions={actions}
                         />
                         {faces.has(message.id) ? (

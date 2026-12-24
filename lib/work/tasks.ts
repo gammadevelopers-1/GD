@@ -216,3 +216,5 @@ export function safeHref(value: string) {
   if (/^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(trimmed)) return `https://${trimmed}`;
   return null;
 }
+
+export const TASK_MESSAGES_PAGE = 300;

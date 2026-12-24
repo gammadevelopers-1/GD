@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { UsersRound } from "lucide-react";
 import {
   loadEarlierTeamMessages,
@@ -45,6 +46,7 @@ export function TeamChat({
   initial: TaskMessage[];
   hasEarlier: boolean;
 }) {
+  const [search, setSearch] = useState("");
   return (
     <ChatRoom
       title="Team chat"
@@ -58,6 +60,12 @@ export function TeamChat({
       loadEarlier={loadEarlierTeamMessages}
       sendMessage={sendTeamMessage}
       markRead={readTeamChat}
+      scope={{
+        label: "Team chat",
+        placeholder: "Search messages",
+        value: search,
+        search: setSearch,
+      }}
       className={FULL_BLEED}
       crowd={people}
       people={(people) => (

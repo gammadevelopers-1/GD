@@ -15,6 +15,7 @@ import {
   type TaskKey,
 } from "@/lib/work/resources";
 import {
+  TASK_MESSAGES_PAGE,
   isTaskPriority,
   isTaskStatus,
   type Account,
@@ -436,14 +437,20 @@ export const MESSAGE_COLUMNS =
 export const TASK_MESSAGE_COLUMNS =
   "id, author_id, author_name, body, files, reactions, deleted_at, deleted_by, deleted_by_name, edited_at, created_at, changed_at, activity, reply:reply_to(id, author_id, author_name, body, files, deleted_at)";
 
-export async function getTaskMessages(taskId: string): Promise<TaskMessage[]> {
+export async function getTaskMessages(
+  taskId: string,
+  before?: string,
+): Promise<TaskMessage[]> {
   const supabase = await createClient();
-  const { data } = await supabase
+  let query = supabase
     .from("app_work_task_messages")
     .select(TASK_MESSAGE_COLUMNS)
     .eq("task_id", taskId)
     .order("created_at", { ascending: false })
-    .limit(300);
+    .limit(TASK_MESSAGES_PAGE);
+  if (before) query = query.lt("created_at", before);
+  const { data, error } = await query;
+  if (error && before) throw new Error("Older messages could not be loaded.");
   return (data ?? []).reverse().map((row) => toMessage(row as Row));
 }
 

@@ -11,6 +11,7 @@ import {
   VIEW_ONLY,
 } from "@/data/auth";
 import {
+  getTaskMessages,
   TASK_MESSAGE_COLUMNS,
   getFiles,
   getTaskExtraPeople,
@@ -40,6 +41,7 @@ import {
   type TaskFile,
 } from "@/lib/work/resources";
 import {
+  TASK_MESSAGES_PAGE,
   isTaskPriority,
   isTaskStatus,
   readHours,
@@ -315,6 +317,14 @@ export async function loadTaskMessages(
   if (from) query = query.gt("changed_at", from);
   const { data } = await query;
   return (data ?? []).map((row) => toMessage(row));
+}
+
+export async function loadEarlierTaskMessages(taskId: string, before: string) {
+  if (!(await getViewer())) return { messages: [], hasEarlier: true };
+  if (!isUuid(taskId) || Number.isNaN(Date.parse(before)))
+    return { messages: [], hasEarlier: false };
+  const messages = await getTaskMessages(taskId, before);
+  return { messages, hasEarlier: messages.length === TASK_MESSAGES_PAGE };
 }
 
 export async function linkPerson(

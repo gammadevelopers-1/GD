@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { deleteTask, updateTask } from "@/app/(admin)/tasks/actions";
 import { BackLink } from "@/components/admin/back-link";
 import { useCanChange } from "@/components/admin/can-change";
+import { PageScope } from "@/components/admin/page-scope";
 import { ConfirmDialog } from "@/components/admin/sales/controls";
 import { useCameFrom } from "@/components/admin/work/came-from";
 import {
@@ -26,6 +27,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { FULL_BLEED, RAISED, TONE_SOFT } from "@/lib/admin-ui";
+import type { SearchScope } from "@/lib/hooks/use-search-scope";
 import { cn } from "@/lib/utils";
 import type { TaskFile, TaskKey } from "@/lib/work/resources";
 import {
@@ -81,6 +83,11 @@ function draftOf(task: WorkTask, extraIds: string[]): Draft {
 const peopleKey = (draft: Draft) =>
   [draft.personId, draft.managerId, ...draft.extraIds].join(",");
 
+const SEARCH_MODES = [
+  { value: "details", label: "Resources" },
+  { value: "chat", label: "Chat" },
+];
+
 export function TaskEditor({
   task,
   extraIds,
@@ -113,6 +120,18 @@ export function TaskEditor({
   const [state, setState] = useState<SaveState>("idle");
   const [retry, setRetry] = useState(0);
   const [view, setView] = useState<"details" | "chat">("details");
+  // The top bar searches the same part that is open on a phone.
+  const [search, setSearch] = useState("");
+  const inChat = view === "chat" && chat.onTask;
+  const scope: SearchScope = {
+    label: inChat ? "Chat" : "Resources",
+    placeholder: inChat ? "Search messages" : "Search files, links, keys",
+    value: search,
+    search: setSearch,
+    modes: chat.onTask ? SEARCH_MODES : undefined,
+    mode: view,
+    setMode: (next) => setView(next === "chat" ? "chat" : "details"),
+  };
   const canChange = useCanChange();
   const [form, setForm] = useState<TaskFormState | null>(null);
   const [editing, setEditing] = useState(false);
@@ -384,6 +403,7 @@ export function TaskEditor({
               wait.current = 0;
               setDraft((current) => ({ ...current, ...next }));
             }}
+            find={inChat ? "" : search}
             className="lg:min-h-0 lg:flex-1"
           />
         </div>
@@ -402,6 +422,7 @@ export function TaskEditor({
           )}
           extraIds={draft.extraIds}
           onExtras={(ids) => change("extraIds", ids, true)}
+          scope={inChat ? scope : undefined}
           className={cn(
             RAISED,
             "bg-muted h-full",
@@ -410,6 +431,7 @@ export function TaskEditor({
         />
       </div>
 
+      {inChat ? null : <PageScope {...scope} />}
       <TaskDialog
         open={editing}
         onOpenChange={setEditing}

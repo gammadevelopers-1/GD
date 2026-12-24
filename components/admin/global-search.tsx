@@ -17,6 +17,7 @@ import {
   type SearchHit,
   type SearchResults,
 } from "@/app/(admin)/search/actions";
+import { Marked } from "@/components/admin/marked";
 import { Button } from "@/components/ui/button";
 import {
   Command,
@@ -276,17 +277,27 @@ function PageBox({
 
   function type(next: string) {
     setText(next);
+    setInside(true);
     window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => send(next.trim()), SEARCH_DELAY);
   }
 
   const word = text.trim();
+
+  // Up is older, like in the chat.
+  function step(by: number) {
+    const next = (scope.at ?? 0) + by;
+    if (scope.hits?.[next]) scope.goTo?.(next);
+    setInside(false);
+  }
+
   return (
     <div
       role="search"
       className={cn(
         BOX,
         "focus-within:border-gd-green/50 relative flex items-center border pr-3 pl-3.5",
+        scope.modes && "max-w-xl",
       )}
       onFocus={() => setInside(true)}
       onBlur={(event) => {
@@ -299,18 +310,46 @@ function PageBox({
       ) : (
         <Search className="size-4 shrink-0" />
       )}
-      <button
-        type="button"
-        aria-label={`Searching in ${scope.label}. Search everywhere instead`}
-        onClick={() => onLeave(word)}
-        className="bg-gd-green/14 hover:bg-gd-green/22 focus-visible:ring-gd-green/40 flex h-6 min-w-0 shrink-0 items-center gap-1 rounded-full pr-1.5 pl-2.5 text-xs font-medium outline-none focus-visible:ring-2"
-      >
-        <span className="max-w-20 truncate sm:max-w-40">
-          <span className="max-sm:hidden">in </span>
-          {scope.label}
+      {scope.modes ? (
+        <span
+          role="group"
+          aria-label="Search in"
+          className="flex shrink-0 items-center gap-0.5"
+        >
+          {scope.modes.map((mode) => (
+            <button
+              key={mode.value}
+              type="button"
+              aria-pressed={mode.value === scope.mode}
+              onClick={() => {
+                scope.setMode?.(mode.value);
+                inputRef.current?.focus();
+              }}
+              className={cn(
+                "focus-visible:ring-gd-green/40 h-6 rounded-full px-2.5 text-xs font-medium outline-none focus-visible:ring-2",
+                mode.value === scope.mode
+                  ? "bg-gd-green/22"
+                  : "hover:bg-gd-green/14 max-sm:hidden",
+              )}
+            >
+              {mode.label}
+            </button>
+          ))}
         </span>
-        <X className="size-3 shrink-0" />
-      </button>
+      ) : (
+        <button
+          type="button"
+          aria-label={`Searching in ${scope.label}. Search everywhere instead`}
+          onClick={() => onLeave(word)}
+          className="bg-gd-green/14 hover:bg-gd-green/22 focus-visible:ring-gd-green/40 flex h-6 min-w-0 shrink-0 items-center gap-1 rounded-full pr-1.5 pl-2.5 text-xs font-medium outline-none focus-visible:ring-2"
+        >
+          <span className="max-w-20 truncate sm:max-w-40">
+            <span className="max-sm:hidden">in </span>
+            {scope.label}
+          </span>
+          <X className="size-3 shrink-0" />
+        </button>
+      )}
       <input
         ref={inputRef}
         type="search"
@@ -321,7 +360,14 @@ function PageBox({
         aria-keyshortcuts="Meta+K Control+K"
         onChange={(event) => type(event.target.value)}
         onKeyDown={(event) => {
-          if (event.key === "Enter") send(word);
+          if (event.key === "Enter") {
+            if (word !== scope.value) send(word);
+            else if (scope.hits) step(event.shiftKey ? -1 : 1);
+          }
+          if (scope.hits && /^Arrow(Up|Down)$/.test(event.key)) {
+            event.preventDefault();
+            step(event.key === "ArrowUp" ? 1 : -1);
+          }
           if (event.key === "Escape") {
             if (text) type("");
             else event.currentTarget.blur();
@@ -347,6 +393,42 @@ function PageBox({
       )}
       {inside && word ? (
         <div className="bg-popover text-popover-foreground absolute top-full right-0 left-0 z-40 mt-1.5 rounded-xl border border-black/10 p-1 shadow-lg max-sm:-right-20">
+          {scope.hits?.length ? (
+            <ul
+              aria-label="Matching messages"
+              className="mb-1 max-h-[min(20rem,50dvh)] overflow-y-auto overscroll-contain border-b border-black/10 pb-1"
+            >
+              {scope.hits.map((hit, index) => (
+                <li key={hit.id}>
+                  <button
+                    type="button"
+                    aria-current={index === scope.at || undefined}
+                    onClick={() => {
+                      scope.goTo?.(index);
+                      setInside(false);
+                    }}
+                    className="hover:bg-accent focus-visible:bg-accent aria-[current]:bg-accent block w-full rounded-lg px-2.5 py-2 text-left outline-none"
+                  >
+                    <span className="flex items-baseline gap-2 text-xs">
+                      <span className="min-w-0 flex-1 truncate font-medium">
+                        {hit.title}
+                      </span>
+                      <span className="text-muted-foreground shrink-0 tabular-nums">
+                        {hit.note}
+                      </span>
+                    </span>
+                    <span className="mt-0.5 line-clamp-2 text-[13px] break-words">
+                      <Marked text={hit.text} words={scope.value} />
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : scope.hits && word === scope.value ? (
+            <p className="text-muted-foreground px-2.5 py-3 text-[13px]">
+              {scope.busy ? "Searching older messages" : "No messages found"}
+            </p>
+          ) : null}
           <button
             type="button"
             onClick={() => onEverywhere(word)}
