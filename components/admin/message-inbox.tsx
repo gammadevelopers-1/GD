@@ -1,8 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import {
   ArrowUpRight,
   Check,
@@ -13,13 +12,13 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
+import { AheadLink } from "@/components/admin/ahead";
 import { markChatRead, sendTeamMessage } from "@/app/(admin)/chat/actions";
 import { sendTaskMessage } from "@/app/(admin)/tasks/actions";
 import { useTab } from "@/components/admin/can-change";
 import { Face } from "@/components/admin/work/face";
 import { ProjectLogo } from "@/components/admin/work/project-logo";
 import { Button } from "@/components/ui/button";
-import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import {
   Tooltip,
@@ -34,6 +33,7 @@ import { cn } from "@/lib/utils";
 import { taskCode } from "@/lib/work/tasks";
 
 const roomOf = (chat: InboxChat) => chat.taskId ?? "team";
+const lastOf = (chat: InboxChat) => chat.messages.at(-1)?.id ?? "";
 
 export function MessageInbox({ chats }: { chats: InboxChat[] }) {
   const [replying, setReplying] = useState<InboxChat | null>(null);
@@ -41,6 +41,10 @@ export function MessageInbox({ chats }: { chats: InboxChat[] }) {
   const gone =
     replying && !chats.some((chat) => roomOf(chat) === roomOf(replying));
   const shown = gone ? [replying, ...chats] : chats;
+  // Done here already: the last message at that time, by chat. A newer message
+  // brings the chat back.
+  const [done, setDone] = useState<Record<string, string | null>>({});
+  const isDone = (chat: InboxChat) => done[roomOf(chat)] === lastOf(chat);
 
   return (
     <section
@@ -53,6 +57,12 @@ export function MessageInbox({ chats }: { chats: InboxChat[] }) {
       >
         New messages
       </h2>
+      {shown.some((chat) => !isDone(chat)) ? null : (
+        <p className="text-muted-foreground flex items-center gap-2 px-5 pb-5 text-sm">
+          <CheckCheck className="size-4" />
+          You have read everything.
+        </p>
+      )}
       {shown.length ? (
         <ul>
           {shown.map((chat) => (
@@ -61,15 +71,17 @@ export function MessageInbox({ chats }: { chats: InboxChat[] }) {
               chat={chat}
               replying={replying !== null && roomOf(replying) === roomOf(chat)}
               onReply={(on) => setReplying(on ? chat : null)}
+              done={isDone(chat)}
+              onDone={(on) =>
+                setDone((rooms) => ({
+                  ...rooms,
+                  [roomOf(chat)]: on ? lastOf(chat) : null,
+                }))
+              }
             />
           ))}
         </ul>
-      ) : (
-        <p className="text-muted-foreground flex items-center gap-2 px-5 pb-5 text-sm">
-          <CheckCheck className="size-4" />
-          You have read everything.
-        </p>
-      )}
+      ) : null}
     </section>
   );
 }
@@ -78,60 +90,60 @@ function Chat({
   chat,
   replying,
   onReply,
+  done,
+  onDone,
 }: {
   chat: InboxChat;
   replying: boolean;
   onReply: (on: boolean) => void;
+  done: boolean;
+  onDone: (on: boolean) => void;
 }) {
   const router = useRouter();
   const canWrite = useTab(chat.taskId ? "projects" : "chat").change;
   const [text, setText] = useState("");
-  const [sending, startSending] = useTransition();
-  const [reading, startReading] = useTransition();
   const href = chat.number ? `/tasks/${chat.number}` : "/chat";
   const name = chat.number
     ? `${taskCode(chat.number)} ${chat.title}`
     : chat.title;
   const earlier = chat.unread - chat.messages.length;
 
-  function markRead() {
-    startReading(async () => {
-      await markChatRead(roomOf(chat)).catch(() => 0);
-      router.refresh();
-    });
+  async function markRead() {
+    onDone(true);
+    const cleared = await markChatRead(roomOf(chat)).catch(() => null);
+    if (cleared === null) {
+      onDone(false);
+      toast.error("That was not marked as read. Try again.");
+    } else router.refresh();
   }
 
-  function send() {
+  async function send() {
     const body = text.trim();
-    if (!body || sending) return;
-    startSending(async () => {
-      const draft = { body, files: [], replyTo: null };
-      const result = await (
-        chat.taskId
-          ? sendTaskMessage(chat.taskId, draft)
-          : sendTeamMessage(draft)
-      ).catch(() => null);
-      if (!result?.ok) {
-        toast.error(result?.error ?? "The message was not sent. Try again.");
-        return;
-      }
-      await markChatRead(roomOf(chat)).catch(() => 0);
-      toast.success("Reply sent");
-      setText("");
-      onReply(false);
-      router.refresh();
-    });
+    if (!body || done) return;
+    onDone(true);
+    const draft = { body, files: [], replyTo: null };
+    const result = await (
+      chat.taskId ? sendTaskMessage(chat.taskId, draft) : sendTeamMessage(draft)
+    ).catch(() => null);
+    if (!result?.ok) {
+      onDone(false);
+      toast.error(result?.error ?? "The message was not sent. Try again.");
+      return;
+    }
+    toast.success("Reply sent");
+    setText("");
+    onReply(false);
+    await markChatRead(roomOf(chat)).catch(() => 0);
+    router.refresh();
   }
 
   return (
     <li
-      className={cn(
-        "group relative border-t border-black/[0.06] px-5 py-4 transition-colors duration-150 hover:bg-black/[0.02]",
-        reading && "opacity-50",
-      )}
+      hidden={done}
+      className="group relative border-t border-black/[0.06] px-5 py-4 transition-colors duration-150 hover:bg-black/[0.02]"
     >
       <div className="flex items-center gap-3">
-        <Link
+        <AheadLink
           href={href}
           className="focus-visible:ring-gd-green/40 min-w-0 flex-1 rounded-md outline-none after:absolute after:inset-0 focus-visible:ring-2"
         >
@@ -160,7 +172,7 @@ function Chat({
               <span className="truncate">{chat.project}</span>
             </span>
           ) : null}
-        </Link>
+        </AheadLink>
         <div className="relative z-10 flex shrink-0 items-center gap-1">
           {canWrite && !replying ? (
             <Button
@@ -181,7 +193,6 @@ function Chat({
                 variant="ghost"
                 size="icon-sm"
                 aria-label={`Mark ${name} as read`}
-                disabled={reading}
                 onClick={markRead}
               >
                 <Check />
@@ -238,7 +249,6 @@ function Chat({
             rows={2}
             value={text}
             maxLength={4000}
-            disabled={sending}
             aria-label={`Reply in ${name}`}
             placeholder="Write a reply"
             onChange={(event) => setText(event.target.value)}
@@ -261,13 +271,12 @@ function Chat({
               type="button"
               variant="ghost"
               size="lg"
-              disabled={sending}
               onClick={() => onReply(false)}
             >
               Cancel
             </Button>
-            <Button type="submit" size="lg" disabled={sending || !text.trim()}>
-              {sending ? <Spinner /> : <SendHorizontal />}
+            <Button type="submit" size="lg" disabled={!text.trim()}>
+              <SendHorizontal />
               Send
             </Button>
           </div>

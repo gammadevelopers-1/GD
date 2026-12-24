@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { AdminShell } from "@/components/admin/admin-shell";
+import { RefreshOld } from "@/components/admin/ahead";
 import { OnlinePing } from "@/components/admin/online-ping";
 import { PushSetup } from "@/components/admin/push-prompt";
 import { RouteNotice } from "@/components/admin/route-notice";
@@ -39,6 +40,7 @@ export default async function AdminLayout({
       defaultTheme={readTheme(cookieStore.get(THEME_COOKIE)?.value)}
     >
       <OnlinePing />
+      <RefreshOld />
       <PushSetup pushKey={pushKey()} />
       <RouteNotice />
       {children}

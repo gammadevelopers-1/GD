@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { LayoutDashboard } from "lucide-react";
 import { DashboardBodySkeleton } from "@/components/admin/dashboard-skeleton";
+import { DashboardTasks } from "@/components/admin/dashboard-tasks";
 import { EmptyState } from "@/components/admin/empty-state";
 import { HoverLink } from "@/components/admin/link-wait";
 import { MessageInbox } from "@/components/admin/message-inbox";
@@ -9,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { requireViewer, type Viewer } from "@/data/auth";
 import { getMessageInbox } from "@/data/notifications";
 import { getNextMeetings, MEETING_DAYS } from "@/data/overview";
+import { getBusyTasks } from "@/data/work";
 import { FOCUS_RING, PANEL } from "@/lib/admin-ui";
 import { formatShortDay, formatTime } from "@/lib/booking/schedule";
 import type { Call } from "@/lib/sales/types";
@@ -46,10 +48,12 @@ export default async function DashboardPage() {
 }
 
 async function DashboardBody({ viewer }: { viewer: Viewer }) {
-  const chats = canSee(viewer, "projects") || canSee(viewer, "chat");
-  const [next, inbox] = await Promise.all([
+  const seesTasks = canSee(viewer, "projects");
+  const chats = seesTasks || canSee(viewer, "chat");
+  const [next, inbox, tasks] = await Promise.all([
     getNextMeetings(viewer),
     chats ? getMessageInbox() : null,
+    seesTasks ? getBusyTasks(viewer.id) : null,
   ]);
 
   if (!next && !inbox)
@@ -64,7 +68,14 @@ async function DashboardBody({ viewer }: { viewer: Viewer }) {
   return (
     <div className="space-y-5">
       {next ? <Meetings {...next} /> : null}
-      {inbox ? <MessageInbox chats={inbox.chats} /> : null}
+      {inbox ? (
+        <div
+          className={cn("grid items-start gap-5", tasks && "lg:grid-cols-2")}
+        >
+          <MessageInbox chats={inbox.chats} />
+          {tasks ? <DashboardTasks {...tasks} /> : null}
+        </div>
+      ) : null}
     </div>
   );
 }

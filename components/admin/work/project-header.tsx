@@ -20,7 +20,7 @@ import {
 import type { WorkProject } from "@/lib/work/tasks";
 
 export function ProjectHeader({
-  project,
+  project: saved,
   taskCount,
   canDelete,
   resources,
@@ -30,6 +30,8 @@ export function ProjectHeader({
   canDelete: boolean;
   resources: ProjectResources;
 }) {
+  const [renamed, setRenamed] = useState<string | null>(null);
+  const project = { ...saved, name: renamed ?? saved.name };
   const [open, setOpen] = useState<"edit" | "delete" | "resources" | null>(
     null,
   );
@@ -97,6 +99,7 @@ export function ProjectHeader({
 
       <EditProjectDialog
         project={project}
+        onName={setRenamed}
         open={open === "edit"}
         onOpenChange={show("edit")}
       />

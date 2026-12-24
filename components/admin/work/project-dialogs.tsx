@@ -31,10 +31,13 @@ import type { WorkPerson, WorkProject } from "@/lib/work/tasks";
 
 export function EditProjectDialog({
   project,
+  onName,
   open,
   onOpenChange,
 }: {
   project: WorkProject;
+  // Shows the new name before it is saved, null shows the saved one again.
+  onName: (name: string | null) => void;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
@@ -47,7 +50,11 @@ export function EditProjectDialog({
             Click the logo to change it. A new logo is saved right away.
           </DialogDescription>
         </DialogHeader>
-        <EditProject project={project} onDone={() => onOpenChange(false)} />
+        <EditProject
+          project={project}
+          onName={onName}
+          onDone={() => onOpenChange(false)}
+        />
       </DialogContent>
     </Dialog>
   );
@@ -55,28 +62,24 @@ export function EditProjectDialog({
 
 function EditProject({
   project,
+  onName,
   onDone,
 }: {
   project: WorkProject;
+  onName: (name: string | null) => void;
   onDone: () => void;
 }) {
-  const router = useRouter();
   const [name, setName] = useState(project.name);
-  const [pending, startTransition] = useTransition();
   const clean = name.trim();
 
-  function save() {
-    if (clean === project.name) return onDone();
-    startTransition(async () => {
-      const result = await renameProject(project.id, clean).catch(() => null);
-      if (!result?.ok) {
-        toast.error(result?.error ?? "The name was not saved. Try again.");
-        return;
-      }
-      toast.success("Project saved");
-      onDone();
-      router.refresh();
-    });
+  async function save() {
+    onDone();
+    if (clean === project.name) return;
+    onName(clean);
+    const result = await renameProject(project.id, clean).catch(() => null);
+    if (result?.ok) toast.success("Project saved");
+    else toast.error(result?.error ?? "The name was not saved. Try again.");
+    onName(null);
   }
 
   return (
@@ -84,7 +87,7 @@ function EditProject({
       className="grid gap-5"
       onSubmit={(event) => {
         event.preventDefault();
-        if (clean) save();
+        if (clean) void save();
       }}
     >
       <div className="flex items-end gap-3">
@@ -117,9 +120,9 @@ function EditProject({
         <button
           type="submit"
           className={cn(BUTTON_PRIMARY, "h-10 md:h-8")}
-          disabled={pending || !clean}
+          disabled={!clean}
         >
-          {pending ? "Saving…" : "Save"}
+          Save
         </button>
       </DialogFooter>
     </form>
@@ -138,10 +141,10 @@ export function DeleteProjectDialog({
   onOpenChange: (open: boolean) => void;
 }) {
   const router = useRouter();
-  const [pending, startTransition] = useTransition();
+  const [pending, startRemoving] = useTransition();
 
   function remove() {
-    startTransition(async () => {
+    startRemoving(async () => {
       const result = await deleteProject(project.id).catch(() => null);
       if (!result?.ok) {
         toast.error(result?.error ?? "The project was not deleted. Try again.");

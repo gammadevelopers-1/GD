@@ -1,6 +1,11 @@
 import "server-only";
 
-import type { ChatFile, ChatQuote, ChatReaction } from "@/lib/chat/messages";
+import {
+  previewText,
+  type ChatFile,
+  type ChatQuote,
+  type ChatReaction,
+} from "@/lib/chat/messages";
 import { chatPhotoUrl } from "@/lib/chat/people";
 import { createClient } from "@/lib/supabase/server";
 import {
@@ -136,6 +141,92 @@ export async function getTasks(filters: TaskFilters): Promise<WorkTask[]> {
   const { data } = await query;
   const tasks = (data ?? []).map((row) => toTask(row as Row));
   return filters.oldestFirst ? tasks.reverse() : tasks;
+}
+
+export const BUSY_DAYS = 7;
+
+// Updates that are work on the task. A new date or person is only planning.
+const WORK_UPDATES = [
+  "status",
+  "description",
+  "video",
+  "links",
+  "files",
+  "keys",
+];
+
+export type TaskNews = {
+  mine: boolean;
+  authorName: string;
+  text: string;
+  createdAt: string;
+};
+export type BusyTask = { task: WorkTask; news: TaskNews | null };
+
+// Open tasks by what happened on them lately, newest first.
+export async function getBusyTasks(viewerId: string) {
+  const supabase = await createClient();
+  const since = new Date(Date.now() - BUSY_DAYS * 86_400_000).toISOString();
+  const lately = () =>
+    supabase
+      .from("app_work_task_messages")
+      .select("task_id, author_id, author_name, body, files, created_at")
+      .is("deleted_at", null)
+      .gte("created_at", since)
+      .order("created_at", { ascending: false })
+      .limit(500);
+  const [{ data: rows }, { data: updates }, { data: messages }] =
+    await Promise.all([
+      supabase
+        .from("app_work_tasks")
+        .select(TASK_COLUMNS)
+        .neq("status", "done")
+        .order("number", { ascending: false })
+        .limit(500),
+      lately().in("activity", WORK_UPDATES),
+      lately().is("activity", null),
+    ]);
+
+  const newest = (list: Row[] | null) => {
+    const byTask = new Map<string, TaskNews>();
+    for (const row of list ?? []) {
+      const id = String(row.task_id);
+      if (byTask.has(id)) continue;
+      byTask.set(id, {
+        mine: row.author_id === viewerId,
+        authorName: String(row.author_name || "Someone"),
+        text: previewText({
+          body: String(row.body ?? ""),
+          files: toFiles(row.files),
+        }),
+        createdAt: String(row.created_at),
+      });
+    }
+    return byTask;
+  };
+  const worked = newest(updates);
+  const chatted = newest(messages);
+
+  const working: BusyTask[] = [];
+  const chatOnly: BusyTask[] = [];
+  const quiet: BusyTask[] = [];
+  for (const row of rows ?? []) {
+    const task = toTask(row as Row);
+    const work = worked.get(task.id);
+    const chat = chatted.get(task.id);
+    if (work || task.status === "in_progress" || task.status === "in_review")
+      working.push({ task, news: work ?? null });
+    else if (chat) chatOnly.push({ task, news: chat });
+    else quiet.push({ task, news: null });
+  }
+  const byNews = (a: BusyTask, b: BusyTask) =>
+    Date.parse(b.news?.createdAt ?? "1970-01-01") -
+    Date.parse(a.news?.createdAt ?? "1970-01-01");
+  return {
+    working: working.sort(byNews),
+    chatOnly: chatOnly.sort(byNews),
+    quiet,
+  };
 }
 
 export async function getTaskByNumber(number: number) {

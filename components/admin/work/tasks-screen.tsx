@@ -1,8 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState, useTransition } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import {
+  useEffect,
+  useOptimistic,
+  useState,
+  useTransition,
+  type TransitionStartFunction,
+} from "react";
 import { Link2, ListChecks, Pencil, Plus, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 
@@ -11,7 +17,9 @@ import {
   deleteTask,
   setTaskStatus,
   updateTask,
+  type TaskInput,
 } from "@/app/(admin)/tasks/actions";
+import { AheadLink, useAhead } from "@/components/admin/ahead";
 import { useCanChange } from "@/components/admin/can-change";
 import { EmptyState } from "@/components/admin/empty-state";
 import { rememberList } from "@/components/admin/work/came-from";
@@ -52,7 +60,9 @@ import {
   TONE_SOFT,
 } from "@/lib/admin-ui";
 import { useSearchScope } from "@/lib/hooks/use-search-scope";
+import { useTaskChanges } from "@/lib/hooks/use-task-changes";
 import { cn } from "@/lib/utils";
+import { readTaskFilters } from "@/lib/work/filters";
 import {
   TASK_STATUSES,
   TASK_STATUS_LABEL,
@@ -77,8 +87,48 @@ type FilterValues = {
   q: string;
 };
 
+type FormState = { key: number; task?: WorkTask; start: TaskStart };
+
+// A task as the list shows it, before the server has answered.
+function preview(
+  input: TaskInput,
+  people: WorkPerson[],
+  projects: WorkProject[],
+) {
+  const project = projects.find((item) => item.id === input.projectId);
+  const nameOf = (id?: string | null) =>
+    people.find((person) => person.id === id)?.name ?? null;
+  return {
+    title: input.title.trim(),
+    description: input.description ?? "",
+    projectId: input.projectId,
+    projectName: project?.name ?? null,
+    projectLogo: project?.logo ?? null,
+    projectLogoDark: project?.logoDark ?? null,
+    personId: input.personId,
+    personName: nameOf(input.personId),
+    managerId: input.managerId ?? null,
+    managerName: nameOf(input.managerId),
+    date: input.date,
+    status: input.status,
+    priority: input.priority,
+    expectedHours: input.expectedHours,
+  };
+}
+
+// The server leaves out what the filters do not match, so the list does too.
+function fits(task: WorkTask, filters: FilterValues) {
+  const { range, person, project, status } = filters;
+  return (
+    (!range || (task.date >= range.from && task.date <= range.to)) &&
+    (!person || task.personId === person) &&
+    (!project || task.projectId === project) &&
+    (!status || task.status === status)
+  );
+}
+
 export function TasksScreen({
-  tasks,
+  tasks: saved,
   people,
   projects,
   today,
@@ -100,9 +150,92 @@ export function TasksScreen({
   filters: FilterValues;
   inProject?: boolean;
 }) {
-  const [creating, setCreating] = useState(false);
-  const [editing, setEditing] = useState<WorkTask | null>(null);
+  const router = useRouter();
+  const [form, setForm] = useState<FormState | null>(null);
+  const [formOpen, setFormOpen] = useState(false);
+  const [loading, startLoading] = useTransition();
+  const { tasks: changed, run } = useTaskChanges(saved);
+  const tasks = changed.filter((task) => fits(task, filters));
   useEffect(rememberList);
+
+  function openForm(start: TaskStart, task?: WorkTask) {
+    setForm((last) => ({ key: (last?.key ?? 0) + 1, task, start }));
+    setFormOpen(true);
+  }
+
+  const newTask = () =>
+    openForm({
+      title: "",
+      description: "",
+      projectId: filters.project || null,
+      personId: filters.person || null,
+      managerId: me,
+      date: today,
+      status: "todo",
+      priority: "medium",
+      expectedHours: null,
+    });
+
+  function failed(
+    error: string | undefined,
+    start: TaskStart,
+    task?: WorkTask,
+  ) {
+    toast.error(error ?? "The task was not saved. Try again.", {
+      duration: Infinity,
+      closeButton: true,
+      action: { label: "Open it again", onClick: () => openForm(start, task) },
+    });
+  }
+
+  async function saveTask(
+    input: TaskInput & TaskStart,
+    known: WorkProject[],
+    task?: WorkTask,
+  ) {
+    const patch = preview(input, people, known);
+    if (task) {
+      const result = await run({ kind: "edit", task, patch }, () =>
+        updateTask(task.id, input),
+      );
+      if (!result?.ok) return failed(result?.error, input, task);
+      toast.success(`${taskCode(task.number)} saved`);
+      if (result.data.left) router.refresh();
+      return;
+    }
+    const draft: WorkTask = {
+      ...patch,
+      id: crypto.randomUUID(),
+      number: 0,
+      videoUrl: null,
+      links: "",
+      linkTitles: {},
+      createdBy: viewer.id,
+      updatedAt: "",
+    };
+    const result = await run({ kind: "add", task: draft }, () =>
+      createTask(input),
+    );
+    if (result?.ok) toast.success(`${taskCode(result.data.number)} added`);
+    else failed(result?.error, input);
+  }
+
+  async function changeStatus(task: WorkTask, status: TaskStatus) {
+    const result = await run({ kind: "edit", task, patch: { status } }, () =>
+      setTaskStatus(task.id, status),
+    );
+    if (!result?.ok)
+      toast.error(result?.error ?? "The status was not saved. Try again.");
+  }
+
+  async function removeTask(task: WorkTask) {
+    const result = await run({ kind: "remove", task }, () =>
+      deleteTask(task.id),
+    );
+    if (result?.ok) toast.success(`${taskCode(task.number)} deleted`);
+    else toast.error(result?.error ?? "The task was not deleted. Try again.");
+  }
+
   const done = tasks.filter((task) => task.status === "done").length;
   const filtered =
     filters.range !== null ||
@@ -114,12 +247,7 @@ export function TasksScreen({
     );
   const canChange = useCanChange();
   const addButton = canChange ? (
-    <Button
-      type="button"
-      variant="admin-cta"
-      size="admin-lg"
-      onClick={() => setCreating(true)}
-    >
+    <Button type="button" variant="admin-cta" size="admin-lg" onClick={newTask}>
       <Plus className="size-4" />
       New task
     </Button>
@@ -154,6 +282,8 @@ export function TasksScreen({
         usual={usual}
         filters={filters}
         inProject={inProject}
+        pending={loading}
+        start={startLoading}
       />
 
       <div className="flex items-end justify-between gap-3">
@@ -172,7 +302,10 @@ export function TasksScreen({
             viewer.owner || (canChange && task.createdBy === viewer.id)
           }
           inProject={inProject}
-          onEdit={setEditing}
+          loading={loading}
+          onEdit={(task) => openForm(task, task)}
+          onStatus={changeStatus}
+          onRemove={removeTask}
         />
       ) : (
         <EmptyState
@@ -191,29 +324,12 @@ export function TasksScreen({
       )}
 
       <TaskDialog
-        open={creating}
-        onOpenChange={setCreating}
+        open={formOpen}
+        onOpenChange={setFormOpen}
         people={people}
         projects={projects}
-        start={{
-          title: "",
-          description: "",
-          projectId: filters.project || null,
-          personId: filters.person || null,
-          managerId: me,
-          date: today,
-          status: "todo",
-          priority: "medium",
-          expectedHours: null,
-        }}
-      />
-      <TaskDialog
-        open={editing !== null}
-        onOpenChange={() => setEditing(null)}
-        people={people}
-        projects={projects}
-        task={editing ?? undefined}
-        start={editing}
+        form={form}
+        onSave={saveTask}
       />
     </div>
   );
@@ -224,8 +340,10 @@ function Filters({
   projects,
   today,
   usual,
-  filters,
+  filters: loaded,
   inProject,
+  pending,
+  start,
 }: {
   people: WorkPerson[];
   projects: WorkProject[];
@@ -233,20 +351,35 @@ function Filters({
   usual: DayRange;
   filters: FilterValues;
   inProject: boolean;
+  pending: boolean;
+  start: TransitionStartFunction;
 }) {
   const router = useRouter();
   const pathname = usePathname();
-  const [pending, startTransition] = useTransition();
+  const current = useSearchParams().toString();
+  // What was just picked, before its tasks are here.
+  const [picked, pick] = useOptimistic(current);
+  const filters: FilterValues =
+    picked === current
+      ? loaded
+      : {
+          ...readTaskFilters(
+            Object.fromEntries(new URLSearchParams(picked)),
+            usual,
+          ),
+          ...(inProject ? { project: loaded.project } : null),
+        };
 
   function go(change: Record<string, string | null>) {
-    const next = new URLSearchParams(window.location.search);
+    const next = new URLSearchParams(picked);
     next.delete("week");
     for (const [name, value] of Object.entries(change)) {
       if (value) next.set(name, value);
       else next.delete(name);
     }
     const query = next.toString();
-    startTransition(() => {
+    start(() => {
+      pick(query);
       router.replace(query ? `${pathname}?${query}` : pathname, {
         scroll: false,
       });
@@ -268,7 +401,7 @@ function Filters({
         "this project")
       : "Tasks",
     placeholder: "Title or T-12",
-    value: filters.q,
+    value: loaded.q,
     busy: pending,
     search: (text) => go({ q: text || null }),
   });
@@ -374,42 +507,30 @@ function TaskTable({
   people,
   canDelete,
   inProject,
+  loading,
   onEdit,
+  onStatus,
+  onRemove,
 }: {
   tasks: WorkTask[];
   people: WorkPerson[];
   canDelete: (task: WorkTask) => boolean;
   inProject: boolean;
+  loading: boolean;
   onEdit: (task: WorkTask) => void;
+  onStatus: (task: WorkTask, status: TaskStatus) => void;
+  onRemove: (task: WorkTask) => void;
 }) {
-  const router = useRouter();
-  const canChange = useCanChange();
   const [target, setTarget] = useState<WorkTask | null>(null);
-  const [deleting, setDeleting] = useState(false);
-
-  function remove() {
-    if (!target) return;
-    const code = taskCode(target.number);
-    setDeleting(true);
-    deleteTask(target.id)
-      .then((result) => {
-        setDeleting(false);
-        if (!result.ok) {
-          toast.error(result.error);
-          return;
-        }
-        setTarget(null);
-        toast.success(`${code} deleted`);
-        router.refresh();
-      })
-      .catch(() => {
-        setDeleting(false);
-        toast.error("The task was not deleted. Try again.");
-      });
-  }
 
   return (
-    <div className={cn(PANEL, "overflow-hidden bg-white")}>
+    <div
+      className={cn(
+        PANEL,
+        "overflow-hidden bg-white transition-opacity duration-150",
+        loading && "opacity-50",
+      )}
+    >
       <div className="overflow-x-auto">
         <table className="w-full min-w-[1060px] text-left text-sm">
           <thead>
@@ -434,181 +555,216 @@ function TaskTable({
           </thead>
           <tbody>
             {tasks.map((task) => (
-              <tr
+              <TaskRow
                 key={task.id}
-                onClick={() => router.push(`/tasks/${task.number}`)}
-                className="group cursor-pointer border-b border-black/[0.05] transition-colors duration-150 last:border-0 hover:bg-black/[0.025]"
-              >
-                <td className="px-4 py-3 font-mono text-xs whitespace-nowrap text-black/55">
-                  {taskCode(task.number)}
-                </td>
-                <td className="max-w-[340px] px-3 py-3">
-                  <Link
-                    href={`/tasks/${task.number}`}
-                    onClick={(event) => event.stopPropagation()}
-                    className="text-foreground line-clamp-2 font-medium hover:underline"
-                  >
-                    {task.title}
-                  </Link>
-                </td>
-                {inProject ? null : (
-                  <td className="px-3 py-3 whitespace-nowrap">
-                    {task.projectId ? (
-                      <Link
-                        href={`/tasks/projects/${task.projectId}`}
-                        onClick={(event) => event.stopPropagation()}
-                        className="group/project inline-flex items-center gap-1.5 text-black/70 hover:text-black"
-                      >
-                        <ProjectLogo
-                          name={task.projectName ?? ""}
-                          logo={task.projectLogo}
-                          logoDark={task.projectLogoDark}
-                          size="sm"
-                        />
-                        <span className="underline decoration-black/20 underline-offset-2 group-hover/project:decoration-black/50">
-                          {task.projectName}
-                        </span>
-                      </Link>
-                    ) : (
-                      <span className="text-black/55">—</span>
-                    )}
-                  </td>
-                )}
-                <td className="px-3 py-3 whitespace-nowrap text-black/70">
-                  {task.personId && task.personName ? (
-                    <PersonName
-                      person={
-                        people.find(
-                          (person) => person.id === task.personId,
-                        ) ?? {
-                          id: task.personId,
-                          name: task.personName,
-                          profileId: null,
-                        }
-                      }
-                    />
-                  ) : (
-                    <span className="text-black/55">No one</span>
-                  )}
-                </td>
-                <td className="px-3 py-3 text-black/70">
-                  <PriorityMark priority={task.priority} />
-                </td>
-                <td className="px-3 py-3 whitespace-nowrap text-black/70 tabular-nums">
-                  {task.expectedHours === null ? (
-                    <span className="text-black/55">Not set</span>
-                  ) : (
-                    `${task.expectedHours}h`
-                  )}
-                </td>
-                <td className="px-3 py-3 whitespace-nowrap text-black/70">
-                  {dayLabel(task.date)}
-                </td>
-                <td className="px-3 py-3 font-mono text-xs whitespace-nowrap text-black/55">
-                  {weekLabel(task.date)}
-                </td>
-                <td
-                  className="px-4 py-2.5"
-                  onClick={(event) => event.stopPropagation()}
-                >
-                  <InlineStatus task={task} />
-                </td>
-                <td
-                  className="py-2.5 pr-3 text-right"
-                  onClick={(event) => event.stopPropagation()}
-                >
-                  <div className="flex justify-end">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-sm"
-                      aria-label={`Copy link to ${taskCode(task.number)}`}
-                      title="Copy link"
-                      className="text-black/55"
-                      onClick={() => copyLink(task)}
-                    >
-                      <Link2 />
-                    </Button>
-                    {canChange ? (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-sm"
-                        aria-label={`Edit ${taskCode(task.number)}`}
-                        title="Edit task"
-                        className="text-black/55"
-                        onClick={() => onEdit(task)}
-                      >
-                        <Pencil />
-                      </Button>
-                    ) : null}
-                    {canDelete(task) ? (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-sm"
-                        aria-label={`Delete ${taskCode(task.number)}`}
-                        title="Delete task"
-                        className="hover:bg-destructive/10 hover:text-destructive text-black/55"
-                        onClick={() => setTarget(task)}
-                      >
-                        <Trash2 />
-                      </Button>
-                    ) : null}
-                  </div>
-                </td>
-              </tr>
+                task={task}
+                person={people.find((person) => person.id === task.personId)}
+                canDelete={canDelete(task)}
+                inProject={inProject}
+                onEdit={onEdit}
+                onStatus={onStatus}
+                onDelete={setTarget}
+              />
             ))}
           </tbody>
         </table>
       </div>
       <ConfirmDialog
         open={target !== null}
-        onClose={() => (deleting ? null : setTarget(null))}
+        onClose={() => setTarget(null)}
         question={
           target ? `Delete ${taskCode(target.number)}?` : "Delete task?"
         }
         note={target?.title}
         confirm="Delete"
-        pending={deleting}
-        onConfirm={remove}
+        onConfirm={() => {
+          if (target) onRemove(target);
+          setTarget(null);
+        }}
       />
     </div>
   );
 }
 
-function InlineStatus({ task }: { task: WorkTask }) {
+function TaskRow({
+  task,
+  person,
+  canDelete,
+  inProject,
+  onEdit,
+  onStatus,
+  onDelete,
+}: {
+  task: WorkTask;
+  person?: WorkPerson;
+  canDelete: boolean;
+  inProject: boolean;
+  onEdit: (task: WorkTask) => void;
+  onStatus: (task: WorkTask, status: TaskStatus) => void;
+  onDelete: (task: WorkTask) => void;
+}) {
   const router = useRouter();
   const canChange = useCanChange();
-  const [status, setStatus] = useState<TaskStatus>(task.status);
-  const [pending, startTransition] = useTransition();
+  const href = `/tasks/${task.number}`;
+  const { prefetch, opening, ...hover } = useAhead(href);
+  // It gets its number from the server.
+  const adding = task.number === 0;
 
-  useEffect(() => setStatus(task.status), [task.status]);
+  return (
+    <tr
+      aria-busy={adding}
+      onPointerEnter={hover.onPointerEnter}
+      onPointerLeave={hover.onPointerLeave}
+      onTouchStart={hover.onTouchStart}
+      onClick={() => {
+        opening();
+        router.push(href);
+      }}
+      className={cn(
+        "group cursor-pointer border-b border-black/[0.05] transition-colors duration-150 last:border-0 hover:bg-black/[0.025]",
+        adding && "pointer-events-none opacity-60",
+      )}
+    >
+      <td className="px-4 py-3 font-mono text-xs whitespace-nowrap text-black/55">
+        {adding ? "New" : taskCode(task.number)}
+      </td>
+      <td className="max-w-[340px] px-3 py-3">
+        <Link
+          href={href}
+          prefetch={adding ? false : prefetch}
+          onClick={(event) => {
+            event.stopPropagation();
+            opening();
+          }}
+          className="text-foreground line-clamp-2 font-medium hover:underline"
+        >
+          {task.title}
+        </Link>
+      </td>
+      {inProject ? null : (
+        <td className="px-3 py-3 whitespace-nowrap">
+          {task.projectId ? (
+            <AheadLink
+              href={`/tasks/projects/${task.projectId}`}
+              onClick={(event) => event.stopPropagation()}
+              className="group/project inline-flex items-center gap-1.5 text-black/70 hover:text-black"
+            >
+              <ProjectLogo
+                name={task.projectName ?? ""}
+                logo={task.projectLogo}
+                logoDark={task.projectLogoDark}
+                size="sm"
+              />
+              <span className="underline decoration-black/20 underline-offset-2 group-hover/project:decoration-black/50">
+                {task.projectName}
+              </span>
+            </AheadLink>
+          ) : (
+            <span className="text-black/55">—</span>
+          )}
+        </td>
+      )}
+      <td className="px-3 py-3 whitespace-nowrap text-black/70">
+        {task.personId && task.personName ? (
+          <PersonName
+            person={
+              person ?? {
+                id: task.personId,
+                name: task.personName,
+                profileId: null,
+              }
+            }
+          />
+        ) : (
+          <span className="text-black/55">No one</span>
+        )}
+      </td>
+      <td className="px-3 py-3 text-black/70">
+        <PriorityMark priority={task.priority} />
+      </td>
+      <td className="px-3 py-3 whitespace-nowrap text-black/70 tabular-nums">
+        {task.expectedHours === null ? (
+          <span className="text-black/55">Not set</span>
+        ) : (
+          `${task.expectedHours}h`
+        )}
+      </td>
+      <td className="px-3 py-3 whitespace-nowrap text-black/70">
+        {dayLabel(task.date)}
+      </td>
+      <td className="px-3 py-3 font-mono text-xs whitespace-nowrap text-black/55">
+        {weekLabel(task.date)}
+      </td>
+      <td className="px-4 py-2.5" onClick={(event) => event.stopPropagation()}>
+        <InlineStatus task={task} onChange={onStatus} />
+      </td>
+      <td
+        className="py-2.5 pr-3 text-right"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <div className="flex justify-end">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            aria-label={`Copy link to ${taskCode(task.number)}`}
+            title="Copy link"
+            className="text-black/55"
+            onClick={() => copyLink(task)}
+          >
+            <Link2 />
+          </Button>
+          {canChange ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              aria-label={`Edit ${taskCode(task.number)}`}
+              title="Edit task"
+              className="text-black/55"
+              onClick={() => onEdit(task)}
+            >
+              <Pencil />
+            </Button>
+          ) : null}
+          {canDelete ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              aria-label={`Delete ${taskCode(task.number)}`}
+              title="Delete task"
+              className="hover:bg-destructive/10 hover:text-destructive text-black/55"
+              onClick={() => onDelete(task)}
+            >
+              <Trash2 />
+            </Button>
+          ) : null}
+        </div>
+      </td>
+    </tr>
+  );
+}
 
-  function change(next: TaskStatus) {
-    const before = status;
-    setStatus(next);
-    startTransition(async () => {
-      const result = await setTaskStatus(task.id, next);
-      if (!result.ok) {
-        setStatus(before);
-        toast.error(result.error);
-        return;
-      }
-      router.refresh();
-    });
-  }
+function InlineStatus({
+  task,
+  onChange,
+}: {
+  task: WorkTask;
+  onChange: (task: WorkTask, status: TaskStatus) => void;
+}) {
+  const canChange = useCanChange();
+  const { status } = task;
 
   return (
     <div className="relative inline-flex">
       <select
         aria-label={`Status of ${taskCode(task.number)}`}
         value={status}
-        disabled={pending || !canChange}
-        onChange={(event) => change(event.target.value as TaskStatus)}
+        disabled={!canChange}
+        onChange={(event) => onChange(task, event.target.value as TaskStatus)}
         className={cn(
           "cursor-pointer appearance-none rounded-full border py-1 pr-7 pl-2.5 text-[11.5px] font-medium outline-none disabled:cursor-default",
-          pending && "opacity-60",
           !canChange && "pr-2.5",
           TONE_SOFT[TASK_STATUS_TONE[status]],
         )}
@@ -652,35 +808,43 @@ type TaskStart = Pick<
   | "expectedHours"
 >;
 
+type SaveTask = (
+  input: TaskInput & TaskStart,
+  projects: WorkProject[],
+  task?: WorkTask,
+) => void;
+
 function TaskDialog({
   open,
   onOpenChange,
-  start,
+  form,
   ...rest
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   people: WorkPerson[];
   projects: WorkProject[];
-  // Set when changing a task, left out for a new one.
-  task?: WorkTask;
-  start: TaskStart | null;
+  // Has a task when changing one.
+  form: FormState | null;
+  onSave: SaveTask;
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>
-            {rest.task ? `Edit ${taskCode(rest.task.number)}` : "New task"}
+            {form?.task ? `Edit ${taskCode(form.task.number)}` : "New task"}
           </DialogTitle>
           <DialogDescription>
             Files, links, keys and the chat are on the task&apos;s own page.
           </DialogDescription>
         </DialogHeader>
-        {start ? (
+        {form ? (
           <TaskForm
             {...rest}
-            start={start}
+            key={form.key}
+            task={form.task}
+            start={form.start}
             onDone={() => onOpenChange(false)}
           />
         ) : null}
@@ -694,15 +858,16 @@ function TaskForm({
   projects: known,
   task,
   start,
+  onSave,
   onDone,
 }: {
   people: WorkPerson[];
   projects: WorkProject[];
   task?: WorkTask;
   start: TaskStart;
+  onSave: SaveTask;
   onDone: () => void;
 }) {
-  const router = useRouter();
   const [made, setMade] = useState<WorkProject[]>([]);
   const projects = [
     ...known,
@@ -719,7 +884,6 @@ function TaskForm({
   const [hours, setHours] = useState(
     start.expectedHours === null ? "" : String(start.expectedHours),
   );
-  const [pending, startTransition] = useTransition();
 
   function save(keepOpen: boolean) {
     const expectedHours = readHours(hours);
@@ -738,31 +902,12 @@ function TaskForm({
       priority,
       expectedHours,
     };
-    startTransition(async () => {
-      if (task) {
-        const result = await updateTask(task.id, input).catch(() => null);
-        if (!result?.ok) {
-          toast.error(result?.error ?? "The task was not saved. Try again.");
-          return;
-        }
-        toast.success(`${taskCode(task.number)} saved`);
-        onDone();
-        router.refresh();
-        return;
-      }
-      const result = await createTask(input).catch(() => null);
-      if (!result?.ok) {
-        toast.error(result?.error ?? "The task was not saved. Try again.");
-        return;
-      }
-      toast.success(`${taskCode(result.data.number)} added`);
-      router.refresh();
-      if (keepOpen) {
-        setTitle("");
-        setDescription("");
-        setHours("");
-      } else onDone();
-    });
+    onSave(input, projects, task);
+    if (keepOpen) {
+      setTitle("");
+      setDescription("");
+      setHours("");
+    } else onDone();
   }
 
   return (
@@ -852,7 +997,7 @@ function TaskForm({
           <button
             type="button"
             className={cn(BUTTON_SECONDARY, "h-10 md:h-8")}
-            disabled={pending || !title.trim()}
+            disabled={!title.trim()}
             onClick={() => save(true)}
           >
             Save and add another
@@ -861,9 +1006,9 @@ function TaskForm({
         <button
           type="submit"
           className={cn(BUTTON_PRIMARY, "h-10 md:h-8")}
-          disabled={pending || !title.trim()}
+          disabled={!title.trim()}
         >
-          {pending ? "Saving…" : "Save task"}
+          Save task
         </button>
       </DialogFooter>
     </form>

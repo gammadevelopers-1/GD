@@ -1,9 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
 import { Pencil } from "lucide-react";
 
+import { AheadLink } from "@/components/admin/ahead";
 import { WriteOnly } from "@/components/admin/can-change";
 import { EditProjectDialog } from "@/components/admin/work/project-dialogs";
 import { ProjectLogo } from "@/components/admin/work/project-logo";
@@ -15,7 +15,12 @@ import type { WorkProject } from "@/lib/work/tasks";
 
 type Row = WorkProject & { open: number; done: number };
 
-export function ProjectList({ projects }: { projects: Row[] }) {
+export function ProjectList({ projects: saved }: { projects: Row[] }) {
+  const [renamed, setRenamed] = useState<Record<string, string | null>>({});
+  const projects = saved.map((item) => ({
+    ...item,
+    name: renamed[item.id] ?? item.name,
+  }));
   const [editing, setEditing] = useState<string | null>(null);
   const words = useQuery().trim().toLowerCase();
   const shown = projects.filter(({ name }) =>
@@ -38,7 +43,7 @@ export function ProjectList({ projects }: { projects: Row[] }) {
             key={item.id}
             className="flex items-center border-b border-black/[0.05] pr-2 transition-colors last:border-0 hover:bg-black/[0.025] sm:pr-3"
           >
-            <Link
+            <AheadLink
               href={`/tasks/projects/${item.id}`}
               className="flex min-w-0 flex-1 items-center gap-3 py-3.5 pr-3 pl-4 sm:pl-5"
             >
@@ -54,7 +59,7 @@ export function ProjectList({ projects }: { projects: Row[] }) {
               <span className="shrink-0 text-xs text-black/55 tabular-nums">
                 {item.open} open · {item.done} done
               </span>
-            </Link>
+            </AheadLink>
             <WriteOnly>
               <Button
                 type="button"
@@ -74,6 +79,9 @@ export function ProjectList({ projects }: { projects: Row[] }) {
       {project ? (
         <EditProjectDialog
           project={project}
+          onName={(name) =>
+            setRenamed((names) => ({ ...names, [project.id]: name }))
+          }
           open
           onOpenChange={() => setEditing(null)}
         />

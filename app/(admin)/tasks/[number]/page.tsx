@@ -39,10 +39,11 @@ export default async function TaskPage({ params }: Props) {
   ]);
   if (!task) notFound();
 
-  const [extraIds, messages, files] = await Promise.all([
+  const [extraIds, messages, files, taskKeys] = await Promise.all([
     getTaskExtraPeople(task.id),
     getTaskMessages(task.id),
     getFiles({ kind: "task", id: task.id }),
+    getTaskKeys(task.id),
   ]);
   const mine = people.find((person) => person.profileId === viewer.id);
   const onTask =
@@ -53,8 +54,6 @@ export default async function TaskPage({ params }: Props) {
         task.managerId === mine.id ||
         extraIds.includes(mine.id)),
     );
-
-  const keys = onTask ? await getTaskKeys(task.id) : null;
 
   return (
     <TaskEditor
@@ -67,7 +66,7 @@ export default async function TaskPage({ params }: Props) {
         (canChange(viewer, "projects") && task.createdBy === viewer.id)
       }
       files={files}
-      keys={keys}
+      keys={onTask ? taskKeys : null}
       chat={{
         me: viewer.id,
         owner: viewer.role === "owner",

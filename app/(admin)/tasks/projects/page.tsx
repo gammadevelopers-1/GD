@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { FolderKanban, ListChecks } from "lucide-react";
 
+import { AheadLink } from "@/components/admin/ahead";
 import { WriteOnly } from "@/components/admin/can-change";
 import { EmptyState } from "@/components/admin/empty-state";
 import { PageSearch } from "@/components/admin/page-search";
@@ -26,10 +26,13 @@ export default async function WorkProjectsPage() {
           Projects
         </h1>
         <div className="flex gap-2">
-          <Link href="/tasks" className={cn(BUTTON_SECONDARY, "h-10 md:h-8")}>
+          <AheadLink
+            href="/tasks"
+            className={cn(BUTTON_SECONDARY, "h-10 md:h-8")}
+          >
             <ListChecks className="size-4" />
             All tasks
-          </Link>
+          </AheadLink>
           <WriteOnly>
             <NewProjectInline />
           </WriteOnly>
