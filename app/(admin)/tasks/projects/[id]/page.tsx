@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
+import { ProjectHere } from "@/components/admin/work/project-here";
 import { ProjectHeader } from "@/components/admin/work/project-header";
 import { TasksScreen } from "@/components/admin/work/tasks-screen";
 import { requireTab } from "@/data/auth";
@@ -60,6 +61,7 @@ export default async function WorkProjectPage({ params, searchParams }: Props) {
 
   return (
     <div className="space-y-4">
+      <ProjectHere id={id} />
       <ProjectHeader
         project={project}
         taskCount={total}

@@ -448,6 +448,21 @@ export async function renameProject(
   return { ok: true };
 }
 
+export async function pinProject(
+  id: string,
+  pinned: boolean,
+): Promise<ActionResult> {
+  await requireViewer();
+  if (!isUuid(id)) return { ok: false, error: "Project not found." };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("app_work_project_pin", {
+    project: id,
+    pinned,
+  });
+  if (error) return { ok: false, error: "Could not save the pin. Try again." };
+  return { ok: true };
+}
+
 export async function deleteProject(id: string): Promise<ActionResult> {
   await requireRole(["owner"]);
   if (!isUuid(id)) return fail("That project was not found.");

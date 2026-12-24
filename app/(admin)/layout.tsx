@@ -9,6 +9,7 @@ import {
   ShellAccount,
   ShellBell,
   ShellChat,
+  ShellProjects,
   ShellTasks,
 } from "@/components/admin/shell-header";
 import { requireViewer } from "@/data/auth";
@@ -34,9 +35,12 @@ export default async function AdminLayout({
       bell={<ShellBell viewer={viewer} />}
       chat={canSee(viewer, "chat") ? <ShellChat /> : null}
       counts={{ projects: <ShellTasks /> }}
+      projects={canSee(viewer, "projects") ? <ShellProjects /> : null}
       account={<ShellAccount viewer={viewer} />}
       defaultSidebarOpen={defaultSidebarOpen}
-      defaultSalesOpen={cookieStore.get("sales_nav")?.value !== "closed"}
+      closedGroups={["projects_nav", "employees_nav", "sales_nav"].filter(
+        (name) => cookieStore.get(name)?.value === "closed",
+      )}
       defaultTheme={readTheme(cookieStore.get(THEME_COOKIE)?.value)}
     >
       <OnlinePing />

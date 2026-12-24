@@ -21,7 +21,7 @@ export type Tab = {
   label: string;
   href: string;
   icon: LucideIcon;
-  group?: "Sales";
+  group?: "Employees" | "Sales";
   exact?: boolean;
   also?: string;
   // open: everyone has it. owner: only the Super Admin has it.
@@ -62,6 +62,7 @@ export const TABS: Tab[] = [
     label: "Employees",
     href: "/employees",
     icon: IdCard,
+    group: "Employees",
     fixed: "owner",
   },
   {
@@ -69,6 +70,7 @@ export const TABS: Tab[] = [
     label: "Attendance",
     href: "/attendance",
     icon: CalendarCheck,
+    group: "Employees",
     fixed: "open",
   },
   {

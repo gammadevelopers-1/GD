@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
+import { ProjectHere } from "@/components/admin/work/project-here";
 import { TaskEditor } from "@/components/admin/work/task-editor";
 import { requireTab } from "@/data/auth";
 import {
@@ -56,24 +57,27 @@ export default async function TaskPage({ params }: Props) {
     );
 
   return (
-    <TaskEditor
-      task={task}
-      extraIds={extraIds}
-      people={people}
-      projects={projects}
-      canDelete={
-        viewer.role === "owner" ||
-        (canChange(viewer, "projects") && task.createdBy === viewer.id)
-      }
-      files={files}
-      keys={onTask ? taskKeys : null}
-      chat={{
-        me: viewer.id,
-        owner: viewer.role === "owner",
-        onTask,
-        linked: Boolean(mine),
-        messages: onTask ? messages : [],
-      }}
-    />
+    <>
+      <ProjectHere id={task.projectId} />
+      <TaskEditor
+        task={task}
+        extraIds={extraIds}
+        people={people}
+        projects={projects}
+        canDelete={
+          viewer.role === "owner" ||
+          (canChange(viewer, "projects") && task.createdBy === viewer.id)
+        }
+        files={files}
+        keys={onTask ? taskKeys : null}
+        chat={{
+          me: viewer.id,
+          owner: viewer.role === "owner",
+          onTask,
+          linked: Boolean(mine),
+          messages: onTask ? messages : [],
+        }}
+      />
+    </>
   );
 }

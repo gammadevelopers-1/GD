@@ -8,6 +8,7 @@ import {
 } from "@/lib/chat/messages";
 import { chatPhotoUrl } from "@/lib/chat/people";
 import { createClient } from "@/lib/supabase/server";
+import type { NavProject } from "@/lib/work/project-nav";
 import {
   projectLogoUrl,
   type ResourceHome,
@@ -325,6 +326,43 @@ export async function getTaskKeys(taskId: string): Promise<TaskKey[]> {
     updatedAt: String(row.updated_at),
     updatedBy: row.updated_by ? String(row.updated_by) : null,
   }));
+}
+
+// The projects for the sidebar, with this person's visits and pins.
+export async function getProjectNav(
+  unread: Record<string, number>,
+): Promise<NavProject[]> {
+  const supabase = await createClient();
+  const taskIds = Object.keys(unread);
+  const [projects, { data: marks }, { data: tasks }] = await Promise.all([
+    getWorkProjects(),
+    supabase
+      .from("app_work_project_marks")
+      .select("project_id, visits, pinned_at"),
+    taskIds.length
+      ? supabase
+          .from("app_work_tasks")
+          .select("id, project_id")
+          .in("id", taskIds)
+      : { data: [] },
+  ]);
+  const news = new Map<string, number>();
+  for (const row of tasks ?? []) {
+    const id = String(row.project_id);
+    news.set(id, (news.get(id) ?? 0) + (unread[String(row.id)] ?? 0));
+  }
+  const mine = new Map(
+    (marks ?? []).map((row) => [String(row.project_id), row]),
+  );
+  return projects.map((project) => {
+    const mark = mine.get(project.id);
+    return {
+      ...project,
+      unread: news.get(project.id) ?? 0,
+      visits: Number(mark?.visits ?? 0),
+      pinnedAt: mark?.pinned_at ? String(mark.pinned_at) : null,
+    };
+  });
 }
 
 // unread: new messages by task id. The ones on tasks without a project are loose.

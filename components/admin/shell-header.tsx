@@ -3,7 +3,13 @@ import { AccountMenu } from "@/components/admin/account-menu";
 import { NotificationBell } from "@/components/admin/notification-bell";
 import { NavCount } from "@/components/admin/nav-count";
 import { ChatButton } from "@/components/admin/top-bar";
-import { getMessageInbox, getMyNotifications } from "@/data/notifications";
+import { ProjectNav } from "@/components/admin/work/project-nav";
+import {
+  getMessageInbox,
+  getMyNotifications,
+  getTaskUnread,
+} from "@/data/notifications";
+import { getProjectNav } from "@/data/work";
 import { createClient } from "@/lib/supabase/server";
 import type { Viewer } from "@/data/auth";
 
@@ -48,6 +54,19 @@ export function ShellTasks() {
   return (
     <Suspense fallback={null}>
       <TaskCount />
+    </Suspense>
+  );
+}
+
+async function ProjectRows() {
+  const projects = await getProjectNav(await getTaskUnread());
+  return <ProjectNav projects={projects} />;
+}
+
+export function ShellProjects() {
+  return (
+    <Suspense fallback={null}>
+      <ProjectRows />
     </Suspense>
   );
 }

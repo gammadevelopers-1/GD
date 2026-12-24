@@ -772,6 +772,45 @@ check("people picked while making it: one alert each", await news(), [
   ["Two", "Boss added you to the chat"],
 ]);
 
+console.log("\n12. Projects in the sidebar");
+const marks = async (user) =>
+  (
+    await as(
+      user,
+      "select p.name, m.visits, m.pinned_at is not null as pinned from public.app_work_project_marks m join public.app_work_projects p on p.id = m.project_id order by 1",
+    )
+  ).map((row) => [row.name, row.visits, row.pinned]);
+const visit = (user, project) =>
+  one(user, "select public.app_work_project_visit($1)", [project]);
+const pin = (user, project, on) =>
+  one(user, "select public.app_work_project_pin($1, $2)", [project, on]);
+await visit(GHULAM, drive);
+await visit(GHULAM, drive);
+await visit(GHULAM, secret);
+await pin(GHULAM, secret, true);
+check("visits and pins are kept", await marks(GHULAM), [
+  ["Drive247", 2, false],
+  ["Secret", 1, true],
+]);
+check("each person has their own", await marks(HARIS), []);
+await pin(GHULAM, secret, false);
+check("unpin", await marks(GHULAM), [
+  ["Drive247", 2, false],
+  ["Secret", 1, false],
+]);
+await visit(HARIS, secret);
+await pin(HARIS, secret, true);
+check("nothing for a project they can not see", await marks(HARIS), []);
+check(
+  "the table can not be written to",
+  await as(
+    HARIS,
+    "insert into public.app_work_project_marks (profile_id, project_id, visits) values ($1, $2, 99)",
+    [HARIS, drive],
+  ),
+  "refused 42501",
+);
+
 console.log(`\n${pass} passed, ${fail} failed`);
 await db.close();
 process.exit(fail ? 1 : 0);

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { usePathname } from "next/navigation";
 import {
   ChevronDown,
@@ -32,6 +32,7 @@ import {
   SidebarFooter,
   SidebarInset,
   SidebarMenu,
+  SidebarMenuAction,
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarRail,
@@ -41,6 +42,7 @@ import {
 import { TooltipProvider } from "@/components/ui/tooltip";
 import type { Viewer } from "@/data/auth";
 import { SIDEBAR_ITEM } from "@/lib/admin-ui";
+import { useProjectHere } from "@/lib/hooks/use-project-here";
 import {
   canChange as canEditTab,
   canChangePath,
@@ -56,9 +58,10 @@ export function AdminShell({
   bell,
   chat,
   counts,
+  projects,
   account,
   defaultSidebarOpen,
-  defaultSalesOpen,
+  closedGroups,
   defaultTheme,
   children,
 }: {
@@ -67,9 +70,12 @@ export function AdminShell({
   chat: React.ReactNode;
   // Numbers next to a tab, by its key.
   counts: Record<string, React.ReactNode>;
+  // The rows under Projects.
+  projects: React.ReactNode;
   account: React.ReactNode;
   defaultSidebarOpen: boolean;
-  defaultSalesOpen: boolean;
+  // The cookie names of the groups this person closed.
+  closedGroups: string[];
   defaultTheme: Theme;
   children: React.ReactNode;
 }) {
@@ -93,7 +99,10 @@ export function AdminShell({
   const main = mine.filter(
     (tab) => !tab.group && !tab.topBar && !tab.inAccount,
   );
-  const sales = mine.filter((tab) => tab.group === "Sales");
+  const groups = GROUPS.map((group) => ({
+    ...group,
+    tabs: mine.filter((tab) => tab.group === group.label),
+  })).filter((group) => group.tabs.length);
   const pages = [
     ...mine,
     ...(canSee(viewer, "projects")
@@ -115,28 +124,44 @@ export function AdminShell({
             <SidebarGroup className="group-data-[collapsible=icon]:p-1">
               <SidebarGroupContent>
                 <SidebarMenu className="gap-0.5">
-                  {main.map((tab) => (
-                    <NavLink
-                      key={tab.key}
-                      tab={tab}
-                      pathname={pathname}
-                      count={counts[tab.key]}
-                    />
-                  ))}
+                  {main.map((tab) =>
+                    tab.key === "projects" ? (
+                      <ProjectsLink
+                        key={tab.key}
+                        tab={tab}
+                        pathname={pathname}
+                        count={counts[tab.key]}
+                        defaultOpen={!closedGroups.includes("projects_nav")}
+                      >
+                        {projects}
+                      </ProjectsLink>
+                    ) : (
+                      <NavLink
+                        key={tab.key}
+                        tab={tab}
+                        pathname={pathname}
+                        count={counts[tab.key]}
+                      />
+                    ),
+                  )}
                 </SidebarMenu>
               </SidebarGroupContent>
             </SidebarGroup>
 
-            {sales.length ? (
-              <>
+            {groups.map((group) => (
+              <Fragment key={group.cookie}>
                 <SidebarSeparator className="mx-4.5 my-1 h-px group-data-[collapsible=icon]:mx-1" />
-                <SalesGroup defaultOpen={defaultSalesOpen}>
-                  {sales.map((tab) => (
+                <NavGroup
+                  label={group.label}
+                  cookie={group.cookie}
+                  defaultOpen={!closedGroups.includes(group.cookie)}
+                >
+                  {group.tabs.map((tab) => (
                     <NavLink key={tab.key} tab={tab} pathname={pathname} />
                   ))}
-                </SalesGroup>
-              </>
-            ) : null}
+                </NavGroup>
+              </Fragment>
+            ))}
           </SidebarContent>
 
           <SidebarFooter className="pb-3 group-data-[collapsible=icon]:p-1">
@@ -173,30 +198,101 @@ export function AdminShell({
   );
 }
 
-function SalesGroup({
+const GROUPS = [
+  { label: "Employees", cookie: "employees_nav" },
+  { label: "Sales", cookie: "sales_nav" },
+] as const;
+
+// Open or closed, remembered on this device.
+function useRemembered(cookie: string, defaultOpen: boolean) {
+  const [open, setOpen] = useState(defaultOpen);
+  return [
+    open,
+    (next: boolean) => {
+      setOpen(next);
+      document.cookie = `${cookie}=${next ? "open" : "closed"}; path=/; max-age=31536000; samesite=lax`;
+    },
+  ] as const;
+}
+
+function ProjectsLink({
+  tab,
+  pathname,
+  count,
   defaultOpen,
   children,
 }: {
+  tab: Tab;
+  pathname: string;
+  count: React.ReactNode;
   defaultOpen: boolean;
   children: React.ReactNode;
 }) {
-  const [open, setOpen] = useState(defaultOpen);
+  const [open, setOpen] = useRemembered("projects_nav", defaultOpen);
+  const here = useProjectHere();
 
   return (
-    <Collapsible
-      open={open}
-      onOpenChange={(next) => {
-        setOpen(next);
-        document.cookie = `sales_nav=${next ? "open" : "closed"}; path=/; max-age=31536000; samesite=lax`;
-      }}
-    >
+    <Collapsible asChild open={open} onOpenChange={setOpen}>
+      <SidebarMenuItem>
+        <SidebarMenuButton
+          asChild
+          size="lg"
+          isActive={isTabPath(tab, pathname) && !(open && here)}
+          tooltip={tab.label}
+          className={cn(
+            SIDEBAR_ITEM,
+            "pr-9 group-data-[collapsible=icon]:pr-0 max-md:pr-12!",
+          )}
+        >
+          <SidebarLink href={tab.href}>
+            <WaitIcon icon={tab.icon} />
+            <span className="group-data-[collapsible=icon]:hidden">
+              {tab.label}
+            </span>
+            {count}
+          </SidebarLink>
+        </SidebarMenuButton>
+        <CollapsibleTrigger asChild>
+          <SidebarMenuAction
+            aria-label={open ? "Hide the projects" : "Show the projects"}
+            className="top-1! right-1 z-20 size-6 max-md:top-0.5! max-md:size-10"
+          >
+            <ChevronDown
+              className={cn(
+                "transition-transform duration-200 motion-reduce:transition-none",
+                !open && "-rotate-90",
+              )}
+            />
+          </SidebarMenuAction>
+        </CollapsibleTrigger>
+        <CollapsibleContent className="pt-0.5">{children}</CollapsibleContent>
+      </SidebarMenuItem>
+    </Collapsible>
+  );
+}
+
+function NavGroup({
+  label,
+  cookie,
+  defaultOpen,
+  children,
+}: {
+  label: string;
+  cookie: string;
+  defaultOpen: boolean;
+  children: React.ReactNode;
+}) {
+  const [open, setOpen] = useRemembered(cookie, defaultOpen);
+
+  return (
+    <Collapsible open={open} onOpenChange={setOpen}>
       <SidebarGroup className="pt-0 group-data-[collapsible=icon]:p-1">
         <SidebarGroupLabel
           asChild
           className="text-sidebar-foreground hover:bg-sidebar-accent h-8 px-2.5 text-xs font-normal group-data-[collapsible=icon]:hidden max-md:h-10"
         >
           <CollapsibleTrigger>
-            Sales
+            {label}
             <ChevronDown
               className={cn(
                 "ml-auto transition-transform duration-200 motion-reduce:transition-none",
