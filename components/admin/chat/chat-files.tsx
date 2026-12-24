@@ -10,6 +10,7 @@ import {
   FileSpreadsheet,
   FileText,
   FileVideo,
+  Play,
   X,
 } from "lucide-react";
 
@@ -26,6 +27,7 @@ import {
   fileSize,
   fileUrl,
   isVoice,
+  opensLarge,
   type ChatFile,
 } from "@/lib/chat/messages";
 import { cn } from "@/lib/utils";
@@ -82,20 +84,41 @@ function FileCard({ file }: { file: ChatFile }) {
   );
 }
 
-function Video({ file }: { file: ChatFile }) {
+function Video({ file, onOpen }: { file: ChatFile; onOpen: () => void }) {
   const [broken, setBroken] = useState(false);
   if (broken) return <FileCard file={file} />;
   return (
-    <video
-      controls
-      playsInline
-      preload="metadata"
-      src={`${fileUrl(file)}#t=0.1`}
-      aria-label={file.name}
-      onError={() => setBroken(true)}
-      className="bg-gd-dark-background max-h-80 w-72 max-w-full rounded-xl"
+    <button
+      type="button"
+      aria-label={`Play ${file.name}`}
+      onClick={onOpen}
+      className="bg-gd-dark-background group/video relative block max-h-80 w-72 max-w-full overflow-hidden rounded-xl"
       style={{ aspectRatio: `${file.width ?? 16} / ${file.height ?? 9}` }}
-    />
+    >
+      <video
+        muted
+        playsInline
+        preload="metadata"
+        src={`${fileUrl(file)}#t=0.1`}
+        onError={() => setBroken(true)}
+        className="absolute inset-0 size-full object-contain"
+      />
+      <PlayMark className="size-12 [&_svg]:size-5" />
+    </button>
+  );
+}
+
+export function PlayMark({ className }: { className?: string }) {
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        "absolute top-1/2 left-1/2 grid size-7 -translate-1/2 place-items-center rounded-full bg-black/60 text-white [&_svg]:size-3.5",
+        className,
+      )}
+    >
+      <Play className="fill-current" />
+    </span>
   );
 }
 
@@ -107,6 +130,9 @@ export function ChatFiles({
   onOpen: (open: OpenImages) => void;
 }) {
   const images = files.filter((file) => fileKind(file) === "image");
+  const large = files.filter(opensLarge);
+  const open = (file: ChatFile) =>
+    onOpen({ files: large, index: large.indexOf(file) });
   const others = files.filter((file) => fileKind(file) !== "image");
   const shown = images.length > 4 ? images.slice(0, 4) : images;
   const single = images.length === 1;
@@ -122,7 +148,7 @@ export function ChatFiles({
               key={file.path}
               type="button"
               aria-label={`Open ${file.name}`}
-              onClick={() => onOpen({ files: images, index })}
+              onClick={() => open(file)}
               className="relative overflow-hidden rounded-xl bg-black/[0.06]"
               style={{
                 aspectRatio: single
@@ -150,7 +176,10 @@ export function ChatFiles({
       {others.map((file) => {
         const kind = fileKind(file);
         if (isVoice(file)) return <VoiceNote key={file.path} file={file} />;
-        if (kind === "video") return <Video key={file.path} file={file} />;
+        if (kind === "video")
+          return (
+            <Video key={file.path} file={file} onOpen={() => open(file)} />
+          );
         if (kind === "audio")
           return (
             <audio
@@ -193,6 +222,8 @@ export function ImageViewer({
         showCloseButton={false}
         aria-describedby={undefined}
         onKeyDown={(event) => {
+          // On a video the arrows go back and forward in it.
+          if (event.target instanceof HTMLVideoElement) return;
           if (event.key === "ArrowLeft") move(-1);
           if (event.key === "ArrowRight") move(1);
         }}
@@ -204,16 +235,18 @@ export function ImageViewer({
               <DialogTitle className="min-w-0 flex-1 truncate text-sm font-medium text-white">
                 {file.name}
               </DialogTitle>
-              <Button
-                asChild
-                variant="ghost"
-                size="icon"
-                className="text-white hover:bg-white/15 hover:text-white"
-              >
-                <a href={link(file, true)} aria-label="Download">
-                  <Download />
-                </a>
-              </Button>
+              {file.path.startsWith("blob:") ? null : (
+                <Button
+                  asChild
+                  variant="ghost"
+                  size="icon"
+                  className="text-white hover:bg-white/15 hover:text-white"
+                >
+                  <a href={link(file, true)} aria-label="Download">
+                    <Download />
+                  </a>
+                </Button>
+              )}
               <DialogClose asChild>
                 <Button
                   variant="ghost"
@@ -226,12 +259,24 @@ export function ImageViewer({
               </DialogClose>
             </div>
             <div className="relative min-h-0 flex-1">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={link(file)}
-                alt={file.name}
-                className="absolute inset-0 size-full object-contain p-2"
-              />
+              {fileKind(file) === "video" ? (
+                <video
+                  key={file.path}
+                  controls
+                  autoPlay
+                  playsInline
+                  src={link(file)}
+                  aria-label={file.name}
+                  className="absolute inset-0 size-full object-contain p-2"
+                />
+              ) : (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={link(file)}
+                  alt={file.name}
+                  className="absolute inset-0 size-full object-contain p-2"
+                />
+              )}
               {many ? (
                 <>
                   <Button

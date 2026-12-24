@@ -15,7 +15,7 @@ import {
   X,
 } from "lucide-react";
 
-import { FileIcon } from "@/components/admin/chat/chat-files";
+import { FileIcon, PlayMark } from "@/components/admin/chat/chat-files";
 import { MentionList, useMentions } from "@/components/admin/chat/mention-list";
 import { VoiceRecorder } from "@/components/admin/chat/voice-recorder";
 import { Quote } from "@/components/admin/chat/chat-message";
@@ -33,7 +33,12 @@ import {
 } from "@/components/ui/popover";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
-import { fileKind, fileSize, type ChatMessage } from "@/lib/chat/messages";
+import {
+  fileKind,
+  fileSize,
+  opensLarge,
+  type ChatMessage,
+} from "@/lib/chat/messages";
 import type { ChatPerson } from "@/lib/chat/people";
 import type { PickedFile } from "@/lib/chat/upload";
 import { cn } from "@/lib/utils";
@@ -52,30 +57,39 @@ const EmojiPanel = dynamic(
 
 function Picked({
   item,
+  onOpen,
   onRemove,
 }: {
   item: PickedFile;
+  onOpen: () => void;
   onRemove: () => void;
 }) {
-  const kind = fileKind(item.file);
   return (
     <li className="relative shrink-0">
-      {kind === "image" ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={item.url}
-          alt={item.file.name}
-          className="size-16 rounded-xl object-cover"
-        />
-      ) : kind === "video" ? (
-        <video
-          muted
-          playsInline
-          preload="metadata"
-          src={`${item.url}#t=0.1`}
-          aria-label={item.file.name}
-          className="bg-gd-dark-background size-16 rounded-xl object-cover"
-        />
+      {opensLarge(item.file) ? (
+        <button
+          type="button"
+          aria-label={`Open ${item.file.name}`}
+          title="Open large"
+          onClick={onOpen}
+          className="focus-visible:ring-gd-green/40 bg-gd-dark-background relative block size-20 cursor-zoom-in overflow-hidden rounded-xl outline-none focus-visible:ring-2"
+        >
+          {fileKind(item.file) === "image" ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={item.url} alt="" className="size-full object-cover" />
+          ) : (
+            <>
+              <video
+                muted
+                playsInline
+                preload="metadata"
+                src={`${item.url}#t=0.1`}
+                className="size-full object-cover"
+              />
+              <PlayMark />
+            </>
+          )}
+        </button>
       ) : (
         <div className="flex h-16 w-44 items-center gap-2 rounded-xl bg-white px-3">
           <FileIcon
@@ -114,6 +128,7 @@ export function ChatComposer({
   editing,
   onText,
   onFiles,
+  onOpen,
   onRemove,
   onCancelReply,
   onCancelEdit,
@@ -131,6 +146,7 @@ export function ChatComposer({
   editing: ChatMessage | null;
   onText: (text: string) => void;
   onFiles: (files: File[]) => void;
+  onOpen: (key: string) => void;
   onRemove: (key: string) => void;
   onCancelReply: () => void;
   onCancelEdit: () => void;
@@ -206,6 +222,7 @@ export function ChatComposer({
             <Picked
               key={item.key}
               item={item}
+              onOpen={() => onOpen(item.key)}
               onRemove={() => onRemove(item.key)}
             />
           ))}

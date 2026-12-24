@@ -49,7 +49,12 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { fileKind, fileSize, type ChatFile } from "@/lib/chat/messages";
+import {
+  fileKind,
+  fileSize,
+  opensLarge,
+  type ChatFile,
+} from "@/lib/chat/messages";
 import { pickFile, putFile, type PickedFile } from "@/lib/chat/upload";
 import { RAISED } from "@/lib/admin-ui";
 import { cn } from "@/lib/utils";
@@ -187,6 +192,10 @@ export function TaskResources({
     matches(file.name, file.addedByName),
   );
   const photos = shownFiles.filter((file) => fileKind(file) === "image");
+  const view = (file: TaskFile) => {
+    const large = shownFiles.filter(opensLarge);
+    setViewing({ files: large, index: large.indexOf(file) });
+  };
   const others = shownFiles.filter((file) => fileKind(file) !== "image");
   const photoUploads = uploads.filter(
     (item) => fileKind(item.file) === "image",
@@ -522,7 +531,7 @@ export function TaskResources({
               <>
                 {photos.length || photoUploads.length ? (
                   <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4 xl:grid-cols-5">
-                    {photos.map((file, index) => (
+                    {photos.map((file) => (
                       <li
                         key={file.id}
                         className="group relative aspect-square overflow-hidden rounded-xl bg-black/[0.06]"
@@ -531,7 +540,7 @@ export function TaskResources({
                           type="button"
                           aria-label={`Open ${file.name}`}
                           title={file.name}
-                          onClick={() => setViewing({ files: photos, index })}
+                          onClick={() => view(file)}
                           className="absolute inset-0"
                         >
                           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -593,6 +602,16 @@ export function TaskResources({
                             href={workFileUrl(file, !opens)}
                             target={opens ? "_blank" : undefined}
                             rel="noopener noreferrer"
+                            onClick={(event) => {
+                              if (
+                                !opensLarge(file) ||
+                                event.metaKey ||
+                                event.ctrlKey
+                              )
+                                return;
+                              event.preventDefault();
+                              view(file);
+                            }}
                             className="min-w-0 flex-1"
                           >
                             <span className="block truncate text-[13px] font-medium hover:underline">

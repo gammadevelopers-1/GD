@@ -97,6 +97,11 @@ export function fileKind(file: { type: string }) {
   return "document";
 }
 
+// Photos and videos open large.
+export function opensLarge(file: { type: string }) {
+  return ["image", "video"].includes(fileKind(file));
+}
+
 export function fileSize(bytes: number) {
   if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`;

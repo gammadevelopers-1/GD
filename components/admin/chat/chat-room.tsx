@@ -51,6 +51,7 @@ import { Spinner } from "@/components/ui/spinner";
 import {
   CHAT_FILE_MAX,
   CHAT_FILES_MAX,
+  opensLarge,
   type ChatDraft,
   type ChatFile,
   type ChatMessage,
@@ -441,6 +442,26 @@ export function ChatRoom({
     setPicked((list) => list.filter((file) => file.key !== key));
   }
 
+  const asFile = (item: PickedFile): ChatFile => ({
+    path: item.url,
+    name: item.file.name,
+    type: item.file.type,
+    size: item.file.size,
+    width: item.width,
+    height: item.height,
+    duration: item.duration,
+    wave: item.wave,
+  });
+
+  // A photo or video can be looked at large before it is sent.
+  function openPicked(key: string) {
+    const large = picked.filter((item) => opensLarge(item.file));
+    setImages({
+      files: large.map(asFile),
+      index: large.findIndex((item) => item.key === key),
+    });
+  }
+
   async function uploadAll(files: PickedFile[], tempId: string) {
     const total = files.reduce((sum, item) => sum + item.file.size, 0);
     const sent = files.map(() => 0);
@@ -520,16 +541,7 @@ export function ChatRoom({
       authorId: me,
       authorName: "You",
       body,
-      files: files.map((item) => ({
-        path: item.url,
-        name: item.file.name,
-        type: item.file.type,
-        size: item.file.size,
-        width: item.width,
-        height: item.height,
-        duration: item.duration,
-        wave: item.wave,
-      })),
+      files: files.map(asFile),
       reactions: [],
       reply,
       deleted: false,
@@ -798,6 +810,7 @@ export function ChatRoom({
                 typing(Boolean(value.trim()));
               }}
               onFiles={(files) => void addFiles(files)}
+              onOpen={openPicked}
               onRemove={removeFile}
               onCancelReply={() => setReplyTo(null)}
               onCancelEdit={stopEditing}
