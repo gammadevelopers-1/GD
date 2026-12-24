@@ -135,10 +135,12 @@ export function DatePicker({
   value,
   onChange,
   from,
+  to,
   placeholder = "Pick a date",
 }: {
   label: string;
   from?: string;
+  to?: string;
   value: string;
   onChange: (value: string) => void;
   placeholder?: string;
@@ -170,9 +172,10 @@ export function DatePicker({
           mode="single"
           selected={date}
           defaultMonth={date}
-          disabled={
-            from ? { before: parseDate(from) ?? new Date() } : undefined
-          }
+          disabled={[
+            ...(from ? [{ before: parseDate(from) ?? new Date() }] : []),
+            ...(to ? [{ after: parseDate(to) ?? new Date() }] : []),
+          ]}
           onSelect={(next) => {
             setOpen(false);
             // A second click on the same day clears it; keep it when a day is needed.

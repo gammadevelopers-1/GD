@@ -3,7 +3,9 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  Files,
   FolderKanban,
+  Images,
   ListChecks,
   Search,
   UserRound,
@@ -46,6 +48,8 @@ const GROUPS: { key: keyof SearchResults; label: string; icon: LucideIcon }[] =
   [
     { key: "projects", label: "Projects", icon: FolderKanban },
     { key: "tasks", label: "Tasks", icon: ListChecks },
+    { key: "documents", label: "Documents", icon: Files },
+    { key: "portfolio", label: "Portfolio", icon: Images },
     { key: "leads", label: "Leads", icon: UserRound },
     { key: "team", label: "Team", icon: UsersRound },
   ];

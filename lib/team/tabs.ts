@@ -2,14 +2,18 @@ import {
   BriefcaseBusiness,
   CalendarCheck,
   CalendarDays,
+  CalendarRange,
   CircleGauge,
+  Files,
   FolderKanban,
   IdCard,
+  Images,
   KanbanSquare,
   ListTodo,
   Megaphone,
   MessagesSquare,
   UsersRound,
+  Wallet,
   type LucideIcon,
 } from "lucide-react";
 
@@ -21,7 +25,7 @@ export type Tab = {
   label: string;
   href: string;
   icon: LucideIcon;
-  group?: "Employees" | "Sales";
+  group?: "Company" | "Employees" | "Sales";
   exact?: boolean;
   also?: string;
   // open: everyone has it. owner: only the Super Admin has it.
@@ -56,6 +60,34 @@ export const TABS: Tab[] = [
     icon: UsersRound,
     fixed: "owner",
     inAccount: true,
+  },
+  {
+    key: "planning",
+    label: "Planning",
+    href: "/planning",
+    icon: CalendarRange,
+    group: "Company",
+  },
+  {
+    key: "finances",
+    label: "Finances",
+    href: "/finances",
+    icon: Wallet,
+    group: "Company",
+  },
+  {
+    key: "portfolio",
+    label: "Portfolio",
+    href: "/portfolio",
+    icon: Images,
+    group: "Company",
+  },
+  {
+    key: "documents",
+    label: "Documents",
+    href: "/documents",
+    icon: Files,
+    group: "Company",
   },
   {
     key: "employees",

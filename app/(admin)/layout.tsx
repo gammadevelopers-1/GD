@@ -38,9 +38,12 @@ export default async function AdminLayout({
       projects={canSee(viewer, "projects") ? <ShellProjects /> : null}
       account={<ShellAccount viewer={viewer} />}
       defaultSidebarOpen={defaultSidebarOpen}
-      closedGroups={["projects_nav", "employees_nav", "sales_nav"].filter(
-        (name) => cookieStore.get(name)?.value === "closed",
-      )}
+      closedGroups={[
+        "projects_nav",
+        "company_nav",
+        "employees_nav",
+        "sales_nav",
+      ].filter((name) => cookieStore.get(name)?.value === "closed")}
       defaultTheme={readTheme(cookieStore.get(THEME_COOKIE)?.value)}
     >
       <OnlinePing />

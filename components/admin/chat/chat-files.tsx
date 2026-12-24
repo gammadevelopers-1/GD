@@ -7,6 +7,7 @@ import {
   Download,
   FileArchive,
   FileAudio,
+  FileImage,
   FileSpreadsheet,
   FileText,
   FileVideo,
@@ -43,15 +44,17 @@ export function FileIcon({
 }) {
   const kind = fileKind(file);
   const Icon =
-    kind === "audio"
-      ? FileAudio
-      : kind === "video"
-        ? FileVideo
-        : /\.(xlsx?|csv|ods|numbers)$/i.test(file.name)
-          ? FileSpreadsheet
-          : /\.(zip|rar|7z|tar|gz)$/i.test(file.name)
-            ? FileArchive
-            : FileText;
+    kind === "image"
+      ? FileImage
+      : kind === "audio"
+        ? FileAudio
+        : kind === "video"
+          ? FileVideo
+          : /\.(xlsx?|csv|ods|numbers)$/i.test(file.name)
+            ? FileSpreadsheet
+            : /\.(zip|rar|7z|tar|gz)$/i.test(file.name)
+              ? FileArchive
+              : FileText;
   return <Icon className={className} />;
 }
 

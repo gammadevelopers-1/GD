@@ -1,6 +1,7 @@
 "use server";
 
 import { requireViewer } from "@/data/auth";
+import { searchCompany } from "@/data/company";
 import { findPeople, getSalesAccess } from "@/data/sales";
 import { getTasks, getWorkProjects } from "@/data/work";
 import { canSee } from "@/lib/team/tabs";
@@ -20,6 +21,8 @@ export type SearchResults = {
   tasks: SearchHit[];
   leads: SearchHit[];
   team: SearchHit[];
+  documents: SearchHit[];
+  portfolio: SearchHit[];
 };
 
 const LIMIT = 6;
@@ -44,11 +47,19 @@ async function findTeam(query: string): Promise<SearchHit[]> {
 export async function searchPortal(input: string): Promise<SearchResults> {
   const viewer = await requireViewer();
   const query = String(input).trim().slice(0, 80);
-  if (!query) return { projects: [], tasks: [], leads: [], team: [] };
+  if (!query)
+    return {
+      projects: [],
+      tasks: [],
+      leads: [],
+      team: [],
+      documents: [],
+      portfolio: [],
+    };
 
   const access = await getSalesAccess();
   const work = canSee(viewer, "projects");
-  const [projects, tasks, leads, team] = await Promise.all([
+  const [projects, tasks, leads, team, company] = await Promise.all([
     work ? getWorkProjects() : [],
     work
       ? getTasks({
@@ -62,6 +73,10 @@ export async function searchPortal(input: string): Promise<SearchResults> {
       : [],
     access.use ? findPeople(query).catch(() => []) : [],
     viewer.role === "owner" ? findTeam(query) : [],
+    searchCompany(query, {
+      portfolio: canSee(viewer, "portfolio"),
+      documents: canSee(viewer, "documents"),
+    }).catch(() => ({ portfolio: [], documents: [] })),
   ]);
 
   return {
@@ -89,5 +104,17 @@ export async function searchPortal(input: string): Promise<SearchResults> {
       href: `/sales/people/${lead.id}`,
     })),
     team,
+    documents: company.documents.map((file) => ({
+      id: file.id,
+      title: file.title,
+      note: file.tags.join(", "),
+      href: `/documents?q=${encodeURIComponent(file.title)}`,
+    })),
+    portfolio: company.portfolio.map((item) => ({
+      id: item.id,
+      title: item.name,
+      note: "",
+      href: `/portfolio?open=${item.id}`,
+    })),
   };
 }

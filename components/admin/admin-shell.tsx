@@ -199,6 +199,7 @@ export function AdminShell({
 }
 
 const GROUPS = [
+  { label: "Company", cookie: "company_nav" },
   { label: "Employees", cookie: "employees_nav" },
   { label: "Sales", cookie: "sales_nav" },
 ] as const;
