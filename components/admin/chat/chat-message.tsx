@@ -231,7 +231,7 @@ export function UpdateLine({
   const words = cut > 0 ? message.body.slice(0, cut + 1) : message.body;
   const rest = cut > 0 ? message.body.slice(cut + 2) : "";
   // "Title (https://...)" shows the title, linked; a bare link shows itself.
-  const titled = rest.match(/^(.+) \((https?:\/\/\S+)\)$/s);
+  const titled = rest.match(/^([\s\S]+) \((https?:\/\/\S+)\)$/);
   const link = titled ? titled[1] : rest;
   const href = titled ? safeHref(titled[2]) : rest ? safeHref(rest) : null;
   return (
