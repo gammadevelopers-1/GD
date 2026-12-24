@@ -62,10 +62,12 @@ import {
   WORK_FILES_AT_ONCE,
   WORK_FILE_MAX,
   describeLink,
-  isVideoLink,
   opensInBrowser,
+  withNewLinks,
   workFileUrl,
+  type LinkChange,
   type LinkKind,
+  type NewLink,
   type ResourceHome,
   type TaskFile,
   type TaskKey,
@@ -75,12 +77,6 @@ import { linkList, safeHref, type WorkPerson } from "@/lib/work/tasks";
 type Upload = PickedFile & { sent: number };
 
 type LinkItem = { value: string; video: boolean; title: string };
-type NewLink = { url: string; title: string };
-export type LinkChange = {
-  videoUrl?: string;
-  links?: string;
-  linkTitles?: Record<string, string>;
-};
 
 const dayFormat = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
@@ -309,31 +305,12 @@ export function TaskResources({
 
   // The first video link becomes the task's video; the rest go in the links.
   function addLinks(entries: NewLink[]) {
-    const known = new Set(items.map((item) => item.value));
-    const fresh = entries.filter(
-      (entry, index) =>
-        entry.url &&
-        !known.has(entry.url) &&
-        entries.findIndex((other) => other.url === entry.url) === index,
+    const next = withNewLinks(
+      { videoUrl, links, linkTitles },
+      entries,
+      home.kind === "task",
     );
-    if (!fresh.length) return false;
-    const next: LinkChange = {};
-    let rest = fresh;
-    if (home.kind === "task" && !videoUrl.trim()) {
-      const video = fresh.find((entry) => isVideoLink(entry.url));
-      if (video) {
-        next.videoUrl = video.url;
-        rest = fresh.filter((entry) => entry !== video);
-      }
-    }
-    if (rest.length)
-      next.links = [...linkList(links), ...rest.map((entry) => entry.url)].join(
-        "\n",
-      );
-    const titles = { ...linkTitles };
-    for (const entry of fresh)
-      if (entry.title.trim()) titles[entry.url] = entry.title.trim();
-    next.linkTitles = titles;
+    if (!next) return false;
     onLinks(next);
     return true;
   }

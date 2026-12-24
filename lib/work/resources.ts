@@ -1,6 +1,7 @@
 // Resources on a task or a project: files and photos, links, keys.
 
 import type { ChatFile } from "@/lib/chat/messages";
+import { linkList } from "@/lib/work/tasks";
 
 export const WORK_FILES_BUCKET = "app-work-files";
 export const WORK_FILE_MAX = 50 * 1024 * 1024;
@@ -155,4 +156,43 @@ export function describeLink(link: string): {
 
 export function isVideoLink(link: string) {
   return describeLink(link).kind === "video";
+}
+
+export type NewLink = { url: string; title: string };
+export type LinkChange = {
+  videoUrl?: string;
+  links?: string;
+  linkTitles?: Record<string, string>;
+};
+
+// Adds links to a task: links it already has are skipped, and the first
+// video link becomes the task's video when it has none; the rest go in the
+// links. A project has no video (hasVideo false). Null when there is nothing new.
+export function withNewLinks(
+  task: { videoUrl: string; links: string; linkTitles: Record<string, string> },
+  entries: NewLink[],
+  hasVideo = true,
+): LinkChange | null {
+  const known = new Set([task.videoUrl.trim(), ...linkList(task.links)].filter(Boolean));
+  const fresh = entries.filter(
+    (entry, index) =>
+      entry.url &&
+      !known.has(entry.url) &&
+      entries.findIndex((other) => other.url === entry.url) === index,
+  );
+  if (!fresh.length) return null;
+  const next: LinkChange = {};
+  let rest = fresh;
+  if (hasVideo && !task.videoUrl.trim()) {
+    const video = fresh.find((entry) => isVideoLink(entry.url));
+    if (video) {
+      next.videoUrl = video.url;
+      rest = fresh.filter((entry) => entry !== video);
+    }
+  }
+  if (rest.length) next.links = [...linkList(task.links), ...rest.map((entry) => entry.url)].join("\n");
+  const titles = { ...task.linkTitles };
+  for (const entry of fresh) if (entry.title.trim()) titles[entry.url] = entry.title.trim();
+  next.linkTitles = titles;
+  return next;
 }

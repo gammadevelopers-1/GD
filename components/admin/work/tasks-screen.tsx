@@ -650,7 +650,7 @@ function TaskRow({
               </span>
             </AheadLink>
           ) : (
-            <span className="text-black/55">—</span>
+            <span className="text-black/55">-</span>
           )}
         </td>
       )}

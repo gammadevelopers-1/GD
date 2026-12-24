@@ -12,10 +12,7 @@ import {
 import { ConfirmDialog } from "@/components/admin/sales/controls";
 import { Field } from "@/components/admin/work/fields";
 import { ProjectLogoPicker } from "@/components/admin/work/project-logo";
-import {
-  TaskResources,
-  type LinkChange,
-} from "@/components/admin/work/task-resources";
+import { TaskResources } from "@/components/admin/work/task-resources";
 import {
   Dialog,
   DialogContent,
@@ -26,7 +23,7 @@ import {
 } from "@/components/ui/dialog";
 import { BUTTON_PRIMARY, BUTTON_SECONDARY, INPUT } from "@/lib/admin-ui";
 import { cn } from "@/lib/utils";
-import type { TaskFile, TaskKey } from "@/lib/work/resources";
+import type { LinkChange, TaskFile, TaskKey } from "@/lib/work/resources";
 import type { WorkPerson, WorkProject } from "@/lib/work/tasks";
 
 export function EditProjectDialog({
