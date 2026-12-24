@@ -1,5 +1,6 @@
 "use server";
 
+import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import {
@@ -9,7 +10,7 @@ import {
   requireViewer,
   VIEW_ONLY,
 } from "@/data/auth";
-import { MESSAGE_COLUMNS, toMessage } from "@/data/work";
+import { TASK_MESSAGE_COLUMNS, getTaskFiles, toMessage } from "@/data/work";
 import {
   CHAT_BUCKET,
   cleanDraft,
@@ -21,6 +22,17 @@ import { pushNews } from "@/lib/notifications/push";
 import { removeStoragePaths } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { isUuid } from "@/lib/projects/validation";
+import {
+  WORK_FILES_AT_ONCE,
+  WORK_FILES_BUCKET,
+  WORK_FILE_MAX,
+  WORK_LOGOS_BUCKET,
+  WORK_LOGO_MAX,
+  isProjectLogoPath,
+  isWorkFilePath,
+  projectLogoUrl,
+  type TaskFile,
+} from "@/lib/work/resources";
 import {
   isTaskStatus,
   type TaskMessage,
@@ -66,7 +78,25 @@ export type TaskInput = {
   description?: string;
   videoUrl?: string | null;
   links?: string;
+  linkTitles?: Record<string, string>;
 };
+
+// Keeps a title only for a link the task still has, 120 letters at most.
+function cleanTitles(
+  titles: Record<string, string>,
+  videoUrl: string | null,
+  links: string,
+) {
+  const present = new Set(
+    [videoUrl ?? "", ...links.split(/\r?\n/)].map((line) => line.trim()).filter(Boolean),
+  );
+  const clean: Record<string, string> = {};
+  for (const [link, title] of Object.entries(titles ?? {}).slice(0, 200)) {
+    const words = typeof title === "string" ? title.replace(/\s+/g, " ").trim().slice(0, 120) : "";
+    if (words && present.has(link)) clean[link] = words;
+  }
+  return clean;
+}
 
 function parseTask(input: TaskInput) {
   const title = cleanText(input.title, 200);
@@ -75,6 +105,7 @@ function parseTask(input: TaskInput) {
   if (!date) return { error: "Pick a date." } as const;
   if (!isTaskStatus(input.status)) return { error: "Pick a status." } as const;
   const videoUrl = cleanText(input.videoUrl, 2000) || null;
+  const links = String(input.links ?? "").slice(0, 5000);
   return {
     row: {
       title,
@@ -87,7 +118,10 @@ function parseTask(input: TaskInput) {
       status: input.status,
       description: String(input.description ?? "").slice(0, 20000),
       video_url: videoUrl,
-      links: String(input.links ?? "").slice(0, 5000),
+      links,
+      ...(input.linkTitles !== undefined
+        ? { link_titles: cleanTitles(input.linkTitles, videoUrl, links) }
+        : null),
     },
   } as const;
 }
@@ -171,7 +205,7 @@ export async function sendTaskMessage(
   const { data, error } = await supabase
     .from("app_work_task_messages")
     .insert({ task_id: taskId, ...clean.row })
-    .select(MESSAGE_COLUMNS)
+    .select(TASK_MESSAGE_COLUMNS)
     .single();
 
   if (error || !data)
@@ -193,7 +227,7 @@ export async function loadTaskMessages(
   const supabase = await createClient();
   let query = supabase
     .from("app_work_task_messages")
-    .select(MESSAGE_COLUMNS)
+    .select(TASK_MESSAGE_COLUMNS)
     .eq("task_id", taskId)
     .order("changed_at", { ascending: true })
     .limit(200);
@@ -262,6 +296,7 @@ export async function setTaskStatus(
     .maybeSingle();
 
   if (error || !data) return fail("The status could not be changed.");
+  after(pushNews);
   refresh([`/tasks/${data.number}`]);
   return { ok: true };
 }
@@ -276,6 +311,10 @@ export async function deleteTask(id: string): Promise<ActionResult> {
     .select("files")
     .eq("task_id", id)
     .neq("files", "[]");
+  const { data: resources } = await supabase
+    .from("app_work_task_files")
+    .select("path")
+    .eq("task_id", id);
   const { data, error } = await supabase
     .from("app_work_tasks")
     .delete()
@@ -291,6 +330,8 @@ export async function deleteTask(id: string): Promise<ActionResult> {
     (row.files as ChatFile[]).map((file) => file.path),
   );
   after(() => removeStoragePaths(CHAT_BUCKET, paths));
+  const resourcePaths = (resources ?? []).map((row) => String(row.path));
+  after(() => removeStoragePaths(WORK_FILES_BUCKET, resourcePaths));
   refresh();
   return { ok: true };
 }
@@ -348,11 +389,89 @@ export async function deleteProject(id: string): Promise<ActionResult> {
     .from("app_work_projects")
     .delete()
     .eq("id", id)
-    .select("id");
+    .select("id, logo_path, logo_dark_path");
 
   if (error || !data?.length) return fail("The project could not be deleted.");
+  const logos = [data[0].logo_path, data[0].logo_dark_path].filter(Boolean).map(String);
+  if (logos.length) after(() => removeStoragePaths(WORK_LOGOS_BUCKET, logos));
   refresh();
   return { ok: true };
+}
+
+const LOGO_TYPES: Record<string, string> = {
+  "image/png": "png",
+  "image/jpeg": "jpg",
+  "image/webp": "webp",
+  "image/gif": "gif",
+  "image/avif": "avif",
+};
+
+export async function startProjectLogoUpload(
+  projectId: string,
+  file: { type: string; size: number },
+): Promise<ActionResult<{ path: string; url: string }>> {
+  await requireViewer();
+  if (!(await mayChange("projects"))) return fail(VIEW_ONLY);
+  if (!isUuid(projectId)) return fail("That project was not found.");
+  const ext = LOGO_TYPES[String(file.type)];
+  if (!ext) return fail("Use a PNG, JPG or WebP picture.");
+  if (!file.size || file.size > WORK_LOGO_MAX) return fail("The logo can be up to 2 MB.");
+  const path = `project/${projectId}/${randomUUID()}.${ext}`;
+  const supabase = await createClient();
+  const { data, error } = await supabase.storage
+    .from(WORK_LOGOS_BUCKET)
+    .createSignedUploadUrl(path);
+  if (error || !data) return fail("The upload could not start. Try again.");
+  return { ok: true, data: { path, url: data.signedUrl } };
+}
+
+// Puts up a new logo (or takes it off with null) and removes the old file.
+// which: the logo for light mode (also used in dark mode when there is no
+// dark one), the dark mode one, or both (only to take them off).
+export async function setProjectLogo(
+  projectId: string,
+  path: string | null,
+  which: "light" | "dark" | "both" = "light",
+): Promise<ActionResult<{ logo: string | null; logoDark: string | null }>> {
+  await requireViewer();
+  if (!(await mayChange("projects"))) return fail(VIEW_ONLY);
+  if (!isUuid(projectId)) return fail("That project was not found.");
+  if (!["light", "dark", "both"].includes(which)) return fail("Pick a logo.");
+  if (which === "both" && path !== null) return fail("Pick a logo.");
+  if (path !== null && !isProjectLogoPath(String(path), projectId))
+    return fail("The logo did not upload. Try again.");
+
+  const supabase = await createClient();
+  const { data: before } = await supabase
+    .from("app_work_projects")
+    .select("logo_path, logo_dark_path")
+    .eq("id", projectId)
+    .maybeSingle();
+  const change =
+    which === "both"
+      ? { logo_path: null, logo_dark_path: null }
+      : which === "dark"
+        ? { logo_dark_path: path }
+        : { logo_path: path };
+  const { data, error } = await supabase
+    .from("app_work_projects")
+    .update(change)
+    .eq("id", projectId)
+    .select("logo_path, logo_dark_path");
+  if (error || !data?.length) return fail("The logo could not be saved.");
+
+  const kept = new Set([data[0].logo_path, data[0].logo_dark_path].filter(Boolean));
+  const gone = [before?.logo_path, before?.logo_dark_path]
+    .filter((old): old is string => typeof old === "string" && !kept.has(old));
+  if (gone.length) after(() => removeStoragePaths(WORK_LOGOS_BUCKET, gone));
+  refresh([`/tasks/projects/${projectId}`]);
+  return {
+    ok: true,
+    data: {
+      logo: projectLogoUrl(data[0].logo_path),
+      logoDark: projectLogoUrl(data[0].logo_dark_path),
+    },
+  };
 }
 
 export async function saveSecret(
@@ -412,5 +531,134 @@ export async function deleteSecret(
 
   if (error) return fail("That could not be deleted.");
   revalidatePath(`/tasks/projects/${projectId}`);
+  return { ok: true };
+}
+
+// Resources: files and photos ------------------------------------------------------
+
+export async function startTaskFileUpload(
+  taskId: string,
+  file: { name: string; size: number },
+): Promise<ActionResult<{ path: string; url: string }>> {
+  const viewer = await getViewer();
+  if (!viewer) return fail("That did not work. Try again, or sign in again.");
+  if (!(await mayChange("projects"))) return fail(VIEW_ONLY);
+  if (!isUuid(taskId)) return fail("That task was not found.");
+  if (!file.size) return fail(`${file.name} is empty.`);
+  if (file.size > WORK_FILE_MAX) return fail("Files can be up to 50 MB.");
+  const safe =
+    String(file.name)
+      .replace(/[^\w.-]+/g, "_")
+      .slice(-80) || "file";
+  const path = `task/${taskId}/${viewer.id}/${randomUUID()}-${safe}`;
+  const supabase = await createClient();
+  const { data, error } = await supabase.storage
+    .from(WORK_FILES_BUCKET)
+    .createSignedUploadUrl(path);
+  if (error || !data) return fail("The upload could not start. Try again.");
+  return { ok: true, data: { path, url: data.signedUrl } };
+}
+
+export async function addTaskFiles(
+  taskId: string,
+  files: ChatFile[],
+): Promise<ActionResult<{ files: TaskFile[] }>> {
+  await requireViewer();
+  if (!(await mayChange("projects"))) return fail(VIEW_ONLY);
+  if (!isUuid(taskId)) return fail("That task was not found.");
+  const list = Array.isArray(files) ? files.slice(0, WORK_FILES_AT_ONCE) : [];
+  if (!list.length) return fail("Pick a file first.");
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("app_work_task_files_add", {
+    task: taskId,
+    files: list.map((file) => ({
+      path: String(file.path),
+      name: String(file.name ?? "").slice(0, 200),
+      type: String(file.type ?? "").slice(0, 120),
+      size: Number(file.size) || 0,
+      width: Number.isFinite(file.width) ? file.width : null,
+      height: Number.isFinite(file.height) ? file.height : null,
+    })),
+  });
+  if (error)
+    return fail(
+      error.code === "P0001" ? error.message : "The files were not added.",
+    );
+  after(pushNews);
+  return { ok: true, data: { files: await getTaskFiles(taskId) } };
+}
+
+export async function removeTaskFile(
+  taskId: string,
+  fileId: string,
+): Promise<ActionResult<{ files: TaskFile[] }>> {
+  await requireViewer();
+  if (!(await mayChange("projects"))) return fail(VIEW_ONLY);
+  if (!isUuid(taskId) || !isUuid(fileId)) return fail("That file was not found.");
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("app_work_task_file_delete", {
+    target: fileId,
+  });
+  if (error)
+    return fail(
+      error.code === "P0001" || error.code === "42501"
+        ? error.message
+        : "The file was not removed.",
+    );
+  if (typeof data === "string" && isWorkFilePath(data))
+    after(() => removeStoragePaths(WORK_FILES_BUCKET, [data]));
+  after(pushNews);
+  return { ok: true, data: { files: await getTaskFiles(taskId) } };
+}
+
+// Resources: keys (people on the task only) ----------------------------------------
+
+export async function saveTaskKey(
+  taskId: string,
+  keyId: string | null,
+  key: string,
+  value: string | null,
+): Promise<ActionResult> {
+  await requireViewer();
+  if (!(await mayChange("projects"))) return fail(VIEW_ONLY);
+  if (!isUuid(taskId)) return fail("That task was not found.");
+  if (keyId !== null && !isUuid(keyId)) return fail("That key was not found.");
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("app_work_task_secret_save", {
+    task: taskId,
+    target: keyId,
+    new_key: key,
+    new_value: value,
+  });
+  if (error)
+    return fail(
+      error.code === "P0001" || error.code === "42501"
+        ? error.message
+        : "That could not be saved.",
+    );
+  after(pushNews);
+  return { ok: true };
+}
+
+export async function deleteTaskKey(
+  taskId: string,
+  keyId: string,
+): Promise<ActionResult> {
+  await requireViewer();
+  if (!(await mayChange("projects"))) return fail(VIEW_ONLY);
+  if (!isUuid(taskId) || !isUuid(keyId)) return fail("That key was not found.");
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("app_work_secret_delete", {
+    target: keyId,
+  });
+  if (error)
+    return fail(
+      error.code === "42501" ? error.message : "That could not be deleted.",
+    );
+  after(pushNews);
   return { ok: true };
 }

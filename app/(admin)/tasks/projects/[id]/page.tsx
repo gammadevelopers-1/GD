@@ -60,6 +60,8 @@ export default async function WorkProjectPage({ params, searchParams }: Props) {
         key={project.name}
         id={project.id}
         name={project.name}
+        logo={project.logo}
+        logoDark={project.logoDark}
         taskCount={total}
         canDelete={viewer.role === "owner"}
       />

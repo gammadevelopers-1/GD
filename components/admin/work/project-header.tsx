@@ -8,6 +8,7 @@ import { toast } from "sonner";
 
 import { deleteProject, renameProject } from "@/app/(admin)/tasks/actions";
 import { useCanChange } from "@/components/admin/can-change";
+import { ProjectLogoPicker } from "@/components/admin/work/project-logo";
 import {
   Dialog,
   DialogContent,
@@ -22,11 +23,15 @@ import { cn } from "@/lib/utils";
 export function ProjectHeader({
   id,
   name: savedName,
+  logo,
+  logoDark,
   taskCount,
   canDelete,
 }: {
   id: string;
   name: string;
+  logo: string | null;
+  logoDark: string | null;
   taskCount: number;
   canDelete: boolean;
 }) {
@@ -77,6 +82,14 @@ export function ProjectHeader({
       </Link>
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex min-w-0 flex-1 items-center gap-3">
+        <ProjectLogoPicker
+          projectId={id}
+          name={savedName}
+          logo={logo}
+          logoDark={logoDark}
+          size="lg"
+        />
         <input
           aria-label="Project name"
           className="font-display! text-foreground w-full rounded-xl border border-transparent bg-transparent px-1 text-2xl! leading-tight! font-semibold! tracking-[-0.035em] outline-none hover:border-black/[0.08] focus:border-black/20 focus:bg-white"
@@ -93,6 +106,7 @@ export function ProjectHeader({
             }
           }}
         />
+        </div>
         <div className="flex shrink-0 gap-2">
           {canDelete ? (
             <button

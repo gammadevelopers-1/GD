@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Lock, UserPlus } from "lucide-react";
 
 import {
@@ -68,9 +69,33 @@ export function TaskChat({
   onExtras: (ids: string[]) => void;
   className?: string;
 }) {
+  const router = useRouter();
+  // Update lines already on screen, by id and time of change.
+  const [seenUpdates] = useState(
+    () =>
+      new Set(
+        initial
+          .filter((message) => message.activity)
+          .map((message) => `${message.id}@${message.changedAt}`),
+      ),
+  );
+  // When someone else changes the task (status, files, links, keys), reload the
+  // page around the chat so it shows the change without a manual refresh.
   const load = useCallback(
-    (since: string | null) => loadTaskMessages(taskId, since),
-    [taskId],
+    async (since: string | null) => {
+      const fresh = await loadTaskMessages(taskId, since);
+      let news = false;
+      for (const message of fresh) {
+        if (!message.activity) continue;
+        const key = `${message.id}@${message.changedAt}`;
+        if (seenUpdates.has(key)) continue;
+        seenUpdates.add(key);
+        if (message.authorId !== me) news = true;
+      }
+      if (news) router.refresh();
+      return fresh;
+    },
+    [taskId, me, router, seenUpdates],
   );
   const markRead = useCallback(() => markTaskChatRead(number), [number]);
 

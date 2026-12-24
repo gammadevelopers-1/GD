@@ -171,9 +171,12 @@ export function ChatFiles({
 export function ImageViewer({
   open,
   onChange,
+  link = fileUrl,
 }: {
   open: OpenImages | null;
   onChange: (open: OpenImages | null) => void;
+  // Where a photo is opened from; task Resources use their own bucket.
+  link?: (file: ChatFile, download?: boolean) => string;
 }) {
   const file = open?.files[open.index];
   const many = (open?.files.length ?? 0) > 1;
@@ -207,7 +210,7 @@ export function ImageViewer({
                 size="icon"
                 className="text-white hover:bg-white/15 hover:text-white"
               >
-                <a href={fileUrl(file, true)} aria-label="Download">
+                <a href={link(file, true)} aria-label="Download">
                   <Download />
                 </a>
               </Button>
@@ -225,7 +228,7 @@ export function ImageViewer({
             <div className="relative min-h-0 flex-1">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src={fileUrl(file)}
+                src={link(file)}
                 alt={file.name}
                 className="absolute inset-0 size-full object-contain p-2"
               />

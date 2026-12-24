@@ -30,6 +30,7 @@ import {
 } from "@/components/admin/chat/chat-files";
 import {
   MessageBubble,
+  UpdateLine,
   type MessageActions,
   type Shown,
 } from "@/components/admin/chat/chat-message";
@@ -585,6 +586,7 @@ export function ChatRoom({
 
   return (
     <section
+      data-chat-room
       className={cn(
         "relative flex min-h-0 flex-col overflow-hidden",
         className,
@@ -669,17 +671,32 @@ export function ChatRoom({
                     dayKeyFormat.format(new Date(before.createdAt)) !== day;
                   const newAuthor =
                     newDay ||
+                    Boolean(before.activity) ||
                     before.authorId !== message.authorId ||
                     Date.parse(message.createdAt) -
                       Date.parse(before.createdAt) >
                       5 * 60_000;
+                  const dayLine = newDay ? (
+                    <p className="text-muted-foreground py-3 text-center text-xs">
+                      {dayFormat.format(new Date(message.createdAt))}
+                    </p>
+                  ) : null;
+                  if (message.activity)
+                    return (
+                      <div key={message.id} id={`message-${message.id}`}>
+                        {dayLine}
+                        <UpdateLine
+                          message={message}
+                          me={me}
+                          time={timeFormat.format(
+                            new Date(message.createdAt),
+                          )}
+                        />
+                      </div>
+                    );
                   return (
                     <div key={message.id} id={`message-${message.id}`}>
-                      {newDay ? (
-                        <p className="text-muted-foreground py-3 text-center text-xs">
-                          {dayFormat.format(new Date(message.createdAt))}
-                        </p>
-                      ) : null}
+                      {dayLine}
                       <div
                         className={cn(
                           "relative flex flex-col",

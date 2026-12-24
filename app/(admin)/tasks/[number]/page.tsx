@@ -6,6 +6,8 @@ import { requireTab } from "@/data/auth";
 import {
   getTaskByNumber,
   getTaskExtraPeople,
+  getTaskFiles,
+  getTaskKeys,
   getTaskMessages,
   getWorkPeople,
   getWorkProjects,
@@ -37,9 +39,10 @@ export default async function TaskPage({ params }: Props) {
   ]);
   if (!task) notFound();
 
-  const [extraIds, messages] = await Promise.all([
+  const [extraIds, messages, files] = await Promise.all([
     getTaskExtraPeople(task.id),
     getTaskMessages(task.id),
+    getTaskFiles(task.id),
   ]);
   const mine = people.find((person) => person.profileId === viewer.id);
   const onTask =
@@ -51,6 +54,8 @@ export default async function TaskPage({ params }: Props) {
         extraIds.includes(mine.id)),
     );
 
+  const keys = onTask ? await getTaskKeys(task.id) : null;
+
   return (
     <TaskEditor
       task={task}
@@ -61,6 +66,8 @@ export default async function TaskPage({ params }: Props) {
         viewer.role === "owner" ||
         (canChange(viewer, "projects") && task.createdBy === viewer.id)
       }
+      files={files}
+      keys={keys}
       chat={{
         me: viewer.id,
         owner: viewer.role === "owner",

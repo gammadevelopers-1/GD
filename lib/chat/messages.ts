@@ -27,6 +27,9 @@ export type ChatMessage = ChatQuote & {
   deletedBy: { id: string | null; name: string } | null;
   reactions: ChatReaction[];
   reply: ChatQuote | null;
+  // Task chats only: set when the line says what someone changed on the task
+  // ("status", "date", "links", ...), null for a message someone wrote.
+  activity?: string | null;
 };
 
 export type ChatDraft = {

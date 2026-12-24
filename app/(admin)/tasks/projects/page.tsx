@@ -5,6 +5,7 @@ import { FolderKanban, ListChecks } from "lucide-react";
 import { WriteOnly } from "@/components/admin/can-change";
 import { EmptyState } from "@/components/admin/empty-state";
 import { NewProjectInline } from "@/components/admin/work/new-project-inline";
+import { ProjectLogoPicker } from "@/components/admin/work/project-logo";
 import { requireTab } from "@/data/auth";
 import { getProjectCounts } from "@/data/work";
 import { BUTTON_SECONDARY, PANEL } from "@/lib/admin-ui";
@@ -38,11 +39,17 @@ export default async function WorkProjectsPage() {
           {projects.map((project) => (
             <li
               key={project.id}
-              className="border-b border-black/[0.05] last:border-0"
+              className="flex items-center gap-3 border-b border-black/[0.05] pl-4 transition-colors last:border-0 hover:bg-black/[0.025] sm:pl-5"
             >
+              <ProjectLogoPicker
+                projectId={project.id}
+                name={project.name}
+                logo={project.logo ?? null}
+                logoDark={project.logoDark ?? null}
+              />
               <Link
                 href={`/tasks/projects/${project.id}`}
-                className="flex items-center justify-between gap-4 px-4 py-3.5 transition-colors hover:bg-black/[0.025] sm:px-5"
+                className="flex min-w-0 flex-1 items-center justify-between gap-4 py-3.5 pr-4 sm:pr-5"
               >
                 <span className="text-foreground truncate text-sm font-semibold">
                   {project.name}

@@ -2,6 +2,7 @@ import "server-only";
 
 import type { ChatFile, ChatQuote, ChatReaction } from "@/lib/chat/messages";
 import { createClient } from "@/lib/supabase/server";
+import { projectLogoUrl, type TaskFile, type TaskKey } from "@/lib/work/resources";
 import {
   isTaskStatus,
   type Account,
@@ -13,7 +14,7 @@ import {
 } from "@/lib/work/tasks";
 
 const TASK_COLUMNS =
-  "id, number, title, project_id, person_id, manager_id, task_date, status, description, video_url, links, created_by, updated_at, project:app_work_projects(name), person:person_id(name), manager:manager_id(name)";
+  "id, number, title, project_id, person_id, manager_id, task_date, status, description, video_url, links, link_titles, created_by, updated_at, project:app_work_projects(name, logo_path, logo_dark_path), person:person_id(name), manager:manager_id(name)";
 
 type Row = Record<string, unknown>;
 
@@ -24,6 +25,22 @@ function nameOf(value: unknown) {
     : null;
 }
 
+function logoOf(value: unknown, column: "logo_path" | "logo_dark_path") {
+  const joined = Array.isArray(value) ? value[0] : value;
+  return joined && typeof joined === "object" && column in joined
+    ? projectLogoUrl((joined as Record<string, unknown>)[column])
+    : null;
+}
+
+function titlesOf(value: unknown): Record<string, string> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  const titles: Record<string, string> = {};
+  for (const [link, title] of Object.entries(value)) {
+    if (typeof title === "string" && title.trim()) titles[link] = title.trim();
+  }
+  return titles;
+}
+
 function toTask(row: Row): WorkTask {
   return {
     id: String(row.id),
@@ -31,6 +48,8 @@ function toTask(row: Row): WorkTask {
     title: String(row.title ?? ""),
     projectId: row.project_id ? String(row.project_id) : null,
     projectName: nameOf(row.project),
+    projectLogo: logoOf(row.project, "logo_path"),
+    projectLogoDark: logoOf(row.project, "logo_dark_path"),
     personId: row.person_id ? String(row.person_id) : null,
     personName: nameOf(row.person),
     managerId: row.manager_id ? String(row.manager_id) : null,
@@ -40,6 +59,7 @@ function toTask(row: Row): WorkTask {
     description: String(row.description ?? ""),
     videoUrl: row.video_url ? String(row.video_url) : null,
     links: String(row.links ?? ""),
+    linkTitles: titlesOf(row.link_titles),
     createdBy: row.created_by ? String(row.created_by) : null,
     updatedAt: String(row.updated_at),
   };
@@ -64,11 +84,13 @@ export async function getWorkProjects(): Promise<WorkProject[]> {
   const supabase = await createClient();
   const { data } = await supabase
     .from("app_work_projects")
-    .select("id, name")
+    .select("id, name, logo_path, logo_dark_path")
     .order("name");
   return (data ?? []).map((row) => ({
     id: String(row.id),
     name: String(row.name),
+    logo: projectLogoUrl(row.logo_path),
+    logoDark: projectLogoUrl(row.logo_dark_path),
   }));
 }
 
@@ -131,10 +153,17 @@ export async function getWorkProject(id: string) {
   const supabase = await createClient();
   const { data } = await supabase
     .from("app_work_projects")
-    .select("id, name")
+    .select("id, name, logo_path, logo_dark_path")
     .eq("id", id)
     .maybeSingle();
-  return data ? { id: String(data.id), name: String(data.name) } : null;
+  return data
+    ? {
+        id: String(data.id),
+        name: String(data.name),
+        logo: projectLogoUrl(data.logo_path),
+        logoDark: projectLogoUrl(data.logo_dark_path),
+      }
+    : null;
 }
 
 export type ProjectSecret = {
@@ -150,6 +179,49 @@ export async function getProjectSecrets(
   const supabase = await createClient();
   const { data } = await supabase.rpc("app_work_secret_list", {
     project: projectId,
+  });
+  return ((data as Row[] | null) ?? []).map((row) => ({
+    id: String(row.id),
+    key: String(row.key),
+    updatedAt: String(row.updated_at),
+    updatedBy: row.updated_by ? String(row.updated_by) : null,
+  }));
+}
+
+const TASK_FILE_COLUMNS =
+  "id, path, name, type, size, width, height, added_by, added_by_name, created_at";
+
+export function toTaskFile(row: Row): TaskFile {
+  return {
+    id: String(row.id),
+    path: String(row.path),
+    name: String(row.name),
+    type: String(row.type ?? ""),
+    size: Number(row.size ?? 0),
+    width: row.width == null ? null : Number(row.width),
+    height: row.height == null ? null : Number(row.height),
+    addedBy: row.added_by ? String(row.added_by) : null,
+    addedByName: String(row.added_by_name ?? ""),
+    createdAt: String(row.created_at),
+  };
+}
+
+export async function getTaskFiles(taskId: string): Promise<TaskFile[]> {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("app_work_task_files")
+    .select(TASK_FILE_COLUMNS)
+    .eq("task_id", taskId)
+    .order("created_at")
+    .limit(500);
+  return ((data as Row[] | null) ?? []).map(toTaskFile);
+}
+
+// Only the people on the task (and owners) can list its keys.
+export async function getTaskKeys(taskId: string): Promise<TaskKey[]> {
+  const supabase = await createClient();
+  const { data } = await supabase.rpc("app_work_task_secret_list", {
+    task: taskId,
   });
   return ((data as Row[] | null) ?? []).map((row) => ({
     id: String(row.id),
@@ -237,17 +309,22 @@ export function toMessage(row: Row): TaskMessage {
       : null,
     reactions: toReactions(row.reactions),
     reply: reply ? toBase(reply as Row) : null,
+    activity: row.activity ? String(row.activity) : null,
   };
 }
 
 export const MESSAGE_COLUMNS =
   "id, author_id, author_name, body, files, reactions, deleted_at, deleted_by, deleted_by_name, edited_at, created_at, changed_at, reply:reply_to(id, author_id, author_name, body, files, deleted_at)";
 
+// Task chats also have update lines ("Ghulam changed the status ...").
+export const TASK_MESSAGE_COLUMNS =
+  "id, author_id, author_name, body, files, reactions, deleted_at, deleted_by, deleted_by_name, edited_at, created_at, changed_at, activity, reply:reply_to(id, author_id, author_name, body, files, deleted_at)";
+
 export async function getTaskMessages(taskId: string): Promise<TaskMessage[]> {
   const supabase = await createClient();
   const { data } = await supabase
     .from("app_work_task_messages")
-    .select(MESSAGE_COLUMNS)
+    .select(TASK_MESSAGE_COLUMNS)
     .eq("task_id", taskId)
     .order("created_at", { ascending: false })
     .limit(300);

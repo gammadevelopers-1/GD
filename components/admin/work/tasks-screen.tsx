@@ -22,6 +22,7 @@ import {
   type DayRange,
 } from "@/components/admin/work/date-range";
 import { PeopleAccounts } from "@/components/admin/work/people-accounts";
+import { ProjectLogo } from "@/components/admin/work/project-logo";
 import {
   Field,
   PersonSelect,
@@ -428,9 +429,17 @@ function TaskTable({
                       <Link
                         href={`/tasks/projects/${task.projectId}`}
                         onClick={(event) => event.stopPropagation()}
-                        className="text-black/70 underline decoration-black/20 underline-offset-2 hover:text-black hover:decoration-black/50"
+                        className="group/project inline-flex items-center gap-1.5 text-black/70 hover:text-black"
                       >
-                        {task.projectName}
+                        <ProjectLogo
+                          name={task.projectName ?? ""}
+                          logo={task.projectLogo}
+                          logoDark={task.projectLogoDark}
+                          size="sm"
+                        />
+                        <span className="underline decoration-black/20 underline-offset-2 group-hover/project:decoration-black/50">
+                          {task.projectName}
+                        </span>
                       </Link>
                     ) : (
                       <span className="text-black/55">—</span>

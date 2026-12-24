@@ -212,6 +212,54 @@ function Linked({ text, names }: { text: string; names: RegExp }) {
   );
 }
 
+// A change someone made to the task, shown as a quiet line in the middle:
+// "Ghulam changed the status from To do to Done · 12:05".
+export function UpdateLine({
+  message,
+  me,
+  time,
+}: {
+  message: ChatMessage;
+  me: string;
+  time: string;
+}) {
+  const who = message.authorId === me ? "You" : message.authorName;
+  const cut =
+    message.activity === "links" || message.activity === "video"
+      ? message.body.indexOf(": ")
+      : -1;
+  const words = cut > 0 ? message.body.slice(0, cut + 1) : message.body;
+  const rest = cut > 0 ? message.body.slice(cut + 2) : "";
+  // "Title (https://...)" shows the title, linked; a bare link shows itself.
+  const titled = rest.match(/^(.+) \((https?:\/\/\S+)\)$/s);
+  const link = titled ? titled[1] : rest;
+  const href = titled ? safeHref(titled[2]) : rest ? safeHref(rest) : null;
+  return (
+    <p className="text-muted-foreground mx-auto max-w-[92%] px-2 py-1 text-center text-xs leading-5 break-words">
+      <span className="text-foreground font-medium">{who}</span> {words}
+      {link ? (
+        <>
+          {" "}
+          {href ? (
+            <a
+              href={href}
+              target="_blank"
+              rel="noopener noreferrer"
+              title={titled ? titled[2] : undefined}
+              className={`${titled ? "break-words" : "break-all"} text-blue-800 underline decoration-blue-800/30 underline-offset-2 hover:decoration-blue-800`}
+            >
+              {link}
+            </a>
+          ) : (
+            <span className="break-all">{link}</span>
+          )}
+        </>
+      ) : null}
+      <span className="ml-1.5 tabular-nums opacity-70">{time}</span>
+    </p>
+  );
+}
+
 export function Quote({ quote, me }: { quote: ChatQuote; me: string }) {
   return (
     <span className="border-gd-green-edge block min-w-32 border-l-2 pl-2 text-left text-xs">

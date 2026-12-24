@@ -31,7 +31,14 @@ export function isTaskStatus(value: unknown): value is TaskStatus {
 }
 
 export type WorkPerson = { id: string; name: string; profileId: string | null };
-export type WorkProject = { id: string; name: string };
+// logo: the picture's public address, or null for the first letter.
+// logoDark: the one for dark mode; without it dark mode shows logo.
+export type WorkProject = {
+  id: string;
+  name: string;
+  logo?: string | null;
+  logoDark?: string | null;
+};
 
 export type WorkTask = {
   id: string;
@@ -39,6 +46,8 @@ export type WorkTask = {
   title: string;
   projectId: string | null;
   projectName: string | null;
+  projectLogo: string | null;
+  projectLogoDark: string | null;
   personId: string | null;
   personName: string | null;
   managerId: string | null;
@@ -48,6 +57,8 @@ export type WorkTask = {
   description: string;
   videoUrl: string | null;
   links: string;
+  // A title someone gave a link, by link: the video link and the others.
+  linkTitles: Record<string, string>;
   createdBy: string | null;
   updatedAt: string;
 };

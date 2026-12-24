@@ -163,7 +163,7 @@ export function ChatComposer({
 
   return (
     <form
-      className="border-t border-black/[0.06] p-2 sm:p-3"
+      className="border-t border-black/[0.06] px-2 pt-2 pb-3 sm:px-4 sm:pt-3 sm:pb-6"
       onSubmit={(event) => {
         event.preventDefault();
         onSend();
@@ -253,7 +253,7 @@ export function ChatComposer({
         />
       ) : null}
       <div
-        className={cn("flex items-end gap-1 sm:gap-1.5", recording && "hidden")}
+        className={cn("flex items-end gap-1.5 sm:gap-2", recording && "hidden")}
       >
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -261,7 +261,7 @@ export function ChatComposer({
               type="button"
               variant="ghost"
               aria-label="Attach"
-              className={cn("size-10 shrink-0 px-0", editing && "hidden")}
+              className={cn("size-12 shrink-0 px-0", editing && "hidden")}
             >
               <Paperclip className="size-4" />
             </Button>
@@ -295,7 +295,7 @@ export function ChatComposer({
             value={text}
             maxLength={4000}
             placeholder="Write a message"
-            className="block field-sizing-content max-h-40 min-h-10 w-full resize-none py-2.5 pr-10 max-sm:py-2 max-sm:text-base pointer-coarse:text-base"
+            className="block field-sizing-content max-h-48 min-h-12 w-full resize-none rounded-2xl border-black/15 py-3 pr-11 text-[15px] leading-6 max-sm:py-2.5 max-sm:text-base pointer-coarse:text-base"
             {...mentions.input}
             onSelect={mentions.look}
             onBlur={mentions.close}
@@ -337,7 +337,7 @@ export function ChatComposer({
                 variant="ghost"
                 size="icon-sm"
                 aria-label="Emojis"
-                className="absolute right-1.5 bottom-1.5 text-black/55"
+                className="absolute right-2 bottom-2 text-black/55"
               >
                 <Smile />
               </Button>
@@ -364,7 +364,7 @@ export function ChatComposer({
             variant="admin-primary"
             size="icon"
             aria-label="Record a voice message"
-            className="size-10 shrink-0 px-0"
+            className="size-12 shrink-0 px-0"
             onClick={() => setRecording(true)}
           >
             <Mic className="size-4" />
@@ -376,7 +376,7 @@ export function ChatComposer({
             variant="admin-primary"
             size="icon"
             aria-label={editing ? "Save" : "Send"}
-            className="size-10 shrink-0 px-0"
+            className="size-12 shrink-0 px-0"
             disabled={reading || (empty && !editing?.files.length)}
           >
             {editing ? (

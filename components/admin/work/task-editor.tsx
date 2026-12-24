@@ -7,13 +7,9 @@ import {
   Check,
   ChevronDown,
   Copy,
-  ExternalLink,
   FolderKanban,
-  Link2,
   Plus,
   Trash2,
-  Video,
-  X,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -23,10 +19,12 @@ import {
   updateTask,
 } from "@/app/(admin)/tasks/actions";
 import { ConfirmDialog } from "@/components/admin/sales/controls";
-import { Fields, WriteOnly } from "@/components/admin/can-change";
-import { BackLink, Panel } from "@/components/admin/sales/parts";
+import { Fields } from "@/components/admin/can-change";
+import { BackLink } from "@/components/admin/sales/parts";
 import { Face } from "@/components/admin/work/face";
+import { ProjectLogo } from "@/components/admin/work/project-logo";
 import { TaskChat, type ChatMember } from "@/components/admin/work/task-chat";
+import { TaskResources } from "@/components/admin/work/task-resources";
 import { parseDate, serialiseDate } from "@/components/common/form-date-picker";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
@@ -45,12 +43,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupButton,
-  InputGroupInput,
-} from "@/components/ui/input-group";
-import {
   Popover,
   PopoverContent,
   PopoverTrigger,
@@ -64,11 +56,10 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
+import type { TaskFile, TaskKey } from "@/lib/work/resources";
 import {
   TASK_STATUSES,
   TASK_STATUS_LABEL,
-  linkList,
-  safeHref,
   taskCode,
   type TaskMessage,
   type TaskStatus,
@@ -88,6 +79,7 @@ type Draft = {
   description: string;
   videoUrl: string;
   links: string;
+  linkTitles: Record<string, string>;
 };
 
 type SaveState = "idle" | "saving" | "saved" | "failed";
@@ -132,6 +124,7 @@ function draftOf(task: WorkTask, extraIds: string[]): Draft {
     description: task.description,
     videoUrl: task.videoUrl ?? "",
     links: task.links,
+    linkTitles: task.linkTitles,
   };
 }
 
@@ -144,6 +137,8 @@ export function TaskEditor({
   people,
   projects: initialProjects,
   canDelete,
+  files,
+  keys,
   chat,
 }: {
   task: WorkTask;
@@ -151,6 +146,8 @@ export function TaskEditor({
   people: WorkPerson[];
   projects: WorkProject[];
   canDelete: boolean;
+  files: TaskFile[];
+  keys: TaskKey[] | null;
   chat: {
     me: string;
     onTask: boolean;
@@ -354,7 +351,6 @@ export function TaskEditor({
             Chat
           </ToggleGroupItem>
         </ToggleGroup>
-        {tools}
       </div>
 
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(21rem,25rem)] xl:grid-cols-[minmax(0,1fr)_28rem]">
@@ -364,21 +360,20 @@ export function TaskEditor({
             view === "chat" && "max-lg:hidden",
           )}
         >
-          <div className="flex items-center justify-between gap-2 max-lg:hidden">
-            <BackLink href={back.href}>{back.label}</BackLink>
-            {tools}
-          </div>
-
-          <Fields className="space-y-4">
-            <header
-              className={cn(
-                "rounded-2xl p-5 transition-colors duration-300 sm:p-6",
-                STATUS_TINT[draft.status],
-              )}
-            >
+          <header
+            className={cn(
+              "rounded-2xl p-5 transition-colors duration-300 sm:p-6",
+              STATUS_TINT[draft.status],
+            )}
+          >
+            <div className="-mt-2 -mr-2 flex items-center justify-between gap-2">
               <p className="text-muted-foreground text-[13px] leading-5 tabular-nums">
                 {taskCode(task.number)}
               </p>
+              {tools}
+            </div>
+            {/* View-only people see the fields but can not change them. */}
+            <Fields>
               <Textarea
                 variant="bare"
                 aria-label="Title"
@@ -428,29 +423,35 @@ export function TaskEditor({
                   onChange={(day) => change("date", day, true)}
                 />
               </div>
-            </header>
+              <div className="mt-4 border-t border-black/[0.07] pt-3">
+                <Textarea
+                  variant="bare"
+                  aria-label="Description"
+                  rows={1}
+                  value={draft.description}
+                  maxLength={20000}
+                  placeholder="What needs doing, and what done looks like"
+                  onChange={(event) => change("description", event.target.value)}
+                  className="placeholder:text-muted-foreground/70 field-sizing-content max-h-[8.75rem] min-h-0 resize-none overflow-y-auto text-[15px] leading-7"
+                />
+              </div>
+            </Fields>
+          </header>
 
-            <Panel soft title="Description">
-              <Textarea
-                variant="bare"
-                aria-label="Description"
-                value={draft.description}
-                maxLength={20000}
-                placeholder="What needs doing, and what done looks like"
-                onChange={(event) => change("description", event.target.value)}
-                className="placeholder:text-muted-foreground/70 field-sizing-content min-h-36 resize-none text-[15px] leading-7"
-              />
-            </Panel>
-
-            <Panel soft title="Links">
-              <Links
-                videoUrl={draft.videoUrl}
-                links={draft.links}
-                onVideo={(value, now) => change("videoUrl", value, now)}
-                onLinks={(value) => change("links", value, true)}
-              />
-            </Panel>
-          </Fields>
+          <TaskResources
+            taskId={task.id}
+            me={chat.me}
+            onTask={chat.onTask}
+            files={files}
+            keys={keys}
+            videoUrl={draft.videoUrl}
+            links={draft.links}
+            linkTitles={draft.linkTitles}
+            onLinks={(next) => {
+              wait.current = 0;
+              setDraft((current) => ({ ...current, ...next }));
+            }}
+          />
         </div>
 
         <TaskChat
@@ -696,7 +697,16 @@ function ProjectPick({
           aria-label={`Project: ${project?.name ?? "none"}`}
           className={CHIP}
         >
-          <FolderKanban className="text-muted-foreground size-3.5" />
+          {project ? (
+            <ProjectLogo
+              name={project.name}
+              logo={project.logo}
+              logoDark={project.logoDark}
+              size="xs"
+            />
+          ) : (
+            <FolderKanban className="text-muted-foreground size-3.5" />
+          )}
           <span
             className={cn(
               "truncate",
@@ -731,6 +741,12 @@ function ProjectPick({
                   data-checked={item.id === value}
                   onSelect={() => pick(item.id)}
                 >
+                  <ProjectLogo
+                    name={item.name}
+                    logo={item.logo}
+                    logoDark={item.logoDark}
+                    size="xs"
+                  />
                   {item.name}
                 </CommandItem>
               ))}
@@ -798,130 +814,5 @@ function DatePick({
         />
       </PopoverContent>
     </Popover>
-  );
-}
-
-function Links({
-  videoUrl,
-  links,
-  onVideo,
-  onLinks,
-}: {
-  videoUrl: string;
-  links: string;
-  onVideo: (value: string, now?: boolean) => void;
-  onLinks: (value: string) => void;
-}) {
-  const [adding, setAdding] = useState("");
-  const list = linkList(links);
-  const video = safeHref(videoUrl);
-
-  function add(text: string) {
-    const fresh = linkList(text).filter((item) => !list.includes(item));
-    if (!fresh.length) return;
-    onLinks([...list, ...fresh].join("\n"));
-    setAdding("");
-  }
-
-  return (
-    <div className="space-y-3">
-      <InputGroup className="h-9 bg-white md:h-8">
-        <InputGroupAddon>
-          <Video />
-        </InputGroupAddon>
-        <InputGroupInput
-          type="url"
-          inputMode="url"
-          aria-label="Video link"
-          value={videoUrl}
-          maxLength={2000}
-          placeholder="Paste the video link"
-          onChange={(event) => onVideo(event.target.value)}
-          onBlur={() => onVideo(videoUrl, true)}
-        />
-        {video ? (
-          <InputGroupAddon align="inline-end">
-            <InputGroupButton asChild size="icon-xs" aria-label="Open video">
-              <a href={video} target="_blank" rel="noopener noreferrer">
-                <ExternalLink />
-              </a>
-            </InputGroupButton>
-          </InputGroupAddon>
-        ) : null}
-      </InputGroup>
-
-      {list.length ? (
-        <ul className="-mx-2">
-          {list.map((link) => {
-            const href = safeHref(link);
-            return (
-              <li
-                key={link}
-                className="group hover:bg-muted flex items-center gap-2 rounded-lg px-2 py-1.5"
-              >
-                <Link2 className="text-muted-foreground size-3.5 shrink-0" />
-                {href ? (
-                  <a
-                    href={href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="min-w-0 flex-1 truncate text-[13px] text-blue-800 hover:underline"
-                  >
-                    {link}
-                  </a>
-                ) : (
-                  <span className="min-w-0 flex-1 truncate text-[13px]">
-                    {link}
-                  </span>
-                )}
-                <WriteOnly>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-xs"
-                    aria-label={`Remove ${link}`}
-                    className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
-                    onClick={() =>
-                      onLinks(list.filter((item) => item !== link).join("\n"))
-                    }
-                  >
-                    <X />
-                  </Button>
-                </WriteOnly>
-              </li>
-            );
-          })}
-        </ul>
-      ) : null}
-
-      <WriteOnly>
-        <InputGroup className="h-9 bg-white md:h-8">
-          <InputGroupAddon>
-            <Plus />
-          </InputGroupAddon>
-          <InputGroupInput
-            aria-label="Add a link"
-            value={adding}
-            maxLength={2000}
-            placeholder="Add a link: Figma, docs, tickets"
-            onChange={(event) => setAdding(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") {
-                event.preventDefault();
-                add(adding);
-              }
-            }}
-            onBlur={() => add(adding)}
-            onPaste={(event) => {
-              const text = event.clipboardData.getData("text");
-              if (text.includes("\n")) {
-                event.preventDefault();
-                add(text);
-              }
-            }}
-          />
-        </InputGroup>
-      </WriteOnly>
-    </div>
   );
 }
