@@ -5,8 +5,18 @@ import { cookies, headers } from "next/headers";
 import { getSupabaseConfig } from "@/lib/supabase/config";
 import { AUTH_COOKIE_OPTIONS } from "@/lib/supabase/cookies";
 import { createTimedFetch } from "@/lib/perf/timing";
+import { actingClient } from "@/lib/supabase/acting";
 
-export async function createClient() {
+type CookieClient = Awaited<ReturnType<typeof cookieClient>>;
+
+export async function createClient(): Promise<CookieClient> {
+  // Inside actAs() (the GD connector for Claude): that person's client.
+  const acting = actingClient();
+  if (acting) return acting as unknown as CookieClient;
+  return cookieClient();
+}
+
+async function cookieClient() {
   const cookieStore = await cookies();
   const headerList = await headers();
   const { url, publishableKey } = getSupabaseConfig();
