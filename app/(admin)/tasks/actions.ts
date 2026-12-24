@@ -401,6 +401,7 @@ export async function deleteTask(id: string): Promise<ActionResult> {
   after(() => removeStoragePaths(CHAT_BUCKET, paths));
   const resourcePaths = (resources ?? []).map((row) => String(row.path));
   after(() => removeStoragePaths(WORK_FILES_BUCKET, resourcePaths));
+  after(pushNews);
   refresh();
   return { ok: true };
 }

@@ -615,6 +615,163 @@ check(
   [],
 );
 
+console.log("\n11. Every change tells the others");
+const team = await addTask(
+  GHULAM,
+  "Team task",
+  drive,
+  people.Haris,
+  people.Hamza,
+);
+await as(
+  GHULAM,
+  "insert into public.app_work_task_people (task_id, person_id) values ($1, $2)",
+  [team, people.Ghulam],
+);
+await db.query(
+  "update public.app_work_tasks set created_at = now() - interval '1 hour' where id = $1",
+  [team],
+);
+const quiet = () =>
+  db.query(
+    "update public.app_notifications set read_at = now() where read_at is null",
+  );
+const news = async () => {
+  const { rows } = await db.query(
+    "select p.full_name as name, n.body from public.app_notifications n join public.app_profiles p on p.id = n.profile_id where n.read_at is null and n.kind like 'task_%' order by 1, 2",
+  );
+  await quiet();
+  return rows.map((row) => [row.name, row.body]);
+};
+await quiet();
+const setTask = (column, value) => (user) =>
+  as(
+    user,
+    `update public.app_work_tasks set ${column} = $1 where id = $2 returning id`,
+    [value, team],
+  );
+let teamKey;
+let teamFile;
+for (const [name, change, line] of [
+  ["title", setTask("title", "Team work"), 'renamed the task to "Team work"'],
+  ["title again", setTask("title", "Team"), 'renamed the task to "Team"'],
+  ["description", setTask("description", "one"), "updated the description"],
+  [
+    "description again",
+    setTask("description", "two"),
+    "updated the description",
+  ],
+  [
+    "status",
+    setTask("status", "in_progress"),
+    "changed the status from To do to In progress",
+  ],
+  [
+    "priority",
+    setTask("priority", "high"),
+    "changed the priority from Medium to High",
+  ],
+  ["hours", setTask("expected_hours", 2), "set the expected hours to 2"],
+  ["hours again", setTask("expected_hours", 3), "set the expected hours to 3"],
+  ["project", setTask("project_id", null), "took the task out of Drive247"],
+  [
+    "a link",
+    setTask("links", "https://a.test"),
+    "added a link: https://a.test",
+  ],
+  [
+    "a file",
+    async (user) => {
+      await put(user, "app-work-files", pathOf(team, user));
+      await addFile(user, team);
+      [teamFile] = await column(
+        user,
+        "select id from public.app_work_task_files where task_id = $1",
+        [team],
+      );
+    },
+    "added a file: a.pdf",
+  ],
+  [
+    "a file taken out",
+    (user) =>
+      one(user, "select public.app_work_task_file_delete($1)", [teamFile]),
+    "removed a file: a.pdf",
+  ],
+  [
+    "a key",
+    async (user) => {
+      teamKey = await one(
+        user,
+        "select public.app_work_task_secret_save($1, null, 'NEW', 'value')",
+        [team],
+      );
+    },
+    "added the key NEW",
+  ],
+  [
+    "a key taken out",
+    (user) => one(user, "select public.app_work_secret_delete($1)", [teamKey]),
+    "removed the key NEW",
+  ],
+]) {
+  await change(HARIS);
+  check(`${name}: the other two are told, not him`, await news(), [
+    ["Boss", `One ${line}`],
+    ["Two", `One ${line}`],
+  ]);
+}
+await setTask("status", "done")(GHULAM);
+check("the boss changes it: the other two are told", await news(), [
+  ["One", "Boss changed the status from In progress to Done"],
+  ["Two", "Boss changed the status from In progress to Done"],
+]);
+
+await as(
+  GHULAM,
+  "insert into public.app_work_task_people (task_id, person_id) values ($1, $2)",
+  [team, people.Hamna],
+);
+check("someone added to the chat", await news(), [
+  ["Four", "Boss added you to the chat"],
+  ["One", "Boss added Hamna to the chat"],
+  ["Two", "Boss added Hamna to the chat"],
+]);
+check("and it is not a message", await inbox(HARIS), []);
+await as(
+  GHULAM,
+  "delete from public.app_work_task_people where task_id = $1 and person_id = $2",
+  [team, people.Hamna],
+);
+check("someone taken out of the chat", await news(), [
+  ["Four", "Boss took you off this task"],
+  ["One", "Boss removed Hamna from the chat"],
+  ["Two", "Boss removed Hamna from the chat"],
+]);
+await setTask("person_id", people.Hamna)(GHULAM);
+check("given to someone else", await news(), [
+  ["Four", "Boss gave you this task"],
+  ["One", "Boss took you off this task"],
+  ["Two", "Boss assigned the task to Hamna"],
+]);
+await setTask("manager_id", people.Hamna)(GHULAM);
+check("a new manager who is already on it", await news(), [
+  ["Four", "Boss made Hamna the manager"],
+  ["Two", "Boss took you off this task"],
+]);
+await one(GHULAM, "delete from public.app_work_tasks where id = $1", [team]);
+check("a deleted task", await news(), [["Four", "Boss deleted this task"]]);
+const fresh = await addTask(GHULAM, "Fresh", drive, people.Haris);
+await as(
+  GHULAM,
+  "insert into public.app_work_task_people (task_id, person_id) values ($1, $2)",
+  [fresh, people.Hamza],
+);
+check("people picked while making it: one alert each", await news(), [
+  ["One", "Boss gave you this task"],
+  ["Two", "Boss added you to the chat"],
+]);
+
 console.log(`\n${pass} passed, ${fail} failed`);
 await db.close();
 process.exit(fail ? 1 : 0);
