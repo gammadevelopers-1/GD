@@ -118,18 +118,10 @@ export function TaskSkeleton() {
       <div className="flex h-9 shrink-0 items-center gap-2.5 md:h-8">
         <Shimmer className="h-full w-28 rounded-lg" />
         <Shimmer className="h-3 w-9" />
+        <Shimmer className="h-5 w-64 max-sm:w-32" />
       </div>
       <div className="grid min-h-0 flex-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(21rem,25rem)] xl:grid-cols-[minmax(0,1fr)_28rem]">
         <div className="flex min-h-0 flex-col gap-4">
-          <div className={cn(RAISED, "bg-muted p-5")}>
-            <Shimmer className="h-6 w-2/3 rounded-lg" />
-            <div className="mt-4 flex flex-wrap gap-2">
-              {TITLES.map((width) => (
-                <Shimmer key={width} className="h-8 w-24 rounded-lg" />
-              ))}
-            </div>
-            <Shimmer className="mt-5 h-3 w-1/2" />
-          </div>
           <div className={cn(RAISED, "flex-1 space-y-4 bg-white p-5")}>
             <Shimmer className="h-4 w-24" />
             <Shimmer className="h-3 w-3/4" />

@@ -2,39 +2,36 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Copy, Check, Trash2 } from "lucide-react";
+import { Copy, Check, Eye, Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { deleteTask, updateTask } from "@/app/(admin)/tasks/actions";
 import { BackLink } from "@/components/admin/back-link";
-import { Fields } from "@/components/admin/can-change";
+import { useCanChange } from "@/components/admin/can-change";
 import { ConfirmDialog } from "@/components/admin/sales/controls";
 import { useCameFrom } from "@/components/admin/work/came-from";
 import {
-  DatePick,
-  HoursPick,
-  PersonPick,
-  PriorityMenu,
-  ProjectPick,
-  StatusMenu,
-} from "@/components/admin/work/pickers";
+  TaskDialog,
+  type TaskFormState,
+  type TaskStart,
+} from "@/components/admin/work/task-dialog";
 import { TaskChat, type ChatMember } from "@/components/admin/work/task-chat";
 import { TaskResources } from "@/components/admin/work/task-resources";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
-import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { FULL_BLEED, RAISED } from "@/lib/admin-ui";
+import { FULL_BLEED, RAISED, TONE_SOFT } from "@/lib/admin-ui";
 import { cn } from "@/lib/utils";
 import type { TaskFile, TaskKey } from "@/lib/work/resources";
 import {
+  TASK_STATUS_LABEL,
+  TASK_STATUS_TONE,
   taskCode,
-  weekLabel,
   type TaskMessage,
   type TaskPriority,
   type TaskStatus,
@@ -62,14 +59,6 @@ type Draft = {
 type SaveState = "idle" | "saving" | "saved" | "failed";
 
 const TYPING_PAUSE = 800;
-
-const STATUS_TINT: Record<TaskStatus, string> = {
-  todo: "bg-muted",
-  in_progress: "bg-[oklch(0.97_0.014_255)] dark:bg-[oklch(0.28_0.035_255)]",
-  in_review: "bg-[oklch(0.97_0.014_95)] dark:bg-[oklch(0.28_0.035_95)]",
-  done: "bg-[oklch(0.97_0.014_150)] dark:bg-[oklch(0.28_0.035_150)]",
-  blocked: "bg-[oklch(0.97_0.014_12)] dark:bg-[oklch(0.28_0.035_12)]",
-};
 
 function draftOf(task: WorkTask, extraIds: string[]): Draft {
   return {
@@ -124,6 +113,9 @@ export function TaskEditor({
   const [state, setState] = useState<SaveState>("idle");
   const [retry, setRetry] = useState(0);
   const [view, setView] = useState<"details" | "chat">("details");
+  const canChange = useCanChange();
+  const [form, setForm] = useState<TaskFormState | null>(null);
+  const [editing, setEditing] = useState(false);
   const [removing, setRemoving] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [seen, setSeen] = useState({ task, extraIds });
@@ -211,6 +203,11 @@ export function TaskEditor({
     setDraft((current) => ({ ...current, [key]: value }));
   }
 
+  function edit() {
+    setForm((last) => ({ key: (last?.key ?? 0) + 1, task, start: draft }));
+    setEditing(true);
+  }
+
   function remove() {
     setDeleting(true);
     deleteTask(task.id)
@@ -259,6 +256,22 @@ export function TaskEditor({
             type="button"
             variant="ghost"
             size="icon-lg"
+            aria-label={canChange ? "Edit task" : "Task details"}
+            onClick={edit}
+          >
+            {canChange ? <Pencil /> : <Eye />}
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent>
+          {canChange ? "Edit task" : "Task details"}
+        </TooltipContent>
+      </Tooltip>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-lg"
             aria-label="Copy link"
             onClick={() =>
               navigator.clipboard
@@ -300,132 +313,63 @@ export function TaskEditor({
         "flex flex-col gap-3 px-4 pt-2 pb-3 sm:px-6 md:pt-3 lg:px-8 lg:pb-5 xl:px-10",
       )}
     >
-      <div className="flex shrink-0 items-center gap-2.5">
+      <div className="flex shrink-0 flex-wrap items-center gap-2.5 lg:flex-nowrap">
         <BackLink href={back.href} className="min-w-0 shrink">
           {back.label}
         </BackLink>
         <p className="text-muted-foreground text-[13px] font-medium tabular-nums">
           {taskCode(task.number)}
         </p>
-        <div className="ml-auto flex shrink-0 items-center gap-2">
-          {tools}
-          <ToggleGroup
-            type="single"
-            variant="outline"
-            size="sm"
-            spacing={0}
-            value={view}
-            onValueChange={(value) => {
-              if (value === "details" || value === "chat") setView(value);
-            }}
-            className="bg-white lg:hidden"
+        <div className="flex min-w-0 items-center gap-2.5 max-lg:order-last max-lg:basis-full">
+          <h1
+            className="truncate text-lg font-semibold tracking-[-0.02em]"
+            title={draft.title}
           >
-            <ToggleGroupItem
-              value="details"
-              className="data-[state=on]:bg-foreground data-[state=on]:text-background px-3 text-xs"
-            >
-              Details
-            </ToggleGroupItem>
-            <ToggleGroupItem
-              value="chat"
-              className="data-[state=on]:bg-foreground data-[state=on]:text-background px-3 text-xs"
-            >
-              Chat
-            </ToggleGroupItem>
-          </ToggleGroup>
+            {draft.title}
+          </h1>
+          <span
+            className={cn(
+              "shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-medium",
+              TONE_SOFT[TASK_STATUS_TONE[draft.status]],
+            )}
+          >
+            {TASK_STATUS_LABEL[draft.status]}
+          </span>
         </div>
+        <div className="ml-auto shrink-0">{tools}</div>
+        <ToggleGroup
+          type="single"
+          variant="outline"
+          size="sm"
+          spacing={0}
+          value={view}
+          onValueChange={(value) => {
+            if (value === "details" || value === "chat") setView(value);
+          }}
+          className="bg-white max-sm:order-last max-sm:w-full lg:hidden"
+        >
+          <ToggleGroupItem
+            value="details"
+            className="data-[state=on]:bg-foreground data-[state=on]:text-background px-3 text-xs max-sm:h-9 max-sm:flex-1"
+          >
+            Resources
+          </ToggleGroupItem>
+          <ToggleGroupItem
+            value="chat"
+            className="data-[state=on]:bg-foreground data-[state=on]:text-background px-3 text-xs max-sm:h-9 max-sm:flex-1"
+          >
+            Chat
+          </ToggleGroupItem>
+        </ToggleGroup>
       </div>
 
       <div className="grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(21rem,25rem)] xl:grid-cols-[minmax(0,1fr)_28rem]">
-        {/* On a phone the two boxes scroll together, on a computer only Resources does. */}
         <div
           className={cn(
             "flex min-h-0 min-w-0 flex-col gap-4 max-lg:-mx-1 max-lg:overflow-y-auto max-lg:overscroll-contain max-lg:px-1 max-lg:pb-3",
             view === "chat" && "max-lg:hidden",
           )}
         >
-          <header
-            className={cn(
-              RAISED,
-              "shrink-0 px-4 py-3.5 transition-colors duration-300 sm:px-5",
-              STATUS_TINT[draft.status],
-            )}
-          >
-            {/* View-only people see the fields but can not change them. */}
-            <Fields>
-              <Textarea
-                variant="bare"
-                aria-label="Title"
-                rows={1}
-                value={draft.title}
-                maxLength={200}
-                placeholder="Task title"
-                onChange={(event) =>
-                  change("title", event.target.value.replace(/\n/g, " "))
-                }
-                onBlur={() => {
-                  if (!draft.title.trim()) change("title", saved.title);
-                }}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter") {
-                    event.preventDefault();
-                    event.currentTarget.blur();
-                  }
-                }}
-                className="placeholder:text-muted-foreground/60 -mx-1.5 field-sizing-content max-h-16 w-[calc(100%+0.75rem)] resize-none overflow-y-auto rounded-lg px-1.5 py-0 text-xl leading-8 font-semibold tracking-[-0.03em] hover:bg-white/60 focus:bg-white sm:text-2xl"
-              />
-              <div className="mt-2.5 flex flex-wrap items-center gap-2">
-                <StatusMenu
-                  value={draft.status}
-                  onChange={(status) => change("status", status, true)}
-                />
-                <PriorityMenu
-                  value={draft.priority}
-                  onChange={(priority) => change("priority", priority, true)}
-                />
-                <PersonPick
-                  label="Assigned to"
-                  people={people}
-                  value={draft.personId}
-                  onChange={(id) => change("personId", id, true)}
-                />
-                <PersonPick
-                  label="Manager"
-                  people={people}
-                  value={draft.managerId}
-                  onChange={(id) => change("managerId", id, true)}
-                />
-                <ProjectPick
-                  projects={projects}
-                  value={draft.projectId}
-                  onChange={(id) => change("projectId", id, true)}
-                  onCreated={(project) => setMade((list) => [...list, project])}
-                />
-                <DatePick
-                  value={draft.date}
-                  onChange={(day) => change("date", day, true)}
-                />
-                <HoursPick
-                  value={draft.expectedHours}
-                  onChange={(hours) => change("expectedHours", hours, true)}
-                />
-                <span className="text-muted-foreground px-1 text-xs tabular-nums">
-                  {weekLabel(draft.date)}
-                </span>
-              </div>
-              <Textarea
-                variant="bare"
-                aria-label="Description"
-                rows={1}
-                value={draft.description}
-                maxLength={20000}
-                placeholder="What needs doing, and what done looks like"
-                onChange={(event) => change("description", event.target.value)}
-                className="placeholder:text-muted-foreground/70 mt-3 field-sizing-content max-h-[4.5rem] min-h-0 resize-none overflow-y-auto border-t border-black/[0.07] pt-2.5 text-sm leading-6 max-lg:max-h-40"
-              />
-            </Fields>
-          </header>
-
           <TaskResources
             home={{ kind: "task", id: task.id }}
             me={chat.me}
@@ -466,6 +410,23 @@ export function TaskEditor({
         />
       </div>
 
+      <TaskDialog
+        open={editing}
+        onOpenChange={setEditing}
+        people={people}
+        projects={projects}
+        form={form}
+        note={null}
+        onSave={(input: TaskStart, known) => {
+          setMade(known);
+          wait.current = 0;
+          setDraft((current) => ({
+            ...current,
+            ...input,
+            title: input.title.trim(),
+          }));
+        }}
+      />
       <ConfirmDialog
         open={removing}
         onClose={() => setRemoving(false)}
