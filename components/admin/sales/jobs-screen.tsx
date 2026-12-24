@@ -1,14 +1,13 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useTransition } from "react";
 import {
   ArrowUpRight,
   BriefcaseBusiness,
   ChevronLeft,
   ChevronRight,
   RefreshCw,
-  Search,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -25,11 +24,6 @@ import {
 } from "@/components/admin/sales/parts";
 import { JobRowsSkeleton } from "@/components/admin/sales/skeletons";
 import { Button } from "@/components/ui/button";
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput,
-} from "@/components/ui/input-group";
 import {
   Pagination,
   PaginationContent,
@@ -59,9 +53,8 @@ import {
   type JobList,
   type JobSource,
 } from "@/lib/sales/jobs";
+import { useSearchScope } from "@/lib/hooks/use-search-scope";
 import { cn } from "@/lib/utils";
-
-const SEARCH_DELAY = 300;
 
 const options = <T extends string>(
   list: readonly T[],
@@ -263,24 +256,16 @@ function JobFilterBar({
 }) {
   const { goal, go } = useGoal(JOBS_PATH);
   const filters = goal ? readJobFilters(Object.fromEntries(goal)) : saved;
-  const [search, setSearch] = useState(saved.search);
-  const [seen, setSeen] = useState(saved.search);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  if (saved.search !== seen) {
-    setSeen(saved.search);
-    if (saved.search !== search.trim() && !goal) setSearch(saved.search);
-  }
-
-  useEffect(
-    () => () => {
-      if (timer.current) clearTimeout(timer.current);
-    },
-    [],
-  );
-
   const apply = (change: Partial<JobFilters>) =>
-    go(jobsLink({ ...filters, search: search.trim(), ...change }), true);
+    go(jobsLink({ ...filters, ...change }), true);
+
+  useSearchScope({
+    label: "Jobs",
+    placeholder: "Title or company",
+    value: saved.search,
+    busy: goal !== null,
+    search: (search) => apply({ search }),
+  });
 
   return (
     <div className="mb-5 space-y-3">
@@ -299,25 +284,6 @@ function JobFilterBar({
             }))}
           />
         </div>
-        <InputGroup className="col-span-2 h-9 sm:w-44 md:h-8 xl:w-56">
-          <InputGroupAddon>{goal ? <Spinner /> : <Search />}</InputGroupAddon>
-          <InputGroupInput
-            type="search"
-            value={search}
-            maxLength={80}
-            onChange={(event) => {
-              const text = event.target.value;
-              setSearch(text);
-              if (timer.current) clearTimeout(timer.current);
-              timer.current = setTimeout(
-                () => apply({ search: text.trim() }),
-                SEARCH_DELAY,
-              );
-            }}
-            placeholder="Title or company"
-            aria-label="Search jobs"
-          />
-        </InputGroup>
         <Choice
           label="Type"
           value={filters.kind}
@@ -337,8 +303,6 @@ function JobFilterBar({
             size="lg"
             className="max-sm:justify-self-start"
             onClick={() => {
-              if (timer.current) clearTimeout(timer.current);
-              setSearch("");
               apply(NO_JOB_FILTERS);
             }}
           >

@@ -88,7 +88,12 @@ export function PipelineScreen({
           </Button>
         ) : null}
       </SalesHeading>
-      <FilterBar path={PATH} filters={filters} options={options} />
+      <FilterBar
+        path={PATH}
+        label="Pipeline"
+        filters={filters}
+        options={options}
+      />
 
       <WaitArea path={PATH} fallback={<BoardSkeleton />}>
         <ScrollArea className="-mx-1">

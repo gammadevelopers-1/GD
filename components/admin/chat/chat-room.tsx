@@ -34,6 +34,7 @@ import {
   type MessageActions,
   type Shown,
 } from "@/components/admin/chat/chat-message";
+import { SeenBy, seenPlaces, SentMark } from "@/components/admin/chat/seen-by";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -582,6 +583,12 @@ export function ChatRoom({
 
   const reactions =
     messages.find((item) => item.id === reactionsOf)?.reactions ?? [];
+  const { faces, sentOnly } = seenPlaces(messages, crowd, me);
+  const seenKey = [sentOnly, ...faces.keys()].join();
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    if (list && atBottom.current) list.scrollTop = list.scrollHeight;
+  }, [seenKey]);
   const byId = new Map(messages.map((item) => [item.id, item]));
 
   return (
@@ -691,9 +698,7 @@ export function ChatRoom({
                           message={message}
                           me={me}
                           photo={photos.get(message.authorId ?? "")?.photo}
-                          time={timeFormat.format(
-                            new Date(message.createdAt),
-                          )}
+                          time={timeFormat.format(new Date(message.createdAt))}
                         />
                       </div>
                     );
@@ -716,7 +721,8 @@ export function ChatRoom({
                             }
                             photo={photos.get(message.authorId ?? "")?.photo}
                             online={
-                              !mine && photos.get(message.authorId ?? "")?.online
+                              !mine &&
+                              photos.get(message.authorId ?? "")?.online
                             }
                             className={cn(
                               "absolute",
@@ -747,6 +753,10 @@ export function ChatRoom({
                           flash={flash === message.id}
                           actions={actions}
                         />
+                        {faces.has(message.id) ? (
+                          <SeenBy people={faces.get(message.id) ?? []} />
+                        ) : null}
+                        {sentOnly === message.id ? <SentMark /> : null}
                       </div>
                     </div>
                   );

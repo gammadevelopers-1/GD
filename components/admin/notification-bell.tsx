@@ -2,6 +2,7 @@
 
 import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   AlarmClock,
   Bell,
@@ -42,11 +43,12 @@ const ICONS: Record<NotificationKind, typeof Bell> = {
 };
 
 export function NotificationBell({ inbox }: { inbox: Inbox }) {
+  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [, startReading] = useTransition();
   const [readHere, setReadHere] = useState<string[]>([]);
 
-  useBellNews(inbox.latestAt);
+  useBellNews(inbox);
 
   const shown = useMemo(() => {
     const marked = new Set(readHere);
@@ -59,12 +61,18 @@ export function NotificationBell({ inbox }: { inbox: Inbox }) {
   function readAll() {
     const ids = inbox.items.map((item) => item.id);
     setReadHere((current) => [...new Set([...current, ...ids])]);
-    startReading(() => markNotificationsRead());
+    startReading(async () => {
+      await markNotificationsRead();
+      router.refresh();
+    });
   }
 
   function readOne(id: string) {
     setReadHere((current) => [...new Set([...current, id])]);
-    startReading(() => markNotificationsRead([id]));
+    startReading(async () => {
+      await markNotificationsRead([id]);
+      router.refresh();
+    });
   }
 
   return (

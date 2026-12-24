@@ -3,6 +3,7 @@ import { EmptyState } from "@/components/admin/empty-state";
 import { EmployeeList } from "@/components/admin/employees/employee-list";
 import { HoverLink } from "@/components/admin/link-wait";
 import { PageHeading } from "@/components/admin/page-heading";
+import { PageSearch } from "@/components/admin/page-search";
 import { Button } from "@/components/ui/button";
 import { getTotals } from "@/data/attendance";
 import { requireRole } from "@/data/auth";
@@ -27,6 +28,7 @@ export default async function EmployeesPage() {
 
   return (
     <div className="mx-auto max-w-6xl">
+      <PageSearch label="Employees" placeholder="Name, job or phone" />
       <PageHeading
         title="Employees"
         action={

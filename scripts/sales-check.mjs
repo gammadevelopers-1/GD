@@ -2234,6 +2234,21 @@ check(
 );
 await saveDevice(SECOND, secondLogin, "second-phone");
 
+const secondLaptop = await newLogin(SECOND);
+await saveDevice(SECOND, secondLaptop, "second-laptop");
+const quiet = async (login) =>
+  (
+    await call("server", "app_push_quiet", { target: SECOND, login })
+  ).devices.map((device) => device.endpoint.split("/").pop());
+check("read on the laptop, only the phone is told", await quiet(secondLaptop), [
+  "second-phone",
+]);
+for (let i = 0; i < 5; i += 1) await quiet(secondLaptop);
+check("at most six times a day", await quiet(secondLaptop), []);
+await db.query("delete from public.app_push_devices where session_id = $1", [
+  secondLaptop,
+]);
+
 check(
   "nobody can read the devices or take the messages",
   [

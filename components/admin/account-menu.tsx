@@ -27,6 +27,7 @@ import {
 } from "@/components/ui/tooltip";
 import type { Viewer } from "@/data/auth";
 import { SIDEBAR_ITEM } from "@/lib/admin-ui";
+import { canSee, isTabPath, TABS } from "@/lib/team/tabs";
 import { cn } from "@/lib/utils";
 
 const ITEM =
@@ -43,7 +44,10 @@ export function AccountMenu({
   const { isMobile, state } = useSidebar();
   const [leaving, leave] = useTransition();
   const shown = viewer.displayName ?? viewer.fullName;
-  const active = /^\/profile(\/|$)/.test(pathname);
+  const tabs = TABS.filter((tab) => tab.inAccount && canSee(viewer, tab.key));
+  const active =
+    /^\/profile(\/|$)/.test(pathname) ||
+    tabs.some((tab) => isTabPath(tab, pathname));
   const inSettings = /^\/settings(\/|$)/.test(pathname);
   const small = state === "collapsed" && !isMobile;
 
@@ -118,6 +122,14 @@ export function AccountMenu({
                 Profile
               </SidebarLink>
             </DropdownMenuItem>
+            {tabs.map(({ key, href, label, icon: Icon }) => (
+              <DropdownMenuItem key={key} asChild className={ITEM}>
+                <SidebarLink href={href}>
+                  <Icon />
+                  {label}
+                </SidebarLink>
+              </DropdownMenuItem>
+            ))}
             <DropdownMenuSeparator />
             <DropdownMenuItem
               className={ITEM}

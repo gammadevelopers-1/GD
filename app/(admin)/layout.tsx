@@ -8,6 +8,7 @@ import {
   ShellAccount,
   ShellBell,
   ShellChat,
+  ShellTasks,
 } from "@/components/admin/shell-header";
 import { requireViewer } from "@/data/auth";
 import { canSee } from "@/lib/team/tabs";
@@ -30,7 +31,8 @@ export default async function AdminLayout({
     <AdminShell
       viewer={viewer}
       bell={<ShellBell viewer={viewer} />}
-      chat={canSee(viewer, "chat") ? <ShellChat viewer={viewer} /> : null}
+      chat={canSee(viewer, "chat") ? <ShellChat /> : null}
+      counts={{ projects: <ShellTasks /> }}
       account={<ShellAccount viewer={viewer} />}
       defaultSidebarOpen={defaultSidebarOpen}
       defaultSalesOpen={cookieStore.get("sales_nav")?.value !== "closed"}

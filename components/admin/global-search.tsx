@@ -1,13 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   FolderKanban,
   ListChecks,
   Search,
   UserRound,
   UsersRound,
+  X,
   type LucideIcon,
 } from "lucide-react";
 
@@ -32,6 +33,11 @@ import {
 } from "@/components/ui/dialog";
 import { Kbd } from "@/components/ui/kbd";
 import { Spinner } from "@/components/ui/spinner";
+import {
+  useCurrentScope,
+  type SearchScope,
+} from "@/lib/hooks/use-search-scope";
+import { cn } from "@/lib/utils";
 
 export type SearchPage = { label: string; href: string; icon: LucideIcon };
 
@@ -43,11 +49,25 @@ const GROUPS: { key: keyof SearchResults; label: string; icon: LucideIcon }[] =
     { key: "team", label: "Team", icon: UsersRound },
   ];
 
+const BOX =
+  "text-gd-green-ink border-gd-green/25 bg-gd-green/8 dark:border-gd-green/25 dark:bg-gd-green/8 h-10 w-full max-w-md min-w-0 shrink gap-2 rounded-full text-[13px] font-normal md:h-9";
+const SEARCH_DELAY = 250;
+
 const noChange = () => () => {};
 const isMac = () => /Mac|iPhone|iPad/.test(navigator.userAgent);
 
 export function GlobalSearch({ pages }: { pages: SearchPage[] }) {
   const router = useRouter();
+  const pathname = usePathname();
+  const pageScope = useCurrentScope();
+  const [everywhere, setEverywhere] = useState<string | null>(null);
+  const [seenPath, setSeenPath] = useState(pathname);
+  if (seenPath !== pathname) {
+    setSeenPath(pathname);
+    setEverywhere(null);
+  }
+  const scope = everywhere === pathname ? null : pageScope;
+  const input = useRef<HTMLInputElement>(null);
   const mac = useSyncExternalStore(noChange, isMac, () => false);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -62,7 +82,11 @@ export function GlobalSearch({ pages }: { pages: SearchPage[] }) {
       if (!(event.metaKey || event.ctrlKey) || event.shiftKey || event.altKey)
         return;
       event.preventDefault();
-      setOpen((now) => !now);
+      const box = input.current;
+      if (box && document.activeElement !== box) {
+        box.focus();
+        box.select();
+      } else setOpen((now) => !now);
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
@@ -91,6 +115,11 @@ export function GlobalSearch({ pages }: { pages: SearchPage[] }) {
     }, 200);
   }
 
+  function openWith(text: string) {
+    setOpen(true);
+    type(text);
+  }
+
   function change(next: boolean) {
     setOpen(next);
     if (!next) type("");
@@ -110,18 +139,36 @@ export function GlobalSearch({ pages }: { pages: SearchPage[] }) {
 
   return (
     <>
-      <Button
-        type="button"
-        variant="outline"
-        size="none"
-        aria-keyshortcuts="Meta+K Control+K"
-        onClick={() => setOpen(true)}
-        className="text-gd-green-ink hover:text-gd-green-ink border-gd-green/25 bg-gd-green/8 hover:bg-gd-green/14 dark:border-gd-green/25 dark:bg-gd-green/8 dark:hover:bg-gd-green/14 h-10 w-full max-w-md min-w-0 shrink justify-start gap-2 rounded-full px-3.5 text-[13px] font-normal md:h-9"
-      >
-        <Search className="size-4" />
-        Search
-        <Kbd className="ml-auto max-md:hidden">{mac ? "⌘K" : "Ctrl K"}</Kbd>
-      </Button>
+      {scope ? (
+        <PageBox
+          key={pathname}
+          scope={scope}
+          inputRef={input}
+          shortcut={mac ? "⌘K" : "Ctrl K"}
+          onEverywhere={openWith}
+          onLeave={(text) => {
+            scope.search("");
+            setEverywhere(pathname);
+            openWith(text);
+          }}
+        />
+      ) : (
+        <Button
+          type="button"
+          variant="outline"
+          size="none"
+          aria-keyshortcuts="Meta+K Control+K"
+          onClick={() => setOpen(true)}
+          className={cn(
+            BOX,
+            "hover:text-gd-green-ink hover:bg-gd-green/14 dark:hover:bg-gd-green/14 justify-start px-3.5",
+          )}
+        >
+          <Search className="size-4" />
+          Search
+          <Kbd className="ml-auto max-md:hidden">{mac ? "⌘K" : "Ctrl K"}</Kbd>
+        </Button>
+      )}
 
       <Dialog open={open} onOpenChange={change}>
         <DialogContent
@@ -184,6 +231,135 @@ export function GlobalSearch({ pages }: { pages: SearchPage[] }) {
         </DialogContent>
       </Dialog>
     </>
+  );
+}
+
+// Searches the page that is open. Taking the chip away searches everywhere.
+function PageBox({
+  scope,
+  inputRef,
+  shortcut,
+  onEverywhere,
+  onLeave,
+}: {
+  scope: SearchScope;
+  inputRef: React.RefObject<HTMLInputElement | null>;
+  shortcut: string;
+  onEverywhere: (text: string) => void;
+  onLeave: (text: string) => void;
+}) {
+  const [text, setText] = useState(scope.value);
+  const [seen, setSeen] = useState(scope.value);
+  const [sent, setSent] = useState([scope.value]);
+  const [inside, setInside] = useState(false);
+  const timer = useRef<number | undefined>(undefined);
+
+  // The page can clear the search too. An answer to something typed earlier is
+  // not a change from the page, so it never replaces newer words.
+  if (seen !== scope.value) {
+    setSeen(scope.value);
+    if (scope.value === sent.at(-1)) setSent([scope.value]);
+    else if (!sent.includes(scope.value)) {
+      setSent([scope.value]);
+      setText(scope.value);
+    }
+  }
+
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+
+  function send(next: string) {
+    window.clearTimeout(timer.current);
+    if (next === sent.at(-1)) return;
+    setSent((list) => [...list, next]);
+    scope.search(next);
+  }
+
+  function type(next: string) {
+    setText(next);
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => send(next.trim()), SEARCH_DELAY);
+  }
+
+  const word = text.trim();
+  return (
+    <div
+      role="search"
+      className={cn(
+        BOX,
+        "focus-within:border-gd-green/50 relative flex items-center border pr-3 pl-3.5",
+      )}
+      onFocus={() => setInside(true)}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget))
+          setInside(false);
+      }}
+    >
+      {scope.busy ? (
+        <Spinner className="size-4 shrink-0" />
+      ) : (
+        <Search className="size-4 shrink-0" />
+      )}
+      <button
+        type="button"
+        aria-label={`Searching in ${scope.label}. Search everywhere instead`}
+        onClick={() => onLeave(word)}
+        className="bg-gd-green/14 hover:bg-gd-green/22 focus-visible:ring-gd-green/40 flex h-6 min-w-0 shrink-0 items-center gap-1 rounded-full pr-1.5 pl-2.5 text-xs font-medium outline-none focus-visible:ring-2"
+      >
+        <span className="max-w-20 truncate sm:max-w-40">
+          <span className="max-sm:hidden">in </span>
+          {scope.label}
+        </span>
+        <X className="size-3 shrink-0" />
+      </button>
+      <input
+        ref={inputRef}
+        type="search"
+        value={text}
+        maxLength={80}
+        placeholder={scope.placeholder}
+        aria-label={`Search in ${scope.label}`}
+        aria-keyshortcuts="Meta+K Control+K"
+        onChange={(event) => type(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") send(word);
+          if (event.key === "Escape") {
+            if (text) type("");
+            else event.currentTarget.blur();
+          }
+          if (event.key === "Backspace" && !text && !event.repeat) onLeave("");
+        }}
+        className="text-foreground placeholder:text-gd-green-ink/75 h-full min-w-0 flex-1 bg-transparent text-base text-ellipsis outline-none md:text-[13px] [&::-webkit-search-cancel-button]:hidden"
+      />
+      {text ? (
+        <button
+          type="button"
+          aria-label="Clear search"
+          onClick={() => {
+            type("");
+            inputRef.current?.focus();
+          }}
+          className="hover:bg-gd-green/14 grid size-6 shrink-0 place-items-center rounded-full"
+        >
+          <X className="size-3.5" />
+        </button>
+      ) : (
+        <Kbd className="max-md:hidden">{shortcut}</Kbd>
+      )}
+      {inside && word ? (
+        <div className="bg-popover text-popover-foreground absolute top-full right-0 left-0 z-40 mt-1.5 rounded-xl border border-black/10 p-1 shadow-lg max-sm:-right-20">
+          <button
+            type="button"
+            onClick={() => onEverywhere(word)}
+            className="hover:bg-accent focus-visible:bg-accent flex min-h-10 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-[13px] outline-none md:min-h-9"
+          >
+            <Search className="text-muted-foreground size-4 shrink-0" />
+            <span className="min-w-0 truncate">
+              Search everywhere for &ldquo;{word}&rdquo;
+            </span>
+          </button>
+        </div>
+      ) : null}
+    </div>
   );
 }
 

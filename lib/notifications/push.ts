@@ -15,6 +15,10 @@ type News = {
   title: string;
   body: string | null;
   href: string | null;
+  tag?: string;
+  at?: string;
+  // Tags of everything still unread: the device takes the rest away.
+  unread?: string[];
 };
 
 const CONTACT = "https://gammadevelopers.ai";
@@ -60,11 +64,10 @@ export function pushKey() {
   return keys()?.publicKey ?? null;
 }
 
-async function send(device: Device, news: News): Promise<"sent" | "gone"> {
-  const pair = keys();
-  if (!pair) throw new Error("PUSH_PRIVATE_KEY is not set");
-  if (!isPushService(device.endpoint)) return "gone";
-  const payload = JSON.stringify({
+type Letter = { payload: string; ttl: number; quiet?: boolean };
+
+const letterOf = (news: News): Letter => ({
+  payload: JSON.stringify({
     id: news.id,
     title:
       news.kind === "sales_step"
@@ -72,7 +75,20 @@ async function send(device: Device, news: News): Promise<"sent" | "gone"> {
         : news.title,
     body: news.body?.slice(0, 600) ?? "",
     href: news.href,
-  });
+    tag: news.tag,
+    at: news.at,
+    unread: news.unread,
+  }),
+  ttl: news.kind === "sales_meeting_soon" ? HOUR : 12 * HOUR,
+});
+
+async function send(
+  device: Device,
+  { payload, ttl, quiet }: Letter,
+): Promise<"sent" | "gone"> {
+  const pair = keys();
+  if (!pair) throw new Error("PUSH_PRIVATE_KEY is not set");
+  if (!isPushService(device.endpoint)) return "gone";
   try {
     await sendNotification(
       {
@@ -82,8 +98,9 @@ async function send(device: Device, news: News): Promise<"sent" | "gone"> {
       payload,
       {
         vapidDetails: { subject: CONTACT, ...pair },
-        TTL: news.kind === "sales_meeting_soon" ? HOUR : 12 * HOUR,
-        urgency: "high",
+        TTL: ttl,
+        urgency: quiet ? "normal" : "high",
+        ...(quiet ? { topic: "read" } : null),
         agent,
         timeout: 10_000,
       },
@@ -100,7 +117,8 @@ async function sendAll(list: { device: Device; news: News }[]) {
   const results = await Promise.all(
     list.map(async ({ device, news }) => {
       try {
-        return await send(device, news).catch(() => send(device, news));
+        const letter = letterOf(news);
+        return await send(device, letter).catch(() => send(device, letter));
       } catch (error) {
         console.error(
           "[push]",
@@ -141,6 +159,35 @@ export async function pushNews() {
       devices.map((device) => ({ device, news })),
     ),
   );
+}
+
+// Read here, so take it off this person's other phones and computers.
+export async function pushRead(profileId: string, login: string | null) {
+  if (!keys()) return;
+  const claimed = await adminRpc("app_push_quiet", {
+    target: profileId,
+    login,
+  });
+  if (!claimed.ok) {
+    console.error("[push] quiet", claimed.message);
+    return;
+  }
+  const { devices, unread, at } = claimed.data as {
+    devices: Device[];
+    unread: string[];
+    at: string;
+  };
+  const payload = JSON.stringify({ quiet: true, unread, at });
+  const results = await Promise.all(
+    devices.map((device) =>
+      send(device, { payload, ttl: 12 * HOUR, quiet: true }).catch(
+        () => "failed" as const,
+      ),
+    ),
+  );
+  const gone = devices.filter((_, index) => results[index] === "gone");
+  if (gone.length)
+    await adminRpc("app_push_drop", { targets: gone.map(({ id }) => id) });
 }
 
 async function findDevice(profileId: string, endpoint: string) {

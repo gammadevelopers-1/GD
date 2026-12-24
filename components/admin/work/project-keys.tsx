@@ -2,16 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import {
-  Check,
-  Copy,
-  Eye,
-  EyeOff,
-  KeyRound,
-  Pencil,
-  Plus,
-  Trash2,
-} from "lucide-react";
+import { Check, Copy, Eye, EyeOff, Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import {
@@ -21,7 +12,7 @@ import {
   saveSecret,
   saveTaskKey,
 } from "@/app/(admin)/tasks/actions";
-import { useCanChange, WriteOnly } from "@/components/admin/can-change";
+import { WriteOnly } from "@/components/admin/can-change";
 import { Field } from "@/components/admin/work/fields";
 import {
   Dialog,
@@ -38,9 +29,9 @@ import {
   ICON_BUTTON,
   ICON_BUTTON_DANGER,
   INPUT,
-  PANEL,
 } from "@/lib/admin-ui";
 import { cn } from "@/lib/utils";
+import type { ResourceHome } from "@/lib/work/resources";
 
 type Secret = {
   id: string;
@@ -49,11 +40,8 @@ type Secret = {
   updatedBy: string | null;
 };
 
-// Keys live on a project (whole team) or on a task (people on the task).
-export type KeyScope = { kind: "project" | "task"; id: string };
-
 const saveKey = (
-  scope: KeyScope,
+  scope: ResourceHome,
   id: string | null,
   key: string,
   value: string | null,
@@ -62,7 +50,7 @@ const saveKey = (
     ? saveSecret(scope.id, id, key, value)
     : saveTaskKey(scope.id, id, key, value);
 
-const deleteKey = (scope: KeyScope, id: string) =>
+const deleteKey = (scope: ResourceHome, id: string) =>
   scope.kind === "project"
     ? deleteSecret(scope.id, id)
     : deleteTaskKey(scope.id, id);
@@ -73,103 +61,35 @@ const when = new Intl.DateTimeFormat("en-GB", {
   year: "numeric",
 });
 
-export function ProjectKeys({
-  projectId,
-  secrets,
-}: {
-  projectId: string;
-  secrets: Secret[];
-}) {
-  const [adding, setAdding] = useState(false);
-  const canChange = useCanChange();
-
-  return (
-    <section className={cn(PANEL, "overflow-hidden bg-white")}>
-      <div className="flex items-center justify-between gap-3 border-b border-black/[0.07] px-4 py-3 sm:px-5">
-        <div>
-          <h2 className="text-foreground text-sm font-semibold">
-            Keys and values
-          </h2>
-          <p className="mt-0.5 text-xs text-black/55">
-            Envs, passwords, anything important. Stored encrypted; only the team
-            can see them.
-          </p>
-        </div>
-        {!adding && canChange ? (
-          <button
-            type="button"
-            className={cn(BUTTON_SECONDARY, "h-9 shrink-0 md:h-8")}
-            onClick={() => setAdding(true)}
-          >
-            <Plus className="size-4" />
-            Add
-          </button>
-        ) : null}
-      </div>
-
-      <KeyList
-        scope={{ kind: "project", id: projectId }}
-        secrets={secrets}
-        adding={adding}
-        onAdding={setAdding}
-      />
-    </section>
-  );
-}
-
 export function KeyList({
   scope,
   secrets,
   adding,
   onAdding,
-  compact = false,
 }: {
-  scope: KeyScope;
+  scope: ResourceHome;
   secrets: Secret[];
   adding: boolean;
   onAdding: (adding: boolean) => void;
-  compact?: boolean;
 }) {
   return (
     <>
       {secrets.length ? (
         <ul>
           {secrets.map((secret) => (
-            <SecretRow
-              key={secret.id}
-              scope={scope}
-              secret={secret}
-              compact={compact}
-            />
+            <SecretRow key={secret.id} scope={scope} secret={secret} />
           ))}
         </ul>
-      ) : !adding && !compact ? (
-        <div className="flex flex-col items-center gap-2 px-6 py-10 text-center">
-          <KeyRound className="size-5 text-black/55" />
-          <p className="text-xs text-black/55">Nothing stored yet.</p>
-        </div>
       ) : null}
 
       {adding ? (
-        <SecretForm
-          scope={scope}
-          compact={compact}
-          onDone={() => onAdding(false)}
-        />
+        <SecretForm scope={scope} onDone={() => onAdding(false)} />
       ) : null}
     </>
   );
 }
 
-function SecretRow({
-  scope,
-  secret,
-  compact,
-}: {
-  scope: KeyScope;
-  secret: Secret;
-  compact: boolean;
-}) {
+function SecretRow({ scope, secret }: { scope: ResourceHome; secret: Secret }) {
   const router = useRouter();
   const [value, setValue] = useState<string | null>(null);
   const [shown, setShown] = useState(false);
@@ -237,7 +157,6 @@ function SecretRow({
       <li className="border-b border-black/[0.05] last:border-0">
         <SecretForm
           scope={scope}
-          compact={compact}
           secret={secret}
           initialValue={value ?? ""}
           onDone={(newValue) => {
@@ -252,8 +171,7 @@ function SecretRow({
   return (
     <li
       className={cn(
-        "group grid gap-2 border-b border-black/[0.05] last:border-0 sm:grid-cols-[minmax(0,14rem)_minmax(0,1fr)_auto] sm:items-start sm:gap-4",
-        compact ? "py-2.5" : "px-4 py-3 sm:px-5",
+        "group grid gap-2 border-b border-black/[0.05] py-2.5 last:border-0 sm:grid-cols-[minmax(0,14rem)_minmax(0,1fr)_auto] sm:items-start sm:gap-4",
       )}
     >
       <div className="min-w-0">
@@ -361,13 +279,11 @@ function SecretRow({
 
 function SecretForm({
   scope,
-  compact,
   secret,
   initialValue = "",
   onDone,
 }: {
-  scope: KeyScope;
-  compact: boolean;
+  scope: ResourceHome;
   secret?: Secret;
   initialValue?: string;
   onDone: (newValue?: string) => void;
@@ -398,10 +314,7 @@ function SecretForm({
   return (
     <form
       className={cn(
-        "grid gap-3 sm:grid-cols-[minmax(0,14rem)_minmax(0,1fr)]",
-        compact
-          ? "my-2 rounded-xl bg-white p-3"
-          : "bg-black/[0.015] px-4 py-4 sm:px-5",
+        "my-2 grid gap-3 rounded-xl bg-white p-3 sm:grid-cols-[minmax(0,14rem)_minmax(0,1fr)]",
       )}
       onSubmit={(event) => {
         event.preventDefault();

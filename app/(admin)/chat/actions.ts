@@ -3,7 +3,7 @@
 import { randomUUID } from "node:crypto";
 import { after } from "next/server";
 
-import { getViewer, mayChange, VIEW_ONLY } from "@/data/auth";
+import { getLoginId, getViewer, mayChange, VIEW_ONLY } from "@/data/auth";
 import { getTeamMessages } from "@/data/team-chat";
 import { MESSAGE_COLUMNS, toMessage, toReactions } from "@/data/work";
 import {
@@ -17,7 +17,7 @@ import {
   type ChatReaction,
   type ChatRoomId,
 } from "@/lib/chat/messages";
-import { pushNews } from "@/lib/notifications/push";
+import { pushNews, pushRead } from "@/lib/notifications/push";
 import { isUuid } from "@/lib/projects/validation";
 import { removeStoragePaths } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -156,21 +156,15 @@ export async function loadEarlierTeamMessages(before: string) {
   return getTeamMessages(before);
 }
 
-export async function markTeamChatRead(): Promise<number> {
+export async function markChatRead(room: ChatRoomId): Promise<number> {
   const viewer = await getViewer();
-  if (!viewer) return 0;
+  if (!viewer || (room !== "team" && !isUuid(room))) return 0;
   const supabase = await createClient();
-  const { data } = await supabase
-    .from("app_notifications")
-    .select("id")
-    .eq("profile_id", viewer.id)
-    .eq("kind", "team_chat")
-    .is("read_at", null)
-    .limit(1000);
-  const ids = (data ?? []).map((row) => String(row.id));
-  if (!ids.length) return 0;
-  const { error } = await supabase.rpc("app_mark_notifications_read", {
-    target_ids: ids,
-  });
-  return error ? 0 : ids.length;
+  const { data } = await supabase.rpc("app_chat_read", { room });
+  const cleared = Number(data) || 0;
+  if (cleared) {
+    const login = await getLoginId();
+    after(() => pushRead(viewer.id, login));
+  }
+  return cleared;
 }

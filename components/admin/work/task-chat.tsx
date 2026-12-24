@@ -4,11 +4,8 @@ import { useCallback, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Lock, UserPlus } from "lucide-react";
 
-import {
-  loadTaskMessages,
-  markTaskChatRead,
-  sendTaskMessage,
-} from "@/app/(admin)/tasks/actions";
+import { loadTaskMessages, sendTaskMessage } from "@/app/(admin)/tasks/actions";
+import { markChatRead } from "@/app/(admin)/chat/actions";
 import { WriteOnly } from "@/components/admin/can-change";
 import { ChatRoom } from "@/components/admin/chat/chat-room";
 import { Face } from "@/components/admin/work/face";
@@ -45,7 +42,6 @@ export type ChatMember = {
 
 export function TaskChat({
   taskId,
-  number,
   me,
   owner,
   onTask,
@@ -59,7 +55,6 @@ export function TaskChat({
   className,
 }: {
   taskId: string;
-  number: number;
   me: string;
   owner: boolean;
   onTask: boolean;
@@ -111,11 +106,12 @@ export function TaskChat({
             seenAt: null,
             online: false,
             typing: false,
+            readAt: null,
           }
         : [],
     ),
   );
-  const markRead = useCallback(() => markTaskChatRead(number), [number]);
+  const markRead = useCallback(() => markChatRead(taskId), [taskId]);
 
   return (
     <ChatRoom

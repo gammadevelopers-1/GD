@@ -43,5 +43,6 @@ export async function getChatPeople(
     seenAt: row.seen_at ? String(row.seen_at) : null,
     online: Boolean(row.online),
     typing: Boolean(row.is_typing),
+    readAt: row.read_at ? String(row.read_at) : null,
   }));
 }

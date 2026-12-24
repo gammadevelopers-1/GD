@@ -1,150 +1,117 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
-import { Trash2 } from "lucide-react";
-import { toast } from "sonner";
+import { useState } from "react";
+import { FolderOpen, Pencil, Trash2 } from "lucide-react";
 
-import { deleteProject, renameProject } from "@/app/(admin)/tasks/actions";
-import { BackLink } from "@/components/admin/back-link";
-import { useCanChange } from "@/components/admin/can-change";
-import { ProjectLogoPicker } from "@/components/admin/work/project-logo";
+import { WriteOnly } from "@/components/admin/can-change";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { BUTTON_DANGER, BUTTON_SECONDARY } from "@/lib/admin-ui";
-import { cn } from "@/lib/utils";
+  DeleteProjectDialog,
+  EditProjectDialog,
+  ProjectResourcesDialog,
+  type ProjectResources,
+} from "@/components/admin/work/project-dialogs";
+import { ProjectLogo } from "@/components/admin/work/project-logo";
+import { Button } from "@/components/ui/button";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import type { WorkProject } from "@/lib/work/tasks";
 
 export function ProjectHeader({
-  id,
-  name: savedName,
-  logo,
-  logoDark,
+  project,
   taskCount,
   canDelete,
+  resources,
 }: {
-  id: string;
-  name: string;
-  logo: string | null;
-  logoDark: string | null;
+  project: WorkProject;
   taskCount: number;
   canDelete: boolean;
+  resources: ProjectResources;
 }) {
-  const router = useRouter();
-  const canChange = useCanChange();
-  const [name, setName] = useState(savedName);
-  const [confirming, setConfirming] = useState(false);
-  const [pending, startTransition] = useTransition();
-
-  function rename() {
-    const clean = name.trim();
-    if (!clean || clean === savedName) {
-      setName(savedName);
-      return;
-    }
-    startTransition(async () => {
-      const result = await renameProject(id, clean);
-      if (!result.ok) {
-        toast.error(result.error);
-        setName(savedName);
-        return;
-      }
-      toast.success("Renamed");
-      router.refresh();
-    });
-  }
-
-  function remove() {
-    startTransition(async () => {
-      const result = await deleteProject(id);
-      if (!result.ok) {
-        toast.error(result.error);
-        return;
-      }
-      toast.success(`${savedName} deleted`);
-      router.push("/tasks/projects");
-    });
-  }
+  const [open, setOpen] = useState<"edit" | "delete" | "resources" | null>(
+    null,
+  );
+  const show = (name: typeof open) => (on: boolean) =>
+    setOpen(on ? name : null);
 
   return (
-    <div className="space-y-4">
-      <BackLink href="/tasks/projects">Projects</BackLink>
-
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex min-w-0 flex-1 items-center gap-3">
-        <ProjectLogoPicker
-          projectId={id}
-          name={savedName}
-          logo={logo}
-          logoDark={logoDark}
-          size="lg"
-        />
-        <input
-          aria-label="Project name"
-          className="font-display! text-foreground w-full rounded-xl border border-transparent bg-transparent px-1 text-2xl! leading-tight! font-semibold! tracking-[-0.035em] outline-none hover:border-black/[0.08] focus:border-black/20 focus:bg-white"
-          value={name}
-          maxLength={120}
-          disabled={pending || !canChange}
-          onChange={(event) => setName(event.target.value)}
-          onBlur={rename}
-          onKeyDown={(event) => {
-            if (event.key === "Enter") event.currentTarget.blur();
-            if (event.key === "Escape") {
-              setName(savedName);
-              event.currentTarget.blur();
-            }
-          }}
-        />
-        </div>
-        <div className="flex shrink-0 gap-2">
-          {canDelete ? (
-            <button
-              type="button"
-              className="inline-flex h-10 items-center gap-1.5 rounded-xl px-3 text-xs font-medium text-red-700 transition hover:bg-red-50 md:h-8"
-              onClick={() => setConfirming(true)}
-            >
-              <Trash2 className="size-4" />
-              Delete
-            </button>
-          ) : null}
-        </div>
+    <div className="flex items-center gap-3">
+      <ProjectLogo
+        name={project.name}
+        logo={project.logo}
+        logoDark={project.logoDark}
+        size="lg"
+        className="max-sm:size-10"
+      />
+      <h1 className="font-display text-foreground line-clamp-2 min-w-0 flex-1 text-2xl leading-8 font-semibold tracking-[-0.035em] max-sm:text-xl max-sm:leading-7">
+        {project.name}
+      </h1>
+      <div className="flex shrink-0 items-center gap-1">
+        <WriteOnly>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label="Edit project"
+                className="size-10 md:size-8"
+                onClick={() => setOpen("edit")}
+              >
+                <Pencil />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>Edit project</TooltipContent>
+          </Tooltip>
+        </WriteOnly>
+        {canDelete ? (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label="Delete project"
+                className="hover:bg-destructive/10 hover:text-destructive size-10 md:size-8"
+                onClick={() => setOpen("delete")}
+              >
+                <Trash2 />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>Delete project</TooltipContent>
+          </Tooltip>
+        ) : null}
+        <Button
+          type="button"
+          variant="outline"
+          aria-label="Resources"
+          className="ml-1 h-10 md:h-8"
+          onClick={() => setOpen("resources")}
+        >
+          <FolderOpen />
+          <span className="max-sm:hidden">Resources</span>
+        </Button>
       </div>
 
-      <Dialog open={confirming} onOpenChange={setConfirming}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Delete {savedName}?</DialogTitle>
-            <DialogDescription>
-              Its keys and values are deleted for good.
-              {taskCount
-                ? ` Its ${taskCount === 1 ? "task stays" : `${taskCount} tasks stay`}, with no project.`
-                : ""}
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter className="gap-2 sm:gap-2">
-            <button
-              type="button"
-              className={cn(BUTTON_SECONDARY, "h-10 md:h-8")}
-              onClick={() => setConfirming(false)}
-            >
-              Keep it
-            </button>
-            <button
-              type="button"
-              className={cn(BUTTON_DANGER, "h-10 px-4 text-sm md:h-8")}
-              disabled={pending}
-              onClick={remove}
-            >
-              Delete
-            </button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <EditProjectDialog
+        project={project}
+        open={open === "edit"}
+        onOpenChange={show("edit")}
+      />
+      <DeleteProjectDialog
+        project={project}
+        taskCount={taskCount}
+        open={open === "delete"}
+        onOpenChange={show("delete")}
+      />
+      <ProjectResourcesDialog
+        project={project}
+        resources={resources}
+        open={open === "resources"}
+        onOpenChange={show("resources")}
+      />
     </div>
   );
 }

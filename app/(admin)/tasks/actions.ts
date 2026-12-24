@@ -10,7 +10,12 @@ import {
   requireViewer,
   VIEW_ONLY,
 } from "@/data/auth";
-import { TASK_MESSAGE_COLUMNS, getTaskFiles, toMessage } from "@/data/work";
+import {
+  TASK_MESSAGE_COLUMNS,
+  getFiles,
+  getTaskExtraPeople,
+  toMessage,
+} from "@/data/work";
 import {
   CHAT_BUCKET,
   cleanDraft,
@@ -31,6 +36,7 @@ import {
   isProjectLogoPath,
   isWorkFilePath,
   projectLogoUrl,
+  type ResourceHome,
   type TaskFile,
 } from "@/lib/work/resources";
 import {
@@ -97,11 +103,16 @@ function cleanTitles(
   links: string,
 ) {
   const present = new Set(
-    [videoUrl ?? "", ...links.split(/\r?\n/)].map((line) => line.trim()).filter(Boolean),
+    [videoUrl ?? "", ...links.split(/\r?\n/)]
+      .map((line) => line.trim())
+      .filter(Boolean),
   );
   const clean: Record<string, string> = {};
   for (const [link, title] of Object.entries(titles ?? {}).slice(0, 200)) {
-    const words = typeof title === "string" ? title.replace(/\s+/g, " ").trim().slice(0, 120) : "";
+    const words =
+      typeof title === "string"
+        ? title.replace(/\s+/g, " ").trim().slice(0, 120)
+        : "";
     if (words && present.has(link)) clean[link] = words;
   }
   return clean;
@@ -118,6 +129,8 @@ function parseTask(input: TaskInput) {
   const hours = readHours(input.expectedHours);
   if (hours === undefined)
     return { error: "Expected hours can be up to 1000." } as const;
+  // The dialog leaves out links and video, so they stay as they are.
+  const resources = input.links !== undefined;
   const videoUrl = cleanText(input.videoUrl, 2000) || null;
   const links = String(input.links ?? "").slice(0, 5000);
   return {
@@ -132,10 +145,11 @@ function parseTask(input: TaskInput) {
       status: input.status,
       priority: input.priority,
       expected_hours: hours,
-      description: String(input.description ?? "").slice(0, 20000),
-      video_url: videoUrl,
-      links,
-      ...(input.linkTitles !== undefined
+      ...(input.description !== undefined
+        ? { description: String(input.description).slice(0, 20000) }
+        : null),
+      ...(resources ? { video_url: videoUrl, links } : null),
+      ...(resources && input.linkTitles !== undefined
         ? { link_titles: cleanTitles(input.linkTitles, videoUrl, links) }
         : null),
     },
@@ -175,7 +189,8 @@ export async function updateTask(
   const supabase = await createClient();
   let extraIds = input.extraIds;
   let left = false;
-  if (extraIds && viewer.role !== "owner") {
+  if (viewer.role !== "owner") {
+    extraIds ??= await getTaskExtraPeople(id);
     const place = await placeOnTask(id, viewer.id, parsed.row, extraIds);
     extraIds = place.extraIds;
     left = place.left;
@@ -302,27 +317,6 @@ export async function loadTaskMessages(
   return (data ?? []).map((row) => toMessage(row));
 }
 
-export async function markTaskChatRead(number: number): Promise<number> {
-  const viewer = await getViewer();
-  if (!viewer) return 0;
-  if (!Number.isInteger(number) || number < 1) return 0;
-  const supabase = await createClient();
-  const { data } = await supabase
-    .from("app_notifications")
-    .select("id")
-    .eq("profile_id", viewer.id)
-    .eq("kind", "task_chat")
-    .eq("href", `/tasks/${number}`)
-    .is("read_at", null)
-    .limit(200);
-  const ids = (data ?? []).map((row) => String(row.id));
-  if (!ids.length) return 0;
-  const { error } = await supabase.rpc("app_mark_notifications_read", {
-    target_ids: ids,
-  });
-  return error ? 0 : ids.length;
-}
-
 export async function linkPerson(
   personId: string,
   profileId: string | null,
@@ -415,8 +409,7 @@ export async function createProject(
     .select("id, name")
     .single();
 
-  if (error?.code === "23505")
-    return fail(NAME_TAKEN);
+  if (error?.code === "23505") return fail(NAME_TAKEN);
   if (error || !data) return fail("The project could not be added.");
   refresh();
   return { ok: true, data: { id: String(data.id), name: String(data.name) } };
@@ -438,8 +431,7 @@ export async function renameProject(
     .eq("id", id)
     .select("id");
 
-  if (error?.code === "23505")
-    return fail(NAME_TAKEN);
+  if (error?.code === "23505") return fail(NAME_TAKEN);
   if (error || !data?.length) return fail("The name could not be saved.");
   refresh([`/tasks/projects/${id}`]);
   return { ok: true };
@@ -450,6 +442,7 @@ export async function deleteProject(id: string): Promise<ActionResult> {
   if (!isUuid(id)) return fail("That project was not found.");
 
   const supabase = await createClient();
+  const files = await getFiles({ kind: "project", id });
   const { data, error } = await supabase
     .from("app_work_projects")
     .delete()
@@ -457,9 +450,34 @@ export async function deleteProject(id: string): Promise<ActionResult> {
     .select("id, logo_path, logo_dark_path");
 
   if (error || !data?.length) return fail("The project could not be deleted.");
-  const logos = [data[0].logo_path, data[0].logo_dark_path].filter(Boolean).map(String);
+  const logos = [data[0].logo_path, data[0].logo_dark_path]
+    .filter(Boolean)
+    .map(String);
   if (logos.length) after(() => removeStoragePaths(WORK_LOGOS_BUCKET, logos));
+  const paths = files.map((file) => file.path);
+  after(() => removeStoragePaths(WORK_FILES_BUCKET, paths));
   refresh();
+  return { ok: true };
+}
+
+export async function saveProjectLinks(
+  id: string,
+  links: string,
+  linkTitles: Record<string, string>,
+): Promise<ActionResult> {
+  if (!(await mayChange("projects"))) return fail(VIEW_ONLY);
+  if (!isUuid(id)) return fail("That project was not found.");
+  const text = String(links ?? "");
+  if (text.length > 20000) return fail("That is too many links.");
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("app_work_projects")
+    .update({ links: text, link_titles: cleanTitles(linkTitles, null, text) })
+    .eq("id", id)
+    .select("id");
+  if (error || !data?.length) return fail("The links could not be saved.");
+  revalidatePath(`/tasks/projects/${id}`);
   return { ok: true };
 }
 
@@ -480,7 +498,8 @@ export async function startProjectLogoUpload(
   if (!isUuid(projectId)) return fail("That project was not found.");
   const ext = LOGO_TYPES[String(file.type)];
   if (!ext) return fail("Use a PNG, JPG or WebP picture.");
-  if (!file.size || file.size > WORK_LOGO_MAX) return fail("The logo can be up to 2 MB.");
+  if (!file.size || file.size > WORK_LOGO_MAX)
+    return fail("The logo can be up to 2 MB.");
   const path = `project/${projectId}/${randomUUID()}.${ext}`;
   const supabase = await createClient();
   const { data, error } = await supabase.storage
@@ -525,9 +544,12 @@ export async function setProjectLogo(
     .select("logo_path, logo_dark_path");
   if (error || !data?.length) return fail("The logo could not be saved.");
 
-  const kept = new Set([data[0].logo_path, data[0].logo_dark_path].filter(Boolean));
-  const gone = [before?.logo_path, before?.logo_dark_path]
-    .filter((old): old is string => typeof old === "string" && !kept.has(old));
+  const kept = new Set(
+    [data[0].logo_path, data[0].logo_dark_path].filter(Boolean),
+  );
+  const gone = [before?.logo_path, before?.logo_dark_path].filter(
+    (old): old is string => typeof old === "string" && !kept.has(old),
+  );
   if (gone.length) after(() => removeStoragePaths(WORK_LOGOS_BUCKET, gone));
   refresh([`/tasks/projects/${projectId}`]);
   return {
@@ -601,21 +623,27 @@ export async function deleteSecret(
 
 // Resources: files and photos ------------------------------------------------------
 
-export async function startTaskFileUpload(
-  taskId: string,
+const homeOf = (home: ResourceHome): ResourceHome | null =>
+  (home?.kind === "task" || home?.kind === "project") && isUuid(home.id)
+    ? { kind: home.kind, id: home.id }
+    : null;
+
+export async function startWorkFileUpload(
+  place: ResourceHome,
   file: { name: string; size: number },
 ): Promise<ActionResult<{ path: string; url: string }>> {
   const viewer = await getViewer();
   if (!viewer) return fail("That did not work. Try again, or sign in again.");
   if (!(await mayChange("projects"))) return fail(VIEW_ONLY);
-  if (!isUuid(taskId)) return fail("That task was not found.");
+  const home = homeOf(place);
+  if (!home) return fail("That page was not found.");
   if (!file.size) return fail(`${file.name} is empty.`);
   if (file.size > WORK_FILE_MAX) return fail("Files can be up to 50 MB.");
   const safe =
     String(file.name)
       .replace(/[^\w.-]+/g, "_")
       .slice(-80) || "file";
-  const path = `task/${taskId}/${viewer.id}/${randomUUID()}-${safe}`;
+  const path = `${home.kind}/${home.id}/${viewer.id}/${randomUUID()}-${safe}`;
   const supabase = await createClient();
   const { data, error } = await supabase.storage
     .from(WORK_FILES_BUCKET)
@@ -624,48 +652,60 @@ export async function startTaskFileUpload(
   return { ok: true, data: { path, url: data.signedUrl } };
 }
 
-export async function addTaskFiles(
-  taskId: string,
+export async function addWorkFiles(
+  place: ResourceHome,
   files: ChatFile[],
 ): Promise<ActionResult<{ files: TaskFile[] }>> {
   await requireViewer();
   if (!(await mayChange("projects"))) return fail(VIEW_ONLY);
-  if (!isUuid(taskId)) return fail("That task was not found.");
+  const home = homeOf(place);
+  if (!home) return fail("That page was not found.");
   const list = Array.isArray(files) ? files.slice(0, WORK_FILES_AT_ONCE) : [];
   if (!list.length) return fail("Pick a file first.");
 
   const supabase = await createClient();
-  const { error } = await supabase.rpc("app_work_task_files_add", {
-    task: taskId,
-    files: list.map((file) => ({
-      path: String(file.path),
-      name: String(file.name ?? "").slice(0, 200),
-      type: String(file.type ?? "").slice(0, 120),
-      size: Number(file.size) || 0,
-      width: Number.isFinite(file.width) ? file.width : null,
-      height: Number.isFinite(file.height) ? file.height : null,
-    })),
-  });
+  const rows = list.map((file) => ({
+    path: String(file.path),
+    name: String(file.name ?? "").slice(0, 200),
+    type: String(file.type ?? "").slice(0, 120),
+    size: Number(file.size) || 0,
+    width: Number.isFinite(file.width) ? file.width : null,
+    height: Number.isFinite(file.height) ? file.height : null,
+  }));
+  const { error } =
+    home.kind === "task"
+      ? await supabase.rpc("app_work_task_files_add", {
+          task: home.id,
+          files: rows,
+        })
+      : await supabase.rpc("app_work_project_files_add", {
+          project: home.id,
+          files: rows,
+        });
   if (error)
     return fail(
       error.code === "P0001" ? error.message : "The files were not added.",
     );
   after(pushNews);
-  return { ok: true, data: { files: await getTaskFiles(taskId) } };
+  return { ok: true, data: { files: await getFiles(home) } };
 }
 
-export async function removeTaskFile(
-  taskId: string,
+export async function removeWorkFile(
+  place: ResourceHome,
   fileId: string,
 ): Promise<ActionResult<{ files: TaskFile[] }>> {
   await requireViewer();
   if (!(await mayChange("projects"))) return fail(VIEW_ONLY);
-  if (!isUuid(taskId) || !isUuid(fileId)) return fail("That file was not found.");
+  const home = homeOf(place);
+  if (!home || !isUuid(fileId)) return fail("That file was not found.");
 
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc("app_work_task_file_delete", {
-    target: fileId,
-  });
+  const { data, error } = await supabase.rpc(
+    home.kind === "task"
+      ? "app_work_task_file_delete"
+      : "app_work_project_file_delete",
+    { target: fileId },
+  );
   if (error)
     return fail(
       error.code === "P0001" || error.code === "42501"
@@ -675,7 +715,7 @@ export async function removeTaskFile(
   if (typeof data === "string" && isWorkFilePath(data))
     after(() => removeStoragePaths(WORK_FILES_BUCKET, [data]));
   after(pushNews);
-  return { ok: true, data: { files: await getTaskFiles(taskId) } };
+  return { ok: true, data: { files: await getFiles(home) } };
 }
 
 // Resources: keys (people on the task only) ----------------------------------------

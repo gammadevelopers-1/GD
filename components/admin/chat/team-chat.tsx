@@ -4,7 +4,7 @@ import { UsersRound } from "lucide-react";
 import {
   loadEarlierTeamMessages,
   loadTeamMessages,
-  markTeamChatRead,
+  markChatRead,
   sendTeamMessage,
 } from "@/app/(admin)/chat/actions";
 import { ChatRoom } from "@/components/admin/chat/chat-room";
@@ -26,6 +26,8 @@ const seenFormat = new Intl.DateTimeFormat("en-GB", {
   minute: "2-digit",
   timeZone: "Asia/Karachi",
 });
+
+const readTeamChat = () => markChatRead("team");
 
 const lastSeen = (time: string | null) =>
   time ? seenFormat.format(new Date(time)) : null;
@@ -55,7 +57,7 @@ export function TeamChat({
       load={loadTeamMessages}
       loadEarlier={loadEarlierTeamMessages}
       sendMessage={sendTeamMessage}
-      markRead={markTeamChatRead}
+      markRead={readTeamChat}
       className={FULL_BLEED}
       crowd={people}
       people={(people) => (

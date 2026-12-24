@@ -3,12 +3,35 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 
-import { newestNotification } from "@/app/(admin)/notifications/actions";
+import { newsStamp } from "@/app/(admin)/notifications/actions";
 
-const POLL_MS = 60_000;
+const POLL_MS = 20_000;
 
-export function useBellNews(latestAt: string | null) {
+// Takes away what this device still shows but was read somewhere else.
+async function clearShown(tags: string[], at: string) {
+  const registration = await navigator.serviceWorker?.getRegistration();
+  const shown = (await registration?.getNotifications()) ?? [];
+  for (const item of shown) {
+    const { at: made, href } = (item.data ?? {}) as Record<string, string>;
+    if (tags.includes(item.tag) || tags.includes(href)) continue;
+    if (!made || Date.parse(made) < Date.parse(at)) item.close();
+  }
+}
+
+export function useBellNews({
+  stamp,
+  tags,
+  at,
+}: {
+  stamp: string | null;
+  tags: string[];
+  at: string | null;
+}) {
   const router = useRouter();
+
+  useEffect(() => {
+    if (at) void clearShown(tags, at).catch(() => null);
+  }, [tags, at]);
 
   useEffect(() => {
     let live = true;
@@ -18,8 +41,8 @@ export function useBellNews(latestAt: string | null) {
       if (busy || document.hidden) return;
       busy = true;
       try {
-        const newest = await newestNotification();
-        if (live && newest && newest !== latestAt) router.refresh();
+        const now = await newsStamp();
+        if (live && now && now !== stamp) router.refresh();
       } catch {
         return;
       } finally {
@@ -39,5 +62,5 @@ export function useBellNews(latestAt: string | null) {
       document.removeEventListener("visibilitychange", check);
       navigator.serviceWorker?.removeEventListener("message", onMessage);
     };
-  }, [latestAt, router]);
+  }, [stamp, router]);
 }

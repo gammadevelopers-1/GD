@@ -1,4 +1,4 @@
-// Resources on a task: files and photos, links, keys.
+// Resources on a task or a project: files and photos, links, keys.
 
 import type { ChatFile } from "@/lib/chat/messages";
 
@@ -20,21 +20,26 @@ export type TaskKey = {
   updatedBy: string | null;
 };
 
+export type ResourceHome = { kind: "task" | "project"; id: string };
+
 const UUID = /^[0-9a-f-]{36}$/i;
 
-// task/<task>/<account>/<uuid>-<name>
+// task/<task>/<account>/<uuid>-<name>, or project/<project>/...
 export function isWorkFilePath(path: string) {
   const parts = path.split("/");
   return (
     parts.length === 4 &&
-    parts[0] === "task" &&
+    (parts[0] === "task" || parts[0] === "project") &&
     UUID.test(parts[1]) &&
     UUID.test(parts[2]) &&
     /^[0-9a-f-]{36}-[\w.-]{1,80}$/i.test(parts[3])
   );
 }
 
-export function workFileUrl(file: { path: string; name: string }, download = false) {
+export function workFileUrl(
+  file: { path: string; name: string },
+  download = false,
+) {
   if (file.path.startsWith("blob:")) return file.path;
   const query = new URLSearchParams({ path: file.path });
   if (download) query.set("name", file.name);
@@ -65,19 +70,36 @@ export function projectLogoUrl(path: unknown) {
 export function isProjectLogoPath(path: string, projectId: string) {
   return (
     UUID.test(projectId) &&
-    new RegExp(`^project/${projectId}/[0-9a-f-]{36}\\.(png|jpe?g|webp|gif|avif)$`, "i").test(path)
+    new RegExp(
+      `^project/${projectId}/[0-9a-f-]{36}\\.(png|jpe?g|webp|gif|avif)$`,
+      "i",
+    ).test(path)
   );
 }
 
-export type LinkKind = "video" | "doc" | "sheet" | "slides" | "design" | "code" | "link";
+export type LinkKind =
+  "video" | "doc" | "sheet" | "slides" | "design" | "code" | "link";
 
 // Our own products show their own logo (public/brand).
 export type LinkBrand = { logo: string; color: string };
 
-const KUTSHOT: LinkBrand = { logo: "/brand/kutshot-mark.svg", color: "#FF2400" };
+const KUTSHOT: LinkBrand = {
+  logo: "/brand/kutshot-mark.svg",
+  color: "#FF2400",
+};
 
-const KNOWN: { test: RegExp; label: string; kind: LinkKind; brand?: LinkBrand }[] = [
-  { test: /(^|\.)kutshot\.com$/, label: "Kutshot", kind: "video", brand: KUTSHOT },
+const KNOWN: {
+  test: RegExp;
+  label: string;
+  kind: LinkKind;
+  brand?: LinkBrand;
+}[] = [
+  {
+    test: /(^|\.)kutshot\.com$/,
+    label: "Kutshot",
+    kind: "video",
+    brand: KUTSHOT,
+  },
   { test: /(^|\.)supercut\.(ai|video|com)$/, label: "Supercut", kind: "video" },
   { test: /(^|\.)loom\.com$/, label: "Loom", kind: "video" },
   { test: /(^|\.)(youtube\.com|youtu\.be)$/, label: "YouTube", kind: "video" },
@@ -126,7 +148,8 @@ export function describeLink(link: string): {
     return { label: "Google Drive", kind: "doc", rest };
 
   const known = KNOWN.find((item) => item.test.test(host));
-  if (known) return { label: known.label, kind: known.kind, rest, brand: known.brand };
+  if (known)
+    return { label: known.label, kind: known.kind, rest, brand: known.brand };
   return { label: host, kind: "link", rest };
 }
 

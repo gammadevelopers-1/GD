@@ -3,17 +3,17 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
-import { ListChecks, Plus, Search, Trash2, X } from "lucide-react";
+import { Link2, ListChecks, Pencil, Plus, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 
 import {
   createTask,
   deleteTask,
   setTaskStatus,
+  updateTask,
 } from "@/app/(admin)/tasks/actions";
 import { useCanChange } from "@/components/admin/can-change";
 import { EmptyState } from "@/components/admin/empty-state";
-import { BackLink } from "@/components/admin/back-link";
 import { rememberList } from "@/components/admin/work/came-from";
 import { PushPrompt } from "@/components/admin/push-prompt";
 import { Choose, ConfirmDialog } from "@/components/admin/sales/controls";
@@ -45,18 +45,13 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput,
-} from "@/components/ui/input-group";
-import { Spinner } from "@/components/ui/spinner";
-import {
   BUTTON_PRIMARY,
   BUTTON_SECONDARY,
   INPUT,
   PANEL,
   TONE_SOFT,
 } from "@/lib/admin-ui";
+import { useSearchScope } from "@/lib/hooks/use-search-scope";
 import { cn } from "@/lib/utils";
 import {
   TASK_STATUSES,
@@ -106,6 +101,7 @@ export function TasksScreen({
   inProject?: boolean;
 }) {
   const [creating, setCreating] = useState(false);
+  const [editing, setEditing] = useState<WorkTask | null>(null);
   useEffect(rememberList);
   const done = tasks.filter((task) => task.status === "done").length;
   const filtered =
@@ -134,12 +130,9 @@ export function TasksScreen({
       {inProject ? null : (
         <>
           <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-            <div className="space-y-2">
-              <BackLink href="/tasks/projects">Projects</BackLink>
-              <h1 className="font-display text-foreground text-2xl leading-8 font-semibold tracking-[-0.035em]">
-                All tasks
-              </h1>
-            </div>
+            <h1 className="font-display text-foreground text-2xl leading-8 font-semibold tracking-[-0.035em]">
+              All tasks
+            </h1>
             <div className="flex gap-2">
               {accounts ? (
                 <PeopleAccounts people={people} accounts={accounts} />
@@ -179,6 +172,7 @@ export function TasksScreen({
             viewer.owner || (canChange && task.createdBy === viewer.id)
           }
           inProject={inProject}
+          onEdit={setEditing}
         />
       ) : (
         <EmptyState
@@ -196,17 +190,30 @@ export function TasksScreen({
         />
       )}
 
-      <NewTaskDialog
+      <TaskDialog
         open={creating}
         onOpenChange={setCreating}
         people={people}
         projects={projects}
-        today={today}
-        defaults={{
+        start={{
+          title: "",
+          description: "",
+          projectId: filters.project || null,
           personId: filters.person || null,
           managerId: me,
-          projectId: filters.project || null,
+          date: today,
+          status: "todo",
+          priority: "medium",
+          expectedHours: null,
         }}
+      />
+      <TaskDialog
+        open={editing !== null}
+        onOpenChange={() => setEditing(null)}
+        people={people}
+        projects={projects}
+        task={editing ?? undefined}
+        start={editing}
       />
     </div>
   );
@@ -229,7 +236,6 @@ function Filters({
 }) {
   const router = useRouter();
   const pathname = usePathname();
-  const [search, setSearch] = useState(filters.q);
   const [pending, startTransition] = useTransition();
 
   function go(change: Record<string, string | null>) {
@@ -256,13 +262,16 @@ function Filters({
     });
   }
 
-  useEffect(() => {
-    if (search === filters.q) return;
-    const timer = setTimeout(() => go({ q: search.trim() || null }), 300);
-    return () => clearTimeout(timer);
-    // go() only reads the current URL; re-running on it would loop.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [search]);
+  useSearchScope({
+    label: inProject
+      ? (projects.find((item) => item.id === filters.project)?.name ??
+        "this project")
+      : "Tasks",
+    placeholder: "Title or T-12",
+    value: filters.q,
+    busy: pending,
+    search: (text) => go({ q: text || null }),
+  });
 
   const active =
     !same(filters.range, usual) ||
@@ -280,17 +289,6 @@ function Filters({
       aria-busy={pending}
       className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center"
     >
-      <InputGroup className="col-span-2 h-9 sm:w-60 md:h-8 xl:w-72">
-        <InputGroupAddon>{pending ? <Spinner /> : <Search />}</InputGroupAddon>
-        <InputGroupInput
-          type="search"
-          value={search}
-          maxLength={100}
-          placeholder="Search title or T-12"
-          aria-label="Search tasks"
-          onChange={(event) => setSearch(event.target.value)}
-        />
-      </InputGroup>
       <DateRangePicker
         className="col-span-2 h-9 sm:w-auto md:h-8"
         range={filters.range}
@@ -345,7 +343,6 @@ function Filters({
           size="lg"
           className="max-sm:justify-self-start"
           onClick={() => {
-            setSearch("");
             go({
               dates: null,
               from: null,
@@ -365,18 +362,28 @@ function Filters({
   );
 }
 
+function copyLink(task: WorkTask) {
+  navigator.clipboard
+    .writeText(`${window.location.origin}/tasks/${task.number}`)
+    .then(() => toast.success(`Link to ${taskCode(task.number)} copied`))
+    .catch(() => toast.error("Could not copy the link"));
+}
+
 function TaskTable({
   tasks,
   people,
   canDelete,
   inProject,
+  onEdit,
 }: {
   tasks: WorkTask[];
   people: WorkPerson[];
   canDelete: (task: WorkTask) => boolean;
   inProject: boolean;
+  onEdit: (task: WorkTask) => void;
 }) {
   const router = useRouter();
+  const canChange = useCanChange();
   const [target, setTarget] = useState<WorkTask | null>(null);
   const [deleting, setDeleting] = useState(false);
 
@@ -420,8 +427,8 @@ function TaskTable({
               <th className="px-3 py-3 font-medium">Date</th>
               <th className="px-3 py-3 font-medium">Week</th>
               <th className="px-4 py-3 font-medium">Status</th>
-              <th className="w-12 py-3 pr-3">
-                <span className="sr-only">Delete</span>
+              <th className="w-28 py-3 pr-3">
+                <span className="sr-only">Actions</span>
               </th>
             </tr>
           </thead>
@@ -510,19 +517,45 @@ function TaskTable({
                   className="py-2.5 pr-3 text-right"
                   onClick={(event) => event.stopPropagation()}
                 >
-                  {canDelete(task) ? (
+                  <div className="flex justify-end">
                     <Button
                       type="button"
                       variant="ghost"
                       size="icon-sm"
-                      aria-label={`Delete ${taskCode(task.number)}`}
-                      title="Delete task"
-                      className="hover:bg-destructive/10 hover:text-destructive text-black/55"
-                      onClick={() => setTarget(task)}
+                      aria-label={`Copy link to ${taskCode(task.number)}`}
+                      title="Copy link"
+                      className="text-black/55"
+                      onClick={() => copyLink(task)}
                     >
-                      <Trash2 />
+                      <Link2 />
                     </Button>
-                  ) : null}
+                    {canChange ? (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={`Edit ${taskCode(task.number)}`}
+                        title="Edit task"
+                        className="text-black/55"
+                        onClick={() => onEdit(task)}
+                      >
+                        <Pencil />
+                      </Button>
+                    ) : null}
+                    {canDelete(task) ? (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={`Delete ${taskCode(task.number)}`}
+                        title="Delete task"
+                        className="hover:bg-destructive/10 hover:text-destructive text-black/55"
+                        onClick={() => setTarget(task)}
+                      >
+                        <Trash2 />
+                      </Button>
+                    ) : null}
+                  </div>
                 </td>
               </tr>
             ))}
@@ -606,52 +639,87 @@ function InlineStatus({ task }: { task: WorkTask }) {
   );
 }
 
-function NewTaskDialog({
+type TaskStart = Pick<
+  WorkTask,
+  | "title"
+  | "description"
+  | "projectId"
+  | "personId"
+  | "managerId"
+  | "date"
+  | "status"
+  | "priority"
+  | "expectedHours"
+>;
+
+function TaskDialog({
   open,
   onOpenChange,
-  people,
-  projects: initialProjects,
-  today,
-  defaults,
+  start,
+  ...rest
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   people: WorkPerson[];
   projects: WorkProject[];
-  today: string;
-  defaults: {
-    personId: string | null;
-    managerId: string | null;
-    projectId: string | null;
-  };
+  // Set when changing a task, left out for a new one.
+  task?: WorkTask;
+  start: TaskStart | null;
+}) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>
+            {rest.task ? `Edit ${taskCode(rest.task.number)}` : "New task"}
+          </DialogTitle>
+          <DialogDescription>
+            Files, links, keys and the chat are on the task&apos;s own page.
+          </DialogDescription>
+        </DialogHeader>
+        {start ? (
+          <TaskForm
+            {...rest}
+            start={start}
+            onDone={() => onOpenChange(false)}
+          />
+        ) : null}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function TaskForm({
+  people,
+  projects: known,
+  task,
+  start,
+  onDone,
+}: {
+  people: WorkPerson[];
+  projects: WorkProject[];
+  task?: WorkTask;
+  start: TaskStart;
+  onDone: () => void;
 }) {
   const router = useRouter();
-  const [projects, setProjects] = useState(initialProjects);
-  const [title, setTitle] = useState("");
-  const [projectId, setProjectId] = useState<string | null>(defaults.projectId);
-  const [personId, setPersonId] = useState<string | null>(defaults.personId);
-  const [managerId, setManagerId] = useState<string | null>(defaults.managerId);
-  const [date, setDate] = useState(today);
-  const [status, setStatus] = useState<TaskStatus>("todo");
-  const [priority, setPriority] = useState<TaskPriority>("medium");
-  const [hours, setHours] = useState("");
+  const [made, setMade] = useState<WorkProject[]>([]);
+  const projects = [
+    ...known,
+    ...made.filter((item) => !known.some(({ id }) => id === item.id)),
+  ].sort((a, b) => a.name.localeCompare(b.name));
+  const [title, setTitle] = useState(start.title);
+  const [description, setDescription] = useState(start.description);
+  const [projectId, setProjectId] = useState(start.projectId);
+  const [personId, setPersonId] = useState(start.personId);
+  const [managerId, setManagerId] = useState(start.managerId);
+  const [date, setDate] = useState(start.date);
+  const [status, setStatus] = useState<TaskStatus>(start.status);
+  const [priority, setPriority] = useState<TaskPriority>(start.priority);
+  const [hours, setHours] = useState(
+    start.expectedHours === null ? "" : String(start.expectedHours),
+  );
   const [pending, startTransition] = useTransition();
-
-  useEffect(() => setProjects(initialProjects), [initialProjects]);
-
-  useEffect(() => {
-    if (!open) return;
-    setTitle("");
-    setProjectId(defaults.projectId);
-    setPersonId(defaults.personId);
-    setManagerId(defaults.managerId);
-    setDate(today);
-    setStatus("todo");
-    setPriority("medium");
-    setHours("");
-    // Reset only when the dialog opens.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
 
   function save(keepOpen: boolean) {
     const expectedHours = readHours(hours);
@@ -659,134 +727,145 @@ function NewTaskDialog({
       toast.error("Expected hours should be a number, like 4 or 1.5.");
       return;
     }
+    const input = {
+      title,
+      description,
+      projectId,
+      personId,
+      managerId,
+      date,
+      status,
+      priority,
+      expectedHours,
+    };
     startTransition(async () => {
-      const result = await createTask({
-        title,
-        projectId,
-        personId,
-        managerId,
-        date,
-        status,
-        priority,
-        expectedHours,
-      });
-      if (!result.ok) {
-        toast.error(result.error);
+      if (task) {
+        const result = await updateTask(task.id, input).catch(() => null);
+        if (!result?.ok) {
+          toast.error(result?.error ?? "The task was not saved. Try again.");
+          return;
+        }
+        toast.success(`${taskCode(task.number)} saved`);
+        onDone();
+        router.refresh();
+        return;
+      }
+      const result = await createTask(input).catch(() => null);
+      if (!result?.ok) {
+        toast.error(result?.error ?? "The task was not saved. Try again.");
         return;
       }
       toast.success(`${taskCode(result.data.number)} added`);
       router.refresh();
       if (keepOpen) {
         setTitle("");
+        setDescription("");
         setHours("");
-      } else onOpenChange(false);
+      } else onDone();
     });
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>New task</DialogTitle>
-          <DialogDescription>
-            Add the details now or later on the task&apos;s own page.
-          </DialogDescription>
-        </DialogHeader>
+    <form
+      className="grid gap-4"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (title.trim()) save(false);
+      }}
+    >
+      <Field label="Title" htmlFor="task-title">
+        <input
+          id="task-title"
+          autoFocus
+          className={cn(INPUT, "h-10 md:h-8")}
+          placeholder="What needs doing"
+          value={title}
+          maxLength={200}
+          onChange={(event) => setTitle(event.target.value)}
+        />
+      </Field>
 
-        <form
-          className="grid gap-4"
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (title.trim()) save(false);
-          }}
+      <Field label="Description" htmlFor="task-description">
+        <textarea
+          id="task-description"
+          rows={3}
+          className={cn(INPUT, "max-h-48 resize-y py-2 leading-5")}
+          placeholder="What done looks like"
+          value={description}
+          maxLength={20000}
+          onChange={(event) => setDescription(event.target.value)}
+        />
+      </Field>
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Assigned to">
+          <PersonPick
+            look="field"
+            label="Assigned to"
+            people={people}
+            value={personId}
+            onChange={setPersonId}
+          />
+        </Field>
+        <Field label="Manager">
+          <PersonPick
+            look="field"
+            label="Manager"
+            people={people}
+            value={managerId}
+            onChange={setManagerId}
+          />
+        </Field>
+        <Field label="Project">
+          <ProjectPick
+            look="field"
+            projects={projects}
+            value={projectId}
+            onChange={setProjectId}
+            onCreated={(project) => setMade((list) => [...list, project])}
+          />
+        </Field>
+        <Field label={`Date, ${weekLabel(date)}`}>
+          <DatePick look="field" value={date} onChange={setDate} />
+        </Field>
+        <Field label="Priority">
+          <PriorityMenu look="field" value={priority} onChange={setPriority} />
+        </Field>
+        <Field label="Expected hours" htmlFor="task-hours">
+          <HoursInput id="task-hours" value={hours} onChange={setHours} />
+        </Field>
+        <Field label="Status">
+          <StatusMenu look="field" value={status} onChange={setStatus} />
+        </Field>
+      </div>
+
+      <DialogFooter className="gap-2 sm:gap-2">
+        {task ? (
+          <button
+            type="button"
+            className={cn(BUTTON_SECONDARY, "h-10 md:h-8")}
+            onClick={onDone}
+          >
+            Cancel
+          </button>
+        ) : (
+          <button
+            type="button"
+            className={cn(BUTTON_SECONDARY, "h-10 md:h-8")}
+            disabled={pending || !title.trim()}
+            onClick={() => save(true)}
+          >
+            Save and add another
+          </button>
+        )}
+        <button
+          type="submit"
+          className={cn(BUTTON_PRIMARY, "h-10 md:h-8")}
+          disabled={pending || !title.trim()}
         >
-          <Field label="Title" htmlFor="new-task-title">
-            <input
-              id="new-task-title"
-              autoFocus
-              className={cn(INPUT, "h-10 md:h-8")}
-              placeholder="What needs doing"
-              value={title}
-              maxLength={200}
-              onChange={(event) => setTitle(event.target.value)}
-            />
-          </Field>
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Assigned to">
-              <PersonPick
-                look="field"
-                label="Assigned to"
-                people={people}
-                value={personId}
-                onChange={setPersonId}
-              />
-            </Field>
-            <Field label="Manager">
-              <PersonPick
-                look="field"
-                label="Manager"
-                people={people}
-                value={managerId}
-                onChange={setManagerId}
-              />
-            </Field>
-            <Field label="Project">
-              <ProjectPick
-                look="field"
-                projects={projects}
-                value={projectId}
-                onChange={setProjectId}
-                onCreated={(project) =>
-                  setProjects((list) =>
-                    [...list, project].sort((a, b) =>
-                      a.name.localeCompare(b.name),
-                    ),
-                  )
-                }
-              />
-            </Field>
-            <Field label={`Date, ${weekLabel(date)}`}>
-              <DatePick look="field" value={date} onChange={setDate} />
-            </Field>
-            <Field label="Priority">
-              <PriorityMenu
-                look="field"
-                value={priority}
-                onChange={setPriority}
-              />
-            </Field>
-            <Field label="Expected hours" htmlFor="new-task-hours">
-              <HoursInput
-                id="new-task-hours"
-                value={hours}
-                onChange={setHours}
-              />
-            </Field>
-            <Field label="Status">
-              <StatusMenu look="field" value={status} onChange={setStatus} />
-            </Field>
-          </div>
-
-          <DialogFooter className="gap-2 sm:gap-2">
-            <button
-              type="button"
-              className={cn(BUTTON_SECONDARY, "h-10 md:h-8")}
-              disabled={pending || !title.trim()}
-              onClick={() => save(true)}
-            >
-              Save and add another
-            </button>
-            <button
-              type="submit"
-              className={cn(BUTTON_PRIMARY, "h-10 md:h-8")}
-              disabled={pending || !title.trim()}
-            >
-              {pending ? "Saving…" : "Save task"}
-            </button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+          {pending ? "Saving…" : "Save task"}
+        </button>
+      </DialogFooter>
+    </form>
   );
 }

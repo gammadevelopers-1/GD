@@ -2,20 +2,15 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Search } from "lucide-react";
 import { FormSelect } from "@/components/common/form-select";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput,
-} from "@/components/ui/input-group";
 import type { InviteDraft } from "@/app/(admin)/team/actions";
 import { MemberMenu } from "@/components/admin/team/member-menu";
 import type { TeamAccountState, TeamMember } from "@/data/team";
 import { FOCUS_RING, INPUT, PANEL, TONE_SOFT, type Tone } from "@/lib/admin-ui";
 import { initials } from "@/lib/projects/format";
 import { ROLE_LABELS } from "@/lib/team/records";
+import { useQuery } from "@/lib/hooks/use-search-scope";
 import { cn } from "@/lib/utils";
 
 const STATE_LABELS: Record<TeamAccountState, string> = {
@@ -44,7 +39,7 @@ export function TeamList({
   drafts: Record<string, InviteDraft>;
   selfId: string;
 }) {
-  const [query, setQuery] = useState("");
+  const query = useQuery();
   const [role, setRole] = useState("");
   const needle = query.trim().toLowerCase();
   const shown = members.filter(
@@ -59,18 +54,6 @@ export function TeamList({
   return (
     <>
       <div className="mb-4 flex flex-wrap gap-2">
-        <InputGroup className="h-10 min-w-48 flex-1 sm:max-w-72 md:h-8">
-          <InputGroupAddon>
-            <Search />
-          </InputGroupAddon>
-          <InputGroupInput
-            type="search"
-            aria-label="Search people"
-            placeholder="Name or email"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-          />
-        </InputGroup>
         <FormSelect
           ariaLabel="Role"
           value={role}

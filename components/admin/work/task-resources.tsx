@@ -24,9 +24,9 @@ import {
 import { toast } from "sonner";
 
 import {
-  addTaskFiles,
-  removeTaskFile,
-  startTaskFileUpload,
+  addWorkFiles,
+  removeWorkFile,
+  startWorkFileUpload,
 } from "@/app/(admin)/tasks/actions";
 import {
   FileIcon,
@@ -61,6 +61,7 @@ import {
   opensInBrowser,
   workFileUrl,
   type LinkKind,
+  type ResourceHome,
   type TaskFile,
   type TaskKey,
 } from "@/lib/work/resources";
@@ -106,7 +107,9 @@ const hasFiles = (event: React.DragEvent) =>
 
 function isEditable(target: Element) {
   return Boolean(
-    target.closest("input, textarea, select, [contenteditable=''], [contenteditable='true']"),
+    target.closest(
+      "input, textarea, select, [contenteditable=''], [contenteditable='true']",
+    ),
   );
 }
 
@@ -114,17 +117,22 @@ function isEditable(target: Element) {
 function nameScreenshot(file: File) {
   if (!/^image\.\w+$/i.test(file.name)) return file;
   const ext = file.name.split(".").pop() ?? "png";
-  const stamp = stampFormat.format(new Date()).replace(/[,:]/g, (c) => (c === ":" ? "." : ""));
+  const stamp = stampFormat
+    .format(new Date())
+    .replace(/[,:]/g, (c) => (c === ":" ? "." : ""));
   return new File([file], `Screenshot ${stamp}.${ext}`, { type: file.type });
 }
 
 // Each line is a link; a line with links and words keeps just the links.
 function linksIn(text: string) {
-  return linkList(text).flatMap((line) => line.match(/https?:\/\/\S+/gi) ?? [line]);
+  return linkList(text).flatMap(
+    (line) => line.match(/https?:\/\/\S+/gi) ?? [line],
+  );
 }
 
 export function TaskResources({
-  taskId,
+  home,
+  heading = true,
   me,
   onTask,
   people,
@@ -136,7 +144,9 @@ export function TaskResources({
   onLinks,
   className,
 }: {
-  taskId: string;
+  home: ResourceHome;
+  // The project dialog has its own title.
+  heading?: boolean;
   me: string;
   onTask: boolean;
   people: WorkPerson[];
@@ -163,6 +173,7 @@ export function TaskResources({
   const canChange = useCanChange();
   const [askTitle, setAskTitle] = useState(0);
   const [search, setSearch] = useState("");
+  const section = useRef<HTMLElement>(null);
 
   if (seenFiles !== initialFiles) {
     setSeenFiles(initialFiles);
@@ -172,11 +183,17 @@ export function TaskResources({
   const words = search.trim().toLowerCase();
   const matches = (...texts: (string | null | undefined)[]) =>
     texts.some((text) => text?.toLowerCase().includes(words));
-  const shownFiles = files.filter((file) => matches(file.name, file.addedByName));
+  const shownFiles = files.filter((file) =>
+    matches(file.name, file.addedByName),
+  );
   const photos = shownFiles.filter((file) => fileKind(file) === "image");
   const others = shownFiles.filter((file) => fileKind(file) !== "image");
-  const photoUploads = uploads.filter((item) => fileKind(item.file) === "image");
-  const otherUploads = uploads.filter((item) => fileKind(item.file) !== "image");
+  const photoUploads = uploads.filter(
+    (item) => fileKind(item.file) === "image",
+  );
+  const otherUploads = uploads.filter(
+    (item) => fileKind(item.file) !== "image",
+  );
   const empty = !files.length && !uploads.length;
 
   async function upload(sources: File[]) {
@@ -185,7 +202,9 @@ export function TaskResources({
       toast.error(
         `${tooBig.map((file) => file.name).join(", ")} ${tooBig.length > 1 ? "are" : "is"} over 50 MB.`,
       );
-    let chosen = sources.filter((file) => file.size > 0 && file.size <= WORK_FILE_MAX);
+    let chosen = sources.filter(
+      (file) => file.size > 0 && file.size <= WORK_FILE_MAX,
+    );
     if (chosen.length > WORK_FILES_AT_ONCE) {
       toast.error(`Add up to ${WORK_FILES_AT_ONCE} files at a time.`);
       chosen = chosen.slice(0, WORK_FILES_AT_ONCE);
@@ -193,7 +212,10 @@ export function TaskResources({
     if (!chosen.length) return;
 
     const picked = await Promise.all(chosen.map((file) => pickFile(file)));
-    setUploads((list) => [...list, ...picked.map((item) => ({ ...item, sent: 0 }))]);
+    setUploads((list) => [
+      ...list,
+      ...picked.map((item) => ({ ...item, sent: 0 })),
+    ]);
     const finish = (key: string) => {
       setUploads((list) => list.filter((item) => item.key !== key));
     };
@@ -201,23 +223,31 @@ export function TaskResources({
     const done: ChatFile[] = [];
     await Promise.all(
       picked.map(async (item) => {
-        const start = await startTaskFileUpload(taskId, {
+        const start = await startWorkFileUpload(home, {
           name: item.file.name,
           size: item.file.size,
         }).catch(() => null);
         if (!start?.ok) {
-          toast.error(start?.error ?? `${item.file.name} did not upload. Try again.`);
+          toast.error(
+            start?.error ?? `${item.file.name} did not upload. Try again.`,
+          );
           finish(item.key);
           return;
         }
         try {
           await putFile(start.data.url, item.file, (sent) =>
             setUploads((list) =>
-              list.map((entry) => (entry.key === item.key ? { ...entry, sent } : entry)),
+              list.map((entry) =>
+                entry.key === item.key ? { ...entry, sent } : entry,
+              ),
             ),
           );
         } catch (error) {
-          toast.error(error instanceof Error ? error.message : `${item.file.name} did not upload.`);
+          toast.error(
+            error instanceof Error
+              ? error.message
+              : `${item.file.name} did not upload.`,
+          );
           finish(item.key);
           return;
         }
@@ -233,14 +263,21 @@ export function TaskResources({
     );
 
     if (done.length) {
-      const result = await addTaskFiles(taskId, done).catch(() => null);
-      if (!result?.ok) toast.error(result?.error ?? "The files were not added. Try again.");
+      const result = await addWorkFiles(home, done).catch(() => null);
+      if (!result?.ok)
+        toast.error(result?.error ?? "The files were not added. Try again.");
       else {
         setFiles(result.data.files);
-        toast.success(done.length === 1 ? `${done[0].name} added` : `${done.length} files added`);
+        toast.success(
+          done.length === 1
+            ? `${done[0].name} added`
+            : `${done.length} files added`,
+        );
       }
     }
-    setUploads((list) => list.filter((item) => !picked.some((p) => p.key === item.key)));
+    setUploads((list) =>
+      list.filter((item) => !picked.some((p) => p.key === item.key)),
+    );
     for (const item of picked) URL.revokeObjectURL(item.url);
   }
 
@@ -254,7 +291,8 @@ export function TaskResources({
   );
   const shownKeys = keys?.filter((key) => matches(key.key)) ?? null;
   const total = files.length + items.length + (keys?.length ?? 0);
-  const found = shownFiles.length + shownLinks.length + (shownKeys?.length ?? 0);
+  const found =
+    shownFiles.length + shownLinks.length + (shownKeys?.length ?? 0);
 
   // The first video link becomes the task's video; the rest go in the links.
   function addLinks(entries: NewLink[]) {
@@ -268,16 +306,20 @@ export function TaskResources({
     if (!fresh.length) return false;
     const next: LinkChange = {};
     let rest = fresh;
-    if (!videoUrl.trim()) {
+    if (home.kind === "task" && !videoUrl.trim()) {
       const video = fresh.find((entry) => isVideoLink(entry.url));
       if (video) {
         next.videoUrl = video.url;
         rest = fresh.filter((entry) => entry !== video);
       }
     }
-    if (rest.length) next.links = [...linkList(links), ...rest.map((entry) => entry.url)].join("\n");
+    if (rest.length)
+      next.links = [...linkList(links), ...rest.map((entry) => entry.url)].join(
+        "\n",
+      );
     const titles = { ...linkTitles };
-    for (const entry of fresh) if (entry.title.trim()) titles[entry.url] = entry.title.trim();
+    for (const entry of fresh)
+      if (entry.title.trim()) titles[entry.url] = entry.title.trim();
     next.linkTitles = titles;
     onLinks(next);
     return true;
@@ -290,7 +332,9 @@ export function TaskResources({
       item.video
         ? { videoUrl: "", linkTitles: titles }
         : {
-            links: linkList(links).filter((value) => value !== item.value).join("\n"),
+            links: linkList(links)
+              .filter((value) => value !== item.value)
+              .join("\n"),
             linkTitles: titles,
           },
     );
@@ -332,7 +376,10 @@ export function TaskResources({
   const onPaste = useEffectEvent((event: ClipboardEvent) => {
     if (!canChange || event.defaultPrevented || !event.clipboardData) return;
     const target = event.target instanceof Element ? event.target : null;
-    if (target?.closest("[data-chat-room], [role='dialog'], [role='alertdialog']")) return;
+    const box = target?.closest(
+      "[data-chat-room], [role='dialog'], [role='alertdialog']",
+    );
+    if (box && !box.contains(section.current)) return;
     const pasted = [...event.clipboardData.files];
     if (pasted.length) {
       event.preventDefault();
@@ -352,7 +399,7 @@ export function TaskResources({
   function confirmRemove() {
     if (!removing) return;
     setRemovingNow(true);
-    removeTaskFile(taskId, removing.id)
+    removeWorkFile(home, removing.id)
       .then((result) => {
         setRemovingNow(false);
         if (!result.ok) {
@@ -368,11 +415,13 @@ export function TaskResources({
       });
   }
 
-  const canRemove = (file: TaskFile) => canChange && (onTask || file.addedBy === me);
+  const canRemove = (file: TaskFile) =>
+    canChange && (onTask || file.addedBy === me);
 
   return (
     <section
-      aria-labelledby="task-resources"
+      ref={section}
+      aria-label="Resources"
       className={cn(RAISED, "bg-muted relative flex flex-col", className)}
       onDragOver={(event) => {
         if (!canChange || !hasFiles(event)) return;
@@ -391,9 +440,9 @@ export function TaskResources({
       }}
     >
       <header className="flex shrink-0 flex-wrap items-center gap-2 border-b border-black/[0.07] px-4 py-2.5 sm:px-5">
-        <h2 id="task-resources" className="mr-auto text-base font-semibold">
-          Resources
-        </h2>
+        {heading ? (
+          <h2 className="mr-auto text-base font-semibold">Resources</h2>
+        ) : null}
         {total ? (
           <InputGroup className="h-9 bg-white max-sm:order-last max-sm:w-full sm:w-56 md:h-8">
             <InputGroupAddon>
@@ -560,7 +609,8 @@ export function TaskResources({
                                 name={file.addedByName}
                                 photo={
                                   people.find(
-                                    (person) => person.profileId === file.addedBy,
+                                    (person) =>
+                                      person.profileId === file.addedBy,
                                   )?.photo
                                 }
                               />
@@ -608,7 +658,11 @@ export function TaskResources({
                             {item.file.name}
                           </span>
                           <span className="text-muted-foreground block text-[11px] tabular-nums">
-                            Uploading {Math.round((item.sent / Math.max(1, item.file.size)) * 100)}%
+                            Uploading{" "}
+                            {Math.round(
+                              (item.sent / Math.max(1, item.file.size)) * 100,
+                            )}
+                            %
                           </span>
                         </span>
                         <span
@@ -637,7 +691,8 @@ export function TaskResources({
             aria-label="Links"
             className={cn(
               "space-y-2",
-              (!words || shownFiles.length) && "border-t border-black/[0.07] pt-4",
+              (!words || shownFiles.length) &&
+                "border-t border-black/[0.07] pt-4",
             )}
             hidden={Boolean(words) && !shownLinks.length}
           >
@@ -658,16 +713,16 @@ export function TaskResources({
               <p className="text-muted-foreground text-xs">No links yet.</p>
             ) : null}
             {canChange && !words ? (
-            <AddLink
-              value={newLink}
-              onChange={setNewLink}
-              askTitle={askTitle}
-              onPasteLinks={takeLinks}
-              onAdd={(entry) => {
-                addLinks([entry]);
-                setNewLink({ url: "", title: "" });
-              }}
-            />
+              <AddLink
+                value={newLink}
+                onChange={setNewLink}
+                askTitle={askTitle}
+                onPasteLinks={takeLinks}
+                onAdd={(entry) => {
+                  addLinks([entry]);
+                  setNewLink({ url: "", title: "" });
+                }}
+              />
             ) : null}
           </section>
 
@@ -681,7 +736,9 @@ export function TaskResources({
             hidden={Boolean(words) && !shownKeys?.length}
           >
             <div className="flex items-center justify-between gap-2">
-              <h3 className="text-muted-foreground text-xs font-medium">Keys and logins</h3>
+              <h3 className="text-muted-foreground text-xs font-medium">
+                Keys and logins
+              </h3>
               {keys && !addingKey && canChange ? (
                 <Button
                   type="button"
@@ -700,15 +757,14 @@ export function TaskResources({
                 {!keys.length && !addingKey ? (
                   <p className="text-muted-foreground mt-1.5 text-xs leading-5">
                     Envs, passwords, logins for any platform. Stored encrypted;
-                    only the people on this task can see them.
+                    only the people on this {home.kind} can see them.
                   </p>
                 ) : null}
                 <KeyList
-                  scope={{ kind: "task", id: taskId }}
+                  scope={home}
                   secrets={shownKeys}
                   adding={addingKey}
                   onAdding={setAddingKey}
-                  compact
                 />
               </>
             ) : (
@@ -792,7 +848,12 @@ function LinkRow({
           style={{ backgroundColor: `${about.brand.color}1a` }}
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={about.brand.logo} alt="" className="size-4" draggable={false} />
+          <img
+            src={about.brand.logo}
+            alt=""
+            className="size-4"
+            draggable={false}
+          />
         </span>
       ) : (
         <span className="text-muted-foreground grid size-7 shrink-0 place-items-center rounded-md bg-white">
@@ -828,13 +889,19 @@ function LinkRow({
           title={href}
           className="flex min-w-0 flex-1 items-baseline gap-2 text-[13px]"
         >
-          <span className="min-w-0 truncate font-medium hover:underline">{name}</span>
+          <span className="min-w-0 truncate font-medium hover:underline">
+            {name}
+          </span>
           {item.title ? (
-            <span className="text-muted-foreground shrink-0 text-xs">{about.label}</span>
+            <span className="text-muted-foreground shrink-0 text-xs">
+              {about.label}
+            </span>
           ) : (
             <>
               {item.video && about.kind !== "video" ? (
-                <span className="text-muted-foreground shrink-0 text-[11px]">Video</span>
+                <span className="text-muted-foreground shrink-0 text-[11px]">
+                  Video
+                </span>
               ) : null}
               <span className="text-muted-foreground min-w-0 truncate text-xs">
                 {about.rest || href.replace(/^https?:\/\//, "")}
@@ -843,7 +910,9 @@ function LinkRow({
           )}
         </a>
       ) : (
-        <span className="min-w-0 flex-1 truncate text-[13px]">{item.title || item.value}</span>
+        <span className="min-w-0 flex-1 truncate text-[13px]">
+          {item.title || item.value}
+        </span>
       )}
       {!editing && canChange ? (
         <Tooltip>
@@ -859,7 +928,9 @@ function LinkRow({
               <Pencil />
             </Button>
           </TooltipTrigger>
-          <TooltipContent>{item.title ? "Rename" : "Give it a title"}</TooltipContent>
+          <TooltipContent>
+            {item.title ? "Rename" : "Give it a title"}
+          </TooltipContent>
         </Tooltip>
       ) : null}
       {href && !editing ? (
@@ -960,7 +1031,8 @@ function AddLink({
             if (event.key !== "Enter") return;
             event.preventDefault();
             if (ready) titleBox.current?.focus();
-            else if (onPasteLinks(value.url) > 1) onChange({ url: "", title: "" });
+            else if (onPasteLinks(value.url) > 1)
+              onChange({ url: "", title: "" });
           }}
           onPaste={(event) => {
             // Into an empty box: one link waits for its title, several are added.
@@ -988,7 +1060,9 @@ function AddLink({
             value={value.title}
             maxLength={120}
             placeholder={`Give it a title, like "Login bug walkthrough" (optional)`}
-            onChange={(event) => onChange({ ...value, title: event.target.value })}
+            onChange={(event) =>
+              onChange({ ...value, title: event.target.value })
+            }
             onKeyDown={(event) => {
               if (event.key === "Escape") clear();
               if (event.key === "Enter") {
@@ -999,7 +1073,9 @@ function AddLink({
           />
           <InputGroupAddon align="inline-end">
             {about ? (
-              <span className="text-muted-foreground hidden text-xs sm:inline">{about.label}</span>
+              <span className="text-muted-foreground hidden text-xs sm:inline">
+                {about.label}
+              </span>
             ) : null}
             <InputGroupButton variant="default" size="xs" onClick={add}>
               Add

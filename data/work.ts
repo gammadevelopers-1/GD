@@ -3,7 +3,12 @@ import "server-only";
 import type { ChatFile, ChatQuote, ChatReaction } from "@/lib/chat/messages";
 import { chatPhotoUrl } from "@/lib/chat/people";
 import { createClient } from "@/lib/supabase/server";
-import { projectLogoUrl, type TaskFile, type TaskKey } from "@/lib/work/resources";
+import {
+  projectLogoUrl,
+  type ResourceHome,
+  type TaskFile,
+  type TaskKey,
+} from "@/lib/work/resources";
 import {
   isTaskPriority,
   isTaskStatus,
@@ -156,7 +161,7 @@ export async function getWorkProject(id: string) {
   const supabase = await createClient();
   const { data } = await supabase
     .from("app_work_projects")
-    .select("id, name, logo_path, logo_dark_path")
+    .select("id, name, logo_path, logo_dark_path, links, link_titles")
     .eq("id", id)
     .maybeSingle();
   return data
@@ -165,20 +170,13 @@ export async function getWorkProject(id: string) {
         name: String(data.name),
         logo: projectLogoUrl(data.logo_path),
         logoDark: projectLogoUrl(data.logo_dark_path),
+        links: String(data.links ?? ""),
+        linkTitles: titlesOf(data.link_titles),
       }
     : null;
 }
 
-export type ProjectSecret = {
-  id: string;
-  key: string;
-  updatedAt: string;
-  updatedBy: string | null;
-};
-
-export async function getProjectSecrets(
-  projectId: string,
-): Promise<ProjectSecret[]> {
+export async function getProjectSecrets(projectId: string): Promise<TaskKey[]> {
   const supabase = await createClient();
   const { data } = await supabase.rpc("app_work_secret_list", {
     project: projectId,
@@ -209,12 +207,15 @@ export function toTaskFile(row: Row): TaskFile {
   };
 }
 
-export async function getTaskFiles(taskId: string): Promise<TaskFile[]> {
+export async function getFiles({
+  kind,
+  id,
+}: ResourceHome): Promise<TaskFile[]> {
   const supabase = await createClient();
   const { data } = await supabase
     .from("app_work_task_files")
     .select(TASK_FILE_COLUMNS)
-    .eq("task_id", taskId)
+    .eq(kind === "task" ? "task_id" : "project_id", id)
     .order("created_at")
     .limit(500);
   return ((data as Row[] | null) ?? []).map(toTaskFile);

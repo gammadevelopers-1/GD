@@ -427,7 +427,7 @@ export function TaskEditor({
           </header>
 
           <TaskResources
-            taskId={task.id}
+            home={{ kind: "task", id: task.id }}
             me={chat.me}
             onTask={chat.onTask}
             people={people}
@@ -446,7 +446,6 @@ export function TaskEditor({
 
         <TaskChat
           taskId={task.id}
-          number={task.number}
           me={chat.me}
           owner={chat.owner}
           onTask={chat.onTask}
@@ -516,4 +515,3 @@ function SaveNote({
     );
   return null;
 }
-

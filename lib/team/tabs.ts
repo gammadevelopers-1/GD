@@ -28,6 +28,8 @@ export type Tab = {
   fixed?: "open" | "owner";
   // Shown in the top bar instead of the sidebar.
   topBar?: boolean;
+  // Shown in the account menu at the bottom instead of the sidebar.
+  inAccount?: boolean;
 };
 
 // The sidebar, the page checks and the access boxes for a person all read this
@@ -53,6 +55,7 @@ export const TABS: Tab[] = [
     href: "/team",
     icon: UsersRound,
     fixed: "owner",
+    inAccount: true,
   },
   {
     key: "employees",

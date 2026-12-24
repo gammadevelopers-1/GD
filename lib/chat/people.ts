@@ -5,6 +5,8 @@ export type ChatPerson = {
   seenAt: string | null;
   online: boolean;
   typing: boolean;
+  // When they last had this chat open.
+  readAt?: string | null;
 };
 
 export function chatPhotoUrl(path: unknown) {

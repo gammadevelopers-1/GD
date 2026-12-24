@@ -85,7 +85,10 @@ export function ProjectLogo({
             alt=""
             draggable={false}
             onError={() => lost(lightShown)}
-            className={cn("col-start-1 row-start-1 size-full object-contain", dark && "dark:hidden")}
+            className={cn(
+              "col-start-1 row-start-1 size-full object-contain",
+              dark && "dark:hidden",
+            )}
           />
           {dark ? (
             // eslint-disable-next-line @next/next/no-img-element
@@ -191,11 +194,17 @@ export function ProjectLogoPicker({
       if (!result.ok) throw new Error(result.error);
       setLogos(result.data);
       toast.success(
-        which === "dark" ? `Dark mode logo for ${name} saved` : `Logo for ${name} saved`,
+        which === "dark"
+          ? `Dark mode logo for ${name} saved`
+          : `Logo for ${name} saved`,
       );
       router.refresh();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "The logo did not upload. Try again.");
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "The logo did not upload. Try again.",
+      );
     } finally {
       setBusy(false);
     }
@@ -203,7 +212,9 @@ export function ProjectLogoPicker({
 
   async function remove(which: "dark" | "both") {
     setBusy(true);
-    const result = await setProjectLogo(projectId, null, which).catch(() => null);
+    const result = await setProjectLogo(projectId, null, which).catch(
+      () => null,
+    );
     setBusy(false);
     if (!result?.ok) {
       toast.error(result?.error ?? "The logo was not removed. Try again.");
@@ -220,10 +231,16 @@ export function ProjectLogoPicker({
         className={cn(
           "absolute inset-0 grid place-items-center bg-black/45 text-white transition-opacity",
           BOX[size],
-          busy ? "opacity-100" : "opacity-0 group-hover/logo:opacity-100 group-focus-visible/logo:opacity-100",
+          busy
+            ? "opacity-100"
+            : "opacity-0 group-hover/logo:opacity-100 group-focus-visible/logo:opacity-100",
         )}
       >
-        {busy ? <Spinner className="size-4" /> : <ImagePlus className={size === "lg" ? "size-5" : "size-4"} />}
+        {busy ? (
+          <Spinner className="size-4" />
+        ) : (
+          <ImagePlus className={size === "lg" ? "size-5" : "size-4"} />
+        )}
       </span>
     </span>
   );
@@ -232,7 +249,15 @@ export function ProjectLogoPicker({
 
   // View-only people see the logo, nothing to click.
   if (!canChange)
-    return <ProjectLogo name={name} logo={logo} logoDark={logoDark} size={size} className={className} />;
+    return (
+      <ProjectLogo
+        name={name}
+        logo={logo}
+        logoDark={logoDark}
+        size={size}
+        className={className}
+      />
+    );
   const label = any ? `Change the logo for ${name}` : `Add a logo for ${name}`;
 
   return (
@@ -258,7 +283,11 @@ export function ProjectLogoPicker({
               aria-label={label}
               title={label}
               disabled={busy}
-              className={cn("group/logo shrink-0 outline-none", BOX[size], className)}
+              className={cn(
+                "group/logo shrink-0 outline-none",
+                BOX[size],
+                className,
+              )}
             >
               {face}
             </button>
@@ -274,12 +303,18 @@ export function ProjectLogoPicker({
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             {logoDark && logo ? (
-              <DropdownMenuItem variant="destructive" onSelect={() => void remove("dark")}>
+              <DropdownMenuItem
+                variant="destructive"
+                onSelect={() => void remove("dark")}
+              >
                 <Trash2 />
                 Remove dark mode logo
               </DropdownMenuItem>
             ) : null}
-            <DropdownMenuItem variant="destructive" onSelect={() => void remove("both")}>
+            <DropdownMenuItem
+              variant="destructive"
+              onSelect={() => void remove("both")}
+            >
               <Trash2 />
               {logoDark && logo ? "Remove both logos" : "Remove logo"}
             </DropdownMenuItem>
@@ -292,7 +327,11 @@ export function ProjectLogoPicker({
           title={label}
           disabled={busy}
           onClick={() => choose("light")}
-          className={cn("group/logo shrink-0 outline-none", BOX[size], className)}
+          className={cn(
+            "group/logo shrink-0 outline-none",
+            BOX[size],
+            className,
+          )}
         >
           {face}
         </button>

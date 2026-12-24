@@ -75,6 +75,14 @@ export const getViewer = cache(async (): Promise<Viewer | null> => {
   };
 });
 
+// This sign in, so other devices can be told apart from this one.
+export async function getLoginId() {
+  const supabase = await createClient();
+  const { data } = await supabase.auth.getClaims();
+  const id = data?.claims?.session_id;
+  return typeof id === "string" ? id : null;
+}
+
 export async function requireViewer() {
   const viewer = await getViewer();
   if (!viewer) redirect("/login?reason=access");

@@ -6,8 +6,11 @@ import {
   NEEDED_KINDS,
   type NotificationKind,
 } from "@/lib/notifications/kinds";
+import type { ChatFile } from "@/lib/chat/messages";
+import { chatPhotoUrl } from "@/lib/chat/people";
 import { createClient } from "@/lib/supabase/server";
 import { canSee, canSeeSales } from "@/lib/team/tabs";
+import { projectLogoUrl } from "@/lib/work/resources";
 import type { Viewer } from "@/data/auth";
 
 export type Notification = {
@@ -24,25 +27,100 @@ export type Notification = {
 export type Inbox = {
   items: Notification[];
   unread: number;
-  latestAt: string | null;
-  chatUnread: number;
+  // Changes when something new comes in or something is read anywhere.
+  stamp: string | null;
+  // What the phone and computer may still show, as of that time.
+  tags: string[];
+  at: string | null;
+};
+
+export type InboxMessage = {
+  id: string;
+  authorName: string;
+  photo: string | null;
+  body: string;
+  files: ChatFile[];
+  createdAt: string;
+};
+
+export type InboxChat = {
+  taskId: string | null;
+  number: number | null;
+  title: string;
+  project: string | null;
+  logo: string | null;
+  logoDark: string | null;
+  unread: number;
+  messages: InboxMessage[];
 };
 
 const INBOX_LIMIT = 30;
 
+const kindsFor = (viewer: Viewer) => (kind: NotificationKind) =>
+  kind === "team_chat"
+    ? canSee(viewer, "chat")
+    : kind.startsWith("task_")
+      ? canSee(viewer, "projects")
+      : canSeeSales(viewer);
+
+export async function getNewsStamp(viewer: Viewer): Promise<string | null> {
+  const supabase = await createClient();
+  const kinds = NEEDED_KINDS.filter(kindsFor(viewer));
+  const mine = (options?: { count: "exact"; head: true }) =>
+    supabase
+      .from("app_notifications")
+      .select("created_at", options)
+      .eq("profile_id", viewer.id)
+      .in("kind", kinds);
+  const [{ data, error }, { count }] = await Promise.all([
+    mine().order("created_at", { ascending: false }).limit(1).maybeSingle(),
+    mine({ count: "exact", head: true }).is("read_at", null),
+  ]);
+  return error ? null : `${data?.created_at ?? ""}/${count ?? 0}`;
+}
+
+type Row = Record<string, unknown>;
+
+// Every message not read yet, by chat, newest chat first.
+export const getMessageInbox = cache(async () => {
+  const supabase = await createClient();
+  const { data } = await supabase.rpc("app_message_inbox");
+  const inbox = (data ?? {}) as { at?: string; tags?: string[]; chats?: Row[] };
+  const chats = (inbox.chats ?? []).map((row): InboxChat => ({
+    taskId: row.task_id ? String(row.task_id) : null,
+    number: row.number ? Number(row.number) : null,
+    title: row.title ? String(row.title) : "Team chat",
+    project: row.project ? String(row.project) : null,
+    logo: projectLogoUrl(row.logo_path),
+    logoDark: projectLogoUrl(row.logo_dark_path),
+    unread: Number(row.unread),
+    messages: (row.messages as Row[]).map((message) => ({
+      id: String(message.id),
+      authorName: String(message.author_name || "Someone"),
+      photo: chatPhotoUrl(message.avatar_path),
+      body: String(message.body ?? ""),
+      files: (message.files as ChatFile[] | null) ?? [],
+      createdAt: String(message.created_at),
+    })),
+  }));
+  const sum = (list: InboxChat[]) =>
+    list.reduce((total, chat) => total + chat.unread, 0);
+  return {
+    at: inbox.at ?? null,
+    tags: inbox.tags ?? [],
+    chats,
+    teamUnread: sum(chats.filter((chat) => !chat.taskId)),
+    tasksUnread: sum(chats.filter((chat) => chat.taskId)),
+  };
+});
+
 export const getMyNotifications = cache(
   async (viewer: Viewer): Promise<Inbox> => {
     const supabase = await createClient();
-    const allowed = (kind: NotificationKind) =>
-      kind === "team_chat"
-        ? canSee(viewer, "chat")
-        : kind.startsWith("task_")
-          ? canSee(viewer, "projects")
-          : canSeeSales(viewer);
-    const bellKinds = BELL_KINDS.filter(allowed);
+    const bellKinds = BELL_KINDS.filter(kindsFor(viewer));
 
-    const [{ data, error }, { count }, { data: latest }, { count: chat }] =
-      await Promise.all([
+    const [{ data, error }, { count }, stamp, { tags, at }] = await Promise.all(
+      [
         supabase
           .from("app_notifications")
           .select(
@@ -58,25 +136,11 @@ export const getMyNotifications = cache(
           .eq("profile_id", viewer.id)
           .in("kind", bellKinds)
           .is("read_at", null),
-        supabase
-          .from("app_notifications")
-          .select("created_at")
-          .eq("profile_id", viewer.id)
-          .in("kind", NEEDED_KINDS.filter(allowed))
-          .order("created_at", { ascending: false })
-          .limit(1)
-          .maybeSingle(),
-        supabase
-          .from("app_notifications")
-          .select("id", { count: "exact", head: true })
-          .eq("profile_id", viewer.id)
-          .eq("kind", "team_chat")
-          .is("read_at", null),
-      ]);
-    const extra = {
-      latestAt: latest ? String(latest.created_at) : null,
-      chatUnread: chat ?? 0,
-    };
+        getNewsStamp(viewer),
+        getMessageInbox(),
+      ],
+    );
+    const extra = { stamp, tags, at };
 
     if (error || !data) return { items: [], unread: 0, ...extra };
 

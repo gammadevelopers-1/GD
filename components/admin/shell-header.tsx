@@ -1,12 +1,13 @@
 import { Suspense } from "react";
 import { AccountMenu } from "@/components/admin/account-menu";
 import { NotificationBell } from "@/components/admin/notification-bell";
+import { NavCount } from "@/components/admin/nav-count";
 import { ChatButton } from "@/components/admin/top-bar";
-import { getMyNotifications } from "@/data/notifications";
+import { getMessageInbox, getMyNotifications } from "@/data/notifications";
 import { createClient } from "@/lib/supabase/server";
 import type { Viewer } from "@/data/auth";
 
-const EMPTY_INBOX = { items: [], unread: 0, latestAt: null, chatUnread: 0 };
+const EMPTY_INBOX = { items: [], unread: 0, stamp: null, tags: [], at: null };
 
 async function InboxBell({ viewer }: { viewer: Viewer }) {
   const inbox = await getMyNotifications(viewer);
@@ -33,15 +34,28 @@ export function ShellBell({ viewer }: { viewer: Viewer }) {
   );
 }
 
-async function ChatCount({ viewer }: { viewer: Viewer }) {
-  const { chatUnread } = await getMyNotifications(viewer);
-  return <ChatButton unread={chatUnread} />;
+async function ChatCount() {
+  const { teamUnread } = await getMessageInbox();
+  return <ChatButton unread={teamUnread} />;
 }
 
-export function ShellChat({ viewer }: { viewer: Viewer }) {
+async function TaskCount() {
+  const { tasksUnread } = await getMessageInbox();
+  return <NavCount count={tasksUnread} />;
+}
+
+export function ShellTasks() {
+  return (
+    <Suspense fallback={null}>
+      <TaskCount />
+    </Suspense>
+  );
+}
+
+export function ShellChat() {
   return (
     <Suspense fallback={<ChatButton unread={0} />}>
-      <ChatCount viewer={viewer} />
+      <ChatCount />
     </Suspense>
   );
 }

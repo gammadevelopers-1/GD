@@ -457,6 +457,175 @@ check(
   ],
 );
 
+console.log("\n8. Inbox, numbers and who gets a message");
+const [LINKED, SECOND_OWNER] = [6, 7].map(id);
+for (const [account, name, role] of [
+  [LINKED, "Six", "member"],
+  [SECOND_OWNER, "Seven", "owner"],
+])
+  await db.query("select dev.add_account($1)", [
+    JSON.stringify({
+      id: account,
+      email: `${name}@check.test`.toLowerCase(),
+      password: "x".repeat(12),
+      app_metadata: { role },
+      user_metadata: { full_name: name },
+    }),
+  ]);
+await db.query(
+  "update public.app_notifications set read_at = now() where read_at is null",
+);
+const say = (user, task, body) =>
+  one(
+    user,
+    "insert into public.app_work_task_messages (task_id, body) values ($1, $2) returning id",
+    [task, body],
+  );
+const inbox = async (user) =>
+  (await one(user, "select public.app_message_inbox()")).chats.map((chat) => [
+    chat.title ?? "Team chat",
+    Number(chat.unread),
+    chat.messages.map((message) => message.body),
+  ]);
+const readChat = (user, room) =>
+  one(user, "select public.app_chat_read($1)", [room]);
+const talk = await addTask(SECOND_OWNER, "Talk", drive, people.Haris);
+await readChat(HARIS, talk);
+await say(HARIS, talk, "first");
+await say(HARIS, talk, "second");
+check(
+  "an owner who made the task gets its messages",
+  await inbox(SECOND_OWNER),
+  [["Talk", 2, ["first", "second"]]],
+);
+check("the writer does not", await inbox(HARIS), []);
+check("an owner with no part in it does not", await inbox(GHULAM), []);
+await as(
+  SECOND_OWNER,
+  "update public.app_work_tasks set status = 'done' where id = $1",
+  [talk],
+);
+check("a status change is not a message", await inbox(HARIS), []);
+check(
+  "but it is in the bell",
+  await one(
+    HARIS,
+    "select count(*)::int from public.app_notifications where read_at is null and kind = 'task_chat'",
+  ),
+  1,
+);
+await say(GHULAM, talk, "from the boss");
+await readChat(GHULAM, talk);
+await say(HARIS, talk, "third");
+check("an owner who wrote there gets the answers", await inbox(GHULAM), [
+  ["Talk", 1, ["third"]],
+]);
+check("someone else's chat stays unread", await readChat(HAMZA, talk), 0);
+await one(
+  HARIS,
+  "insert into public.app_team_messages (body) values ('hello all') returning id",
+);
+check("team chat and tasks in one list, newest first", await inbox(GHULAM), [
+  ["Team chat", 1, ["hello all"]],
+  ["Talk", 1, ["third"]],
+]);
+
+console.log("\n9. Seen");
+const seenBy = async (user, room) =>
+  (await as(user, "select * from public.app_chat_here($1)", [room]))
+    .filter((person) => person.read_at)
+    .map((person) => person.name)
+    .sort();
+check("opening clears the alerts", (await readChat(GHULAM, talk)) > 0, true);
+check("and the inbox", await inbox(GHULAM), [["Team chat", 1, ["hello all"]]]);
+check("Haris sees who opened it", await seenBy(HARIS, talk), ["Boss", "One"]);
+check("someone not on the task sees nothing", await seenBy(HAMZA, talk), []);
+check("team chat is kept apart", await seenBy(HARIS, "team"), []);
+await readChat(GHULAM, "team");
+await readChat(GHULAM, "team");
+check("opened twice counts once", await seenBy(HARIS, "team"), ["Boss"]);
+check(
+  "the table itself is closed",
+  await as(HARIS, "select * from public.app_chat_reads"),
+  "refused 42501",
+);
+check(
+  "so is the list of devices",
+  await one(HARIS, "select public.app_push_quiet($1, null)", [GHULAM]),
+  "refused 42501",
+);
+
+console.log("\n10. Resources on a project");
+const projectPath = (project, account) =>
+  `project/${project}/${account}/22222222-2222-4222-8222-222222222222-b.pdf`;
+const addProjectFile = (user, project) =>
+  one(user, "select public.app_work_project_files_add($1, $2)", [
+    project,
+    JSON.stringify([{ path: projectPath(project, user), name: "b.pdf" }]),
+  ]);
+check(
+  "upload to my project",
+  await put(HARIS, "app-work-files", projectPath(drive, HARIS)),
+  [],
+);
+check(
+  "upload to another project",
+  await put(HARIS, "app-work-files", projectPath(secret, HARIS)),
+  "refused 42501",
+);
+check("list it", await addProjectFile(HARIS, drive), 1);
+check(
+  "list it elsewhere",
+  await addProjectFile(HARIS, secret),
+  "refused P0001",
+);
+const projectFiles =
+  "select id from public.app_work_task_files where project_id = $1";
+check(
+  "Hamza has a task there, so he sees it",
+  (await column(HAMZA, projectFiles, [drive])).length,
+  1,
+);
+const [projectFile] = await column(HARIS, projectFiles, [drive]);
+const removeProjectFile = (user) =>
+  one(user, "select public.app_work_project_file_delete($1)", [projectFile]);
+check(
+  "view only can not remove it",
+  await removeProjectFile(WAHEED),
+  "refused 42501",
+);
+check(
+  "no part in it, not found",
+  await removeProjectFile(LINKED),
+  "refused P0001",
+);
+check(
+  "the task function does not take it",
+  await one(HARIS, "select public.app_work_task_file_delete($1)", [
+    projectFile,
+  ]),
+  "refused P0001",
+);
+check("remove it", await removeProjectFile(HAMZA), projectPath(drive, HARIS));
+check(
+  "links on my project",
+  await one(
+    HARIS,
+    "update public.app_work_projects set links = 'https://a.test' where id = $1 returning links",
+    [drive],
+  ),
+  "https://a.test",
+);
+check(
+  "links on another project",
+  await column(
+    HARIS,
+    "update public.app_work_projects set links = 'x' where id = $1 returning id",
+    [secret],
+  ),
+  [],
+);
+
 console.log(`\n${pass} passed, ${fail} failed`);
 await db.close();
 process.exit(fail ? 1 : 0);

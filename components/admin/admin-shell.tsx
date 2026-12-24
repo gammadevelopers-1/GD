@@ -55,6 +55,7 @@ export function AdminShell({
   viewer,
   bell,
   chat,
+  counts,
   account,
   defaultSidebarOpen,
   defaultSalesOpen,
@@ -64,6 +65,8 @@ export function AdminShell({
   viewer: Viewer;
   bell: React.ReactNode;
   chat: React.ReactNode;
+  // Numbers next to a tab, by its key.
+  counts: Record<string, React.ReactNode>;
   account: React.ReactNode;
   defaultSidebarOpen: boolean;
   defaultSalesOpen: boolean;
@@ -87,7 +90,9 @@ export function AdminShell({
     () => ({ here: canChange, levels }),
     [canChange, levels],
   );
-  const main = mine.filter((tab) => !tab.group && !tab.topBar);
+  const main = mine.filter(
+    (tab) => !tab.group && !tab.topBar && !tab.inAccount,
+  );
   const sales = mine.filter((tab) => tab.group === "Sales");
   const pages = [
     ...mine,
@@ -111,7 +116,12 @@ export function AdminShell({
               <SidebarGroupContent>
                 <SidebarMenu className="gap-0.5">
                   {main.map((tab) => (
-                    <NavLink key={tab.key} tab={tab} pathname={pathname} />
+                    <NavLink
+                      key={tab.key}
+                      tab={tab}
+                      pathname={pathname}
+                      count={counts[tab.key]}
+                    />
                   ))}
                 </SidebarMenu>
               </SidebarGroupContent>
@@ -208,7 +218,15 @@ function SalesGroup({
   );
 }
 
-function NavLink({ tab, pathname }: { tab: Tab; pathname: string }) {
+function NavLink({
+  tab,
+  pathname,
+  count,
+}: {
+  tab: Tab;
+  pathname: string;
+  count?: React.ReactNode;
+}) {
   return (
     <SidebarMenuItem>
       <SidebarMenuButton
@@ -223,6 +241,7 @@ function NavLink({ tab, pathname }: { tab: Tab; pathname: string }) {
           <span className="group-data-[collapsible=icon]:hidden">
             {tab.label}
           </span>
+          {count}
         </SidebarLink>
       </SidebarMenuButton>
     </SidebarMenuItem>

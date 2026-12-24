@@ -1,19 +1,14 @@
 "use client";
 
-import { useState } from "react";
-import { ChevronRight, Search } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { HoverLink } from "@/components/admin/link-wait";
 import { Face } from "@/components/admin/team/team-list";
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput,
-} from "@/components/ui/input-group";
 import type { Employee } from "@/data/employees";
 import { FOCUS_RING, PANEL } from "@/lib/admin-ui";
 import type { Totals } from "@/lib/attendance/days";
 import { formatMoney } from "@/lib/projects/format";
 import { ROLE_LABELS } from "@/lib/team/records";
+import { useQuery } from "@/lib/hooks/use-search-scope";
 import { cn } from "@/lib/utils";
 
 const COLUMNS =
@@ -22,7 +17,7 @@ const COLUMNS =
 export type EmployeeRow = Employee & { year: Totals | null };
 
 export function EmployeeList({ employees }: { employees: EmployeeRow[] }) {
-  const [query, setQuery] = useState("");
+  const query = useQuery();
   const needle = query.trim().toLowerCase();
   const shown = employees.filter(({ fullName, record, email }) =>
     `${fullName} ${record.jobTitle ?? ""} ${record.phone ?? ""} ${email ?? ""}`
@@ -32,19 +27,6 @@ export function EmployeeList({ employees }: { employees: EmployeeRow[] }) {
 
   return (
     <>
-      <InputGroup className="mb-4 h-10 sm:max-w-72 md:h-8">
-        <InputGroupAddon>
-          <Search />
-        </InputGroupAddon>
-        <InputGroupInput
-          type="search"
-          aria-label="Search employees"
-          placeholder="Name, job title or phone"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-        />
-      </InputGroup>
-
       {shown.length ? (
         <div className={cn(PANEL, "overflow-hidden bg-white")}>
           <div

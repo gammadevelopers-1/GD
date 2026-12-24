@@ -4,9 +4,9 @@ import { notFound } from "next/navigation";
 import { TaskEditor } from "@/components/admin/work/task-editor";
 import { requireTab } from "@/data/auth";
 import {
+  getFiles,
   getTaskByNumber,
   getTaskExtraPeople,
-  getTaskFiles,
   getTaskKeys,
   getTaskMessages,
   getWorkPeople,
@@ -42,7 +42,7 @@ export default async function TaskPage({ params }: Props) {
   const [extraIds, messages, files] = await Promise.all([
     getTaskExtraPeople(task.id),
     getTaskMessages(task.id),
-    getTaskFiles(task.id),
+    getFiles({ kind: "task", id: task.id }),
   ]);
   const mine = people.find((person) => person.profileId === viewer.id);
   const onTask =

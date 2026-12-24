@@ -500,6 +500,7 @@ export function LeadsScreen({
       {leads.length || filtered ? (
         <FilterBar
           path={path}
+          label={campaign.name}
           filters={filters}
           options={options}
           keep={keep}

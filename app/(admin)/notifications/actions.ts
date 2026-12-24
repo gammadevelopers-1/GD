@@ -1,36 +1,31 @@
 "use server";
 
-import { requireViewer } from "@/data/auth";
+import { after } from "next/server";
+
+import { getLoginId, requireViewer } from "@/data/auth";
+import { getNewsStamp } from "@/data/notifications";
 import { createClient } from "@/lib/supabase/server";
-import { NEEDED_KINDS } from "@/lib/notifications/kinds";
 import {
   isPushService,
   pushDeviceGone,
+  pushRead,
   pushTest,
 } from "@/lib/notifications/push";
 import { isUuid } from "@/lib/projects/validation";
 
 export async function markNotificationsRead(ids?: string[]) {
-  await requireViewer();
+  const viewer = await requireViewer();
   const targets = ids?.filter(isUuid) ?? null;
   if (targets && !targets.length) return;
 
   const supabase = await createClient();
   await supabase.rpc("app_mark_notifications_read", { target_ids: targets });
+  const login = await getLoginId();
+  after(() => pushRead(viewer.id, login));
 }
 
-export async function newestNotification(): Promise<string | null> {
-  const viewer = await requireViewer();
-  const supabase = await createClient();
-  const { data } = await supabase
-    .from("app_notifications")
-    .select("created_at")
-    .eq("profile_id", viewer.id)
-    .in("kind", NEEDED_KINDS)
-    .order("created_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  return data ? String(data.created_at) : null;
+export async function newsStamp(): Promise<string | null> {
+  return getNewsStamp(await requireViewer());
 }
 
 const isText = (value: unknown, max: number): value is string =>

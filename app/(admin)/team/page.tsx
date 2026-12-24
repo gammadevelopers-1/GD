@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { UsersRound } from "lucide-react";
 import { EmptyState } from "@/components/admin/empty-state";
 import { PageHeading } from "@/components/admin/page-heading";
+import { PageSearch } from "@/components/admin/page-search";
 import { AddMember } from "@/components/admin/team/add-member";
 import { TeamList } from "@/components/admin/team/team-list";
 import { CardGridSkeleton } from "@/components/admin/skeletons";
@@ -17,6 +18,7 @@ export default async function TeamPage() {
 
   return (
     <div className="mx-auto max-w-6xl">
+      <PageSearch label="Team" placeholder="Name or email" />
       <PageHeading title="Team" action={<AddMember />} />
 
       <Suspense fallback={<CardGridSkeleton count={6} height="h-40" />}>
