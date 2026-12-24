@@ -60,14 +60,7 @@ const isMac = () => /Mac|iPhone|iPad/.test(navigator.userAgent);
 export function GlobalSearch({ pages }: { pages: SearchPage[] }) {
   const router = useRouter();
   const pathname = usePathname();
-  const pageScope = useCurrentScope();
-  const [everywhere, setEverywhere] = useState<string | null>(null);
-  const [seenPath, setSeenPath] = useState(pathname);
-  if (seenPath !== pathname) {
-    setSeenPath(pathname);
-    setEverywhere(null);
-  }
-  const scope = everywhere === pathname ? null : pageScope;
+  const scope = useCurrentScope();
   const input = useRef<HTMLInputElement>(null);
   const mac = useSyncExternalStore(noChange, isMac, () => false);
   const [open, setOpen] = useState(false);
@@ -147,11 +140,6 @@ export function GlobalSearch({ pages }: { pages: SearchPage[] }) {
           inputRef={input}
           shortcut={mac ? "⌘K" : "Ctrl K"}
           onEverywhere={openWith}
-          onLeave={(text) => {
-            scope.search("");
-            setEverywhere(pathname);
-            openWith(text);
-          }}
         />
       ) : (
         <Button
@@ -235,19 +223,18 @@ export function GlobalSearch({ pages }: { pages: SearchPage[] }) {
   );
 }
 
-// Searches the page that is open. Taking the chip away searches everywhere.
+// Searches the page that is open. The chip opens the search for everything, and
+// the page search is still here when that closes.
 function PageBox({
   scope,
   inputRef,
   shortcut,
   onEverywhere,
-  onLeave,
 }: {
   scope: SearchScope;
   inputRef: React.RefObject<HTMLInputElement | null>;
   shortcut: string;
   onEverywhere: (text: string) => void;
-  onLeave: (text: string) => void;
 }) {
   const [text, setText] = useState(scope.value);
   const [seen, setSeen] = useState(scope.value);
@@ -340,7 +327,7 @@ function PageBox({
         <button
           type="button"
           aria-label={`Searching in ${scope.label}. Search everywhere instead`}
-          onClick={() => onLeave(word)}
+          onClick={() => onEverywhere(word)}
           className="bg-gd-green/14 hover:bg-gd-green/22 focus-visible:ring-gd-green/40 flex h-6 min-w-0 shrink-0 items-center gap-1 rounded-full pr-1.5 pl-2.5 text-xs font-medium outline-none focus-visible:ring-2"
         >
           <span className="max-w-20 truncate sm:max-w-40">
@@ -372,7 +359,6 @@ function PageBox({
             if (text) type("");
             else event.currentTarget.blur();
           }
-          if (event.key === "Backspace" && !text && !event.repeat) onLeave("");
         }}
         className="text-foreground placeholder:text-gd-green-ink/75 h-full min-w-0 flex-1 bg-transparent text-base text-ellipsis outline-none md:text-[13px] [&::-webkit-search-cancel-button]:hidden"
       />
