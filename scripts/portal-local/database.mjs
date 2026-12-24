@@ -85,6 +85,18 @@ export async function openPortalDb(dataDir) {
       throw new Error(`${file}: ${error.message}`, { cause: error });
     }
   }
+  // Live has Supabase Vault for keys. Here a plain copy stands in for it.
+  await db.exec(`
+    create schema if not exists vault;
+    create table if not exists vault.secrets (id uuid primary key default gen_random_uuid(), secret text);
+    create or replace view vault.decrypted_secrets as
+      select id, secret as decrypted_secret from vault.secrets;
+    create or replace function vault.create_secret(a text, b text, c text) returns uuid language sql as
+      $$ insert into vault.secrets (secret) values (a) returning id $$;
+    create or replace function vault.update_secret(i uuid, a text, b text, c text) returns void language sql as
+      $$ update vault.secrets set secret = a where id = i $$;
+    revoke all on schema vault from public;
+  `);
   await db.exec(`
     create or replace function dev.close_session(target uuid) returns void
     language sql security definer set search_path = '' as $$

@@ -18,17 +18,6 @@ function check(name, actual, expected) {
 
 const { db } = await openPortalDb("memory://");
 
-// The local database has no vault, so a plain copy stands in for it.
-await db.exec(`
-  create schema vault;
-  create table vault.secrets (id uuid primary key default gen_random_uuid(), secret text);
-  create view vault.decrypted_secrets as select id, secret as decrypted_secret from vault.secrets;
-  create function vault.create_secret(a text, b text, c text) returns uuid language sql as
-    $$ insert into vault.secrets (secret) values (a) returning id $$;
-  create function vault.update_secret(i uuid, a text, b text, c text) returns void language sql as
-    $$ update vault.secrets set secret = a where id = i $$;
-`);
-
 const id = (n) => `d0f00000-0000-4000-8000-00000000000${n}`;
 const [GHULAM, HARIS, HAMZA, WAHEED, HAMNA] = [1, 2, 3, 4, 5].map(id);
 for (const [account, name, role] of [
