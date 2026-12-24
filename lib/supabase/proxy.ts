@@ -14,6 +14,13 @@ const protectedRoots = [
   "/sales",
   "/tasks",
   "/chat",
+  "/planning",
+  "/finances",
+  "/portfolio",
+  "/documents",
+  "/employees",
+  "/attendance",
+  "/leads",
 ];
 
 function isProtectedPath(pathname: string) {
