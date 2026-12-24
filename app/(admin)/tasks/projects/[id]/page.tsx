@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { ProjectHeader } from "@/components/admin/work/project-header";
 import { TasksScreen } from "@/components/admin/work/tasks-screen";
 import { requireTab } from "@/data/auth";
+import { getTaskUnread } from "@/data/notifications";
 import {
   countProjectTasks,
   getFiles,
@@ -37,7 +38,7 @@ export default async function WorkProjectPage({ params, searchParams }: Props) {
     project: id,
   };
 
-  const [project, keys, files, tasks, total, people, projects] =
+  const [project, keys, files, tasks, total, people, projects, unread] =
     await Promise.all([
       getWorkProject(id),
       getProjectSecrets(id),
@@ -53,6 +54,7 @@ export default async function WorkProjectPage({ params, searchParams }: Props) {
       countProjectTasks(id),
       getWorkPeople(),
       getWorkProjects(),
+      getTaskUnread(),
     ]);
   if (!project) notFound();
 
@@ -74,6 +76,7 @@ export default async function WorkProjectPage({ params, searchParams }: Props) {
       <TasksScreen
         inProject
         tasks={tasks}
+        unread={unread}
         people={people}
         projects={projects}
         today={todayDay()}

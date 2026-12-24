@@ -22,6 +22,7 @@ import {
 import { AheadLink, useAhead } from "@/components/admin/ahead";
 import { useCanChange } from "@/components/admin/can-change";
 import { EmptyState } from "@/components/admin/empty-state";
+import { UnreadCount } from "@/components/admin/nav-count";
 import { rememberList } from "@/components/admin/work/came-from";
 import { PushPrompt } from "@/components/admin/push-prompt";
 import { Choose, ConfirmDialog } from "@/components/admin/sales/controls";
@@ -129,6 +130,7 @@ function fits(task: WorkTask, filters: FilterValues) {
 
 export function TasksScreen({
   tasks: saved,
+  unread,
   people,
   projects,
   today,
@@ -140,6 +142,8 @@ export function TasksScreen({
   inProject = false,
 }: {
   tasks: WorkTask[];
+  // New chat messages by task id.
+  unread: Record<string, number>;
   people: WorkPerson[];
   projects: WorkProject[];
   me: string | null;
@@ -297,6 +301,7 @@ export function TasksScreen({
       {tasks.length ? (
         <TaskTable
           tasks={tasks}
+          unread={unread}
           people={people}
           canDelete={(task) =>
             viewer.owner || (canChange && task.createdBy === viewer.id)
@@ -504,6 +509,7 @@ function copyLink(task: WorkTask) {
 
 function TaskTable({
   tasks,
+  unread,
   people,
   canDelete,
   inProject,
@@ -513,6 +519,7 @@ function TaskTable({
   onRemove,
 }: {
   tasks: WorkTask[];
+  unread: Record<string, number>;
   people: WorkPerson[];
   canDelete: (task: WorkTask) => boolean;
   inProject: boolean;
@@ -558,6 +565,7 @@ function TaskTable({
               <TaskRow
                 key={task.id}
                 task={task}
+                unread={unread[task.id] ?? 0}
                 person={people.find((person) => person.id === task.personId)}
                 canDelete={canDelete(task)}
                 inProject={inProject}
@@ -588,6 +596,7 @@ function TaskTable({
 
 function TaskRow({
   task,
+  unread,
   person,
   canDelete,
   inProject,
@@ -596,6 +605,7 @@ function TaskRow({
   onDelete,
 }: {
   task: WorkTask;
+  unread: number;
   person?: WorkPerson;
   canDelete: boolean;
   inProject: boolean;
@@ -629,17 +639,20 @@ function TaskRow({
         {adding ? "New" : taskCode(task.number)}
       </td>
       <td className="max-w-[340px] px-3 py-3">
-        <Link
-          href={href}
-          prefetch={adding ? false : prefetch}
-          onClick={(event) => {
-            event.stopPropagation();
-            opening();
-          }}
-          className="text-foreground line-clamp-2 font-medium hover:underline"
-        >
-          {task.title}
-        </Link>
+        <div className="flex items-center gap-2">
+          <Link
+            href={href}
+            prefetch={adding ? false : prefetch}
+            onClick={(event) => {
+              event.stopPropagation();
+              opening();
+            }}
+            className="text-foreground line-clamp-2 font-medium hover:underline"
+          >
+            {task.title}
+          </Link>
+          <UnreadCount count={unread} className="shrink-0" />
+        </div>
       </td>
       {inProject ? null : (
         <td className="px-3 py-3 whitespace-nowrap">

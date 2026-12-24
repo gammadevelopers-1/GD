@@ -5,6 +5,7 @@ import { Pencil } from "lucide-react";
 
 import { AheadLink } from "@/components/admin/ahead";
 import { WriteOnly } from "@/components/admin/can-change";
+import { UnreadCount } from "@/components/admin/nav-count";
 import { EditProjectDialog } from "@/components/admin/work/project-dialogs";
 import { ProjectLogo } from "@/components/admin/work/project-logo";
 import { Button } from "@/components/ui/button";
@@ -13,7 +14,7 @@ import { useQuery } from "@/lib/hooks/use-search-scope";
 import { cn } from "@/lib/utils";
 import type { WorkProject } from "@/lib/work/tasks";
 
-type Row = WorkProject & { open: number; done: number };
+type Row = WorkProject & { open: number; done: number; unread: number };
 
 export function ProjectList({ projects: saved }: { projects: Row[] }) {
   const [renamed, setRenamed] = useState<Record<string, string | null>>({});
@@ -53,8 +54,11 @@ export function ProjectList({ projects: saved }: { projects: Row[] }) {
                 logoDark={item.logoDark}
                 size="md"
               />
-              <span className="text-foreground min-w-0 flex-1 truncate text-sm font-semibold">
-                {item.name}
+              <span className="flex min-w-0 flex-1 items-center gap-2">
+                <span className="text-foreground truncate text-sm font-semibold">
+                  {item.name}
+                </span>
+                <UnreadCount count={item.unread} className="shrink-0" />
               </span>
               <span className="shrink-0 text-xs text-black/55 tabular-nums">
                 {item.open} open · {item.done} done

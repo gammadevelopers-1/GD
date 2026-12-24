@@ -4,10 +4,12 @@ import { FolderKanban, ListChecks } from "lucide-react";
 import { AheadLink } from "@/components/admin/ahead";
 import { WriteOnly } from "@/components/admin/can-change";
 import { EmptyState } from "@/components/admin/empty-state";
+import { UnreadCount } from "@/components/admin/nav-count";
 import { PageSearch } from "@/components/admin/page-search";
 import { NewProjectInline } from "@/components/admin/work/new-project-inline";
 import { ProjectList } from "@/components/admin/work/project-list";
 import { requireTab } from "@/data/auth";
+import { getTaskUnread } from "@/data/notifications";
 import { getProjectCounts } from "@/data/work";
 import { BUTTON_SECONDARY } from "@/lib/admin-ui";
 import { cn } from "@/lib/utils";
@@ -16,7 +18,7 @@ export const metadata: Metadata = { title: "Projects" };
 
 export default async function WorkProjectsPage() {
   await requireTab("projects");
-  const projects = await getProjectCounts();
+  const { projects, loose } = await getProjectCounts(await getTaskUnread());
 
   return (
     <div className="space-y-5">
@@ -27,11 +29,12 @@ export default async function WorkProjectsPage() {
         </h1>
         <div className="flex gap-2">
           <AheadLink
-            href="/tasks"
+            href={loose ? "/tasks?dates=all" : "/tasks"}
             className={cn(BUTTON_SECONDARY, "h-10 md:h-8")}
           >
             <ListChecks className="size-4" />
             All tasks
+            <UnreadCount count={loose} />
           </AheadLink>
           <WriteOnly>
             <NewProjectInline />

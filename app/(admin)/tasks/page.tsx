@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 
 import { TasksScreen } from "@/components/admin/work/tasks-screen";
 import { requireTab } from "@/data/auth";
+import { getTaskUnread } from "@/data/notifications";
 import {
   getAccounts,
   getTasks,
@@ -23,7 +24,7 @@ export default async function TasksPage({
   const usual = weekRange(weekKey(today));
   const filters = readTaskFilters(await searchParams, usual);
 
-  const [tasks, people, projects, accounts] = await Promise.all([
+  const [tasks, people, projects, accounts, unread] = await Promise.all([
     getTasks({
       range: filters.range,
       personId: filters.person || null,
@@ -35,11 +36,13 @@ export default async function TasksPage({
     getWorkPeople(),
     getWorkProjects(),
     viewer.role === "owner" ? getAccounts() : null,
+    getTaskUnread(),
   ]);
 
   return (
     <TasksScreen
       tasks={tasks}
+      unread={unread}
       people={people}
       projects={projects}
       today={today}

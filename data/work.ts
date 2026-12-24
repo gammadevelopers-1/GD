@@ -326,25 +326,46 @@ export async function getTaskKeys(taskId: string): Promise<TaskKey[]> {
   }));
 }
 
-export async function getProjectCounts() {
+// unread: new messages by task id. The ones on tasks without a project are loose.
+export async function getProjectCounts(unread: Record<string, number>) {
   const supabase = await createClient();
   const [{ data: tasks }, projects] = await Promise.all([
-    supabase.from("app_work_tasks").select("project_id, status").limit(5000),
+    supabase
+      .from("app_work_tasks")
+      .select("id, project_id, status")
+      .limit(5000),
     getWorkProjects(),
   ]);
-  const counts = new Map<string, { open: number; done: number }>();
+  const counts = new Map<
+    string,
+    { open: number; done: number; unread: number }
+  >();
+  let loose = 0;
   for (const row of tasks ?? []) {
-    if (!row.project_id) continue;
-    const entry = counts.get(String(row.project_id)) ?? { open: 0, done: 0 };
+    const news = unread[String(row.id)] ?? 0;
+    if (!row.project_id) {
+      loose += news;
+      continue;
+    }
+    const entry = counts.get(String(row.project_id)) ?? {
+      open: 0,
+      done: 0,
+      unread: 0,
+    };
+    entry.unread += news;
     if (row.status === "done") entry.done += 1;
     else entry.open += 1;
     counts.set(String(row.project_id), entry);
   }
-  return projects.map((project) => ({
-    ...project,
-    open: counts.get(project.id)?.open ?? 0,
-    done: counts.get(project.id)?.done ?? 0,
-  }));
+  return {
+    loose,
+    projects: projects.map((project) => ({
+      ...project,
+      open: counts.get(project.id)?.open ?? 0,
+      done: counts.get(project.id)?.done ?? 0,
+      unread: counts.get(project.id)?.unread ?? 0,
+    })),
+  };
 }
 
 export async function getTaskExtraPeople(taskId: string): Promise<string[]> {

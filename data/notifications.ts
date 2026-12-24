@@ -114,6 +114,14 @@ export const getMessageInbox = cache(async () => {
   };
 });
 
+// Unread messages by task id.
+export async function getTaskUnread() {
+  const { chats } = await getMessageInbox();
+  return Object.fromEntries(
+    chats.flatMap((chat) => (chat.taskId ? [[chat.taskId, chat.unread]] : [])),
+  ) as Record<string, number>;
+}
+
 export const getMyNotifications = cache(
   async (viewer: Viewer): Promise<Inbox> => {
     const supabase = await createClient();
