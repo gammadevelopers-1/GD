@@ -627,8 +627,8 @@ export function ChatRoom({
 
   async function send(voice?: PickedFile) {
     if (editing && !voice) return saveEdit(editing);
-    const body = voice ? "" : text.trim();
-    const files = voice ? [voice] : picked;
+    const body = text.trim();
+    const files = voice ? [...picked, voice] : picked;
     const reply = replyTo;
     if ((reading && !voice) || (!body && !files.length)) return;
     if (body.length > 4000) {
@@ -653,10 +653,8 @@ export function ChatRoom({
     };
     atBottom.current = true;
     setMessages((list) => [...list, temp]);
-    if (!voice) {
-      setText("");
-      setPicked([]);
-    }
+    setText("");
+    setPicked([]);
     setReplyTo(null);
     typing(false);
 

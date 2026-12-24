@@ -34,6 +34,7 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import {
+  CHAT_FILES_MAX,
   fileKind,
   fileSize,
   opensLarge,
@@ -374,11 +375,15 @@ export function ChatComposer({
           </Popover>
         </div>
 
-        {empty && !editing && !reading ? (
+        {/* With files attached the voice goes along with them. */}
+        {(empty || picked.length) &&
+        picked.length < CHAT_FILES_MAX &&
+        !editing &&
+        !reading ? (
           <Button
             key="voice"
             type="button"
-            variant="admin-primary"
+            variant={empty ? "admin-primary" : "ghost"}
             size="icon"
             aria-label="Record a voice message"
             className="size-12 shrink-0 px-0"
@@ -386,7 +391,8 @@ export function ChatComposer({
           >
             <Mic className="size-4" />
           </Button>
-        ) : (
+        ) : null}
+        {empty && !editing && !reading ? null : (
           <Button
             key="send"
             type="submit"
