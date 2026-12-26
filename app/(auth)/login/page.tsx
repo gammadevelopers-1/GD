@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { AlertTriangle, ArrowLeft } from "lucide-react";
 import { BrandLogo } from "@/components/common/brand-logo";
 import { getViewer } from "@/data/auth";
+import { getClientViewer } from "@/data/portal";
 import { hasSupabaseConfig } from "@/lib/supabase/config";
 import { LoginForm } from "./login-form";
 
@@ -16,6 +17,7 @@ export default async function LoginPage({
   const params = await searchParams;
   const configured = hasSupabaseConfig();
   if (configured && (await getViewer())) redirect("/dashboard");
+  if (configured && (await getClientViewer())) redirect("/portal");
 
   return (
     <div className="relative grid min-h-dvh overflow-hidden lg:grid-cols-[1.05fr_0.95fr]">
@@ -65,7 +67,7 @@ export default async function LoginPage({
             Sign in to the platform
           </h2>
           <p className="mt-3 text-sm leading-6 text-white/40">
-            Use the account created for your Gamma work email.
+            For the Gamma team and our clients.
           </p>
 
           {params.reason === "password-set" ? (

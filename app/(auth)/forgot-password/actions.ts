@@ -14,13 +14,14 @@ export async function askForLink(
 ): Promise<ForgotState> {
   const email = withoutSpaces(formData.get("email")).toLowerCase();
   if (!/^[^@]+@[^@]+\.[^@]+$/.test(email) || email.length > 254)
-    return { error: "Enter your work email." };
+    return { error: "Enter your email." };
   if (!adminConfigured()) return { error: "This is not available yet." };
 
   // The answer is always the same, so nobody can test which emails have accounts.
   after(async () => {
     const result = await emailPasswordLink(email);
-    if (!result.sent) console.error("[forgot password] no link sent:", result.message);
+    if (!result.sent)
+      console.error("[forgot password] no link sent:", result.message);
   });
   return { sentTo: email };
 }

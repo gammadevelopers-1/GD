@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { recordSignIn, signInWait, waitMessage } from "@/lib/clients/sign-in";
 import { createClient } from "@/lib/supabase/server";
 import { hasSupabaseConfig } from "@/lib/supabase/config";
 import { withoutSpaces } from "@/lib/auth/spaces";
@@ -15,7 +16,7 @@ export async function login(
     return { error: "Supabase has not been connected yet." };
   }
 
-  const email = withoutSpaces(formData.get("email"));
+  const email = withoutSpaces(formData.get("email")).toLowerCase();
   const password = withoutSpaces(formData.get("password"));
   const next = String(formData.get("next") ?? "");
 
@@ -24,13 +25,18 @@ export async function login(
   }
 
   const supabase = await createClient();
-  const { data, error } = await supabase.auth.signInWithPassword({
-    email,
-    password,
-  });
+  const [wait, { data, error }] = await Promise.all([
+    signInWait(email),
+    supabase.auth.signInWithPassword({ email, password }),
+  ]);
 
   if (error || !data.user) {
-    return { error: "Those sign-in details were not accepted." };
+    await recordSignIn(email, false);
+    return {
+      error: wait
+        ? waitMessage(wait)
+        : "Those sign-in details were not accepted.",
+    };
   }
 
   const { data: profile } = await supabase
@@ -42,7 +48,22 @@ export async function login(
     .maybeSingle();
 
   if (!profile) {
-    await supabase.auth.signOut();
+    const { data: client } = await supabase
+      .from("app_client_users")
+      .select("id")
+      .eq("id", data.user.id)
+      .is("archived_at", null)
+      .maybeSingle();
+    if (client && wait === 0) {
+      await recordSignIn(email, true);
+      await supabase.rpc("app_client_signed_in");
+      redirect("/portal");
+    }
+    await supabase.auth.signOut({ scope: "local" });
+    if (client)
+      return {
+        error: wait ? waitMessage(wait) : "Sign-in is not available yet.",
+      };
     return {
       error: "This account is not active. Ask the Super Admin for access.",
     };

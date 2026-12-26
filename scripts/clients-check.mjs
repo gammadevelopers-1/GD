@@ -484,6 +484,47 @@ check(
   [],
 );
 
+console.log("\n7. Forgot password");
+const ask = (email, ip = "one") =>
+  row("select public.app_password_reset_ask($1, $2)", [email, ip]);
+const pending = (account) =>
+  row(
+    "select password_link_pending from public.app_client_users where id = $1",
+    [account],
+  );
+await db.query(
+  "update public.app_client_users set password_link_pending = false",
+);
+const asked = await ask(" Rival.Client@check.test ");
+check(
+  "a client gets a client link",
+  [asked?.id, asked?.name, asked?.client],
+  [RIVAL, "Rival Client", true],
+);
+check("and the link page opens for them", await pending(RIVAL), true);
+check("not twice in one minute", await ask("rival.client@check.test"), null);
+const team = await ask("other@check.test");
+check(
+  "the team still works",
+  [team?.id, team?.client ?? false],
+  [OTHER, false],
+);
+check("an unknown email gets nothing", await ask("nobody@check.test"), null);
+await db.query(
+  "update public.app_client_users set archived_at = now() where id = $1",
+  [CLIENT],
+);
+check(
+  "a client who was taken off gets nothing",
+  await ask("carla.client@check.test"),
+  null,
+);
+check(
+  "nobody signed in can call it",
+  await one(OTHER, "select public.app_password_reset_ask('a@b.co', 'x')"),
+  "refused 42501",
+);
+
 console.log(`\n${pass} ok, ${fail} failed`);
 await db.close();
 process.exit(fail ? 1 : 0);

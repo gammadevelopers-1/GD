@@ -7,6 +7,7 @@ const hello = (fullName: string) => `Hi ${fullName.split(/\s+/)[0]},`;
 export function projectInviteEmail(
   { fullName, projectName, invitedBy }: Letter,
   link: string,
+  signIn: string,
 ): InviteEmail {
   return {
     subject: `Follow ${projectName} with Gamma Developers`,
@@ -18,28 +19,8 @@ export function projectInviteEmail(
       "Choose a password to open it:",
       link,
       "",
-      "You stay signed in on that device, so you only do this once. The link works for 24 hours and is only for you.",
-      "",
-      invitedBy,
-    ].join("\n"),
-  };
-}
-
-export function projectPasswordEmail(
-  { projectName, invitedBy }: Pick<Letter, "projectName" | "invitedBy">,
-  details: string,
-): InviteEmail {
-  return {
-    subject: `Follow ${projectName} with Gamma Developers`,
-    body: [
-      "Hi,",
-      "",
-      `You can now follow ${projectName} week by week: what we are doing this week, what is done and what is blocked. You can also chat with the team there.`,
-      "",
-      "Sign in here:",
-      details,
-      "",
-      "You stay signed in on that device. These details are only for you.",
+      "The link works once, for 24 hours, and is only for you. After that, sign in here with your email and that password:",
+      signIn,
       "",
       invitedBy,
     ].join("\n"),

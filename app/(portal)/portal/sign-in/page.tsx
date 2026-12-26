@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { getClientViewer } from "@/data/portal";
@@ -32,7 +33,7 @@ export default async function PortalSignInPage({
       title="Sign in to your project"
       intro={
         (reason ? REASONS[reason] : null) ??
-        "Use the email and password you were sent."
+        "Use your email and the password you chose."
       }
     >
       <AuthForm
@@ -54,6 +55,12 @@ export default async function PortalSignInPage({
           },
         ]}
       />
+      <Link
+        href="/forgot-password"
+        className="mt-5 block w-fit text-[13px] text-white/55 transition hover:text-white"
+      >
+        Forgot password?
+      </Link>
     </PortalCard>
   );
 }

@@ -19,14 +19,12 @@ export function LoginForm({ next = "" }: { next?: string }) {
       <input type="hidden" name="next" value={next} />
 
       <label className="block space-y-2">
-        <span className="text-[13px] font-medium text-white/70">
-          Work email
-        </span>
+        <span className="text-[13px] font-medium text-white/70">Email</span>
         <EmailInput
           variant="bare"
           name="email"
           autoComplete="email"
-          placeholder="you@gammadevelopers.ai"
+          placeholder="you@company.com"
           className={INPUT_DARK}
           required
         />

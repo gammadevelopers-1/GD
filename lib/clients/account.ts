@@ -18,10 +18,7 @@ export async function ensureClientAccount(
   email: string,
   fullName: string,
   ownerId: string,
-  password = generatePassword(),
-): Promise<
-  { ok: true; id: string; isNew: boolean } | { ok: false; message: string }
-> {
+): Promise<{ ok: true; id: string } | { ok: false; message: string }> {
   const supabase = await createClient();
 
   const { data: existing } = await supabase
@@ -30,7 +27,7 @@ export async function ensureClientAccount(
     .eq("email", email)
     .maybeSingle();
 
-  if (existing?.id) return { ok: true, id: String(existing.id), isNew: false };
+  if (existing?.id) return { ok: true, id: String(existing.id) };
 
   if (await addressBelongsToTeam(email)) {
     return {
@@ -53,7 +50,7 @@ export async function ensureClientAccount(
   const created = await createClientAuthUser({
     email,
     fullName,
-    password,
+    password: generatePassword(),
   });
 
   if (!created.ok) {
@@ -88,5 +85,5 @@ export async function ensureClientAccount(
 
   await supabase.from("app_client_registrations").delete().eq("email", email);
 
-  return { ok: true, id: created.id, isNew: true };
+  return { ok: true, id: created.id };
 }

@@ -4,7 +4,8 @@ export type ProjectClient = {
   id: string;
   name: string;
   email: string;
-  joined: boolean;
+  passwordSet: boolean;
+  invitedAt: string | null;
   lastSeenAt: string | null;
 };
 

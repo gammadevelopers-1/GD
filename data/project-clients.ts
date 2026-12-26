@@ -18,7 +18,7 @@ export async function getProjectClients(
   const { data, error } = await supabase
     .from("app_work_project_clients")
     .select(
-      "added_at, client:client_id(id, email, full_name, activated_at, last_seen_at)",
+      "added_at, client:client_id(id, email, full_name, invited_at, activated_at, last_seen_at)",
     )
     .eq("project_id", projectId)
     .order("added_at");
@@ -30,7 +30,8 @@ export async function getProjectClients(
           id: String(client.id),
           name: String(client.full_name || client.email),
           email: String(client.email),
-          joined: Boolean(client.activated_at),
+          passwordSet: Boolean(client.activated_at),
+          invitedAt: client.invited_at ? String(client.invited_at) : null,
           lastSeenAt: client.last_seen_at ? String(client.last_seen_at) : null,
         }
       : [];

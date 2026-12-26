@@ -12,7 +12,10 @@ import {
 import { AheadLink } from "@/components/admin/ahead";
 import { WriteOnly } from "@/components/admin/can-change";
 import { UnreadCount } from "@/components/admin/nav-count";
-import { ClientDialog } from "@/components/admin/work/client-dialog";
+import {
+  ClientDialog,
+  type ClientBox,
+} from "@/components/admin/work/client-dialog";
 import {
   DeleteProjectDialog,
   EditProjectDialog,
@@ -49,7 +52,7 @@ export function ProjectHeader({
   const [renamed, setRenamed] = useState<string | null>(null);
   const project = { ...saved, name: renamed ?? saved.name };
   const [open, setOpen] = useState<
-    "edit" | "delete" | "resources" | "client" | null
+    "edit" | "delete" | "resources" | ClientBox | null
   >(null);
   const show = (name: typeof open) => (on: boolean) =>
     setOpen(on ? name : null);
@@ -124,13 +127,13 @@ export function ProjectHeader({
           <Button
             type="button"
             variant="outline"
-            aria-label={clients.length ? "Client" : "Invite client"}
+            aria-label={clients.length ? "Clients" : "Invite client"}
             className="h-10 md:h-8"
-            onClick={() => setOpen("client")}
+            onClick={() => setOpen(clients.length ? "clients" : "invite")}
           >
             <Handshake />
             <span className="max-lg:hidden">
-              {clients.length ? "Client" : "Invite client"}
+              {clients.length ? "Clients" : "Invite client"}
             </span>
           </Button>
         ) : null}
@@ -159,8 +162,8 @@ export function ProjectHeader({
           projectId={project.id}
           projectName={project.name}
           clients={clients}
-          open={open === "client"}
-          onClose={() => setOpen(null)}
+          box={open === "clients" || open === "invite" ? open : null}
+          onBox={setOpen}
         />
       ) : null}
     </div>

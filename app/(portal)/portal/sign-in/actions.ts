@@ -1,28 +1,13 @@
 "use server";
 
-import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { recordSignIn, signInWait, waitMessage } from "@/lib/clients/sign-in";
 import { createClient } from "@/lib/supabase/server";
-import { adminConfigured, adminRpc } from "@/lib/supabase/admin";
+import { adminConfigured } from "@/lib/supabase/admin";
 import { hasSupabaseConfig } from "@/lib/supabase/config";
 import { withoutSpaces } from "@/lib/auth/spaces";
-import { hashIp } from "@/lib/audit/rate-limit";
 
 export type PortalAuthState = { error?: string };
-
-async function clientIp() {
-  const headerList = await headers();
-  const forwarded = headerList.get("x-forwarded-for");
-  return forwarded?.split(",")[0]?.trim() || "unknown";
-}
-
-async function recordAttempt(email: string, ipKey: string, succeeded: boolean) {
-  await adminRpc("app_client_signin_record", {
-    email_key: email,
-    ip_key: ipKey,
-    succeeded,
-  });
-}
 
 export async function signIn(
   _state: PortalAuthState,
@@ -40,21 +25,9 @@ export async function signIn(
   }
 
   const supabase = await createClient();
-  const ipKey = hashIp(await clientIp());
-
-  const gate = await adminRpc("app_client_signin_gate", {
-    email_key: email,
-    ip_key: ipKey,
-  });
-
-  if (!gate.ok) return { error: "Sign-in is not available yet." };
-
-  const wait = Number(gate.data ?? 0);
-  if (wait > 0) {
-    return {
-      error: `Too many attempts. Try again in ${Math.ceil(wait / 60)} minutes.`,
-    };
-  }
+  const wait = await signInWait(email);
+  if (wait === null) return { error: "Sign-in is not available yet." };
+  if (wait > 0) return { error: waitMessage(wait) };
 
   const { data, error } = await supabase.auth.signInWithPassword({
     email,
@@ -62,7 +35,7 @@ export async function signIn(
   });
 
   if (error || !data.user) {
-    await recordAttempt(email, ipKey, false);
+    await recordSignIn(email, false);
     return { error: "That email and password were not accepted." };
   }
 
@@ -75,11 +48,11 @@ export async function signIn(
 
   if (!account) {
     await supabase.auth.signOut();
-    await recordAttempt(email, ipKey, false);
+    await recordSignIn(email, false);
     return { error: "That email and password were not accepted." };
   }
 
-  await recordAttempt(email, ipKey, true);
+  await recordSignIn(email, true);
   await supabase.rpc("app_client_signed_in");
 
   redirect("/portal");

@@ -8,16 +8,17 @@ import { linkBaseMessage, resolveLinkBase } from "@/lib/invites/base-url";
 import { sendEmail } from "@/lib/notifications/send";
 import { adminRpc, generatePasswordToken } from "@/lib/supabase/admin";
 
-type Account = { id: string; email: string; name: string };
+type Account = { id: string; email: string; name: string; client?: boolean };
 
 export function passwordLink(
   origin: string,
-  account: { id: string; email: string; token: string },
+  account: { id: string; email: string; token: string; client?: boolean },
 ) {
   const query = new URLSearchParams({
     token: account.token,
     email: account.email,
     id: account.id,
+    ...(account.client ? { kind: "client" } : null),
   });
   return `${origin}/set-password?${query}`;
 }
@@ -61,6 +62,7 @@ export async function emailPasswordLink(
         id: account.id,
         email: account.email,
         token: token.token,
+        client: account.client,
       }),
     ),
   });
