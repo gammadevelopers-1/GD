@@ -7,6 +7,7 @@ import {
   FolderKanban,
   Images,
   ListChecks,
+  LockKeyhole,
   Search,
   UserRound,
   UsersRound,
@@ -50,6 +51,7 @@ const GROUPS: { key: keyof SearchResults; label: string; icon: LucideIcon }[] =
     { key: "tasks", label: "Tasks", icon: ListChecks },
     { key: "documents", label: "Documents", icon: Files },
     { key: "portfolio", label: "Portfolio", icon: Images },
+    { key: "confidential", label: "Confidential", icon: LockKeyhole },
     { key: "leads", label: "Leads", icon: UserRound },
     { key: "team", label: "Team", icon: UsersRound },
   ];

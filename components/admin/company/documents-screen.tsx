@@ -6,8 +6,6 @@ import {
   Files,
   MoreHorizontal,
   Pencil,
-  Plus,
-  Tag,
   Trash2,
   Upload,
   X,
@@ -30,11 +28,10 @@ import {
   pickCompanyFiles,
   sendFiles,
 } from "@/components/admin/company/send-files";
-import { TagChip } from "@/components/admin/company/tag-chip";
+import { TagFilter, TagList, TagPicker } from "@/components/admin/company/tags";
 import { EmptyState } from "@/components/admin/empty-state";
 import { PageHeading } from "@/components/admin/page-heading";
 import {
-  ConfirmButton,
   ConfirmDialog,
   FormDialog,
   FormField,
@@ -148,37 +145,12 @@ export function DocumentsScreen({
         }}
       />
 
-      <div className="mb-4 flex flex-wrap items-center gap-1.5">
-        <div
-          role="group"
-          aria-label="Filter by tag"
-          className="flex flex-wrap items-center gap-1.5"
-        >
-          <TagChip on={!tag} onClick={() => pickTag(null)}>
-            All
-          </TagChip>
-          {tags.map((name) => (
-            <TagChip
-              key={name}
-              on={tag === name}
-              onClick={() => pickTag(tag === name ? null : name)}
-            >
-              {name}
-            </TagChip>
-          ))}
-        </div>
-        <WriteOnly>
-          <Button
-            type="button"
-            variant="ghost"
-            className="text-muted-foreground h-10 rounded-full md:h-8"
-            onClick={() => setEditingTags(true)}
-          >
-            <Tag />
-            Edit tags
-          </Button>
-        </WriteOnly>
-      </div>
+      <TagFilter
+        tags={tags}
+        value={tag}
+        onChange={pickTag}
+        onEdit={canChange ? () => setEditingTags(true) : undefined}
+      />
 
       {shown.length ? (
         <ul
@@ -242,7 +214,15 @@ export function DocumentsScreen({
         onClose={() => setEditingTags(false)}
         title="Tags"
       >
-        <TagList tags={tags} documents={documents} />
+        <TagList
+          tags={tags}
+          used={(name) =>
+            documents.filter((file) => file.tags.includes(name)).length
+          }
+          word="document"
+          onAdd={addDocumentTag}
+          onDelete={deleteDocumentTag}
+        />
       </FormDialog>
       <ImageViewer open={viewing} onChange={setViewing} link={companyFileUrl} />
     </div>
@@ -363,91 +343,6 @@ function DocumentRow({
         onConfirm={remove}
       />
     </li>
-  );
-}
-
-// Enter in the box adds the new tag, it does not save the form.
-function NewTag({
-  onAdd,
-  busy,
-}: {
-  onAdd: (tag: string) => void;
-  busy?: boolean;
-}) {
-  const [text, setText] = useState("");
-  const clean = text.replace(/\s+/g, " ").trim();
-  function add() {
-    if (!clean || busy) return;
-    onAdd(clean);
-    setText("");
-  }
-  return (
-    <div className="flex gap-2">
-      <Input
-        aria-label="New tag"
-        placeholder="New tag"
-        autoComplete="off"
-        maxLength={40}
-        value={text}
-        onChange={(event) => setText(event.target.value)}
-        onKeyDown={(event) => {
-          if (event.key !== "Enter") return;
-          event.preventDefault();
-          add();
-        }}
-        className="h-9 min-w-0 flex-1 md:h-8"
-      />
-      <Button
-        type="button"
-        variant="outline"
-        size="lg"
-        disabled={!clean || busy}
-        onClick={add}
-      >
-        {busy ? <Spinner /> : <Plus />}
-        Add
-      </Button>
-    </div>
-  );
-}
-
-function TagPicker({
-  tags,
-  value,
-  onChange,
-}: {
-  tags: string[];
-  value: string[];
-  onChange: (tags: string[]) => void;
-}) {
-  const all = [...tags, ...value.filter((name) => !tags.includes(name))];
-  return (
-    <FormField label="Tags">
-      <div className="flex flex-wrap gap-1.5">
-        {all.map((name) => (
-          <TagChip
-            key={name}
-            on={value.includes(name)}
-            onClick={() =>
-              onChange(
-                value.includes(name)
-                  ? value.filter((other) => other !== name)
-                  : [...value, name],
-              )
-            }
-          >
-            {name}
-          </TagChip>
-        ))}
-      </div>
-      <NewTag
-        onAdd={(name) => {
-          const same =
-            all.find((tag) => tag.toLowerCase() === name.toLowerCase()) ?? name;
-          if (!value.includes(same)) onChange([...value, same]);
-        }}
-      />
-    </FormField>
   );
 }
 
@@ -626,72 +521,5 @@ function EditForm({
         </Button>
       </DialogFooter>
     </form>
-  );
-}
-
-function TagList({
-  tags,
-  documents,
-}: {
-  tags: string[];
-  documents: CompanyDocument[];
-}) {
-  const [busy, start] = useTransition();
-  const [busyTag, setBusyTag] = useState<string | null>(null);
-
-  const add = (name: string) =>
-    start(async () => {
-      setBusyTag(null);
-      const result = await addDocumentTag(name).catch(() => null);
-      if (!result?.ok)
-        toast.error(result?.error ?? "The tag was not saved. Try again.");
-    });
-  const remove = (name: string) =>
-    start(async () => {
-      setBusyTag(name);
-      const result = await deleteDocumentTag(name).catch(() => null);
-      if (!result?.ok)
-        toast.error(result?.error ?? "The tag was not deleted. Try again.");
-    });
-
-  return (
-    <div className="grid gap-4">
-      <NewTag onAdd={add} busy={busy && !busyTag} />
-      <ul className="-mx-2">
-        {tags.map((name) => {
-          const count = documents.filter((file) =>
-            file.tags.includes(name),
-          ).length;
-          return (
-            <li
-              key={name}
-              className="hover:bg-muted flex min-h-11 items-center gap-3 rounded-lg px-2 text-sm md:min-h-9"
-            >
-              <span className="min-w-0 flex-1 truncate">{name}</span>
-              <span className="text-muted-foreground text-xs tabular-nums">
-                {count || null}
-              </span>
-              <ConfirmButton
-                variant="ghost"
-                size="icon"
-                aria-label={`Delete the tag ${name}`}
-                className="text-muted-foreground size-10 md:size-8"
-                question={`Delete the tag ${name}?`}
-                note={
-                  count
-                    ? `It comes off ${count === 1 ? "1 document" : `${count} documents`}. The documents stay.`
-                    : undefined
-                }
-                confirm="Delete"
-                pending={busy && busyTag === name}
-                onConfirm={() => remove(name)}
-              >
-                <Trash2 />
-              </ConfirmButton>
-            </li>
-          );
-        })}
-      </ul>
-    </div>
   );
 }

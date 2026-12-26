@@ -2,6 +2,7 @@
 
 import { requireViewer } from "@/data/auth";
 import { searchCompany } from "@/data/company";
+import { searchConfidential } from "@/data/office";
 import { findPeople, getSalesAccess } from "@/data/sales";
 import { getTasks, getWorkProjects } from "@/data/work";
 import { canSee } from "@/lib/team/tabs";
@@ -23,6 +24,7 @@ export type SearchResults = {
   team: SearchHit[];
   documents: SearchHit[];
   portfolio: SearchHit[];
+  confidential: SearchHit[];
 };
 
 const LIMIT = 6;
@@ -55,11 +57,12 @@ export async function searchPortal(input: string): Promise<SearchResults> {
       team: [],
       documents: [],
       portfolio: [],
+      confidential: [],
     };
 
   const access = await getSalesAccess();
   const work = canSee(viewer, "projects");
-  const [projects, tasks, leads, team, company] = await Promise.all([
+  const [projects, tasks, leads, team, company, secret] = await Promise.all([
     work ? getWorkProjects() : [],
     work
       ? getTasks({
@@ -77,6 +80,7 @@ export async function searchPortal(input: string): Promise<SearchResults> {
       portfolio: canSee(viewer, "portfolio"),
       documents: canSee(viewer, "documents"),
     }).catch(() => ({ portfolio: [], documents: [] })),
+    viewer.role === "owner" ? searchConfidential(query).catch(() => []) : [],
   ]);
 
   return {
@@ -115,6 +119,13 @@ export async function searchPortal(input: string): Promise<SearchResults> {
       title: item.name,
       note: "",
       href: `/portfolio?open=${item.id}`,
+    })),
+    // The link has the title, never the words that were typed.
+    confidential: secret.slice(0, LIMIT).map((item) => ({
+      id: item.id,
+      title: item.title,
+      note: item.inValue ? "Found in the value" : item.tags.join(", "),
+      href: `/confidential?q=${encodeURIComponent(item.title)}`,
     })),
   };
 }

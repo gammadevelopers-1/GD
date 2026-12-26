@@ -4,11 +4,7 @@ import { cache } from "react";
 
 import type { Viewer } from "@/data/auth";
 import { getTeamDirectory } from "@/data/team";
-import type {
-  Announcement,
-  ConfidentialFolder,
-  ConfidentialItem,
-} from "@/lib/company/office";
+import type { Announcement, ConfidentialItem } from "@/lib/company/office";
 import { createClient } from "@/lib/supabase/server";
 
 export const getNewAnnouncements = cache(async () => {
@@ -55,32 +51,38 @@ export async function getAnnouncements(
   });
 }
 
-// Titles only. A value leaves the database when someone opens it.
+// Titles and tags only. A value leaves the database when someone opens it.
 export async function getConfidential(): Promise<{
-  folders: ConfidentialFolder[];
   items: ConfidentialItem[];
+  tags: string[];
 }> {
   const supabase = await createClient();
-  const [folders, items] = await Promise.all([
-    supabase.from("app_confidential_folders").select("id, name, parent_id"),
-    supabase
-      .from("app_confidential")
-      .select("id, title, folder_id, updated_at")
-      .order("title"),
+  const [items, tags] = await Promise.all([
+    supabase.from("app_confidential").select("id, title, tags").order("title"),
+    supabase.from("app_confidential_tags").select("name").order("created_at"),
   ]);
-  if (folders.error || items.error)
+  if (items.error || tags.error)
     throw new Error("The confidential list could not be loaded.");
   return {
-    folders: folders.data.map((row) => ({
-      id: String(row.id),
-      name: String(row.name),
-      parentId: row.parent_id ? String(row.parent_id) : null,
-    })),
     items: items.data.map((row) => ({
       id: String(row.id),
       title: String(row.title),
-      folderId: row.folder_id ? String(row.folder_id) : null,
-      updatedAt: String(row.updated_at),
+      tags: (row.tags ?? []).map(String),
     })),
+    tags: tags.data.map((row) => String(row.name)),
   };
+}
+
+// Looks inside the values too, but only says which items match.
+export async function searchConfidential(
+  query: string,
+): Promise<(ConfidentialItem & { inValue: boolean })[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("app_confidential_search", {
+    query,
+  });
+  if (error) throw new Error("The confidential search did not work.");
+  return (
+    data as { id: string; title: string; tags: string[]; in_value: boolean }[]
+  ).map(({ in_value: inValue, ...item }) => ({ ...item, inValue }));
 }

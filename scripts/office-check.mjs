@@ -210,123 +210,138 @@ check("the value can change", await as(OWNER, open, [bank]), [
   { value: "new" },
 ]);
 
-console.log("\n3. Folders\n");
-const keep = "select public.app_confidential_folder_save($1, $2, $3) as id";
-const drop = "select public.app_confidential_folder_delete($1)";
-const made = async (name, parent = null) =>
-  (await as(OWNER, keep, [null, name, parent]))[0].id;
-const drive = await made("Drive247");
-const stripe = await made("Stripe", drive);
-const deep = await made("Codes", stripe);
-const other = await made("WellPlace");
+console.log("\n3. Tags\n");
+const keep = "select public.app_confidential_tag_save($1, $2)";
+const drop = "select public.app_confidential_tag_delete($1)";
+const tagsNow = async () =>
+  (
+    await one("select name from public.app_confidential_tags order by name")
+  ).map((row) => row.name);
+const onBank = async () =>
+  (
+    await one("select tags from public.app_confidential where id = $1", [bank])
+  )[0].tags;
+await as(OWNER, save, [
+  bank,
+  "Main bank",
+  [" Drive247 ", "Bank", "bank", "", "Stripe   live"],
+  null,
+]);
+check("an item keeps its tags, each one once", await onBank(), [
+  "Drive247",
+  "Bank",
+  "Stripe live",
+]);
+check("new tags are saved", await tagsNow(), [
+  "Bank",
+  "Drive247",
+  "Stripe live",
+]);
+check("tags do not touch the value", await as(OWNER, open, [bank]), [
+  { value: "new" },
+]);
+await as(OWNER, save, [bank, "Main bank", ["BANK", "drive247"], null]);
+check("small or big letters are the same tag", await onBank(), [
+  "Bank",
+  "Drive247",
+]);
+check(
+  "a tag that is too long",
+  await as(OWNER, save, [bank, "Main bank", ["x".repeat(41)], null]),
+  "refused P0001",
+);
+await as(OWNER, keep, [null, "WellPlace"]);
+check("a tag on its own", (await tagsNow()).includes("WellPlace"), true);
+check(
+  "the same tag twice",
+  await as(OWNER, keep, [null, "wellplace"]),
+  "refused P0001",
+);
+check("an empty tag", await as(OWNER, keep, [null, " "]), "refused P0001");
+await as(OWNER, keep, ["Bank", "Banks"]);
+check("a new name shows on the items too", await onBank(), [
+  "Banks",
+  "Drive247",
+]);
+check(
+  "not the name of another tag",
+  await as(OWNER, keep, ["Banks", "Drive247"]),
+  "refused P0001",
+);
+check(
+  "a tag that is gone",
+  await as(OWNER, keep, ["Bank", "Money"]),
+  "refused P0001",
+);
+await as(OWNER, drop, ["Banks"]);
+check("deleting a tag takes it off, the item stays", await onBank(), [
+  "Drive247",
+]);
+
+console.log("\n4. Search\n");
+const search = "select title, in_value from public.app_confidential_search($1)";
+await as(OWNER, save, [
+  null,
+  "Tax number",
+  ["Office"],
+  "NTN 1234567-8\n50%_off",
+]);
+const tax = [{ title: "Tax number", in_value: false }];
+const inValue = [{ title: "Tax number", in_value: true }];
+check("by title", await as(OWNER, search, ["TAX"]), tax);
+check("by tag", await as(OWNER, search, ["offic"]), tax);
+check("by value", await as(OWNER, search, ["ntn 1234"]), inValue);
+check("signs are only signs", await as(OWNER, search, ["%_o"]), inValue);
+check("not every value has %%%", await as(OWNER, search, ["%%%"]), []);
+check("two letters do not look in values", await as(OWNER, search, ["nt"]), []);
+check("nothing typed, nothing found", await as(OWNER, search, [" "]), []);
+check(
+  "the answer has no value in it",
+  Object.keys(
+    (
+      await as(OWNER, "select * from public.app_confidential_search($1)", [
+        "1234567",
+      ])
+    )[0],
+  ),
+  ["id", "title", "tags", "in_value"],
+);
 for (const [who, user] of [
   ["a member", DEV],
   ["a client", CLIENT],
+  ["someone who left", GONE],
 ]) {
   check(
-    `${who} sees no folders`,
-    await as(user, "select * from public.app_confidential_folders"),
-    [],
-  );
-  check(
-    `${who} cannot add one`,
-    await as(user, keep, [null, "x", null]),
+    `${who} cannot search`,
+    await as(user, search, ["tax"]),
     "refused 42501",
   );
   check(
-    `${who} cannot delete one`,
-    await as(user, drop, [other]),
+    `${who} sees no tags`,
+    await as(user, "select * from public.app_confidential_tags"),
+    [],
+  );
+  check(
+    `${who} cannot add a tag`,
+    await as(user, keep, [null, "x"]),
+    "refused 42501",
+  );
+  check(
+    `${who} cannot delete a tag`,
+    await as(user, drop, ["Office"]),
     "refused 42501",
   );
 }
 check(
-  "nobody writes folders by hand",
-  await as(OWNER, "delete from public.app_confidential_folders where id = $1", [
-    other,
+  "nobody writes tags by hand",
+  await as(OWNER, "delete from public.app_confidential_tags where name = $1", [
+    "Office",
   ]),
   "refused 42501",
 );
-check(
-  "the same name twice in one place",
-  await as(OWNER, keep, [null, " stripe ", drive]),
-  "refused P0001",
-);
-check(
-  "the same name somewhere else is fine",
-  typeof (await made("Stripe", other)),
-  "string",
-);
-check(
-  "no name, no folder",
-  await as(OWNER, keep, [null, " ", null]),
-  "refused P0001",
-);
-check(
-  "a folder that is gone",
-  await as(OWNER, keep, [null, "x", bank]),
-  "refused P0001",
-);
-check(
-  "not inside itself",
-  await as(OWNER, keep, [drive, "Drive247", drive]),
-  "refused P0001",
-);
-check(
-  "not inside its own folder",
-  await as(OWNER, keep, [drive, "Drive247", deep]),
-  "refused P0001",
-);
-await as(OWNER, keep, [drive, "Drive", null]);
-await as(OWNER, save, [bank, "Main bank", stripe, null]);
-const place = async () =>
-  (
-    await one(
-      "select f.name from public.app_confidential c left join public.app_confidential_folders f on f.id = c.folder_id where c.id = $1",
-      [bank],
-    )
-  )[0].name;
-check("an item goes in a folder", await place(), "Stripe");
-check(
-  "an item cannot go in a folder that is gone",
-  await as(OWNER, save, [bank, "Main bank", bank, null]),
-  "refused P0001",
-);
-await as(OWNER, drop, [stripe]);
-check("deleting a folder keeps the item, one level up", await place(), "Drive");
-check("and keeps its value", await as(OWNER, open, [bank]), [{ value: "new" }]);
-check(
-  "the folder inside moves up too",
-  await one(
-    "select parent_id from public.app_confidential_folders where id = $1",
-    [deep],
-  ),
-  [{ parent_id: drive }],
-);
-await as(OWNER, keep, [deep, "Drive", drive]);
-await as(OWNER, drop, [drive]);
-check(
-  "a folder inside with the same name takes its place",
-  await one(
-    "select name, parent_id from public.app_confidential_folders where id = $1",
-    [deep],
-  ),
-  [{ name: "Drive", parent_id: null }],
-);
-await made("WellPlace", deep);
-check(
-  "a clash is refused, nothing is lost",
-  [
-    await as(OWNER, drop, [deep]),
-    (
-      await one(
-        "select name from public.app_confidential_folders where id = $1",
-        [deep],
-      )
-    )[0].name,
-  ],
-  ["refused P0001", "Drive"],
-);
-check("the item is at the top now", await place(), null);
+await as(OWNER, "delete from public.app_confidential where title = $1", [
+  "Tax number",
+]);
 
 const secrets = async () => (await one("select 1 from vault.secrets")).length;
 check("one saved secret", await secrets(), 1);
