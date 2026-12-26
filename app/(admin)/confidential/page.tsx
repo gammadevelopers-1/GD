@@ -9,11 +9,11 @@ export const metadata: Metadata = { title: "Confidential" };
 
 export default async function ConfidentialPage() {
   await requireRole(["owner"]);
-  const items = await getConfidential();
+  const { folders, items } = await getConfidential();
   return (
     <div className="mx-auto max-w-6xl">
       <PageSearch label="Confidential" placeholder="Title or folder" />
-      <ConfidentialScreen items={items} />
+      <ConfidentialScreen folders={folders} items={items} />
     </div>
   );
 }

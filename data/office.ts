@@ -4,7 +4,11 @@ import { cache } from "react";
 
 import type { Viewer } from "@/data/auth";
 import { getTeamDirectory } from "@/data/team";
-import type { Announcement, ConfidentialItem } from "@/lib/company/office";
+import type {
+  Announcement,
+  ConfidentialFolder,
+  ConfidentialItem,
+} from "@/lib/company/office";
 import { createClient } from "@/lib/supabase/server";
 
 export const getNewAnnouncements = cache(async () => {
@@ -52,17 +56,31 @@ export async function getAnnouncements(
 }
 
 // Titles only. A value leaves the database when someone opens it.
-export async function getConfidential(): Promise<ConfidentialItem[]> {
+export async function getConfidential(): Promise<{
+  folders: ConfidentialFolder[];
+  items: ConfidentialItem[];
+}> {
   const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("app_confidential")
-    .select("id, title, folder, updated_at")
-    .order("title");
-  if (error) throw new Error("The confidential list could not be loaded.");
-  return data.map((row) => ({
-    id: String(row.id),
-    title: String(row.title),
-    folder: row.folder ? String(row.folder) : null,
-    updatedAt: String(row.updated_at),
-  }));
+  const [folders, items] = await Promise.all([
+    supabase.from("app_confidential_folders").select("id, name, parent_id"),
+    supabase
+      .from("app_confidential")
+      .select("id, title, folder_id, updated_at")
+      .order("title"),
+  ]);
+  if (folders.error || items.error)
+    throw new Error("The confidential list could not be loaded.");
+  return {
+    folders: folders.data.map((row) => ({
+      id: String(row.id),
+      name: String(row.name),
+      parentId: row.parent_id ? String(row.parent_id) : null,
+    })),
+    items: items.data.map((row) => ({
+      id: String(row.id),
+      title: String(row.title),
+      folderId: row.folder_id ? String(row.folder_id) : null,
+      updatedAt: String(row.updated_at),
+    })),
+  };
 }

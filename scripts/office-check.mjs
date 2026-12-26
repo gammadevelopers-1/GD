@@ -152,7 +152,7 @@ const save = "select public.app_confidential_save($1, $2, $3, $4) as id";
 const [{ id: bank }] = await as(OWNER, save, [
   null,
   "Bank login",
-  "Banks",
+  null,
   "user: gamma\npass: 1234",
 ]);
 const open = "select public.app_confidential_open($1) as value";
@@ -209,6 +209,125 @@ await as(OWNER, save, [bank, "Main bank", null, "new"]);
 check("the value can change", await as(OWNER, open, [bank]), [
   { value: "new" },
 ]);
+
+console.log("\n3. Folders\n");
+const keep = "select public.app_confidential_folder_save($1, $2, $3) as id";
+const drop = "select public.app_confidential_folder_delete($1)";
+const made = async (name, parent = null) =>
+  (await as(OWNER, keep, [null, name, parent]))[0].id;
+const drive = await made("Drive247");
+const stripe = await made("Stripe", drive);
+const deep = await made("Codes", stripe);
+const other = await made("WellPlace");
+for (const [who, user] of [
+  ["a member", DEV],
+  ["a client", CLIENT],
+]) {
+  check(
+    `${who} sees no folders`,
+    await as(user, "select * from public.app_confidential_folders"),
+    [],
+  );
+  check(
+    `${who} cannot add one`,
+    await as(user, keep, [null, "x", null]),
+    "refused 42501",
+  );
+  check(
+    `${who} cannot delete one`,
+    await as(user, drop, [other]),
+    "refused 42501",
+  );
+}
+check(
+  "nobody writes folders by hand",
+  await as(OWNER, "delete from public.app_confidential_folders where id = $1", [
+    other,
+  ]),
+  "refused 42501",
+);
+check(
+  "the same name twice in one place",
+  await as(OWNER, keep, [null, " stripe ", drive]),
+  "refused P0001",
+);
+check(
+  "the same name somewhere else is fine",
+  typeof (await made("Stripe", other)),
+  "string",
+);
+check(
+  "no name, no folder",
+  await as(OWNER, keep, [null, " ", null]),
+  "refused P0001",
+);
+check(
+  "a folder that is gone",
+  await as(OWNER, keep, [null, "x", bank]),
+  "refused P0001",
+);
+check(
+  "not inside itself",
+  await as(OWNER, keep, [drive, "Drive247", drive]),
+  "refused P0001",
+);
+check(
+  "not inside its own folder",
+  await as(OWNER, keep, [drive, "Drive247", deep]),
+  "refused P0001",
+);
+await as(OWNER, keep, [drive, "Drive", null]);
+await as(OWNER, save, [bank, "Main bank", stripe, null]);
+const place = async () =>
+  (
+    await one(
+      "select f.name from public.app_confidential c left join public.app_confidential_folders f on f.id = c.folder_id where c.id = $1",
+      [bank],
+    )
+  )[0].name;
+check("an item goes in a folder", await place(), "Stripe");
+check(
+  "an item cannot go in a folder that is gone",
+  await as(OWNER, save, [bank, "Main bank", bank, null]),
+  "refused P0001",
+);
+await as(OWNER, drop, [stripe]);
+check("deleting a folder keeps the item, one level up", await place(), "Drive");
+check("and keeps its value", await as(OWNER, open, [bank]), [{ value: "new" }]);
+check(
+  "the folder inside moves up too",
+  await one(
+    "select parent_id from public.app_confidential_folders where id = $1",
+    [deep],
+  ),
+  [{ parent_id: drive }],
+);
+await as(OWNER, keep, [deep, "Drive", drive]);
+await as(OWNER, drop, [drive]);
+check(
+  "a folder inside with the same name takes its place",
+  await one(
+    "select name, parent_id from public.app_confidential_folders where id = $1",
+    [deep],
+  ),
+  [{ name: "Drive", parent_id: null }],
+);
+await made("WellPlace", deep);
+check(
+  "a clash is refused, nothing is lost",
+  [
+    await as(OWNER, drop, [deep]),
+    (
+      await one(
+        "select name from public.app_confidential_folders where id = $1",
+        [deep],
+      )
+    )[0].name,
+  ],
+  ["refused P0001", "Drive"],
+);
+check("the item is at the top now", await place(), null);
+
 const secrets = async () => (await one("select 1 from vault.secrets")).length;
 check("one saved secret", await secrets(), 1);
 await as(OWNER, "delete from public.app_confidential where id = $1", [bank]);
