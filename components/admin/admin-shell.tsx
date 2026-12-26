@@ -176,8 +176,9 @@ export function AdminShell({
           <SidebarRail />
         </Sidebar>
 
-        <SidebarInset className="text-foreground min-w-0 overflow-x-clip bg-transparent">
-          <header className="sticky top-(--notice) z-30 flex h-14 items-center gap-2 px-4 backdrop-blur-xl sm:px-6 lg:px-8 xl:px-10">
+        {/* With the sidebar closed the page uses the room it leaves. */}
+        <SidebarInset className="text-foreground min-w-0 overflow-x-clip bg-transparent [--side:1rem] sm:[--side:1.5rem] lg:[--side:2rem] lg:peer-data-[state=collapsed]:[--container-6xl:100rem] lg:peer-data-[state=collapsed]:[--side:1.25rem] xl:[--side:2.5rem]">
+          <header className="sticky top-(--notice) z-30 flex h-14 items-center gap-2 px-(--side) backdrop-blur-xl transition-[padding] duration-200 ease-linear">
             <SidebarTrigger className="-ml-2 size-10 shrink-0 text-black/60 hover:text-black md:size-8" />
             <GlobalSearch pages={pages} />
             <div className="-mr-2 ml-auto flex shrink-0 items-center md:mr-0 md:gap-1.5">
@@ -192,7 +193,7 @@ export function AdminShell({
               {bell}
             </div>
           </header>
-          <div className="min-w-0 px-4 pt-2 pb-8 sm:px-6 sm:pb-10 md:pt-3 lg:px-8 xl:px-10">
+          <div className="min-w-0 px-(--side) pt-2 pb-8 transition-[padding] duration-200 ease-linear sm:pb-10 md:pt-3">
             <CanChangeProvider value={access}>{children}</CanChangeProvider>
           </div>
         </SidebarInset>

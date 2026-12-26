@@ -95,4 +95,4 @@ export const SIDEBAR_ITEM =
 
 /* Cancels the page padding so a screen can use the whole area. */
 export const FULL_BLEED =
-  "-mx-4 -mt-2 -mb-8 h-[calc(100dvh-var(--shell-top)-var(--chat-keyboard,0px))] sm:-mx-6 sm:-mb-10 md:-mt-3 lg:-mx-8 xl:-mx-10";
+  "-mx-(--side) -mt-2 -mb-8 h-[calc(100dvh-var(--shell-top)-var(--chat-keyboard,0px))] sm:-mb-10 md:-mt-3";

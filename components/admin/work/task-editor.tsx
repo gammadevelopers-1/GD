@@ -329,7 +329,7 @@ export function TaskEditor({
       data-sales="page"
       className={cn(
         FULL_BLEED,
-        "flex flex-col gap-3 px-4 pt-2 pb-3 sm:px-6 md:pt-3 lg:px-8 lg:pb-5 xl:px-10",
+        "flex flex-col gap-3 px-(--side) pt-2 pb-3 md:pt-3 lg:pb-5",
       )}
     >
       <div className="flex shrink-0 flex-wrap items-center gap-2.5 lg:flex-nowrap">
