@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import { UsersRound } from "lucide-react";
+import { Search, UsersRound } from "lucide-react";
 
 import {
   loadChannelMessages,
@@ -15,6 +15,7 @@ import {
 import { ChatRoom } from "@/components/admin/chat/chat-room";
 import { Face } from "@/components/admin/work/face";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import {
   Popover,
   PopoverContent,
@@ -26,6 +27,7 @@ import {
   type ChatMessage,
 } from "@/lib/chat/messages";
 import type { ChatPerson } from "@/lib/chat/people";
+import { useCurrentScope } from "@/lib/hooks/use-search-scope";
 
 const seenFormat = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
@@ -50,7 +52,7 @@ export function ChannelRoom({
   people,
   initial,
   hasEarlier,
-  searchable = true,
+  search: place = "top bar",
   open,
   className,
 }: {
@@ -64,11 +66,14 @@ export function ChannelRoom({
   people: ChatPerson[];
   initial: ChatMessage[];
   hasEarlier: boolean;
-  searchable?: boolean;
+  // The client page has no top bar, so its search is inside the chat.
+  search?: "top bar" | "chat";
   open?: boolean;
   className?: string;
 }) {
   const [search, setSearch] = useState("");
+  const [finding, setFinding] = useState(false);
+  const inChat = place === "chat";
   const room = channelId ? channelRoom(channelId) : "team";
   const load = useCallback(
     (since: string | null) =>
@@ -105,25 +110,85 @@ export function ChannelRoom({
           : sendTeamMessage(draft)
       }
       markRead={markRead}
-      scope={
-        searchable
-          ? {
-              label: title,
-              placeholder: "Search messages",
-              value: search,
-              search: setSearch,
-            }
-          : undefined
+      scope={{
+        label: title,
+        placeholder: "Search messages",
+        value: search,
+        search: (text) => {
+          setSearch(text);
+          if (!text) setFinding(false);
+        },
+      }}
+      below={
+        inChat && finding ? (
+          <FindBox
+            value={search}
+            onChange={setSearch}
+            onClose={() => {
+              setSearch("");
+              setFinding(false);
+            }}
+          />
+        ) : null
       }
       className={className}
       crowd={people}
       people={(crowd) => (
         <>
+          {inChat ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label="Search messages"
+              aria-expanded={finding}
+              className="size-10 md:size-8"
+              onClick={() => {
+                setSearch("");
+                setFinding(!finding);
+              }}
+            >
+              <Search />
+            </Button>
+          ) : null}
           <PeopleList crowd={crowd} me={me} />
           {actions}
         </>
       )}
     />
+  );
+}
+
+function FindBox({
+  value,
+  onChange,
+  onClose,
+}: {
+  value: string;
+  onChange: (text: string) => void;
+  onClose: () => void;
+}) {
+  const scope = useCurrentScope();
+  return (
+    <div role="search" className="relative shrink-0 px-3 py-2 sm:px-4">
+      <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-6 size-4 -translate-y-1/2 sm:left-7" />
+      <Input
+        autoFocus
+        type="search"
+        aria-label="Search messages"
+        placeholder="Search messages"
+        maxLength={80}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Escape") onClose();
+          if (event.key !== "Enter" || !scope?.hits) return;
+          const next = (scope.at ?? 0) + (event.shiftKey ? -1 : 1);
+          if (scope.hits[next]) scope.goTo?.(next);
+        }}
+        className="h-10 pl-9 md:h-9 [&::-webkit-search-cancel-button]:hidden"
+      />
+    </div>
   );
 }
 

@@ -151,7 +151,7 @@ export function ClientScreen({
                 people={chat.people}
                 initial={chat.messages}
                 hasEarlier={chat.hasEarlier}
-                searchable={false}
+                search="chat"
                 open={wide || tab === "chat"}
                 className={cn(
                   "w-full shrink-0 border-black/[0.07] lg:w-[26rem] lg:border-l",

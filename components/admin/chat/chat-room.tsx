@@ -157,6 +157,7 @@ export function ChatRoom({
   sendMessage,
   markRead,
   scope,
+  below,
   className,
 }: {
   title: string;
@@ -181,6 +182,8 @@ export function ChatRoom({
   markRead: () => Promise<number>;
   // Set while the top bar searches this chat.
   scope?: SearchScope;
+  // Shown under the header.
+  below?: React.ReactNode;
   className?: string;
 }) {
   const router = useRouter();
@@ -754,6 +757,7 @@ export function ChatRoom({
         </div>
       </header>
 
+      {open ? below : null}
       {scope && open ? (
         <PageScope {...scope} busy={digging} hits={hits} at={at} goTo={goTo} />
       ) : null}
