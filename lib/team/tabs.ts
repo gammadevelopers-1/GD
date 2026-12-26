@@ -1,4 +1,5 @@
 import {
+  BellRing,
   BriefcaseBusiness,
   CalendarCheck,
   CalendarDays,
@@ -11,6 +12,7 @@ import {
   Images,
   KanbanSquare,
   ListTodo,
+  LockKeyhole,
   Megaphone,
   MessagesSquare,
   UsersRound,
@@ -63,6 +65,14 @@ export const TABS: Tab[] = [
     inAccount: true,
   },
   {
+    key: "announcements",
+    label: "Announcements",
+    href: "/announcements",
+    icon: BellRing,
+    group: "Company",
+    fixed: "open",
+  },
+  {
     key: "planning",
     label: "Planning",
     href: "/planning",
@@ -89,6 +99,14 @@ export const TABS: Tab[] = [
     href: "/documents",
     icon: Files,
     group: "Company",
+  },
+  {
+    key: "confidential",
+    label: "Confidential",
+    href: "/confidential",
+    icon: LockKeyhole,
+    group: "Company",
+    fixed: "owner",
   },
   {
     key: "employees",

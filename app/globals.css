@@ -329,6 +329,11 @@ body:has(.admin-shell:not([data-theme="dark"])),
 
 .admin-shell {
   --shell-top: 3.5rem;
+
+  &:has([data-announcement]) {
+    --shell-top: 6.25rem;
+  }
+
   --glow: 13%;
   isolation: isolate;
 

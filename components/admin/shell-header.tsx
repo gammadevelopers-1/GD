@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { AccountMenu } from "@/components/admin/account-menu";
+import { AnnouncementStrip } from "@/components/admin/announcements/strip";
 import { NotificationBell } from "@/components/admin/notification-bell";
 import { NavCount } from "@/components/admin/nav-count";
 import { ChatButton } from "@/components/admin/top-bar";
@@ -9,6 +10,7 @@ import {
   getMyNotifications,
   getTaskUnread,
 } from "@/data/notifications";
+import { getNewAnnouncements } from "@/data/office";
 import { getProjectNav } from "@/data/work";
 import { createClient } from "@/lib/supabase/server";
 import type { Viewer } from "@/data/auth";
@@ -83,6 +85,18 @@ export function ShellAccount({ viewer }: { viewer: Viewer }) {
   return (
     <Suspense fallback={<AccountMenu viewer={viewer} avatarUrl={null} />}>
       <AccountFace viewer={viewer} />
+    </Suspense>
+  );
+}
+
+async function NewAnnouncement() {
+  return <AnnouncementStrip waiting={await getNewAnnouncements()} />;
+}
+
+export function ShellAnnouncement() {
+  return (
+    <Suspense fallback={null}>
+      <NewAnnouncement />
     </Suspense>
   );
 }

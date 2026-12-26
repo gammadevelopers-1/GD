@@ -21,6 +21,8 @@ const protectedRoots = [
   "/employees",
   "/attendance",
   "/performance",
+  "/announcements",
+  "/confidential",
   "/leads",
 ];
 

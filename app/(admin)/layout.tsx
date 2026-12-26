@@ -7,6 +7,7 @@ import { PushSetup } from "@/components/admin/push-prompt";
 import { RouteNotice } from "@/components/admin/route-notice";
 import {
   ShellAccount,
+  ShellAnnouncement,
   ShellBell,
   ShellChat,
   ShellProjects,
@@ -33,6 +34,7 @@ export default async function AdminLayout({
     <AdminShell
       viewer={viewer}
       bell={<ShellBell viewer={viewer} />}
+      notice={<ShellAnnouncement />}
       chat={canSee(viewer, "chat") ? <ShellChat /> : null}
       counts={{ projects: <ShellTasks /> }}
       projects={canSee(viewer, "projects") ? <ShellProjects /> : null}

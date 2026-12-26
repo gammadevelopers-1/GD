@@ -56,6 +56,7 @@ import { cn } from "@/lib/utils";
 export function AdminShell({
   viewer,
   bell,
+  notice,
   chat,
   counts,
   projects,
@@ -67,6 +68,8 @@ export function AdminShell({
 }: {
   viewer: Viewer;
   bell: React.ReactNode;
+  // A new announcement, under the top bar.
+  notice: React.ReactNode;
   chat: React.ReactNode;
   // Numbers next to a tab, by its key.
   counts: Record<string, React.ReactNode>;
@@ -188,6 +191,7 @@ export function AdminShell({
               {bell}
             </div>
           </header>
+          {notice}
 
           <div className="min-w-0 px-4 pt-2 pb-8 sm:px-6 sm:pb-10 md:pt-3 lg:px-8 xl:px-10">
             <CanChangeProvider value={access}>{children}</CanChangeProvider>

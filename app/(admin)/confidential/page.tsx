@@ -1,0 +1,19 @@
+import type { Metadata } from "next";
+
+import { ConfidentialScreen } from "@/components/admin/company/confidential-screen";
+import { PageSearch } from "@/components/admin/page-search";
+import { requireRole } from "@/data/auth";
+import { getConfidential } from "@/data/office";
+
+export const metadata: Metadata = { title: "Confidential" };
+
+export default async function ConfidentialPage() {
+  await requireRole(["owner"]);
+  const items = await getConfidential();
+  return (
+    <div className="mx-auto max-w-3xl">
+      <PageSearch label="Confidential" placeholder="Title or folder" />
+      <ConfidentialScreen items={items} />
+    </div>
+  );
+}

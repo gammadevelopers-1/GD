@@ -26,6 +26,7 @@
     "test:company": "node scripts/company-check.mjs",
     "test:clients": "node scripts/clients-check.mjs",
     "test:performance": "node scripts/performance-check.mjs",
+    "test:office": "node scripts/office-check.mjs",
     "jobs:yc": "node scripts/yc-boards.mjs && prettier --write lib/sales/yc-boards.ts"
   },
   "dependencies": {
