@@ -138,7 +138,7 @@ export function ClientScreen({
                 chat && tab === "chat" && "max-lg:hidden",
               )}
             >
-              <div className="mx-auto max-w-3xl">
+              <div className="mx-auto max-w-6xl">
                 <WeekView tasks={work.tasks} today={today} />
               </div>
             </main>

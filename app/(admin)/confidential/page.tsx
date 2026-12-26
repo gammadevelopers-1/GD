@@ -11,7 +11,7 @@ export default async function ConfidentialPage() {
   await requireRole(["owner"]);
   const items = await getConfidential();
   return (
-    <div className="mx-auto max-w-3xl">
+    <div className="mx-auto max-w-6xl">
       <PageSearch label="Confidential" placeholder="Title or folder" />
       <ConfidentialScreen items={items} />
     </div>

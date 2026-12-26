@@ -22,7 +22,7 @@ export default async function ClientViewPage({
   if (project?.id !== id) notFound();
 
   return (
-    <div data-sales="page" className="mx-auto max-w-3xl">
+    <div data-sales="page" className="mx-auto max-w-6xl">
       <BackLink href={`/tasks/projects/${id}`} className="mb-5">
         {project.name}, as the client sees it
       </BackLink>
