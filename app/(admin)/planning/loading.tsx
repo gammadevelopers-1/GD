@@ -9,7 +9,7 @@ export default function PlanningLoading() {
         {Array.from({ length: 5 }, (_, index) => (
           <Shimmer
             key={index}
-            className="h-[calc(100dvh-11rem)] min-w-56 flex-1 rounded-2xl"
+            className="h-[calc(100dvh-11rem-var(--notice))] min-w-56 flex-1 rounded-2xl"
           />
         ))}
       </div>

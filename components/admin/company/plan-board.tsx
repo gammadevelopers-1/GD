@@ -215,7 +215,7 @@ export function PlanBoard({
                 setOver(null);
               }}
               className={cn(
-                "flex h-[calc(100dvh-11rem)] min-h-80 w-[78vw] max-w-72 shrink-0 snap-start flex-col rounded-2xl transition-colors duration-150 sm:w-60 lg:w-auto lg:max-w-none lg:min-w-52 lg:flex-1",
+                "flex h-[calc(100dvh-11rem-var(--notice))] min-h-80 w-[78vw] max-w-72 shrink-0 snap-start flex-col rounded-2xl transition-colors duration-150 sm:w-60 lg:w-auto lg:max-w-none lg:min-w-52 lg:flex-1",
                 target === null ? "bg-muted" : "bg-good-soft",
                 // On a phone this week comes first.
                 week === null && "max-lg:order-last",

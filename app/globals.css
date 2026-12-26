@@ -328,16 +328,30 @@ body:has(.admin-shell:not([data-theme="dark"])),
 }
 
 .admin-shell {
-  --shell-top: 3.5rem;
+  /* The height of the announcement bar, when there is one. */
+  --notice: 0rem;
+  --shell-top: calc(3.5rem + var(--notice));
+  --announcement: color-mix(
+    in srgb,
+    var(--color-brand) 70%,
+    var(--color-gd-green)
+  );
+  padding-top: var(--notice);
 
   &:has([data-announcement]) {
-    --shell-top: 6.25rem;
+    --notice: 2.75rem;
+  }
+
+  [data-slot="sidebar-container"] {
+    top: var(--notice);
+    height: calc(100svh - var(--notice));
   }
 
   --glow: 13%;
   isolation: isolate;
 
   &[data-theme="dark"] {
+    --announcement: var(--color-brand);
     --glow: 11%;
   }
 

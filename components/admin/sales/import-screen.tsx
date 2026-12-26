@@ -755,7 +755,7 @@ function Preview({ rows }: { rows: ReadRow[] }) {
   return (
     <aside
       aria-label="Preview"
-      className="bg-muted min-w-0 rounded-2xl p-5 lg:sticky lg:top-[4.5rem]"
+      className="bg-muted min-w-0 rounded-2xl p-5 lg:sticky lg:top-[calc(4.5rem+var(--notice))]"
     >
       <div className="text-muted-foreground -mt-1.5 -mr-2 mb-2 flex items-center justify-between text-[13px] tabular-nums">
         <span>

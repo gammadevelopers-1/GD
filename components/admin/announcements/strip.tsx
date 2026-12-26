@@ -30,13 +30,13 @@ export function AnnouncementStrip({
     <aside
       data-announcement
       aria-label="Announcement"
-      className="bg-gd-green/14 border-gd-green/25 sticky top-14 z-20 flex h-11 items-center gap-3 border-y px-4 backdrop-blur-xl sm:px-6 lg:px-8 xl:px-10"
+      className="text-gd-ink fixed inset-x-0 top-0 z-50 flex h-(--notice) items-center gap-3 bg-(--announcement) px-4"
     >
-      <BellRing className="text-gd-green-ink size-4 shrink-0" />
+      <BellRing className="size-4 shrink-0" />
       <Link
         href={`/announcements#${first.id}`}
         className={cn(
-          "min-w-0 flex-1 truncate rounded text-sm font-medium hover:underline",
+          "min-w-0 flex-1 truncate rounded text-sm font-semibold hover:underline",
           FOCUS_RING,
         )}
       >
@@ -45,7 +45,7 @@ export function AnnouncementStrip({
       <Button
         type="button"
         variant="ghost"
-        className="text-gd-green-ink -mr-2 h-10 shrink-0 md:h-8"
+        className="text-gd-ink hover:bg-gd-ink/10 hover:text-gd-ink -mr-2 h-10 shrink-0 font-semibold md:h-8"
         onClick={() => void close()}
       >
         Got it

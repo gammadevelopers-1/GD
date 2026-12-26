@@ -273,7 +273,7 @@ export function CalendarScreen({
         : null;
 
   return (
-    <div className="mx-auto -mb-8 flex h-[calc(100dvh-5rem)] min-h-[32rem] max-w-[1500px] flex-col sm:-mb-10 md:h-[calc(100dvh-5.25rem)]">
+    <div className="mx-auto -mb-8 flex h-[calc(100dvh-5rem-var(--notice))] min-h-[32rem] max-w-[1500px] flex-col sm:-mb-10 md:h-[calc(100dvh-5.25rem-var(--notice))]">
       <div className="mb-4 flex flex-wrap items-center gap-x-1 gap-y-2.5 sm:gap-x-2">
         <h1 className="min-w-0 text-[22px] leading-8 font-semibold tracking-[-0.03em] sm:mr-1">
           <Popover open={jumping} onOpenChange={setJumping}>

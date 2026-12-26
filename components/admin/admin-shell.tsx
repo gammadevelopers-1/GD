@@ -68,7 +68,7 @@ export function AdminShell({
 }: {
   viewer: Viewer;
   bell: React.ReactNode;
-  // A new announcement, under the top bar.
+  // A new announcement, over the whole width at the top.
   notice: React.ReactNode;
   chat: React.ReactNode;
   // Numbers next to a tab, by its key.
@@ -119,6 +119,7 @@ export function AdminShell({
     <TooltipProvider>
       <KeyFocus />
       <ShellFrame defaultTheme={defaultTheme} defaultOpen={defaultSidebarOpen}>
+        {notice}
         <Sidebar
           collapsible="icon"
           className="border-r-0! group-data-[collapsible=icon]:[&_[data-sidebar=sidebar]]:overflow-hidden md:[&_[data-sidebar=sidebar]]:bg-transparent"
@@ -176,7 +177,7 @@ export function AdminShell({
         </Sidebar>
 
         <SidebarInset className="text-foreground min-w-0 overflow-x-clip bg-transparent">
-          <header className="sticky top-0 z-30 flex h-14 items-center gap-2 px-4 backdrop-blur-xl sm:px-6 lg:px-8 xl:px-10">
+          <header className="sticky top-(--notice) z-30 flex h-14 items-center gap-2 px-4 backdrop-blur-xl sm:px-6 lg:px-8 xl:px-10">
             <SidebarTrigger className="-ml-2 size-10 shrink-0 text-black/60 hover:text-black md:size-8" />
             <GlobalSearch pages={pages} />
             <div className="-mr-2 ml-auto flex shrink-0 items-center md:mr-0 md:gap-1.5">
@@ -191,8 +192,6 @@ export function AdminShell({
               {bell}
             </div>
           </header>
-          {notice}
-
           <div className="min-w-0 px-4 pt-2 pb-8 sm:px-6 sm:pb-10 md:pt-3 lg:px-8 xl:px-10">
             <CanChangeProvider value={access}>{children}</CanChangeProvider>
           </div>

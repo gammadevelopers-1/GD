@@ -194,7 +194,7 @@ export function PersonScreen({
           personId={person.id}
           placeholder="What was said on LinkedIn, what they need and what to talk about. Drop files here too."
           onSave={(doc) => saveNotes(person.id, doc)}
-          className="h-[70dvh] min-h-[28rem] rounded-2xl lg:sticky lg:top-[4.5rem] lg:h-[calc(100dvh-6rem)]"
+          className="h-[70dvh] min-h-[28rem] rounded-2xl lg:sticky lg:top-[calc(4.5rem+var(--notice))] lg:h-[calc(100dvh-6rem-var(--notice))]"
         />
 
         <aside className="min-w-0 space-y-4">

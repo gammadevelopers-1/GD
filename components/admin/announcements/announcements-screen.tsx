@@ -62,7 +62,12 @@ export function AnnouncementsScreen({
         }
       />
       {announcements.length ? (
-        <ul className="space-y-3">
+        <ul
+          className={cn(
+            PANEL,
+            "divide-y divide-black/[0.06] overflow-hidden bg-white",
+          )}
+        >
           {announcements.map((item) => (
             <Post key={item.id} item={item} owner={owner} />
           ))}
@@ -162,51 +167,56 @@ function Post({ item, owner }: { item: Announcement; owner: boolean }) {
   return (
     <li
       id={item.id}
-      className={cn(
-        PANEL,
-        "scroll-mt-(--shell-top) rounded-2xl bg-white p-4 sm:p-5",
-      )}
+      className="flex scroll-mt-(--shell-top) items-start gap-3 px-4 py-3 sm:gap-4 sm:px-5"
     >
-      <p className="text-sm leading-6 [overflow-wrap:anywhere] whitespace-pre-line">
-        {item.body}
-      </p>
-      <div className="text-muted-foreground mt-2 flex min-h-8 items-center gap-3 text-[13px] tabular-nums">
-        <span className="flex-1">
-          {dateFormat.format(new Date(item.createdAt))}
-        </span>
-        {owner ? (
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            aria-label="Delete announcement"
-            className="-mr-2 size-10 md:size-8"
-            onClick={() => setAsking(true)}
+      <span className="bg-gd-green/14 text-gd-green-ink grid size-9 shrink-0 place-items-center rounded-lg">
+        <BellRing className="size-4" />
+      </span>
+      <div className="min-w-0 flex-1">
+        <div className="sm:flex sm:gap-8">
+          <p className="min-w-0 flex-1 pt-1.5 text-sm leading-6 font-medium [overflow-wrap:anywhere] whitespace-pre-line sm:pb-1.5">
+            {item.body}
+          </p>
+          <time
+            dateTime={item.createdAt}
+            className="text-muted-foreground shrink-0 text-[13px] leading-6 tabular-nums sm:py-1.5"
           >
-            <Trash2 />
-          </Button>
+            {dateFormat.format(new Date(item.createdAt))}
+          </time>
+        </div>
+        {owner ? (
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-1 pb-1 text-[13px]">
+            <span className="text-muted-foreground tabular-nums">
+              Read by {item.readers.length} of {item.team}
+            </span>
+            {item.readers.length ? (
+              <ul className="contents">
+                {item.readers.map((reader) => (
+                  <li
+                    key={reader.id}
+                    title={`Read ${dateFormat.format(new Date(reader.readAt))}`}
+                    className="flex min-w-0 items-center gap-2"
+                  >
+                    <Face name={reader.name} photo={reader.photo} />
+                    <span className="truncate">{reader.name}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
         ) : null}
       </div>
       {owner ? (
-        <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-black/[0.06] pt-3 text-[13px]">
-          <span className="text-muted-foreground tabular-nums">
-            Read by {item.readers.length} of {item.team}
-          </span>
-          {item.readers.length ? (
-            <ul className="contents">
-              {item.readers.map((reader) => (
-                <li
-                  key={reader.id}
-                  title={`Read ${dateFormat.format(new Date(reader.readAt))}`}
-                  className="flex min-w-0 items-center gap-2"
-                >
-                  <Face name={reader.name} photo={reader.photo} />
-                  <span className="truncate font-medium">{reader.name}</span>
-                </li>
-              ))}
-            </ul>
-          ) : null}
-        </div>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          aria-label="Delete announcement"
+          className="text-muted-foreground -mr-2 size-10 shrink-0 max-md:-mt-0.5 md:mt-0.5 md:size-8"
+          onClick={() => setAsking(true)}
+        >
+          <Trash2 />
+        </Button>
       ) : null}
       <ConfirmDialog
         open={asking}
