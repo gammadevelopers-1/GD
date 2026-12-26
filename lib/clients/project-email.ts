@@ -25,6 +25,27 @@ export function projectInviteEmail(
   };
 }
 
+export function projectPasswordEmail(
+  { projectName, invitedBy }: Pick<Letter, "projectName" | "invitedBy">,
+  details: string,
+): InviteEmail {
+  return {
+    subject: `Follow ${projectName} with Gamma Developers`,
+    body: [
+      "Hi,",
+      "",
+      `You can now follow ${projectName} week by week: what we are doing this week, what is done and what is blocked. You can also chat with the team there.`,
+      "",
+      "Sign in here:",
+      details,
+      "",
+      "You stay signed in on that device. These details are only for you.",
+      "",
+      invitedBy,
+    ].join("\n"),
+  };
+}
+
 // For someone who already has a password from another project.
 export function projectAddedEmail(
   { fullName, projectName, invitedBy }: Letter,

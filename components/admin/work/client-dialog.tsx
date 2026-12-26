@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Copy, Eye, MoreHorizontal, Send, UserMinus } from "lucide-react";
+import { Copy, KeyRound, MoreHorizontal, Send, UserMinus } from "lucide-react";
 import { toast } from "sonner";
 
 import {
@@ -10,7 +10,6 @@ import {
   resendClientLink,
   type ClientInvite,
 } from "@/app/(admin)/tasks/client-actions";
-import { AheadLink } from "@/components/admin/ahead";
 import {
   ConfirmDialog,
   FormDialog,
@@ -26,9 +25,11 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import { Spinner } from "@/components/ui/spinner";
 import type { ProjectClient } from "@/lib/clients/work";
 import { timeAgo } from "@/lib/projects/format";
+import { PASSWORD_MIN } from "@/lib/team/records";
 
 export function ClientDialog({
   projectId,
@@ -73,20 +74,12 @@ function Clients({
           ))}
         </ul>
       ) : null}
-      {invite ? <InviteLink invite={invite} /> : null}
+      {invite ? <InviteSent invite={invite} /> : null}
       <InviteForm
         projectId={projectId}
         first={!clients.length}
         onSent={setInvite}
       />
-      <div className="border-t border-black/[0.07] pt-4">
-        <Button asChild variant="ghost" size="lg" className="-ml-2.5">
-          <AheadLink href={`/tasks/projects/${projectId}/client`}>
-            <Eye data-icon="inline-start" />
-            See what the client sees
-          </AheadLink>
-        </Button>
-      </div>
     </div>
   );
 }
@@ -100,95 +93,106 @@ function InviteForm({
   first: boolean;
   onSent: (invite: ClientInvite) => void;
 }) {
-  const [name, setName] = useState("");
   const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [problem, setProblem] = useState("");
   const [sending, start] = useTransition();
+  const short = password.length < PASSWORD_MIN;
 
   const send = () =>
     start(async () => {
       setProblem("");
       const result = await inviteProjectClient(projectId, {
-        name,
         email,
+        password,
       }).catch(() => null);
       if (!result?.ok) {
         setProblem(result?.error ?? "The invite was not sent. Try again.");
         return;
       }
-      if (result.data.sent) toast.success(`Invite sent to ${name.trim()}`);
+      if (result.data.sent)
+        toast.success(`Invite sent to ${result.data.email}`);
       onSent(result.data);
-      setName("");
       setEmail("");
+      setPassword("");
     });
 
   return (
     <form
       className="space-y-4"
+      autoComplete="off"
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
-        if (!sending) send();
+        if (!sending && email.trim() && !short) send();
       }}
     >
-      <div className="grid gap-4 sm:grid-cols-2">
-        <FormField label="Name" htmlFor="client-name">
-          <Input
-            id="client-name"
-            autoComplete="off"
-            maxLength={120}
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            className="h-10 md:h-8"
-          />
-        </FormField>
-        <FormField label="Email" htmlFor="client-email">
-          <Input
-            id="client-email"
-            type="email"
-            autoComplete="off"
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-            className="h-10 md:h-8"
-          />
-        </FormField>
-      </div>
+      <FormField label="Email" htmlFor="client-email">
+        <Input
+          id="client-email"
+          type="email"
+          autoComplete="off"
+          value={email}
+          onChange={(event) => setEmail(event.target.value)}
+          className="h-10 md:h-9"
+        />
+      </FormField>
+      <FormField label="Password" htmlFor="client-password">
+        <PasswordInput
+          id="client-password"
+          variant="default"
+          autoComplete="new-password"
+          placeholder={`At least ${PASSWORD_MIN} characters`}
+          value={password}
+          onChange={(event) => setPassword(event.target.value)}
+          className="h-10 md:h-9"
+        />
+      </FormField>
       {problem ? <Problem>{problem}</Problem> : null}
       <Button
         type="submit"
         size="lg"
-        disabled={sending || !name.trim() || !email.trim()}
+        className="w-full"
+        disabled={sending || !email.trim() || short}
       >
         {sending ? (
           <Spinner data-icon="inline-start" />
         ) : (
           <Send data-icon="inline-start" />
         )}
-        {first ? "Invite client" : "Invite another person"}
+        {first ? "Invite client" : "Invite another client"}
       </Button>
     </form>
   );
 }
 
-function InviteLink({ invite }: { invite: ClientInvite }) {
+const SENT_TEXT: Record<ClientInvite["kind"], string> = {
+  password: "The email has the page, their email and the password.",
+  added:
+    "They already have a password from another project, so that one stays.",
+  link: "They choose a new password with the link.",
+};
+
+function InviteSent({ invite }: { invite: ClientInvite }) {
+  const word = invite.kind === "password" ? "details" : "link";
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(invite.link);
-      toast.success("Link copied");
+      await navigator.clipboard.writeText(invite.copy);
+      toast.success(word === "link" ? "Link copied" : "Sign in details copied");
     } catch {
       toast.error("Copy was blocked by the browser.");
     }
   };
   return (
     <div className="bg-muted flex flex-wrap items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-[13px]">
-      <p className="min-w-0 flex-1 basis-52">
+      <p className="min-w-0 flex-1 basis-52 break-words">
         {invite.sent
-          ? `Email sent to ${invite.email}. You can also send the link yourself.`
-          : `The email to ${invite.email} did not go out. Send them this link yourself.`}
+          ? `Email sent to ${invite.email}. ${SENT_TEXT[invite.kind]}`
+          : `The email to ${invite.email} did not go out. Copy the ${word} and send it yourself.`}
       </p>
       <Button type="button" variant="outline" size="lg" onClick={copy}>
         <Copy data-icon="inline-start" />
-        Copy link
+        Copy {word}
       </Button>
     </div>
   );
@@ -262,10 +266,10 @@ function ClientRow({
             {busy ? <Spinner /> : <MoreHorizontal />}
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="min-w-44">
+        <DropdownMenuContent align="end" className="min-w-56">
           <DropdownMenuItem onSelect={resend}>
-            <Send />
-            Send a new link
+            <KeyRound />
+            Send a new password link
           </DropdownMenuItem>
           <DropdownMenuItem
             variant="destructive"
