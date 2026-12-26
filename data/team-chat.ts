@@ -5,7 +5,7 @@ import { cache } from "react";
 import { getViewer } from "@/data/auth";
 import { getClientViewer } from "@/data/portal";
 import { MESSAGE_COLUMNS, toMessage } from "@/data/work";
-import type { ChatChannel } from "@/lib/chat/channels";
+import type { ChatChannel, RemovedPerson } from "@/lib/chat/channels";
 import {
   pollFrom,
   type ChatFile,
@@ -139,5 +139,28 @@ export async function getChatPeople(
     online: Boolean(row.online),
     typing: Boolean(row.is_typing),
     readAt: row.read_at ? String(row.read_at) : null,
+  }));
+}
+
+export async function isInTeamChat() {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("app_in_team_chat");
+  if (error) throw new Error("The chat could not be loaded.");
+  return data === true;
+}
+
+// Who the Super Admin took out of Team chat or a client chat.
+export async function getRemovedPeople(
+  room: ChatRoomId,
+): Promise<RemovedPerson[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("app_chat_removed_people", {
+    room,
+  });
+  if (error) throw new Error("The people could not be loaded.");
+  return ((data ?? []) as Record<string, unknown>[]).map((row) => ({
+    id: String(row.id),
+    name: String(row.name),
+    photo: chatPhotoUrl(row.avatar_path),
   }));
 }

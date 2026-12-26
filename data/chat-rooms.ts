@@ -6,8 +6,9 @@ import type { Rooms } from "@/components/admin/chat/room-list";
 import type { Viewer } from "@/data/auth";
 import { getChannelUnread } from "@/data/notifications";
 import { getTeamDirectory } from "@/data/team";
-import { getChannels } from "@/data/team-chat";
-import type { ChannelPerson } from "@/lib/chat/channels";
+import { getChannels, getRemovedPeople, isInTeamChat } from "@/data/team-chat";
+import type { ChannelPerson, ChatManage } from "@/lib/chat/channels";
+import type { ChatRoomId } from "@/lib/chat/messages";
 import { canSee } from "@/lib/team/tabs";
 
 async function getChannelAccounts(viewer: Viewer): Promise<ChannelPerson[]> {
@@ -19,20 +20,38 @@ async function getChannelAccounts(viewer: Viewer): Promise<ChannelPerson[]> {
       name: member.fullName,
       photo: member.photo,
       hasChat: canSee(member, "chat"),
+      superAdmin: member.role === "owner",
     }));
 }
 
 export const getRooms = cache(async (viewer: Viewer): Promise<Rooms> => {
-  const [channels, unread, accounts] = await Promise.all([
+  const [channels, unread, accounts, team] = await Promise.all([
     getChannels(),
     getChannelUnread(),
     viewer.role === "owner" ? getChannelAccounts(viewer) : null,
+    canSee(viewer, "chat") && isInTeamChat(),
   ]);
   return {
-    team: canSee(viewer, "chat"),
+    team,
     channels,
     unread,
     accounts,
     me: viewer.id,
   };
 });
+
+// null for everyone but the Super Admin.
+export async function getChatManage(
+  room: ChatRoomId,
+  rooms: Rooms,
+  ownList = false,
+): Promise<ChatManage | null> {
+  if (!rooms.accounts) return null;
+  return {
+    ownList,
+    superAdmins: rooms.accounts
+      .filter((person) => person.superAdmin)
+      .map((person) => person.id),
+    removed: ownList ? [] : await getRemovedPeople(room),
+  };
+}

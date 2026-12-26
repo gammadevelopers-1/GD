@@ -262,3 +262,28 @@ export async function deleteChannel(id: string): Promise<Result<null>> {
   revalidatePath("/chat", "layout");
   return { ok: true, data: null };
 }
+
+// Takes someone out of a chat, or lets them back in.
+export async function setChatPerson(
+  room: ChatRoomId,
+  person: string,
+  allowed: boolean,
+): Promise<Result<null>> {
+  await requireRole(["owner"]);
+  if (roomKind(String(room)) === "task" || !isUuid(person))
+    return fail("That person was not found.");
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("app_chat_person", {
+    room: String(room),
+    person,
+    allowed: allowed === true,
+  });
+  if (error)
+    return fail(
+      error.code === "P0001"
+        ? error.message
+        : "The change was not saved. Try again.",
+    );
+  revalidatePath("/chat", "layout");
+  return { ok: true, data: null };
+}

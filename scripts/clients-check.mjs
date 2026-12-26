@@ -461,7 +461,178 @@ check("a member cannot delete it", await drop(OTHER, sales), []);
 check("a client chat is not deleted here", await drop(OWNER, hall), []);
 check("the Super Admin deletes it", (await drop(OWNER, sales)).length, 1);
 
-console.log("\n6. Taking the client off");
+console.log("\n6. Taking someone out of a chat");
+const chatPerson = (user, room, person, allowed) =>
+  one(user, "select public.app_chat_person($1, $2, $3)", [
+    room,
+    person,
+    allowed,
+  ]);
+const teamSay = (user, body) =>
+  one(
+    user,
+    "insert into public.app_team_messages (body) values ($1) returning body",
+    [body],
+  );
+const teamReads = async (user) =>
+  (await as(user, "select id from public.app_team_messages")).length;
+const names = async (user, room) =>
+  (await here(user, room)).map((person) => person.name);
+const removedFrom = async (user, room) =>
+  (
+    await as(user, "select name from public.app_chat_removed_people($1)", [
+      room,
+    ])
+  ).map((person) => person.name);
+const clientRoom = `channel/${hall}`;
+
+await db.query("delete from public.app_notifications");
+await teamSay(OWNER, "Morning all");
+check("before, a member gets Team chat", await teamReads(DEV), 1);
+check("and an alert", (await news(DEV)).length, 1);
+check(
+  "a member cannot remove anyone",
+  await chatPerson(DEV, "team", OTHER, false),
+  "refused 42501",
+);
+check(
+  "nor a client",
+  await chatPerson(CLIENT, clientRoom, DEV, false),
+  "refused 42501",
+);
+check(
+  "a Super Admin cannot be kept out",
+  await chatPerson(OWNER, "team", OWNER, false),
+  "refused P0001",
+);
+await chatPerson(OWNER, "team", DEV, false);
+await chatPerson(OWNER, "team", DEV, false);
+check("removed: the old alert is gone", (await news(DEV)).length, 0);
+await teamSay(OWNER, "Second");
+check(
+  "removed: cannot read, write, add a file, open one or get an alert",
+  [
+    await teamReads(DEV),
+    await teamSay(DEV, "x"),
+    await putFile(DEV, `team/${DEV}/b.png`),
+    await sees(DEV, `team/${DEV}/a.png`),
+    (await news(DEV)).length,
+    await one(DEV, "select public.app_in_team_chat()"),
+    await here(DEV, "team"),
+  ],
+  [0, "refused 42501", "refused 42501", 0, 0, false, []],
+);
+check(
+  "removed: cannot react to a message",
+  await one(DEV, "select public.app_chat_react('team', $1, '👍')", [
+    await row("select id from public.app_team_messages limit 1"),
+  ]),
+  "refused P0001",
+);
+check(
+  "they are off the people list",
+  (await names(OWNER, "team")).includes("Dev"),
+  false,
+);
+check("and on the removed list", await removedFrom(OWNER, "team"), ["Dev"]);
+check(
+  "only the Super Admin sees that list",
+  await removedFrom(OTHER, "team"),
+  [],
+);
+check(
+  "nobody reads the table itself",
+  await as(OTHER, "select * from public.app_chat_removed"),
+  "refused 42501",
+);
+check("other chats still work", await read(DEV, hall), 3);
+check("the others stay in", await teamReads(OTHER), 2);
+await chatPerson(OWNER, "team", DEV, true);
+check(
+  "added back",
+  [
+    await teamReads(DEV),
+    await teamSay(DEV, "Back"),
+    await removedFrom(OWNER, "team"),
+  ],
+  [2, "Back", []],
+);
+
+await chatPerson(OWNER, clientRoom, DEV, false);
+check(
+  "out of a client chat, still in Team chat",
+  [await read(DEV, hall), await say(DEV, hall, "x"), await teamReads(DEV)],
+  [0, "refused 42501", 3],
+);
+check("the client no longer sees them", await names(CLIENT, clientRoom), [
+  "Boss",
+  "Carla Client",
+]);
+await chatPerson(OWNER, clientRoom, CLIENT, false);
+const quiet = await work(CLIENT);
+check(
+  "a client without the chat still sees the project",
+  [quiet.project, quiet.channel, quiet.unread, quiet.tasks.length],
+  [shop, null, 0, 2],
+);
+check(
+  "and cannot read or write it",
+  [await read(CLIENT, hall), await say(CLIENT, hall, "x")],
+  [0, "refused 42501"],
+);
+check("both are on the list", await removedFrom(OWNER, clientRoom), [
+  "Carla Client",
+  "Dev",
+]);
+await chatPerson(OWNER, clientRoom, CLIENT, true);
+await chatPerson(OWNER, clientRoom, DEV, true);
+check(
+  "both added back",
+  [
+    await read(CLIENT, hall),
+    await read(DEV, hall),
+    (await work(CLIENT)).channel,
+  ],
+  [3, 3, hall],
+);
+
+const small = await one(
+  OWNER,
+  "select public.app_channel_save(null, 'Small', $1)",
+  [[OWNER, DEV]],
+);
+await chatPerson(OWNER, `channel/${small}`, DEV, false);
+check(
+  "out of a channel",
+  [await read(DEV, small), await names(OWNER, `channel/${small}`)],
+  [0, ["Boss"]],
+);
+await chatPerson(OWNER, `channel/${small}`, DEV, true);
+check("and back in", await names(DEV, `channel/${small}`), ["Boss", "Dev"]);
+check(
+  "a chat that is not there",
+  await chatPerson(OWNER, `channel/${OWNER}`, DEV, false),
+  "refused P0001",
+);
+check(
+  "no function was missed",
+  (
+    await db.query(
+      `select n.nspname || '.' || p.proname as name from pg_proc p
+       join pg_namespace n on n.oid = p.pronamespace
+       where n.nspname in ('public', 'private')
+         and p.prosrc ~ 'can_(see|change)\\(''chat''\\)' order by 1`,
+    )
+  ).rows.map((item) => item.name),
+  [
+    "private.in_channel",
+    "private.in_team_chat",
+    "private.writes_in_channel",
+    "private.writes_in_team_chat",
+  ],
+);
+
+console.log("\n7. Taking the client off");
 await as(
   OWNER,
   "delete from public.app_work_project_clients where client_id = $1",
@@ -484,7 +655,7 @@ check(
   [],
 );
 
-console.log("\n7. Forgot password");
+console.log("\n8. Forgot password");
 const ask = (email, ip = "one") =>
   row("select public.app_password_reset_ask($1, $2)", [email, ip]);
 const pending = (account) =>

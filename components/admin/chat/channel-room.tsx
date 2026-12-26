@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import { Search, UsersRound } from "lucide-react";
+import { Search } from "lucide-react";
 
 import {
   loadChannelMessages,
@@ -13,14 +13,10 @@ import {
   sendTeamMessage,
 } from "@/app/(admin)/chat/actions";
 import { ChatRoom } from "@/components/admin/chat/chat-room";
-import { Face } from "@/components/admin/work/face";
+import { PeopleList } from "@/components/admin/chat/people-list";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
+import type { ChatManage } from "@/lib/chat/channels";
 import {
   channelRoom,
   type ChatDraft,
@@ -28,17 +24,6 @@ import {
 } from "@/lib/chat/messages";
 import type { ChatPerson } from "@/lib/chat/people";
 import { useCurrentScope } from "@/lib/hooks/use-search-scope";
-
-const seenFormat = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric",
-  month: "short",
-  hour: "2-digit",
-  minute: "2-digit",
-  timeZone: "Asia/Karachi",
-});
-
-const lastSeen = (time: string | null) =>
-  time ? seenFormat.format(new Date(time)) : null;
 
 // Team chat (no channel id), a team channel or a client chat.
 export function ChannelRoom({
@@ -49,6 +34,7 @@ export function ChannelRoom({
   actions,
   me,
   owner = false,
+  manage = null,
   people,
   initial,
   hasEarlier,
@@ -63,6 +49,8 @@ export function ChannelRoom({
   actions?: React.ReactNode;
   me: string;
   owner?: boolean;
+  // Set for the Super Admin, who can take people out of the chat.
+  manage?: ChatManage | null;
   people: ChatPerson[];
   initial: ChatMessage[];
   hasEarlier: boolean;
@@ -151,7 +139,13 @@ export function ChannelRoom({
               <Search />
             </Button>
           ) : null}
-          <PeopleList crowd={crowd} me={me} />
+          <PeopleList
+            crowd={crowd}
+            me={me}
+            room={room}
+            title={title}
+            manage={manage}
+          />
           {actions}
         </>
       )}
@@ -189,56 +183,5 @@ function FindBox({
         className="h-10 pl-9 md:h-9 [&::-webkit-search-cancel-button]:hidden"
       />
     </div>
-  );
-}
-
-function PeopleList({ crowd, me }: { crowd: ChatPerson[]; me: string }) {
-  return (
-    <Popover>
-      <PopoverTrigger asChild>
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          className="max-md:h-10"
-          aria-label={`${crowd.length} people in this chat`}
-        >
-          <UsersRound />
-          {crowd.length}
-          <span className="max-sm:hidden">
-            {crowd.length === 1 ? "person" : "people"}
-          </span>
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent
-        align="end"
-        collisionPadding={12}
-        className="max-h-80 w-72 overflow-y-auto p-2"
-      >
-        <ul>
-          {[...crowd]
-            .sort((a, b) => Number(b.online) - Number(a.online))
-            .map((person) => (
-              <li
-                key={person.id}
-                className="flex items-center gap-2.5 px-2 py-1.5 text-sm"
-              >
-                <Face
-                  big
-                  name={person.name}
-                  photo={person.photo}
-                  online={person.online}
-                />
-                <span className="min-w-0 flex-1 truncate">
-                  {person.id === me ? "You" : person.name}
-                </span>
-                <span className="text-muted-foreground shrink-0 text-xs tabular-nums">
-                  {person.online ? "Online" : lastSeen(person.seenAt)}
-                </span>
-              </li>
-            ))}
-        </ul>
-      </PopoverContent>
-    </Popover>
   );
 }

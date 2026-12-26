@@ -9,7 +9,7 @@ import { ChannelRoom } from "@/components/admin/chat/channel-room";
 import { RoomPicker } from "@/components/admin/chat/room-list";
 import { Button } from "@/components/ui/button";
 import { requireViewer } from "@/data/auth";
-import { getRooms } from "@/data/chat-rooms";
+import { getChatManage, getRooms } from "@/data/chat-rooms";
 import { getChannels, getChatPeople, getMessages } from "@/data/team-chat";
 import { channelRoom } from "@/lib/chat/messages";
 import { isUuid } from "@/lib/projects/validation";
@@ -38,6 +38,7 @@ export default async function ChannelPage({ params }: Props) {
     getRooms(viewer),
   ]);
   const { project } = channel;
+  const manage = await getChatManage(channelRoom(channelId), rooms, !project);
 
   return (
     <CanChangeHere on={canChange(viewer, project ? "projects" : "chat")}>
@@ -70,6 +71,7 @@ export default async function ChannelPage({ params }: Props) {
         }
         me={viewer.id}
         owner={viewer.role === "owner"}
+        manage={manage}
         people={people}
         initial={messages}
         hasEarlier={hasEarlier}
