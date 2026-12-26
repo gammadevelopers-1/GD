@@ -2,6 +2,7 @@
 
 import { spawn } from "node:child_process";
 import { connect } from "node:net";
+import { parseEnv } from "node:util";
 import {
   existsSync,
   mkdirSync,
@@ -32,6 +33,18 @@ const ACCOUNTS = [
   ["d0f00000-0000-4000-8000-000000000003", "member@gamma.test", "Other Member"],
 ];
 export const PASSWORD = "Demo-12345678";
+
+const env = existsSync(".env.local")
+  ? parseEnv(readFileSync(".env.local", "utf8"))
+  : {};
+const realTo = (env.PORTAL_REAL_EMAIL_TO ?? "")
+  .toLowerCase()
+  .split(/[\s,]+/)
+  .filter(Boolean);
+const realEmail =
+  realTo.length && env.RESEND_API_KEY && env.NOTIFICATIONS_FROM
+    ? { key: env.RESEND_API_KEY, from: env.NOTIFICATIONS_FROM, to: realTo }
+    : null;
 
 if (realGoogle) {
   const keys = existsSync(".env.local")
@@ -112,6 +125,7 @@ const gateway = await startGateway({
   port: PORT,
   restPort: PORT + 2,
   folder: FOLDER,
+  realEmail,
 });
 
 console.log(`
@@ -121,7 +135,7 @@ Sign in at   http://localhost:${SITE_PORT}/login
   No sales   member@gamma.test    ${PASSWORD}
 
 Emails       http://localhost:${PORT}/outbox
-Calendar     ${realGoogle ? "the real Google Calendar, with no made up leads" : `http://localhost:${PORT}/google`}
+${realEmail ? `  Really sent to ${realEmail.to.join(", ")}\n` : ""}Calendar     ${realGoogle ? "the real Google Calendar, with no made up leads" : `http://localhost:${PORT}/google`}
 `);
 
 const siteCommand = ["next", "dev", "-p", String(SITE_PORT)];

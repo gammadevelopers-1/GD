@@ -72,7 +72,7 @@ Everything about a prospect on one page, from the first LinkedIn message to the 
 - A call cannot be booked without the context, and cannot be closed without notes and one next step.
 - Calls booked here and on `/book` share one calendar, so a slot is never taken twice.
 
-To try it on a laptop, run `npm run dev:portal`. It starts its own database with made up leads, a fake inbox and a fake Google Calendar, and prints the logins. Nothing reaches the live site and no real emails go out. Add `-- --reset` to start clean.
+To try it on a laptop, run `npm run dev:portal`. It starts its own database with made up leads, a fake inbox and a fake Google Calendar, and prints the logins. Nothing reaches the live site and no real emails go out. To get real emails in your own inbox, put `PORTAL_REAL_EMAIL_TO=you@example.com` in `.env.local` next to the Resend key; everyone else's mail stays on the laptop. Add `-- --reset` to start clean.
 
 To try it with a real Google Calendar, add `http://localhost:3000/api/sales/google/callback` to the same Google keys, put `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `.env.local` and run `npm run dev:portal -- --google`. It has its own empty database, so no made up calls land in the calendar.
 

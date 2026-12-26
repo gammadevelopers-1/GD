@@ -39,7 +39,8 @@ const publicUser = (row) => ({
   updated_at: row.updated_at,
 });
 
-export function startGateway({ port, restPort, folder }) {
+// realEmail: { key, from, to } sends the mail for real, only to the addresses in "to".
+export function startGateway({ port, restPort, folder, realEmail = null }) {
   const outbox = `${folder}/outbox`;
   const files = `${folder}/files`;
   mkdirSync(outbox, { recursive: true });
@@ -270,11 +271,28 @@ export function startGateway({ port, restPort, folder }) {
       .reverse()
       .map((file) => {
         const mail = JSON.parse(readFileSync(`${outbox}/${file}`, "utf8"));
-        return `<li><a href="/outbox/${file.replace(".json", "")}"><b>${escape(mail.subject)}</b><br><small>to ${escape(mail.to.join(", "))}</small></a></li>`;
+        return `<li><a href="/outbox/${file.replace(".json", "")}"><b>${escape(mail.subject)}</b><br><small>to ${escape(mail.to.join(", "))}${mail.sent ? ", really sent" : ""}</small></a></li>`;
       });
     return `<!doctype html><meta name="viewport" content="width=device-width"><title>Local emails</title>
 <style>body{font:15px system-ui;max-width:680px;margin:40px auto;padding:0 16px}li{list-style:none;border-top:1px solid #ddd}ul{padding:0}a{display:block;padding:12px 0;color:#14171a;text-decoration:none}</style>
-<h1>Local emails</h1><p>Nothing here was really sent.</p><ul>${rows.join("") || "<li>No emails yet.</li>"}</ul>`;
+<h1>Local emails</h1><p>These stay on this laptop, apart from the ones marked really sent.</p><ul>${rows.join("") || "<li>No emails yet.</li>"}</ul>`;
+  }
+
+  async function sendForReal(mail) {
+    const name = mail.from.split("<")[0].trim();
+    const address = /<([^>]+)>/.exec(realEmail.from)?.[1] ?? realEmail.from;
+    const response = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${realEmail.key}`,
+      },
+      body: JSON.stringify({
+        ...mail,
+        from: name ? `${name} <${address}>` : address,
+      }),
+    });
+    return { status: response.status, json: await response.json() };
   }
 
   async function answer(request, url, raw) {
@@ -296,9 +314,24 @@ export function startGateway({ port, restPort, folder }) {
     if (path === "/emails") {
       const mail = JSON.parse(raw.toString("utf8"));
       const id = String(Date.now()) + Math.random().toString(16).slice(2, 6);
-      writeFileSync(`${outbox}/${id}.json`, JSON.stringify(mail, null, 2));
-      console.log(`email  ${mail.subject}  to ${mail.to.join(", ")}`);
-      return { json: { id } };
+      const real = mail.to.every((to) =>
+        realEmail?.to.includes(to.toLowerCase()),
+      );
+      const result = real
+        ? await sendForReal(mail).catch((error) => ({
+            status: 502,
+            json: { message: error.message },
+          }))
+        : { json: { id } };
+      const sent = real && result.status < 300;
+      writeFileSync(
+        `${outbox}/${id}.json`,
+        JSON.stringify({ ...mail, sent }, null, 2),
+      );
+      console.log(
+        `email  ${mail.subject}  to ${mail.to.join(", ")}  ${sent ? "really sent" : real ? `not sent: ${result.json?.message}` : "only saved here"}`,
+      );
+      return result;
     }
     if (path === "/outbox") return { html: inbox() };
     const mail = /^\/outbox\/(\w+)$/.exec(path);
