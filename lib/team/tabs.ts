@@ -3,6 +3,7 @@ import {
   CalendarCheck,
   CalendarDays,
   CalendarRange,
+  ChartNoAxesColumn,
   CircleGauge,
   Files,
   FolderKanban,
@@ -104,6 +105,14 @@ export const TABS: Tab[] = [
     icon: CalendarCheck,
     group: "Employees",
     fixed: "open",
+  },
+  {
+    key: "performance",
+    label: "Performance",
+    href: "/performance",
+    icon: ChartNoAxesColumn,
+    group: "Employees",
+    fixed: "owner",
   },
   {
     key: "chat",

@@ -22,6 +22,9 @@ export type PeopleSettings = {
   leavesPerYear: number;
   salaryDay: number | null;
   workDays: number[];
+  // "10:00", Pakistan time.
+  dayStarts: string;
+  dayEnds: string;
 };
 
 export const WEEK_DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];

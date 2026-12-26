@@ -13,13 +13,15 @@ export const getPeopleSettings = cache(async (): Promise<PeopleSettings> => {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("app_people_settings")
-    .select("leaves_per_year, salary_day, work_days")
+    .select("leaves_per_year, salary_day, work_days, day_starts, day_ends")
     .single();
   if (error) throw new Error("The attendance settings could not be loaded.");
   return {
     leavesPerYear: Number(data.leaves_per_year),
     salaryDay: data.salary_day ? Number(data.salary_day) : null,
     workDays: (data.work_days as number[]).map(Number),
+    dayStarts: String(data.day_starts).slice(0, 5),
+    dayEnds: String(data.day_ends).slice(0, 5),
   };
 });
 

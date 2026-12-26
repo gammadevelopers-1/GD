@@ -20,6 +20,7 @@ const protectedRoots = [
   "/documents",
   "/employees",
   "/attendance",
+  "/performance",
   "/leads",
 ];
 

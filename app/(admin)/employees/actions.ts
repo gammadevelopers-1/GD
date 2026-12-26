@@ -167,7 +167,7 @@ export async function savePeopleSettings(
   settings: PeopleSettings,
 ): Promise<SimpleFormState> {
   await requireRole(["owner"]);
-  const { leavesPerYear, salaryDay } = settings;
+  const { leavesPerYear, salaryDay, dayStarts, dayEnds } = settings;
   const workDays = [...new Set(settings.workDays)].sort();
   const between = (value: number, low: number, high: number) =>
     Number.isInteger(value) && value >= low && value <= high;
@@ -178,6 +178,10 @@ export async function savePeopleSettings(
     return formError("The salary date must be from 1 to 31.");
   if (!areWorkDays(workDays))
     return formError("Choose at least one working day.");
+  if (![dayStarts, dayEnds].every((time) => /^\d{2}:\d{2}$/.test(time)))
+    return formError("Choose when the working day starts and ends.");
+  if (dayStarts >= dayEnds)
+    return formError("The working day must end after it starts.");
 
   const supabase = await createClient();
   const { error } = await supabase
@@ -186,10 +190,12 @@ export async function savePeopleSettings(
       leaves_per_year: leavesPerYear,
       salary_day: salaryDay,
       work_days: workDays,
+      day_starts: dayStarts,
+      day_ends: dayEnds,
     })
     .eq("id", true);
   if (error) return formError("That could not be saved.");
-  for (const path of ["/settings", "/employees", "/attendance"])
+  for (const path of ["/settings", "/employees", "/attendance", "/performance"])
     revalidatePath(path);
   return formSuccess("Saved.");
 }

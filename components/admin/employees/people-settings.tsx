@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { savePeopleSettings } from "@/app/(admin)/employees/actions";
 import { WorkDays } from "@/components/admin/employees/work-days";
+import { TimePicker } from "@/components/admin/sales/controls";
 import { SaveBar } from "@/components/admin/save-bar";
 import { Input } from "@/components/ui/input";
 import { toast } from "@/components/ui/sonner";
@@ -15,6 +16,8 @@ export function PeopleSettingsForm({ settings }: { settings: PeopleSettings }) {
     leaves: String(settings.leavesPerYear),
     salaryDay: String(settings.salaryDay ?? ""),
     days: settings.workDays.map(String).sort(),
+    starts: settings.dayStarts,
+    ends: settings.dayEnds,
   };
   const [values, setValues] = useState(saved);
   const [problem, setProblem] = useState<string | null>(null);
@@ -27,6 +30,8 @@ export function PeopleSettingsForm({ settings }: { settings: PeopleSettings }) {
         leavesPerYear: values.leaves.trim() ? Number(values.leaves) : NaN,
         salaryDay: values.salaryDay.trim() ? Number(values.salaryDay) : null,
         workDays: values.days.map(Number),
+        dayStarts: values.starts,
+        dayEnds: values.ends,
       });
       setProblem(result.status === "error" ? result.message : null);
       if (result.status === "success") toast.success("Saved.");
@@ -73,6 +78,22 @@ export function PeopleSettingsForm({ settings }: { settings: PeopleSettings }) {
           <WorkDays
             value={values.days}
             onChange={(days) => setValues({ ...values, days })}
+          />
+        </div>
+        <div className="space-y-1.5">
+          <span className="block text-[13px] font-medium">Day starts</span>
+          <TimePicker
+            label="Day starts"
+            value={values.starts}
+            onChange={(starts) => setValues({ ...values, starts })}
+          />
+        </div>
+        <div className="space-y-1.5">
+          <span className="block text-[13px] font-medium">Day ends</span>
+          <TimePicker
+            label="Day ends"
+            value={values.ends}
+            onChange={(ends) => setValues({ ...values, ends })}
           />
         </div>
       </div>
