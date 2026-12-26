@@ -9,13 +9,12 @@ export const metadata: Metadata = { title: "Announcements" };
 
 export default async function AnnouncementsPage() {
   const viewer = await requireViewer();
-  const { announcements, team } = await getAnnouncements(viewer);
+  const announcements = await getAnnouncements(viewer);
   return (
     <div className="mx-auto max-w-6xl">
       <ReadAll />
       <AnnouncementsScreen
         announcements={announcements}
-        team={team}
         owner={viewer.role === "owner"}
       />
     </div>

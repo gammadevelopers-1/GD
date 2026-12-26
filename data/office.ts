@@ -15,38 +15,40 @@ export const getNewAnnouncements = cache(async () => {
   );
 });
 
-export async function getAnnouncements(viewer: Viewer): Promise<{
-  announcements: Announcement[];
-  team: number;
-}> {
+export async function getAnnouncements(
+  viewer: Viewer,
+): Promise<Announcement[]> {
   const supabase = await createClient();
   const [{ data, error }, members] = await Promise.all([
     supabase
       .from("app_announcements")
       .select(
-        "id, body, created_by, created_at, reads:app_announcement_reads(profile_id)",
+        "id, body, created_by, created_at, reads:app_announcement_reads(profile_id, read_at)",
       )
       .order("created_at", { ascending: false })
       .limit(200),
     getTeamDirectory(viewer),
   ]);
   if (error) throw new Error("The announcements could not be loaded.");
-  const active = new Set(
-    members.filter((member) => member.isActive).map((member) => member.id),
-  );
-  return {
-    // Everyone but the writer.
-    team: Math.max(0, active.size - 1),
-    announcements: data.map((row) => ({
+  const active = members.filter((member) => member.isActive);
+  return data.map((row) => {
+    const team = active.filter((member) => member.id !== row.created_by);
+    const readAt = new Map(
+      row.reads.map((read) => [String(read.profile_id), String(read.read_at)]),
+    );
+    return {
       id: String(row.id),
       body: String(row.body),
       createdAt: String(row.created_at),
-      readBy: row.reads.filter(
-        ({ profile_id }) =>
-          profile_id !== row.created_by && active.has(profile_id),
-      ).length,
-    })),
-  };
+      team: team.length,
+      readers: team
+        .flatMap(({ id, fullName, photo }) => {
+          const at = readAt.get(id);
+          return at ? [{ id, name: fullName, photo, readAt: at }] : [];
+        })
+        .sort((a, b) => Date.parse(a.readAt) - Date.parse(b.readAt)),
+    };
+  });
 }
 
 // Titles only. A value leaves the database when someone opens it.

@@ -16,6 +16,7 @@ import {
   FormField,
 } from "@/components/admin/sales/controls";
 import { Problem } from "@/components/admin/sales/parts";
+import { Face } from "@/components/admin/work/face";
 import { Button } from "@/components/ui/button";
 import { DialogFooter } from "@/components/ui/dialog";
 import { Spinner } from "@/components/ui/spinner";
@@ -35,11 +36,9 @@ const dateFormat = new Intl.DateTimeFormat("en-GB", {
 
 export function AnnouncementsScreen({
   announcements,
-  team,
   owner,
 }: {
   announcements: Announcement[];
-  team: number;
   owner: boolean;
 }) {
   const [writing, setWriting] = useState(false);
@@ -65,7 +64,7 @@ export function AnnouncementsScreen({
       {announcements.length ? (
         <ul className="space-y-3">
           {announcements.map((item) => (
-            <Post key={item.id} item={item} team={team} owner={owner} />
+            <Post key={item.id} item={item} owner={owner} />
           ))}
         </ul>
       ) : (
@@ -145,15 +144,7 @@ function WriteForm({ onDone }: { onDone: () => void }) {
   );
 }
 
-function Post({
-  item,
-  team,
-  owner,
-}: {
-  item: Announcement;
-  team: number;
-  owner: boolean;
-}) {
+function Post({ item, owner }: { item: Announcement; owner: boolean }) {
   const [asking, setAsking] = useState(false);
   const [busy, start] = useTransition();
 
@@ -184,23 +175,39 @@ function Post({
           {dateFormat.format(new Date(item.createdAt))}
         </span>
         {owner ? (
-          <>
-            <span>
-              Read by {item.readBy} of {team}
-            </span>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              aria-label="Delete announcement"
-              className="-mr-2 size-10 md:size-8"
-              onClick={() => setAsking(true)}
-            >
-              <Trash2 />
-            </Button>
-          </>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            aria-label="Delete announcement"
+            className="-mr-2 size-10 md:size-8"
+            onClick={() => setAsking(true)}
+          >
+            <Trash2 />
+          </Button>
         ) : null}
       </div>
+      {owner ? (
+        <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-black/[0.06] pt-3 text-[13px]">
+          <span className="text-muted-foreground tabular-nums">
+            Read by {item.readers.length} of {item.team}
+          </span>
+          {item.readers.length ? (
+            <ul className="contents">
+              {item.readers.map((reader) => (
+                <li
+                  key={reader.id}
+                  title={`Read ${dateFormat.format(new Date(reader.readAt))}`}
+                  className="flex min-w-0 items-center gap-2"
+                >
+                  <Face name={reader.name} photo={reader.photo} />
+                  <span className="truncate font-medium">{reader.name}</span>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </div>
+      ) : null}
       <ConfirmDialog
         open={asking}
         onClose={() => setAsking(false)}

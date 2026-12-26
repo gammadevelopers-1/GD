@@ -1,8 +1,17 @@
+export type Reader = {
+  id: string;
+  name: string;
+  photo: string | null;
+  readAt: string;
+};
+
 export type Announcement = {
   id: string;
   body: string;
   createdAt: string;
-  readBy: number;
+  // First to read comes first. The writer is not counted.
+  readers: Reader[];
+  team: number;
 };
 
 export const ANNOUNCEMENT_MAX = 2000;
