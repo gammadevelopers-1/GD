@@ -12,7 +12,7 @@ export function buildClientInviteEmail({
   const firstName = fullName.split(/\s+/)[0] ?? fullName;
 
   return {
-    subject: `${projectName} — your Gamma Developers project`,
+    subject: `Follow ${projectName} with Gamma Developers`,
     body: [
       `Hi ${firstName},`,
       "",
@@ -20,7 +20,7 @@ export function buildClientInviteEmail({
       "",
       "Set a password using the link below, then sign in with this email address and the password you chose.",
       "",
-      `— ${invitedBy}`,
+      invitedBy,
     ].join("\n"),
   };
 }
@@ -37,7 +37,7 @@ export function buildClientReturnEmail({
   const firstName = fullName.split(/\s+/)[0] ?? fullName;
 
   return {
-    subject: `${projectName} — added to your Gamma Developers portal`,
+    subject: `${projectName} is now on your Gamma Developers page`,
     body: [
       `Hi ${firstName},`,
       "",
@@ -45,7 +45,7 @@ export function buildClientReturnEmail({
       "",
       "Sign in with the email address and password you already use. Your password has not changed.",
       "",
-      `— ${invitedBy}`,
+      invitedBy,
     ].join("\n"),
   };
 }

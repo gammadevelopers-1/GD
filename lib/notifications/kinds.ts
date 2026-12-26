@@ -6,9 +6,22 @@ export const BELL_KINDS = [
   "sales_follow_up",
   "task_chat",
   "task_people",
+  "channel_people",
+  "announcement",
 ] as const;
 
-// Team chat shows a count in the sidebar, so it stays out of the bell list.
-export const NEEDED_KINDS = [...BELL_KINDS, "team_chat"] as const;
+// Team chat and channels show a count on the chat button, so they stay out of the bell list.
+export const NEEDED_KINDS = [
+  ...BELL_KINDS,
+  "team_chat",
+  "channel_chat",
+] as const;
+
+// Everyone can get these, whatever tabs they have.
+export const OPEN_KINDS: readonly string[] = [
+  "channel_chat",
+  "channel_people",
+  "announcement",
+];
 
 export type NotificationKind = (typeof NEEDED_KINDS)[number];

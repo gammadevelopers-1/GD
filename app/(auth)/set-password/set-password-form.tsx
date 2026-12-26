@@ -51,7 +51,7 @@ export function SetPasswordForm({
       {email ? (
         <label className="block space-y-2">
           <span className="text-[13px] font-medium text-white/70">
-            Your work email
+            {kind === "client" ? "Your email" : "Your work email"}
           </span>
           <Input
             variant="bare"

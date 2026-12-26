@@ -41,8 +41,8 @@ export function ShellBell({ viewer }: { viewer: Viewer }) {
 }
 
 async function ChatCount() {
-  const { teamUnread } = await getMessageInbox();
-  return <ChatButton unread={teamUnread} />;
+  const { chatUnread } = await getMessageInbox();
+  return <ChatButton unread={chatUnread} />;
 }
 
 async function TaskCount() {

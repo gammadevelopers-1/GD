@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { getViewer } from "@/data/auth";
+import { getChatter } from "@/data/team-chat";
 import { CHAT_BUCKET, isChatPath } from "@/lib/chat/messages";
 import { createClient } from "@/lib/supabase/server";
 
@@ -13,7 +13,7 @@ export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const path = searchParams.get("path") ?? "";
   const name = searchParams.get("name")?.slice(0, 200);
-  const viewer = isChatPath(path) ? await getViewer() : null;
+  const viewer = isChatPath(path) ? await getChatter() : null;
   if (!viewer) return new NextResponse("Not found", { status: 404 });
 
   const supabase = await createClient();

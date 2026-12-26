@@ -24,6 +24,7 @@
     "test:sales": "node scripts/sales-check.mjs",
     "test:tasks": "node scripts/tasks-check.mjs",
     "test:company": "node scripts/company-check.mjs",
+    "test:clients": "node scripts/clients-check.mjs",
     "jobs:yc": "node scripts/yc-boards.mjs && prettier --write lib/sales/yc-boards.ts"
   },
   "dependencies": {

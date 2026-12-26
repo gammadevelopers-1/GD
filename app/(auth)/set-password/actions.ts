@@ -77,14 +77,14 @@ export async function setPassword(
     return { error: "That password was not accepted. Try a different one." };
   }
 
-  await supabase.rpc(
-    isClient ? "app_client_password_set" : "app_member_activated",
-  );
-  await supabase.auth.signOut();
+  // A client goes straight in and stays signed in.
+  if (isClient) {
+    await supabase.rpc("app_client_password_set");
+    await supabase.rpc("app_client_signed_in");
+    redirect("/portal");
+  }
 
-  redirect(
-    isClient
-      ? "/portal/sign-in?reason=password-set"
-      : "/login?reason=password-set",
-  );
+  await supabase.rpc("app_member_activated");
+  await supabase.auth.signOut();
+  redirect("/login?reason=password-set");
 }

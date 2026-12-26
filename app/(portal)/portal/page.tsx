@@ -1,11 +1,58 @@
+import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { getPortalProjects, requirePortalAccess } from "@/data/portal";
+import { getClientWork } from "@/data/project-clients";
+import { getChatPeople, getMessages } from "@/data/team-chat";
+import { ClientScreen } from "@/components/portal/work/client-screen";
 import { PortalProjectCard } from "@/components/portal/portal-project-card";
 import { PortalTopBar } from "@/components/portal/portal-header";
+import { channelRoom } from "@/lib/chat/messages";
+import { isUuid } from "@/lib/projects/validation";
+import { readTheme, THEME_COOKIE } from "@/lib/theme";
+import { todayDay } from "@/lib/work/tasks";
 
-export default async function PortalIndexPage() {
+export const metadata: Metadata = { title: "Your project" };
+
+async function getChat(channelId: string | null) {
+  if (!channelId) return null;
+  const [{ messages, hasEarlier }, people] = await Promise.all([
+    getMessages(channelId),
+    getChatPeople(channelRoom(channelId)),
+  ]);
+  return { id: channelId, messages, hasEarlier, people };
+}
+
+export default async function PortalIndexPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ project?: string }>;
+}) {
   const viewer = await requirePortalAccess();
-  const projects = await getPortalProjects();
+  const { project: asked } = await searchParams;
+  const [work, projects] = await Promise.all([
+    getClientWork(asked && isUuid(asked) ? asked : null),
+    getPortalProjects(),
+  ]);
+
+  if (work.project) {
+    const [chat, cookieStore] = await Promise.all([
+      getChat(work.channelId),
+      cookies(),
+    ]);
+    return (
+      <ClientScreen
+        key={work.project.id}
+        me={viewer.id}
+        project={work.project}
+        work={work}
+        today={todayDay()}
+        chat={chat}
+        older={projects.map(({ publicId, name }) => ({ id: publicId, name }))}
+        theme={readTheme(cookieStore.get(THEME_COOKIE)?.value)}
+      />
+    );
+  }
 
   if (projects.length === 1) redirect(`/portal/${projects[0].publicId}`);
 

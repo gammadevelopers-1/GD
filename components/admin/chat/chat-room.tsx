@@ -141,6 +141,7 @@ function typingText(people: ChatPerson[]) {
 export function ChatRoom({
   title,
   heading: Heading = "h2",
+  before,
   people: renderPeople,
   crowd: firstCrowd = NOBODY,
   memberIds,
@@ -160,6 +161,8 @@ export function ChatRoom({
 }: {
   title: string;
   heading?: "h1" | "h2";
+  // Shown in front of the title.
+  before?: React.ReactNode;
   people: (crowd: ChatPerson[]) => React.ReactNode;
   crowd?: ChatPerson[];
   memberIds?: string[];
@@ -725,8 +728,9 @@ export function ChatRoom({
       }}
     >
       <header className="flex h-14 shrink-0 items-center gap-3 border-b border-black/[0.07] bg-white/70 px-4">
+        {before}
         <div className="min-w-0 flex-1">
-          <Heading className="text-[15px] leading-5 font-semibold">
+          <Heading className="truncate text-[15px] leading-5 font-semibold">
             {title}
           </Heading>
           {open && (writing.length || online) ? (

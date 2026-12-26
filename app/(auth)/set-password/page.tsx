@@ -44,7 +44,9 @@ export default async function SetPasswordPage({
           Set your password
         </h1>
         <p className="mt-3 text-sm leading-6 text-white/40">
-          You will sign in with your work email and this password from now on.
+          {isClient
+            ? "Your project opens right after this, and you stay signed in."
+            : "You will sign in with your work email and this password from now on."}
         </p>
 
         {alreadySet ? (

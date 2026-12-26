@@ -10,6 +10,7 @@ import {
   requireViewer,
   VIEW_ONLY,
 } from "@/data/auth";
+import { channelFiles, getProjectChannel } from "@/data/team-chat";
 import {
   getTaskMessages,
   TASK_MESSAGE_COLUMNS,
@@ -468,7 +469,11 @@ export async function deleteProject(id: string): Promise<ActionResult> {
   if (!isUuid(id)) return fail("That project was not found.");
 
   const supabase = await createClient();
-  const files = await getFiles({ kind: "project", id });
+  const channel = await getProjectChannel(id);
+  const [files, chatFiles] = await Promise.all([
+    getFiles({ kind: "project", id }),
+    channel ? channelFiles(channel) : [],
+  ]);
   const { data, error } = await supabase
     .from("app_work_projects")
     .delete()
@@ -482,6 +487,7 @@ export async function deleteProject(id: string): Promise<ActionResult> {
   if (logos.length) after(() => removeStoragePaths(WORK_LOGOS_BUCKET, logos));
   const paths = files.map((file) => file.path);
   after(() => removeStoragePaths(WORK_FILES_BUCKET, paths));
+  after(() => removeStoragePaths(CHAT_BUCKET, chatFiles));
   refresh();
   return { ok: true };
 }

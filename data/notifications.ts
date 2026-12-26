@@ -4,6 +4,7 @@ import { cache } from "react";
 import {
   BELL_KINDS,
   NEEDED_KINDS,
+  OPEN_KINDS,
   type NotificationKind,
 } from "@/lib/notifications/kinds";
 import type { ChatFile } from "@/lib/chat/messages";
@@ -45,6 +46,7 @@ export type InboxMessage = {
 
 export type InboxChat = {
   taskId: string | null;
+  channelId: string | null;
   number: number | null;
   title: string;
   project: string | null;
@@ -56,12 +58,12 @@ export type InboxChat = {
 
 const INBOX_LIMIT = 30;
 
-const kindsFor = (viewer: Viewer) => (kind: NotificationKind) =>
-  kind === "team_chat"
-    ? canSee(viewer, "chat")
-    : kind.startsWith("task_")
-      ? canSee(viewer, "projects")
-      : canSeeSales(viewer);
+const kindsFor = (viewer: Viewer) => (kind: NotificationKind) => {
+  if (OPEN_KINDS.includes(kind)) return true;
+  if (kind === "team_chat") return canSee(viewer, "chat");
+  if (kind.startsWith("task_")) return canSee(viewer, "projects");
+  return canSeeSales(viewer);
+};
 
 export async function getNewsStamp(viewer: Viewer): Promise<string | null> {
   const supabase = await createClient();
@@ -88,6 +90,7 @@ export const getMessageInbox = cache(async () => {
   const inbox = (data ?? {}) as { at?: string; tags?: string[]; chats?: Row[] };
   const chats = (inbox.chats ?? []).map((row): InboxChat => ({
     taskId: row.task_id ? String(row.task_id) : null,
+    channelId: row.channel_id ? String(row.channel_id) : null,
     number: row.number ? Number(row.number) : null,
     title: row.title ? String(row.title) : "Team chat",
     project: row.project ? String(row.project) : null,
@@ -109,7 +112,8 @@ export const getMessageInbox = cache(async () => {
     at: inbox.at ?? null,
     tags: inbox.tags ?? [],
     chats,
-    teamUnread: sum(chats.filter((chat) => !chat.taskId)),
+    // Team chat and every channel.
+    chatUnread: sum(chats.filter((chat) => !chat.taskId)),
     tasksUnread: sum(chats.filter((chat) => chat.taskId)),
   };
 });
@@ -119,6 +123,16 @@ export async function getTaskUnread() {
   const { chats } = await getMessageInbox();
   return Object.fromEntries(
     chats.flatMap((chat) => (chat.taskId ? [[chat.taskId, chat.unread]] : [])),
+  ) as Record<string, number>;
+}
+
+// Unread messages by channel id, and under "team" for Team chat.
+export async function getChannelUnread() {
+  const { chats } = await getMessageInbox();
+  return Object.fromEntries(
+    chats.flatMap((chat) =>
+      chat.taskId ? [] : [[chat.channelId ?? "team", chat.unread]],
+    ),
   ) as Record<string, number>;
 }
 

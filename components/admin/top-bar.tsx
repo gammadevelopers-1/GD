@@ -52,7 +52,7 @@ export function ThemeButton() {
 }
 
 export function ChatButton({ unread }: { unread: number }) {
-  const active = usePathname() === "/chat";
+  const active = /^\/chat(\/|$)/.test(usePathname());
   return (
     <Tooltip>
       <TooltipTrigger asChild>
@@ -69,14 +69,14 @@ export function ChatButton({ unread }: { unread: number }) {
           <Link
             href="/chat"
             aria-current={active ? "page" : undefined}
-            aria-label={unread ? `Team chat, ${unread} unread` : "Team chat"}
+            aria-label={unread ? `Chat, ${unread} unread` : "Chat"}
           >
             <MessagesSquare />
             <TopBadge count={unread} />
           </Link>
         </Button>
       </TooltipTrigger>
-      <TooltipContent>Team chat</TooltipContent>
+      <TooltipContent>Chat</TooltipContent>
     </Tooltip>
   );
 }

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { getViewer } from "@/data/auth";
+import { getChatter } from "@/data/team-chat";
 import { createClient } from "@/lib/supabase/server";
 
 export const runtime = "nodejs";
@@ -10,7 +10,7 @@ const HOUR = 60 * 60;
 
 export async function GET(request: Request) {
   const path = new URL(request.url).searchParams.get("path") ?? "";
-  if (!path || !(await getViewer()))
+  if (!path || !(await getChatter()))
     return new NextResponse("Not found", { status: 404 });
 
   const supabase = await createClient();

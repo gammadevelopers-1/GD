@@ -38,7 +38,8 @@ export type ChatDraft = {
   replyTo: string | null;
 };
 
-export type ChatRoomId = "team" | (string & {});
+// "team", "channel/<id>", or the id of a task.
+export type ChatRoomId = "team" | `channel/${string}` | (string & {});
 
 export const CHAT_BUCKET = "app-chat-files";
 export const CHAT_FILE_MAX = 50 * 1024 * 1024;
@@ -47,11 +48,26 @@ export const QUICK_EMOJIS = ["👍", "❤️", "😂", "😮", "😢", "🙏"];
 
 const UUID = /^[0-9a-f-]{36}$/i;
 
+export const channelRoom = (id: string): ChatRoomId => `channel/${id}`;
+
+export function roomKind(room: string) {
+  if (room === "team") return "team" as const;
+  const [first, id, ...rest] = room.split("/");
+  if (first === "channel" && UUID.test(id ?? "") && !rest.length)
+    return "channel" as const;
+  return UUID.test(room) ? ("task" as const) : null;
+}
+
+export const roomHref = (channelId: string | null) =>
+  channelId ? `/chat/${channelId}` : "/chat";
+
 export function isChatPath(path: string) {
   const parts = path.split("/");
   const inRoom =
     (parts[0] === "team" && parts.length === 3) ||
-    (parts[0] === "task" && parts.length === 4 && UUID.test(parts[1]));
+    (["task", "channel"].includes(parts[0]) &&
+      parts.length === 4 &&
+      UUID.test(parts[1]));
   return (
     inRoom &&
     UUID.test(parts[parts.length - 2]) &&

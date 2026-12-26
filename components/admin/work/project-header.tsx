@@ -1,9 +1,18 @@
 "use client";
 
 import { useState } from "react";
-import { FolderOpen, Pencil, Trash2 } from "lucide-react";
+import {
+  FolderOpen,
+  Handshake,
+  MessagesSquare,
+  Pencil,
+  Trash2,
+} from "lucide-react";
 
+import { AheadLink } from "@/components/admin/ahead";
 import { WriteOnly } from "@/components/admin/can-change";
+import { UnreadCount } from "@/components/admin/nav-count";
+import { ClientDialog } from "@/components/admin/work/client-dialog";
 import {
   DeleteProjectDialog,
   EditProjectDialog,
@@ -17,6 +26,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import type { ProjectClient } from "@/lib/clients/work";
 import type { WorkProject } from "@/lib/work/tasks";
 
 export function ProjectHeader({
@@ -24,17 +34,23 @@ export function ProjectHeader({
   taskCount,
   canDelete,
   resources,
+  clients,
+  chat,
 }: {
   project: WorkProject;
   taskCount: number;
   canDelete: boolean;
   resources: ProjectResources;
+  // null for everyone but the Super Admin.
+  clients: ProjectClient[] | null;
+  // The chat with the client, once there is one.
+  chat: { id: string; unread: number } | null;
 }) {
   const [renamed, setRenamed] = useState<string | null>(null);
   const project = { ...saved, name: renamed ?? saved.name };
-  const [open, setOpen] = useState<"edit" | "delete" | "resources" | null>(
-    null,
-  );
+  const [open, setOpen] = useState<
+    "edit" | "delete" | "resources" | "client" | null
+  >(null);
   const show = (name: typeof open) => (on: boolean) =>
     setOpen(on ? name : null);
 
@@ -93,8 +109,31 @@ export function ProjectHeader({
           onClick={() => setOpen("resources")}
         >
           <FolderOpen />
-          <span className="max-sm:hidden">Resources</span>
+          <span className="max-lg:hidden">Resources</span>
         </Button>
+        {chat ? (
+          <Button asChild variant="outline" className="h-10 md:h-8">
+            <AheadLink href={`/chat/${chat.id}`} aria-label="Client chat">
+              <MessagesSquare />
+              <span className="max-lg:hidden">Client chat</span>
+              <UnreadCount count={chat.unread} />
+            </AheadLink>
+          </Button>
+        ) : null}
+        {clients ? (
+          <Button
+            type="button"
+            variant="outline"
+            aria-label={clients.length ? "Client" : "Invite client"}
+            className="h-10 md:h-8"
+            onClick={() => setOpen("client")}
+          >
+            <Handshake />
+            <span className="max-lg:hidden">
+              {clients.length ? "Client" : "Invite client"}
+            </span>
+          </Button>
+        ) : null}
       </div>
 
       <EditProjectDialog
@@ -115,6 +154,15 @@ export function ProjectHeader({
         open={open === "resources"}
         onOpenChange={show("resources")}
       />
+      {clients ? (
+        <ClientDialog
+          projectId={project.id}
+          projectName={project.name}
+          clients={clients}
+          open={open === "client"}
+          onClose={() => setOpen(null)}
+        />
+      ) : null}
     </div>
   );
 }

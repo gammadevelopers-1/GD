@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import {
   AlarmClock,
   Bell,
+  BellRing,
   CalendarCheck,
   CheckCheck,
   ListChecks,
@@ -13,6 +14,7 @@ import {
   NotebookPen,
   Repeat2,
   UserPlus,
+  UsersRound,
 } from "lucide-react";
 import { markNotificationsRead } from "@/app/(admin)/notifications/actions";
 import { TOP_ICON, TopBadge } from "@/components/admin/top-bar";
@@ -40,6 +42,9 @@ const ICONS: Record<NotificationKind, typeof Bell> = {
   task_chat: MessageCircle,
   task_people: UserPlus,
   team_chat: MessageCircle,
+  channel_chat: MessageCircle,
+  channel_people: UsersRound,
+  announcement: BellRing,
 };
 
 export function NotificationBell({ inbox }: { inbox: Inbox }) {

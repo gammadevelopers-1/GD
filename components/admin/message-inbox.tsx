@@ -6,6 +6,7 @@ import {
   ArrowUpRight,
   Check,
   CheckCheck,
+  Hash,
   MessagesSquare,
   Reply,
   SendHorizontal,
@@ -13,7 +14,11 @@ import {
 import { toast } from "sonner";
 
 import { AheadLink } from "@/components/admin/ahead";
-import { markChatRead, sendTeamMessage } from "@/app/(admin)/chat/actions";
+import {
+  markChatRead,
+  sendChannelMessage,
+  sendTeamMessage,
+} from "@/app/(admin)/chat/actions";
 import { sendTaskMessage } from "@/app/(admin)/tasks/actions";
 import { useTab } from "@/components/admin/can-change";
 import { Face } from "@/components/admin/work/face";
@@ -27,12 +32,24 @@ import {
 } from "@/components/ui/tooltip";
 import type { InboxChat } from "@/data/notifications";
 import { PANEL } from "@/lib/admin-ui";
-import { previewText } from "@/lib/chat/messages";
+import {
+  channelRoom,
+  previewText,
+  roomHref,
+  type ChatDraft,
+} from "@/lib/chat/messages";
 import { timeAgo } from "@/lib/projects/format";
 import { cn } from "@/lib/utils";
 import { taskCode } from "@/lib/work/tasks";
 
-const roomOf = (chat: InboxChat) => chat.taskId ?? "team";
+const roomOf = (chat: InboxChat) =>
+  chat.channelId ? channelRoom(chat.channelId) : (chat.taskId ?? "team");
+const sendTo = (chat: InboxChat, draft: ChatDraft) => {
+  if (chat.channelId) return sendChannelMessage(chat.channelId, draft);
+  return chat.taskId
+    ? sendTaskMessage(chat.taskId, draft)
+    : sendTeamMessage(draft);
+};
 const lastOf = (chat: InboxChat) => chat.messages.at(-1)?.id ?? "";
 
 export function MessageInbox({ chats }: { chats: InboxChat[] }) {
@@ -100,9 +117,13 @@ function Chat({
   onDone: (on: boolean) => void;
 }) {
   const router = useRouter();
-  const canWrite = useTab(chat.taskId ? "projects" : "chat").change;
+  // A chat with a project is a task chat or a client chat.
+  const canWrite = useTab(
+    chat.taskId || chat.project ? "projects" : "chat",
+  ).change;
+  const RoomIcon = chat.channelId ? Hash : MessagesSquare;
   const [text, setText] = useState("");
-  const href = chat.number ? `/tasks/${chat.number}` : "/chat";
+  const href = chat.number ? `/tasks/${chat.number}` : roomHref(chat.channelId);
   const name = chat.number
     ? `${taskCode(chat.number)} ${chat.title}`
     : chat.title;
@@ -122,9 +143,7 @@ function Chat({
     if (!body || done) return;
     onDone(true);
     const draft = { body, files: [], replyTo: null };
-    const result = await (
-      chat.taskId ? sendTaskMessage(chat.taskId, draft) : sendTeamMessage(draft)
-    ).catch(() => null);
+    const result = await sendTo(chat, draft).catch(() => null);
     if (!result?.ok) {
       onDone(false);
       toast.error(result?.error ?? "The message was not sent. Try again.");
@@ -153,7 +172,7 @@ function Chat({
                 {taskCode(chat.number)}
               </span>
             ) : (
-              <MessagesSquare className="text-muted-foreground size-4 shrink-0" />
+              <RoomIcon className="text-muted-foreground size-4 shrink-0" />
             )}
             <span className="truncate text-sm font-semibold">{chat.title}</span>
             <span className="bg-brand text-gd-ink grid h-5 min-w-5 shrink-0 place-items-center rounded-full px-1.5 text-[11px] leading-none font-semibold tabular-nums">

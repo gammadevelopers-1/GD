@@ -19,6 +19,18 @@ export function useTab(key: string) {
   return { see: Boolean(level), change: level === "write" };
 }
 
+// For a page whose own rule is not the one of its tab.
+export function CanChangeHere({
+  on,
+  children,
+}: {
+  on: boolean;
+  children: React.ReactNode;
+}) {
+  const { levels } = useContext(CanChange);
+  return <CanChange value={{ here: on, levels }}>{children}</CanChange>;
+}
+
 export function WriteOnly({ children }: { children: React.ReactNode }) {
   return useCanChange() ? children : null;
 }
