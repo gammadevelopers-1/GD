@@ -66,7 +66,10 @@ export function ShellTasks() {
   );
 }
 
-type Light = Pick<React.ComponentProps<typeof MeetingLight>, "place" | "about">;
+type Light = Pick<
+  React.ComponentProps<typeof MeetingLight>,
+  "place" | "about" | "who"
+>;
 
 async function SalesLight(props: Light) {
   const found = await getSoon();

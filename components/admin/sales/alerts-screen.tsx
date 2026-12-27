@@ -14,6 +14,7 @@ import {
 import { useTab, WriteOnly } from "@/components/admin/can-change";
 import { logMessage, markNoShow } from "@/app/(admin)/sales/actions";
 import { HoverLink, WaitIcon } from "@/components/admin/link-wait";
+import { rowOpen } from "@/components/admin/row-open";
 import { PushPrompt } from "@/components/admin/push-prompt";
 import { ask } from "@/components/admin/sales/ask";
 import { Choice } from "@/components/admin/sales/filter-bar";
@@ -325,8 +326,9 @@ function Band({
 }) {
   return (
     <li
+      {...rowOpen}
       className={cn(
-        "flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-2xl px-5 py-4",
+        "flex cursor-pointer flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-2xl px-5 py-4",
         className,
       )}
     >
@@ -334,6 +336,7 @@ function Band({
         <div className="flex min-w-0 items-center gap-2.5">
           {light ? <Light /> : null}
           <HoverLink
+            data-open
             href={href}
             className={cn(NAME, "text-lg leading-6 font-semibold")}
           >
@@ -601,13 +604,14 @@ function MessageRow({
   const link = cleanLinkedin(lead.linkedinUrl);
   return (
     <li
+      {...rowOpen}
       className={cn(
-        "flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 rounded-2xl px-4 py-3",
+        "flex cursor-pointer flex-wrap items-center justify-between gap-x-4 gap-y-2.5 rounded-2xl px-4 py-3",
         profile ? profileTint(profile.color) : "bg-muted",
       )}
     >
       <div className="min-w-0 flex-1 basis-48">
-        <HoverLink href={`/sales/people/${lead.id}`} className={NAME}>
+        <HoverLink data-open href={`/sales/people/${lead.id}`} className={NAME}>
           {lead.fullName || "No name"}
         </HoverLink>
         <p className="text-muted-foreground truncate text-[13px] leading-5 tabular-nums">

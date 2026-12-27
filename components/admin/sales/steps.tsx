@@ -29,6 +29,7 @@ import { useSave } from "@/components/admin/sales/use-save";
 import { useTick } from "@/components/admin/sales/use-tick";
 import { parseDate, serialiseDate } from "@/components/common/form-date-picker";
 import { HoverLink } from "@/components/admin/link-wait";
+import { rowOpen } from "@/components/admin/row-open";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { Calendar } from "@/components/ui/calendar";
@@ -198,6 +199,7 @@ function StepMeta({
     showPerson ? (
       <HoverLink
         key="name"
+        data-open
         href={`/sales/people/${step.personId}`}
         className="text-foreground font-medium underline-offset-4 hover:underline"
       >
@@ -353,8 +355,10 @@ export function StepRow({
 
   return (
     <div
+      {...(showPerson ? rowOpen : null)}
       className={cn(
         "group flex items-start gap-3 py-2.5 transition-opacity duration-150",
+        showPerson && "cursor-pointer",
         pending && "opacity-70",
       )}
     >

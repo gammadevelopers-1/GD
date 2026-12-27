@@ -33,7 +33,6 @@ export function FilterBar({
   keep = {},
   withStage,
   withCampaign = true,
-  warm,
   everyone,
   end,
 }: {
@@ -44,8 +43,6 @@ export function FilterBar({
   keep?: Record<string, string>;
   withStage?: boolean;
   withCampaign?: boolean;
-  // Warm leads filter on the follow up instead of the temperature.
-  warm?: boolean;
   // A Super Admin can look at the leads of one person.
   everyone?: boolean;
   end?: React.ReactNode;
@@ -87,7 +84,7 @@ export function FilterBar({
           options={options.team}
         />
       ) : null}
-      {warm ? (
+      {filters.follow ? (
         <Choice
           label="Follow up"
           value={filters.follow}
@@ -130,7 +127,7 @@ export function FilterBar({
           options={options.campaigns}
         />
       ) : null}
-      {warm ? null : (
+      {filters.temperature ? (
         <Choice
           label="Temperature"
           value={filters.temperature}
@@ -142,7 +139,7 @@ export function FilterBar({
             name: TEMPERATURE_LABEL[value],
           }))}
         />
-      )}
+      ) : null}
       {active ? (
         <Button
           type="button"

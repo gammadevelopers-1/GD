@@ -7,6 +7,7 @@ import { CalendarPlus, Flame, Plus } from "lucide-react";
 import { saveStep } from "@/app/(admin)/sales/actions";
 import { useCanChange, WriteOnly } from "@/components/admin/can-change";
 import { HoverLink } from "@/components/admin/link-wait";
+import { rowOpen } from "@/components/admin/row-open";
 import { FormDialog } from "@/components/admin/sales/controls";
 import { FilterBar } from "@/components/admin/sales/filter-bar";
 import { type Quick, StageCell } from "@/components/admin/sales/lead-cells";
@@ -168,8 +169,6 @@ export function WarmScreen({
           label="Warm leads"
           filters={filters}
           options={options}
-          withStage
-          warm
           everyone={everyone}
         />
       ) : null}
@@ -202,9 +201,10 @@ export function WarmScreen({
                       return (
                         <TableRow
                           key={lead.id}
+                          {...rowOpen}
                           className={cn(
                             ROW_LINE,
-                            "hover:bg-muted has-aria-expanded:bg-muted",
+                            "hover:bg-muted has-aria-expanded:bg-muted cursor-pointer",
                           )}
                         >
                           <TableCell className="py-2.5 pl-3">
@@ -230,7 +230,11 @@ export function WarmScreen({
                 {leads.map((lead) => {
                   const cell = cells(lead);
                   return (
-                    <li key={lead.id} className="space-y-2 py-3.5">
+                    <li
+                      key={lead.id}
+                      {...rowOpen}
+                      className="cursor-pointer space-y-2 py-3.5"
+                    >
                       <PersonLink lead={lead} />
                       {cell.next}
                       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">

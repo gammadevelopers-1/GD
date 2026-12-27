@@ -116,13 +116,13 @@ export function DashboardScreen({
                 {wins.map((win) => (
                   <li
                     key={win.id}
-                    className="flex items-center justify-between gap-4 py-2.5"
+                    className="relative flex items-center justify-between gap-4 py-2.5"
                   >
                     <div className="min-w-0">
                       <HoverLink
                         href={`/sales/people/${win.id}`}
                         className={cn(
-                          "block truncate rounded text-sm font-medium underline-offset-4 hover:underline",
+                          "block truncate rounded text-sm font-medium underline-offset-4 after:absolute after:inset-0 hover:underline",
                           RING,
                         )}
                       >

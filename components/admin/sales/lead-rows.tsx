@@ -5,6 +5,7 @@ import { Bell, ExternalLink } from "lucide-react";
 
 import { useCanChange } from "@/components/admin/can-change";
 import { HoverLink } from "@/components/admin/link-wait";
+import { rowOpen } from "@/components/admin/row-open";
 import {
   MeetingCell,
   type Move,
@@ -90,7 +91,7 @@ const RowCells = memo(function RowCells({
 }: Omit<RowProps, "picked" | "onPick" | "setBox">) {
   return (
     <>
-      <TableCell className="w-9 px-0">
+      <TableCell data-stay className="w-9 cursor-default px-0">
         <StarButton
           on={starred}
           name={lead.fullName || "this lead"}
@@ -138,9 +139,11 @@ export const LeadRow = memo(function LeadRow({
   const canChange = useCanChange();
   return (
     <TableRow
+      {...rowOpen}
       data-state={picked ? "selected" : undefined}
       className={cn(
         ROW_LINE,
+        "cursor-pointer",
         cells.lead.flag === "no_show"
           ? "bg-bad-faint hover:bg-bad-soft has-aria-expanded:bg-bad-soft"
           : "hover:bg-muted has-aria-expanded:bg-muted",
@@ -148,7 +151,7 @@ export const LeadRow = memo(function LeadRow({
       )}
     >
       {canChange ? (
-        <TableCell className="pl-3">
+        <TableCell data-stay className="cursor-default pl-3">
           <Checkbox
             checked={picked}
             aria-label={`Select ${cells.lead.fullName}`}
@@ -176,8 +179,9 @@ export const LeadItem = memo(function LeadItem({
   const canChange = useCanChange();
   return (
     <li
+      {...rowOpen}
       className={cn(
-        "flex gap-3 py-3.5",
+        "flex cursor-pointer gap-3 py-3.5",
         lead.flag === "no_show" && "bg-bad-faint -mx-3 rounded-xl px-3",
       )}
     >
@@ -223,6 +227,7 @@ export function PersonLink({ lead }: { lead: Person }) {
     <>
       <span className="group/name flex min-w-0 items-center gap-1">
         <HoverLink
+          data-open
           href={`/sales/people/${lead.id}`}
           className="focus-visible:ring-ring/50 truncate rounded text-[15px] leading-5 font-medium underline-offset-4 outline-none hover:underline focus-visible:ring-3"
         >

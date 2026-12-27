@@ -48,15 +48,19 @@ export default async function AdminLayout({
       counts={{
         projects: <ShellTasks />,
         sales_today: alerts ? (
-          <ShellLight place="tab" about={["today"]} />
+          <ShellLight who={viewer.id} place="tab" about={["today"]} />
         ) : null,
         sales_meetings: meetings ? (
-          <ShellLight place="tab" about={["action"]} />
+          <ShellLight who={viewer.id} place="tab" about={["action"]} />
         ) : null,
       }}
       lights={{
-        Sales: about.length ? <ShellLight place="group" about={about} /> : null,
-        menu: about.length ? <ShellLight place="menu" about={about} /> : null,
+        Sales: about.length ? (
+          <ShellLight who={viewer.id} place="group" about={about} />
+        ) : null,
+        menu: about.length ? (
+          <ShellLight who={viewer.id} place="menu" about={about} />
+        ) : null,
       }}
       projects={canSee(viewer, "projects") ? <ShellProjects /> : null}
       account={<ShellAccount viewer={viewer} />}

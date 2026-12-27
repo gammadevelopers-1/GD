@@ -1,10 +1,11 @@
 "use client";
 
-import { CalendarPlus, Handshake, X } from "lucide-react";
+import { CalendarPlus, Handshake } from "lucide-react";
 
 import { useCanChange, useTab } from "@/components/admin/can-change";
 import { markNoShow } from "@/app/(admin)/sales/actions";
 import { HoverLink, WaitIcon } from "@/components/admin/link-wait";
+import { rowOpen } from "@/components/admin/row-open";
 import { ask } from "@/components/admin/sales/ask";
 import { Choice } from "@/components/admin/sales/filter-bar";
 import { ROW_LINE, useScreen } from "@/components/admin/sales/lead-rows";
@@ -37,10 +38,8 @@ import { formatShortDay, formatTime } from "@/lib/booking/schedule";
 import { useSearchScope } from "@/lib/hooks/use-search-scope";
 import { PAGE_SIZE } from "@/lib/sales/filters";
 import {
-  MEETING_RESULTS,
   MEETING_TABS,
   meetingParams,
-  NO_MEETING_FILTERS,
   readMeetingFilters,
   type MeetingFilters,
 } from "@/lib/sales/meeting-filters";
@@ -81,9 +80,6 @@ const EMPTY: Record<MeetingTab, { title: string; text: string }> = {
   },
   all: { title: "No meetings yet", text: "Booked meetings show up here." },
 };
-
-const pairs = (names: Record<string, string>) =>
-  Object.entries(names).map(([id, name]) => ({ id, name }));
 
 const linkTo = (tab: MeetingTab, filters: MeetingFilters, page = 1) => {
   const params = meetingParams(tab, filters);
@@ -133,7 +129,7 @@ export function MeetingsScreen({
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const start = (page - 1) * PAGE_SIZE;
   const empty = filtered
-    ? { title: "No meetings match", text: "Change or clear the filters." }
+    ? { title: "No meetings match", text: "Change the filter or the search." }
     : EMPTY[tab];
 
   return (
@@ -149,82 +145,45 @@ export function MeetingsScreen({
         ) : null}
       </SalesHeading>
 
-      <div className="-mx-4 mb-3 [scrollbar-width:none] overflow-x-auto px-4 sm:mx-0 sm:px-0">
-        <div className="w-fit">
-          <LinkGroup
-            label="Meetings"
-            items={(Object.keys(MEETING_TABS) as MeetingTab[]).map((key) => ({
-              href: linkTo(key, saved),
-              label: counts[key]
-                ? `${MEETING_TABS[key]} ${counts[key].toLocaleString("en-US")}`
-                : MEETING_TABS[key],
-              active: key === tab,
+      <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="-mx-4 [scrollbar-width:none] overflow-x-auto px-4 sm:mx-0 sm:px-0">
+          <div className="w-fit">
+            <LinkGroup
+              label="Meetings"
+              items={(Object.keys(MEETING_TABS) as MeetingTab[]).map((key) => ({
+                href: linkTo(key, saved),
+                label: counts[key]
+                  ? `${MEETING_TABS[key]} ${counts[key].toLocaleString("en-US")}`
+                  : MEETING_TABS[key],
+                active: key === tab,
+              }))}
+            />
+          </div>
+        </div>
+        <section
+          aria-label="Filters"
+          aria-busy={goal !== null}
+          className="grid grid-cols-2 gap-2 sm:flex sm:items-center"
+        >
+          {everyone ? (
+            <Choice
+              label="Person"
+              value={filters.owner}
+              onChange={(owner) => apply({ owner })}
+              options={team}
+            />
+          ) : null}
+          <Choice
+            label="Campaign"
+            value={filters.campaign}
+            onChange={(campaign) => apply({ campaign })}
+            options={campaigns.map((item) => ({
+              id: item.id,
+              name: item.name || "Untitled campaign",
             }))}
           />
-        </div>
+        </section>
       </div>
-
-      <section
-        aria-label="Filters"
-        aria-busy={goal !== null}
-        className="mb-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center"
-      >
-        {everyone ? (
-          <Choice
-            label="Person"
-            value={filters.owner}
-            onChange={(owner) => apply({ owner })}
-            options={team}
-          />
-        ) : null}
-        <Choice
-          label="Campaign"
-          value={filters.campaign}
-          onChange={(campaign) => apply({ campaign })}
-          options={campaigns.map((item) => ({
-            id: item.id,
-            name: item.name || "Untitled campaign",
-          }))}
-        />
-        <Choice
-          label="Taken by"
-          value={filters.host}
-          onChange={(host) => apply({ host })}
-          options={team}
-        />
-        <Choice
-          label="Result"
-          value={filters.result}
-          onChange={(result) =>
-            apply({ result: result as MeetingFilters["result"] })
-          }
-          options={pairs(MEETING_RESULTS)}
-        />
-        <Choice
-          label="Type"
-          value={filters.kind}
-          onChange={(kind) => apply({ kind: kind as MeetingFilters["kind"] })}
-          options={pairs(DEALS)}
-        />
-        <Choice
-          label="Next step"
-          value={filters.noNext}
-          onChange={(value) => apply({ noNext: value ? "yes" : null })}
-          options={[{ id: "yes", name: "No next step" }]}
-        />
-        {filtered ? (
-          <Button
-            type="button"
-            variant="ghost"
-            size="lg"
-            className="max-sm:justify-self-start"
-            onClick={() => apply(NO_MEETING_FILTERS)}
-          >
-            <X className="size-3.5" />
-            Clear
-          </Button>
-        ) : null}
-      </section>
 
       <WaitArea path={PATH} fallback={<LeadRowsSkeleton />}>
         {rows.length ? (
@@ -252,7 +211,11 @@ export function MeetingsScreen({
                     {rows.map((row) => (
                       <TableRow
                         key={row.id}
-                        className={cn(ROW_LINE, "hover:bg-muted")}
+                        {...rowOpen}
+                        className={cn(
+                          ROW_LINE,
+                          "hover:bg-muted cursor-pointer",
+                        )}
                       >
                         <TableCell className="py-2.5 pl-3">
                           <LeadCell row={row} />
@@ -285,7 +248,11 @@ export function MeetingsScreen({
             {screen !== "desk" ? (
               <ul className="divide-border divide-y md:hidden">
                 {rows.map((row) => (
-                  <li key={row.id} className="space-y-2 py-3.5">
+                  <li
+                    key={row.id}
+                    {...rowOpen}
+                    className="cursor-pointer space-y-2 py-3.5"
+                  >
                     <div className="flex items-start justify-between gap-3">
                       <LeadCell row={row} />
                       <StatusPill call={row} now={now} />
@@ -334,6 +301,7 @@ function LeadCell({ row }: { row: MeetingRow }) {
   return (
     <div className="min-w-0">
       <HoverLink
+        data-open
         href={`/sales/people/${row.personId}`}
         className={cn(
           "block truncate rounded text-sm leading-5 font-medium underline-offset-4 hover:underline",
@@ -354,7 +322,7 @@ function DateCell({ row, timezone }: { row: MeetingRow; timezone: string }) {
     <HoverLink
       href={`/sales/meetings/${row.id}`}
       className={cn(
-        "block rounded text-[13px] leading-[18px] tabular-nums underline-offset-4 hover:underline",
+        "block w-fit max-w-full rounded text-[13px] leading-[18px] tabular-nums underline-offset-4 hover:underline",
         RING,
       )}
     >
@@ -384,16 +352,12 @@ function ResultCell({ row, now }: { row: MeetingRow; now: number }) {
 function SummaryCell({ row }: { row: MeetingRow }) {
   if (!row.notes) return null;
   return (
-    <HoverLink
-      href={`/sales/meetings/${row.id}`}
+    <p
       title={row.notes}
-      className={cn(
-        "line-clamp-2 rounded text-[13px] leading-[18px] break-words whitespace-normal underline-offset-4 hover:underline",
-        RING,
-      )}
+      className="line-clamp-2 text-[13px] leading-[18px] break-words whitespace-normal"
     >
       {row.notes}
-    </HoverLink>
+    </p>
   );
 }
 
