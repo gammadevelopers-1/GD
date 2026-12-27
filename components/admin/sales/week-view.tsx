@@ -13,11 +13,12 @@ import {
 import { useCanChange } from "@/components/admin/can-change";
 import {
   changeLinkedLead,
-  finishMeeting,
   linkEvent,
   markNoShow,
 } from "@/app/(admin)/sales/actions";
 import { HoverLink } from "@/components/admin/link-wait";
+import { ask } from "@/components/admin/sales/ask";
+import { ResultFacts } from "@/components/admin/sales/result-facts";
 import { sayLinked } from "@/components/admin/sales/link-event";
 import { PeopleSearch } from "@/components/admin/sales/person-picker";
 import { DayWait } from "@/components/admin/sales/skeletons";
@@ -863,7 +864,6 @@ function EventBlock({
   const title = call.title || name;
   const [open, setOpen] = useState(false);
   const [changing, setChanging] = useState(false);
-  const [pressed, setPressed] = useState<"held" | "no_show" | null>(null);
   const { pending, problem, setProblem, save } = useSave();
   const toggle = (next: boolean) => {
     setOpen(next);
@@ -872,12 +872,14 @@ function EventBlock({
       setProblem(null);
     }
   };
-  const answer = (kind: "held" | "no_show") => {
-    setPressed(kind);
-    save(() => (kind === "held" ? finishMeeting : markNoShow)(call.id), {
-      notice: kind === "held" ? "Meeting done" : "Moved to Reschedule meeting",
+  const missed = () =>
+    save(() => markNoShow(call.id), {
+      notice: "Marked as no show",
       loud: true,
     });
+  const result = () => {
+    toggle(false);
+    ask({ kind: "result", id: call.id });
   };
 
   return (
@@ -972,6 +974,11 @@ function EventBlock({
                 Booked by {call.bookedBy}
               </p>
             ) : null}
+            {call.resultAt ? (
+              <div className="mt-3 border-t pt-3">
+                <ResultFacts call={call} short />
+              </div>
+            ) : null}
             <div className="mt-4 flex flex-wrap gap-2">
               <Button asChild>
                 <HoverLink href={`/sales/meetings/${call.id}`}>
@@ -1006,25 +1013,27 @@ function EventBlock({
                   Cancel meeting
                 </Button>
               ) : null}
-              {canChange && call.status === "booked" && over
-                ? (["no_show", "held"] as const).map((kind) => (
-                    <Button
-                      key={kind}
-                      type="button"
-                      variant="outline"
-                      disabled={pending}
-                      onClick={() => answer(kind)}
-                    >
-                      {pending && pressed === kind ? (
-                        <Spinner data-icon="inline-start" />
-                      ) : null}
-                      {kind === "held" ? "Meeting done" : "Didn\u2019t happen"}
+              {canChange && call.status === "booked" && over ? (
+                <>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={pending}
+                    onClick={missed}
+                  >
+                    {pending ? <Spinner data-icon="inline-start" /> : null}
+                    Didn&apos;t happen
+                  </Button>
+                  {call.canFill ? (
+                    <Button type="button" variant="outline" onClick={result}>
+                      Add the result
                     </Button>
-                  ))
-                : null}
+                  ) : null}
+                </>
+              ) : null}
               {canChange &&
               call.status === "no_show" &&
-              call.stage === "reschedule" ? (
+              call.flag === "no_show" ? (
                 <Button asChild variant="outline">
                   <HoverLink href={`/sales/calendar?person=${call.personId}`}>
                     <CalendarClock data-icon="inline-start" />

@@ -47,6 +47,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { clockAt, clockLabel } from "@/lib/sales/week";
 import { cn } from "@/lib/utils";
 
@@ -147,7 +148,14 @@ export function DatePicker({
 }) {
   const [open, setOpen] = useState(false);
   const date = parseDate(value);
-  const text = date ? format(date, "EEE d MMM yyyy") : placeholder;
+  const text = date
+    ? format(
+        date,
+        date.getFullYear() === new Date().getFullYear()
+          ? "EEE d MMM"
+          : "d MMM yyyy",
+      )
+    : placeholder;
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
@@ -265,6 +273,50 @@ function TimeList({
   );
 }
 
+// Small buttons to pick one, or many, of a few words.
+export function Pills({
+  label,
+  options,
+  ...pick
+}: {
+  label: string;
+  options: Option[];
+} & (
+  | { many?: false; value: string; onChange: (value: string) => void }
+  | { many: true; value: string[]; onChange: (value: string[]) => void }
+)) {
+  const look = { "aria-label": label, className: "w-full flex-wrap gap-1.5" };
+  const items = options.map((option) => (
+    <ToggleGroupItem
+      key={option.value}
+      value={option.value}
+      variant="outline"
+      className="data-[state=on]:bg-good-soft data-[state=on]:text-gd-green-ink h-9 px-3 font-normal data-[state=on]:border-transparent data-[state=on]:font-medium md:h-8"
+    >
+      {option.label}
+    </ToggleGroupItem>
+  ));
+  return pick.many ? (
+    <ToggleGroup
+      type="multiple"
+      value={pick.value}
+      onValueChange={pick.onChange}
+      {...look}
+    >
+      {items}
+    </ToggleGroup>
+  ) : (
+    <ToggleGroup
+      type="single"
+      value={pick.value}
+      onValueChange={(next) => (next ? pick.onChange(next) : null)}
+      {...look}
+    >
+      {items}
+    </ToggleGroup>
+  );
+}
+
 function findOpener() {
   const at = document.activeElement;
   const layer = at?.closest('[role="menu"], [data-slot="popover-content"]');
@@ -295,13 +347,18 @@ export function FormDialog({
   open,
   onClose,
   title,
+  note,
   wide,
+  land,
   children,
 }: {
   open: boolean;
   onClose: () => void;
   title: string;
+  note?: React.ReactNode;
   wide?: boolean;
+  // Landscape, for a long form. A click outside does not close it.
+  land?: boolean;
   children: React.ReactNode;
 }) {
   const focusBack = useFocusBack(open);
@@ -309,17 +366,23 @@ export function FormDialog({
     <Dialog open={open} onOpenChange={(next) => (next ? null : onClose())}>
       <DialogContent
         onCloseAutoFocus={focusBack}
+        onInteractOutside={land ? (event) => event.preventDefault() : undefined}
         aria-describedby={undefined}
         className={cn(
           "max-h-[calc(100dvh-2rem)] grid-cols-[minmax(0,1fr)] gap-5 overflow-y-auto rounded-2xl p-5 sm:p-6",
           "**:data-[slot=dialog-footer]:m-0 **:data-[slot=dialog-footer]:rounded-none **:data-[slot=dialog-footer]:border-0 **:data-[slot=dialog-footer]:bg-transparent **:data-[slot=dialog-footer]:p-0 **:data-[slot=dialog-footer]:pt-1",
-          wide ? "sm:max-w-3xl" : "sm:max-w-lg",
+          land ? "sm:max-w-5xl" : wide ? "sm:max-w-3xl" : "sm:max-w-lg",
         )}
       >
         <DialogHeader className="pr-8">
           <DialogTitle className="text-lg leading-snug font-semibold tracking-[-0.015em]">
             {title}
           </DialogTitle>
+          {note ? (
+            <p className="text-muted-foreground text-[13px] leading-5 tabular-nums">
+              {note}
+            </p>
+          ) : null}
         </DialogHeader>
         {children}
       </DialogContent>

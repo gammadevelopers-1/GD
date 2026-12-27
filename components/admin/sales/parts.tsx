@@ -26,7 +26,8 @@ import {
   type Stage,
   type Temperature,
 } from "@/lib/sales/stages";
-import type { Call } from "@/lib/sales/types";
+import { missLabel } from "@/lib/sales/status";
+import type { Call, LeadCard } from "@/lib/sales/types";
 import { cn } from "@/lib/utils";
 
 export const RING =
@@ -147,17 +148,40 @@ export function ToneBadge({
   return <Badge variant={TONE_BADGE[tone]}>{children}</Badge>;
 }
 
-export function StatusPill({ call, now }: { call: Call; now: number }) {
+export function StatusPill({
+  call,
+  now,
+}: {
+  call: Pick<Call, "status" | "startsAt" | "endsAt" | "flag">;
+  now: number;
+}) {
   if (call.status === "done") return <ToneBadge tone="ok">Done</ToneBadge>;
   if (call.status === "no_show")
-    return <ToneBadge tone="danger">Missed</ToneBadge>;
+    return <ToneBadge tone="danger">No show</ToneBadge>;
   if (call.status === "cancelled")
     return <ToneBadge tone="muted">Cancelled</ToneBadge>;
   if (new Date(call.endsAt).getTime() <= now)
-    return <ToneBadge tone="danger">Ended</ToneBadge>;
+    return <ToneBadge tone="danger">No result yet</ToneBadge>;
   if (new Date(call.startsAt).getTime() <= now)
     return <ToneBadge tone="ok">Happening now</ToneBadge>;
-  return <ToneBadge tone="info">Booked</ToneBadge>;
+  return (
+    <ToneBadge tone="info">
+      {call.flag === "rescheduled" ? "Rescheduled" : "Booked"}
+    </ToneBadge>
+  );
+}
+
+export function FlagBadge({
+  lead,
+}: {
+  lead: Pick<LeadCard, "flag" | "misses">;
+}) {
+  if (!lead.flag) return null;
+  return lead.flag === "no_show" ? (
+    <ToneBadge tone="danger">{missLabel(lead.misses)}</ToneBadge>
+  ) : (
+    <ToneBadge tone="info">Rescheduled</ToneBadge>
+  );
 }
 
 export function TemperaturePill({ value }: { value: Temperature }) {
@@ -199,7 +223,6 @@ export const STAGE_DOT: Record<Stage, string> = {
   messaged: IDLE,
   replied: GOING,
   meeting_booked: GOING,
-  reschedule: "bg-red-600",
   meeting_done: GOING,
   proposal_sent: GOING,
   won: GOING,
@@ -215,7 +238,6 @@ export const STAGE_LOOK: Record<Stage, string> = {
   messaged: PLAIN,
   replied: GOOD,
   meeting_booked: GOOD,
-  reschedule: "bg-bad-soft text-red-800",
   meeting_done: GOOD,
   proposal_sent: GOOD,
   won: GOOD,

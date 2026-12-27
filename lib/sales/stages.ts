@@ -7,7 +7,6 @@ export const STAGES = [
   "messaged",
   "replied",
   "meeting_booked",
-  "reschedule",
   "meeting_done",
   "proposal_sent",
   "won",
@@ -18,9 +17,7 @@ export const STAGES = [
 
 export type Stage = (typeof STAGES)[number];
 
-export const FUNNEL_STAGES = STAGES.filter(
-  (stage) => stage !== "reschedule",
-).slice(0, 9);
+export const FUNNEL_STAGES = STAGES.slice(0, 9);
 
 export const STAGE_LABEL: Record<Stage, string> = {
   sourced: "Sourced",
@@ -29,7 +26,6 @@ export const STAGE_LABEL: Record<Stage, string> = {
   messaged: "Messaged",
   replied: "Replied",
   meeting_booked: "Meeting",
-  reschedule: "Reschedule meeting",
   meeting_done: "Meeting done",
   proposal_sent: "Proposal sent",
   won: "Won",
@@ -43,8 +39,7 @@ export function isStage(value: unknown): value is Stage {
 }
 
 export function stageRank(stage: Stage) {
-  const rung = stage === "reschedule" ? "meeting_booked" : stage;
-  return (FUNNEL_STAGES as readonly Stage[]).indexOf(rung) + 1;
+  return (FUNNEL_STAGES as readonly Stage[]).indexOf(stage) + 1;
 }
 
 export const TEMPERATURES = ["cold", "warm", "hot"] as const;

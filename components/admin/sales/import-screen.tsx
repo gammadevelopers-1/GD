@@ -70,11 +70,14 @@ export function ImportScreen({
   options,
   runs,
   viewerId,
+  everyone,
   campaignId = "",
 }: {
   options: SalesOptions;
   runs: ImportRun[];
   viewerId: string;
+  // Only a Super Admin can import leads for someone else.
+  everyone: boolean;
   campaignId?: string;
 }) {
   const [file, setFile] = useState<Opened | null>(null);
@@ -324,6 +327,26 @@ export function ImportScreen({
                 ]}
               />
             </FormField>
+            {everyone ? (
+              <FormField label="Whose leads are these?">
+                <Choose
+                  label="Whose leads are these?"
+                  value={defaults.ownerId}
+                  onChange={(ownerId) =>
+                    setDefaults((before) => ({ ...before, ownerId }))
+                  }
+                  options={[
+                    { value: viewerId, label: "Mine" },
+                    ...options.team
+                      .filter((member) => member.id !== viewerId)
+                      .map((member) => ({
+                        value: member.id,
+                        label: member.name,
+                      })),
+                  ]}
+                />
+              </FormField>
+            ) : null}
           </div>
 
           {dupes.length ? (
@@ -384,7 +407,7 @@ export function ImportScreen({
                             {match?.campaign || "No campaign"}
                           </TableCell>
                           <TableCell className="w-32 text-[13px] sm:w-[20%]">
-                            {match ? (
+                            {match?.stage ? (
                               <span
                                 className={cn(
                                   "inline-block rounded-md px-2 py-0.5 leading-[18px]",
@@ -393,7 +416,11 @@ export function ImportScreen({
                               >
                                 {STAGE_LABEL[match.stage]}
                               </span>
-                            ) : null}
+                            ) : (
+                              <span className="text-muted-foreground">
+                                {match?.contact}
+                              </span>
+                            )}
                           </TableCell>
                         </TableRow>
                       );

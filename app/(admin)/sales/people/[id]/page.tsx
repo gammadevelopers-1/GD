@@ -28,6 +28,7 @@ export default async function PersonPage({
       options={options}
       now={new Date().getTime()}
       canRemove={access.setup}
+      everyone={access.owner}
     />
   );
 }

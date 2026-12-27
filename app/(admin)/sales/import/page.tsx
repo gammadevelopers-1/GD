@@ -11,7 +11,7 @@ export default async function ImportPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { viewer } = await requireSales("setup");
+  const { viewer, access } = await requireSales("setup");
   const [query, options, runs] = await Promise.all([
     searchParams,
     getSalesOptions(),
@@ -29,6 +29,7 @@ export default async function ImportPage({
       options={options}
       runs={runs}
       viewerId={viewer.id}
+      everyone={access.owner}
       campaignId={campaign}
     />
   );

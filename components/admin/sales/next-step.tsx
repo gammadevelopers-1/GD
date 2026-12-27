@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import {
+  Bell,
   CalendarClock,
   CalendarPlus,
   Check,
@@ -13,15 +14,12 @@ import {
 import { toast } from "sonner";
 
 import { useCanChange, useTab } from "@/components/admin/can-change";
-import {
-  finishMeeting,
-  logMessage,
-  markNoShow,
-  moveLead,
-} from "@/app/(admin)/sales/actions";
+import { logMessage, markNoShow, moveLead } from "@/app/(admin)/sales/actions";
+import { ask } from "@/components/admin/sales/ask";
 import { ON_TINT } from "@/components/admin/sales/parts";
 import { useMoveLead } from "@/components/admin/sales/use-move-lead";
 import { useSave } from "@/components/admin/sales/use-save";
+import { useTick } from "@/components/admin/sales/use-tick";
 import { HoverLink, WaitIcon } from "@/components/admin/link-wait";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
@@ -29,7 +27,7 @@ import { formatShortDay, formatTime } from "@/lib/booking/schedule";
 import { cleanLinkedin } from "@/lib/sales/linkedin";
 import { nextStep, type NextAction } from "@/lib/sales/next";
 import { STAGE_LABEL, type Stage } from "@/lib/sales/stages";
-import type { Call, Person, SalesOptions } from "@/lib/sales/types";
+import type { Call, Person, SalesOptions, Step } from "@/lib/sales/types";
 import { cn } from "@/lib/utils";
 
 const MOVES: Partial<Record<NextAction, { stage: Stage; label: string }>> = {
@@ -40,10 +38,18 @@ const MOVES: Partial<Record<NextAction, { stage: Stage; label: string }>> = {
   lost: { stage: "lost", label: "Lost" },
 };
 
+const WORDS: Partial<Record<NextAction, string>> = {
+  result: "Add the result",
+  no_show: "Didn't happen",
+  done: "Done",
+  plan: "Add next step",
+};
+
 export function NextStep({
   person,
   call,
   last,
+  steps,
   options,
   now,
   onLink,
@@ -51,6 +57,7 @@ export function NextStep({
   person: Person;
   call: Call | null;
   last: Call | null;
+  steps: Step[];
   options: SalesOptions;
   now: number;
   onLink?: () => void;
@@ -62,7 +69,14 @@ export function NextStep({
   const { pending, save } = useSave();
   const { move, moving, dialog } = useMoveLead();
   const [pressed, setPressed] = useState<NextAction | null>(null);
-  const busy = pending || moving;
+  const planned = person.nextStep ?? null;
+  const lead = { id: person.id, name: person.fullName };
+  const { pending: ticking, finish } = useTick({
+    id: planned?.id ?? "",
+    personId: person.id,
+    name: person.fullName,
+  });
+  const busy = pending || moving || ticking;
   const { line, late, main, other } = nextStep(
     person,
     call
@@ -70,6 +84,8 @@ export function NextStep({
           when: `${formatShortDay(call.startsAt, timezone)}, ${formatTime(call.startsAt, timezone)}`,
           ended: new Date(call.endsAt).getTime() <= now,
           link: Boolean(call.meetUrl),
+          canFill: call.canFill,
+          host: call.host,
         }
       : null,
     today,
@@ -97,6 +113,12 @@ export function NextStep({
             },
           }),
       });
+    } else if (action === "plan") ask({ kind: "next", lead });
+    else if (call && action === "result") ask({ kind: "result", id: call.id });
+    else if (action === "done") {
+      const step = steps.find((item) => item.id === planned?.id);
+      if (step?.kind === "send") ask({ kind: "send", step });
+      else finish();
     } else if (action === "reply") move(person, "replied");
     else if (action === "message")
       save(
@@ -104,14 +126,9 @@ export function NextStep({
           logMessage(person.id, { direction: "sent", body: "", date: today }),
         { notice: `Message ${number} sent`, loud: true },
       );
-    else if (call && action === "held")
-      save(() => finishMeeting(call.id), {
-        notice: "Meeting done",
-        loud: true,
-      });
     else if (call && action === "no_show")
       save(() => markNoShow(call.id), {
-        notice: "Moved to Reschedule meeting",
+        notice: "Marked as no show",
         loud: true,
       });
   };
@@ -165,11 +182,8 @@ export function NextStep({
         ? `Message ${number} sent`
         : action === "reply"
           ? "They replied"
-          : action === "held"
-            ? "Meeting done"
-            : action === "no_show"
-              ? "Didn't happen"
-              : (MOVES[action]?.label ?? "");
+          : (WORDS[action] ?? MOVES[action]?.label ?? "");
+    const send = action === "done" && planned?.kind === "send";
     return (
       <Button
         key={action}
@@ -183,7 +197,7 @@ export function NextStep({
         ) : strong ? (
           <Check data-icon="inline-start" />
         ) : null}
-        {label}
+        {send ? "Send" : label}
       </Button>
     );
   };
@@ -211,6 +225,18 @@ export function NextStep({
               <ExternalLink data-icon="inline-start" />
               LinkedIn
             </a>
+          </Button>
+        ) : null}
+        {canChange ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="lg"
+            className={ON_TINT}
+            onClick={() => ask({ kind: "remind", lead })}
+          >
+            <Bell data-icon="inline-start" />
+            Remind me
           </Button>
         ) : null}
         {last && main !== "meeting" && other !== "meeting"

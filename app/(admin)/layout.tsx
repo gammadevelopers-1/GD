@@ -5,6 +5,7 @@ import { RefreshOld } from "@/components/admin/ahead";
 import { OnlinePing } from "@/components/admin/online-ping";
 import { PushSetup } from "@/components/admin/push-prompt";
 import { RouteNotice } from "@/components/admin/route-notice";
+import { AskHost } from "@/components/admin/sales/ask-host";
 import {
   ShellAccount,
   ShellAnnouncement,
@@ -16,7 +17,7 @@ import {
   ShellTasks,
 } from "@/components/admin/shell-header";
 import { requireViewer } from "@/data/auth";
-import { canSee } from "@/lib/team/tabs";
+import { canSee, canSeeSales } from "@/lib/team/tabs";
 import { readTheme, THEME_COOKIE } from "@/lib/theme";
 import { pushKey } from "@/lib/notifications/push";
 
@@ -30,6 +31,11 @@ export default async function AdminLayout({
 }: Readonly<{ children: React.ReactNode }>) {
   const [viewer, cookieStore] = await Promise.all([requireViewer(), cookies()]);
   const alerts = canSee(viewer, "sales_today");
+  const meetings = canSee(viewer, "sales_meetings");
+  const about = [
+    ...(alerts ? (["today"] as const) : []),
+    ...(meetings ? (["action"] as const) : []),
+  ];
   const defaultSidebarOpen =
     cookieStore.get("sidebar_state")?.value !== "false";
 
@@ -41,11 +47,16 @@ export default async function AdminLayout({
       chat={canSee(viewer, "chat") ? <ShellChat /> : null}
       counts={{
         projects: <ShellTasks />,
-        sales_today: alerts ? <ShellLight place="tab" /> : null,
+        sales_today: alerts ? (
+          <ShellLight place="tab" about={["today"]} />
+        ) : null,
+        sales_meetings: meetings ? (
+          <ShellLight place="tab" about={["action"]} />
+        ) : null,
       }}
       lights={{
-        Sales: alerts ? <ShellLight place="group" /> : null,
-        menu: alerts ? <ShellLight place="menu" /> : null,
+        Sales: about.length ? <ShellLight place="group" about={about} /> : null,
+        menu: about.length ? <ShellLight place="menu" about={about} /> : null,
       }}
       projects={canSee(viewer, "projects") ? <ShellProjects /> : null}
       account={<ShellAccount viewer={viewer} />}
@@ -62,7 +73,8 @@ export default async function AdminLayout({
       <RefreshOld />
       <PushSetup pushKey={pushKey()} />
       <RouteNotice />
-      {alerts ? <ShellSoon /> : null}
+      {about.length ? <ShellSoon /> : null}
+      {canSeeSales(viewer) ? <AskHost /> : null}
       {children}
     </AdminShell>
   );

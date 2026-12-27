@@ -1,7 +1,7 @@
 "use client";
 
 import { memo, useSyncExternalStore } from "react";
-import { ExternalLink } from "lucide-react";
+import { Bell, ExternalLink } from "lucide-react";
 
 import { useCanChange } from "@/components/admin/can-change";
 import { HoverLink } from "@/components/admin/link-wait";
@@ -15,6 +15,8 @@ import {
   starNote,
   TemperatureCell,
 } from "@/components/admin/sales/lead-cells";
+import { ask } from "@/components/admin/sales/ask";
+import { FlagBadge } from "@/components/admin/sales/parts";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { TableCell, TableRow } from "@/components/ui/table";
@@ -108,7 +110,10 @@ const RowCells = memo(function RowCells({
             quick={quick}
             onMove={onMove}
           />
-          <MeetingCell lead={lead} timezone={options.settings.timezone} />
+          <span className="flex items-center gap-2">
+            <FlagBadge lead={lead} />
+            <MeetingCell lead={lead} timezone={options.settings.timezone} />
+          </span>
         </div>
       </TableCell>
       <TableCell>
@@ -136,7 +141,7 @@ export const LeadRow = memo(function LeadRow({
       data-state={picked ? "selected" : undefined}
       className={cn(
         ROW_LINE,
-        cells.lead.stage === "reschedule"
+        cells.lead.flag === "no_show"
           ? "bg-bad-faint hover:bg-bad-soft has-aria-expanded:bg-bad-soft"
           : "hover:bg-muted has-aria-expanded:bg-muted",
         "data-[state=selected]:bg-gd-green/[0.07]",
@@ -173,7 +178,7 @@ export const LeadItem = memo(function LeadItem({
     <li
       className={cn(
         "flex gap-3 py-3.5",
-        lead.stage === "reschedule" && "bg-bad-faint -mx-3 rounded-xl px-3",
+        lead.flag === "no_show" && "bg-bad-faint -mx-3 rounded-xl px-3",
       )}
     >
       {canChange ? (
@@ -194,6 +199,7 @@ export const LeadItem = memo(function LeadItem({
             onMove={onMove}
           />
           <TemperatureCell lead={lead} quick={quick} />
+          <FlagBadge lead={lead} />
           <MeetingCell lead={lead} timezone={options.settings.timezone} />
         </div>
       </div>
@@ -210,9 +216,12 @@ export const LeadItem = memo(function LeadItem({
 
 export function PersonLink({ lead }: { lead: Person }) {
   const profile = cleanLinkedin(lead.linkedinUrl);
+  const canChange = useCanChange();
+  const small =
+    "hover:text-foreground size-6 shrink-0 rounded-md text-[#87928c] [&_svg]:size-3.5";
   return (
     <>
-      <span className="flex min-w-0 items-center gap-1">
+      <span className="group/name flex min-w-0 items-center gap-1">
         <HoverLink
           href={`/sales/people/${lead.id}`}
           className="focus-visible:ring-ring/50 truncate rounded text-[15px] leading-5 font-medium underline-offset-4 outline-none hover:underline focus-visible:ring-3"
@@ -220,12 +229,7 @@ export function PersonLink({ lead }: { lead: Person }) {
           {lead.fullName || "No name"}
         </HoverLink>
         {profile ? (
-          <Button
-            asChild
-            variant="ghost"
-            size="icon-sm"
-            className="hover:text-foreground size-6 shrink-0 rounded-md text-[#87928c] [&_svg]:size-3.5"
-          >
+          <Button asChild variant="ghost" size="icon-sm" className={small}>
             <a
               href={profile}
               target="_blank"
@@ -235,6 +239,27 @@ export function PersonLink({ lead }: { lead: Person }) {
             >
               <ExternalLink />
             </a>
+          </Button>
+        ) : null}
+        {canChange ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            aria-label={`Remind me about ${lead.fullName || "this lead"}`}
+            title="Remind me"
+            onClick={() =>
+              ask({
+                kind: "remind",
+                lead: { id: lead.id, name: lead.fullName },
+              })
+            }
+            className={cn(
+              small,
+              "opacity-0 transition-opacity duration-150 group-hover/name:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100",
+            )}
+          >
+            <Bell />
           </Button>
         ) : null}
       </span>

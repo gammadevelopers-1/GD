@@ -99,7 +99,7 @@ export const NO_JOB_FILTERS: JobFilters = {
   source: null,
 };
 
-export const filled = (filters: JobFilters) =>
+export const filled = (filters: object) =>
   Object.fromEntries(
     Object.entries(filters).filter(([, value]) => Boolean(value)),
   );

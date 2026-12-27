@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import {
   CalendarClock,
-  Check,
+  NotebookPen,
   RefreshCw,
   UserRound,
   Video,
@@ -12,7 +12,6 @@ import {
 
 import { useCanChange, useTab, WriteOnly } from "@/components/admin/can-change";
 import {
-  finishMeeting,
   markNoShow,
   retrySync,
   saveBrief,
@@ -20,6 +19,7 @@ import {
 } from "@/app/(admin)/sales/actions";
 import { HoverLink, WaitIcon } from "@/components/admin/link-wait";
 import { BackLink } from "@/components/admin/back-link";
+import { ask } from "@/components/admin/sales/ask";
 import { CancelDialog } from "@/components/admin/sales/cancel-dialog";
 import { DocBox } from "@/components/admin/sales/doc-box";
 import { UnlinkButton } from "@/components/admin/sales/link-event";
@@ -31,6 +31,7 @@ import {
   type Quick,
 } from "@/components/admin/sales/lead-cells";
 import { MEETING_TINT, ON_TINT, Panel } from "@/components/admin/sales/parts";
+import { ResultFacts } from "@/components/admin/sales/result-facts";
 import { ActionItems } from "@/components/admin/sales/steps";
 import { useMoveLead } from "@/components/admin/sales/use-move-lead";
 import { useSave } from "@/components/admin/sales/use-save";
@@ -141,6 +142,9 @@ export function CallScreen({
             {call.alsoTold?.length
               ? `. Also emailed: ${call.alsoTold.join(", ")}`
               : ""}
+            {call.movedFrom
+              ? `. Moved from ${formatShortDay(call.movedFrom, timezone)}`
+              : ""}
             {call.linked ? (
               <>
                 . Linked from Google Calendar.{" "}
@@ -162,6 +166,11 @@ export function CallScreen({
         <MeetingDocs page={page} options={options} started={started} />
 
         <aside className="min-w-0 space-y-4">
+          {call.resultAt ? (
+            <Panel soft title="Result">
+              <ResultFacts call={call} />
+            </Panel>
+          ) : null}
           {cancelled ? null : (
             <ActionItems
               soft
@@ -322,7 +331,6 @@ function MeetingStep({
   timezone: string;
 }) {
   const [cancelling, setCancelling] = useState(false);
-  const [pressed, setPressed] = useState<"held" | "no_show" | null>(null);
   const { pending, save } = useSave();
   const router = useRouter();
   const started = new Date(call.startsAt).getTime() <= now;
@@ -331,31 +339,37 @@ function MeetingStep({
   const canChange = useCanChange();
   const calendar = useTab("sales_calendar");
 
-  const mark = (kind: "held" | "no_show", label: string, strong: boolean) =>
-    canChange ? (
+  const fill = (label: string, strong: boolean) =>
+    canChange && call.canFill ? (
       <Button
         type="button"
         size="lg"
         variant={strong ? "admin-cta" : "outline"}
         className={strong ? "max-sm:order-first max-sm:w-full" : ON_TINT}
-        disabled={pending}
-        onClick={() => {
-          setPressed(kind);
-          save(() => (kind === "held" ? finishMeeting : markNoShow)(call.id), {
-            notice:
-              kind === "held" ? "Meeting done" : "Moved to Reschedule meeting",
-            loud: true,
-          });
-        }}
+        onClick={() => ask({ kind: "result", id: call.id })}
       >
-        {pending && pressed === kind ? (
-          <Spinner data-icon="inline-start" />
-        ) : strong ? (
-          <Check data-icon="inline-start" />
-        ) : null}
+        <NotebookPen data-icon="inline-start" />
         {label}
       </Button>
     ) : null;
+  const missed = canChange ? (
+    <Button
+      type="button"
+      size="lg"
+      variant="outline"
+      className={ON_TINT}
+      disabled={pending}
+      onClick={() =>
+        save(() => markNoShow(call.id), {
+          notice: "Marked as no show",
+          loud: true,
+        })
+      }
+    >
+      {pending ? <Spinner data-icon="inline-start" /> : null}
+      Didn&apos;t happen
+    </Button>
+  ) : null;
   const join = (strong: boolean) => (
     <Button
       asChild
@@ -386,18 +400,21 @@ function MeetingStep({
   let late = false;
   let buttons: React.ReactNode;
   if (call.status === "done") {
-    line = call.savedBy ? `Done, marked by ${call.savedBy}` : "Done";
-    buttons = null;
+    line = call.resultAt ? "Done" : "No result yet";
+    late = !call.resultAt;
+    buttons = call.resultAt
+      ? fill("Change the result", false)
+      : fill("Add the result", true);
   } else if (call.status === "no_show") {
     line =
-      call.stage === "reschedule"
-        ? "The meeting did not happen, it needs a new time"
-        : "The meeting did not happen";
+      call.flag === "no_show"
+        ? "They did not show up, it needs a new time"
+        : "They did not show up";
     late = true;
     buttons = (
       <>
-        {mark("held", "It did happen", false)}
-        {call.stage === "reschedule" ? again : null}
+        {fill("It did happen", false)}
+        {call.flag === "no_show" ? again : null}
       </>
     );
   } else if (call.status === "cancelled") {
@@ -406,13 +423,17 @@ function MeetingStep({
       : "This meeting was cancelled";
     buttons = again;
   } else if (started) {
-    line = ended ? "Was the meeting held?" : "Happening now";
+    line = !ended
+      ? "Happening now"
+      : call.canFill
+        ? "How did it go?"
+        : `Waiting for ${call.host || "the host"} to say how it went`;
     late = ended;
     buttons = (
       <>
         {canJoin ? join(false) : null}
-        {mark("no_show", "Didn't happen", false)}
-        {mark("held", "Meeting done", true)}
+        {missed}
+        {fill("Add the result", true)}
       </>
     );
   } else {

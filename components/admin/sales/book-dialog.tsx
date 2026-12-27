@@ -4,6 +4,7 @@ import { useEffect, useEffectEvent, useState } from "react";
 import { CalendarCheck, X } from "lucide-react";
 
 import { bookCall, leadNotes } from "@/app/(admin)/sales/actions";
+import { askReminder } from "@/components/admin/sales/reminder-toast";
 import { showAnswer } from "@/lib/sales/google-answer";
 import { Problem, SubmitButton } from "@/components/admin/sales/parts";
 import {
@@ -255,6 +256,7 @@ function BookForm({
                 missed ? "Meeting rescheduled" : "Meeting booked",
                 answer,
               );
+              askReminder(answer.reminder);
               onBooked(start);
             },
           },

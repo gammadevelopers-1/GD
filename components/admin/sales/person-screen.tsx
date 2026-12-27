@@ -20,6 +20,7 @@ import {
   setOwner,
   setWarm,
 } from "@/app/(admin)/sales/actions";
+import { ask } from "@/components/admin/sales/ask";
 import { Choose, ConfirmDialog } from "@/components/admin/sales/controls";
 import { DocBox } from "@/components/admin/sales/doc-box";
 import { EditRow, Row } from "@/components/admin/sales/edit-row";
@@ -34,12 +35,14 @@ import { LeadWalk } from "@/components/admin/sales/lead-walk";
 import { LinkEventDialog } from "@/components/admin/sales/link-event";
 import { NextStep } from "@/components/admin/sales/next-step";
 import {
+  FlagBadge,
   Nothing,
   Panel,
   Problem,
   profileTint,
   StatusPill,
 } from "@/components/admin/sales/parts";
+import { ResultFacts } from "@/components/admin/sales/result-facts";
 import { ShareBrief } from "@/components/admin/sales/share-brief";
 import { ActionItems } from "@/components/admin/sales/steps";
 import { useMoveLead } from "@/components/admin/sales/use-move-lead";
@@ -57,7 +60,13 @@ import { dayKey, formatShortDay, formatTime } from "@/lib/booking/schedule";
 import { notesOf } from "@/lib/sales/brief";
 import { roleText } from "@/lib/sales/stages";
 import { money, shortDay } from "@/lib/sales/status";
-import type { Call, Person, PersonPage, SalesOptions } from "@/lib/sales/types";
+import type {
+  Call,
+  LeadEvent,
+  Person,
+  PersonPage,
+  SalesOptions,
+} from "@/lib/sales/types";
 import type { PersonInput } from "@/lib/sales/validate";
 import { cn } from "@/lib/utils";
 
@@ -68,13 +77,17 @@ export function PersonScreen({
   options,
   now,
   canRemove,
+  everyone,
 }: {
   page: PersonPage;
   options: SalesOptions;
   now: number;
   canRemove: boolean;
+  // Only a Super Admin can give a lead to someone else.
+  everyone: boolean;
 }) {
   const { person, meetings, steps, files, notes } = page;
+  const met = meetings.find((call) => call.resultAt);
   const { today, team } = options;
   const router = useRouter();
   const [removing, setRemoving] = useState(false);
@@ -196,12 +209,14 @@ export function PersonScreen({
             />
             <TemperatureCell solid lead={person} quick={quick} />
             <ProfileCell solid lead={person} options={options} quick={quick} />
+            <FlagBadge lead={person} />
           </div>
         </div>
         <NextStep
           person={person}
           call={booked}
           last={last}
+          steps={steps}
           options={options}
           now={now}
           onLink={onLink}
@@ -223,10 +238,13 @@ export function PersonScreen({
         />
 
         <aside className="min-w-0 space-y-4">
+          {met ? (
+            <LastMeeting call={met} timezone={options.settings.timezone} />
+          ) : null}
           <Meetings
             meetings={meetings}
             personId={person.id}
-            again={person.stage === "reschedule"}
+            again={person.flag === "no_show"}
             timezone={options.settings.timezone}
             now={now}
             onLink={onLink}
@@ -245,6 +263,11 @@ export function PersonScreen({
             meetings={meetings}
             options={options}
             keep={keep}
+            canGive={everyone && canChange}
+          />
+          <History
+            events={page.events ?? []}
+            timezone={options.settings.timezone}
           />
         </aside>
       </div>
@@ -470,6 +493,88 @@ function MeetingRow({
   );
 }
 
+function LastMeeting({ call, timezone }: { call: Call; timezone: string }) {
+  const canChange = useCanChange();
+  return (
+    <Panel
+      soft
+      title="Last meeting"
+      action={
+        <div className="flex gap-1">
+          {canChange && call.canFill ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => ask({ kind: "result", id: call.id })}
+            >
+              Change
+            </Button>
+          ) : null}
+          <Button asChild variant="ghost" size="sm">
+            <HoverLink href={`/sales/meetings/${call.id}`}>Open</HoverLink>
+          </Button>
+        </div>
+      }
+    >
+      <p className="text-muted-foreground -mt-2 mb-2.5 text-[13px] leading-5 tabular-nums">
+        {formatShortDay(call.startsAt, timezone)}
+        {call.host ? `, with ${call.host}` : ""}
+      </p>
+      <ResultFacts call={call} short />
+    </Panel>
+  );
+}
+
+const RECENT = 5;
+
+function History({
+  events,
+  timezone,
+}: {
+  events: LeadEvent[];
+  timezone: string;
+}) {
+  const [all, setAll] = useState(false);
+  if (!events.length) return null;
+  const shown = all ? events : events.slice(0, RECENT);
+  return (
+    <Panel soft title="History">
+      <ol className="space-y-3">
+        {shown.map((event) => (
+          <li key={event.id} className="text-[13px] leading-5">
+            <p className="text-sm leading-5 break-words">{event.title}</p>
+            {event.body ? (
+              <p className="text-muted-foreground line-clamp-3 break-words whitespace-pre-line">
+                {event.body}
+              </p>
+            ) : null}
+            <p className="text-muted-foreground text-xs tabular-nums">
+              {[
+                `${formatShortDay(event.at, timezone)}, ${formatTime(event.at, timezone)}`,
+                event.by,
+              ]
+                .filter(Boolean)
+                .join(", ")}
+            </p>
+          </li>
+        ))}
+      </ol>
+      {events.length > RECENT ? (
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="mt-2 -ml-2"
+          onClick={() => setAll(!all)}
+        >
+          {all ? "Show less" : `Show ${events.length - RECENT} more`}
+        </Button>
+      ) : null}
+    </Panel>
+  );
+}
+
 const shortLink = (url: string) =>
   url
     .replace(/^https?:\/\/(www\.)?/i, "")
@@ -562,11 +667,13 @@ function CameFrom({
   meetings,
   options,
   keep,
+  canGive,
 }: {
   person: Person;
   meetings: Call[];
   options: SalesOptions;
   keep: Keep;
+  canGive: boolean;
 }) {
   const { save } = useSave();
   const canChange = useCanChange();
@@ -613,7 +720,7 @@ function CameFrom({
           </Row>
         ) : null}
         {person.profile ? <Row label="Profile">{person.profile}</Row> : null}
-        {canChange ? (
+        {canGive ? (
           <Row label="Owner">
             <Choose
               label="Owner"

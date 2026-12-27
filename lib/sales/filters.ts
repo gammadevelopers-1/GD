@@ -12,9 +12,11 @@ export type LeadFilters = {
   campaign: string | null;
   temperature: Temperature | null;
   stage: Stage | null;
-  // Only on Warm leads.
   owner: string | null;
+  // Only on Warm leads.
   follow: Follow | null;
+  // Only leads that did not show up and have no new time yet.
+  missed: "yes" | null;
 };
 
 export const FOLLOWS = {
@@ -48,14 +50,15 @@ export const NO_FILTERS: LeadFilters = {
   stage: null,
   owner: null,
   follow: null,
+  missed: null,
 };
 
-type Params = Record<string, string | string[] | undefined>;
+export type Params = Record<string, string | string[] | undefined>;
 
-const first = (value: string | string[] | undefined) =>
+export const first = (value: string | string[] | undefined) =>
   (Array.isArray(value) ? value[0] : value)?.trim() ?? "";
 
-const uuid = (value: string | string[] | undefined) =>
+export const uuidParam = (value: string | string[] | undefined) =>
   isUuid(first(value)) ? first(value) : null;
 
 export function readFilters(params: Params): LeadFilters {
@@ -64,12 +67,13 @@ export function readFilters(params: Params): LeadFilters {
   const follow = first(params.follow);
   return {
     search: first(params.q).slice(0, 80),
-    profile: uuid(params.profile),
-    campaign: uuid(params.campaign),
+    profile: uuidParam(params.profile),
+    campaign: uuidParam(params.campaign),
     temperature: isTemperature(temperature) ? temperature : null,
     stage: isStage(stage) ? stage : null,
-    owner: uuid(params.owner),
+    owner: uuidParam(params.owner),
     follow: isFollow(follow) ? follow : null,
+    missed: first(params.missed) === "yes" ? "yes" : null,
   };
 }
 

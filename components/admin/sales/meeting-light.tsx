@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
 const TICK = 20_000;
 const CLOSED = "sales-soon-closed";
 
-function useNow(start: number) {
+export function useNow(start: number) {
   const [now, setNow] = useState(start);
   useEffect(() => {
     const tick = () => setNow(Date.now());
@@ -44,29 +44,43 @@ const PLACES = {
   menu: "pointer-events-none absolute top-1.5 right-1.5 size-2 md:hidden",
 };
 
-// Blinks while there is still a meeting to come today.
+const LIGHTS = {
+  // A meeting still to come today.
+  today: "meeting today",
+  // A meeting that waits for its result or next step.
+  action: "a meeting needs you",
+};
+
 export function MeetingLight({
   soon,
   start,
   place,
+  about,
 }: {
   soon: Soon;
   start: number;
   place: keyof typeof PLACES;
+  about: (keyof typeof LIGHTS)[];
 }) {
   const now = useNow(start);
   const today = dayKey(now, soon.timezone);
-  const on = soon.meetings.some(
-    (item) =>
-      dayKey(item.startsAt, soon.timezone) === today &&
-      new Date(item.endsAt).getTime() > now,
+  const over = (item: Soon["meetings"][number]) =>
+    new Date(item.endsAt).getTime() <= now;
+  const why = about.find((kind) =>
+    kind === "today"
+      ? soon.meetings.some(
+          (item) =>
+            !over(item) && dayKey(item.startsAt, soon.timezone) === today,
+        )
+      : Boolean(soon.action) ||
+        soon.meetings.some((item) => item.canFill && over(item)),
   );
-  if (!on) return null;
+  if (!why) return null;
   return (
     <>
       <Light className={PLACES[place]} />
       <span className={cn("sr-only", place === "menu" && "md:hidden")}>
-        , meeting today
+        , {LIGHTS[why]}
       </span>
     </>
   );

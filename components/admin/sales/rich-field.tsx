@@ -22,12 +22,14 @@ export function RichField({
   version = 0,
   placeholder,
   onChange,
+  className,
 }: {
   label: string;
   doc: Doc;
   version?: number;
   placeholder: string;
   onChange: (doc: unknown) => void;
+  className?: string;
 }) {
   const box = useRef<IdeaEditorHandle>(null);
   const [formatting, setFormatting] = useState<FormatState | null>(null);
@@ -43,6 +45,7 @@ export function RichField({
           className={cn(
             "border-border bg-card has-[[contenteditable=true]:focus]:border-ring flex h-80 flex-col overflow-hidden rounded-xl border transition duration-200",
             formatting && "pointer-events-none opacity-55 select-none",
+            className,
           )}
         >
           <IdeaEditor

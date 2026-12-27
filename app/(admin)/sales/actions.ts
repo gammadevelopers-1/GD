@@ -4,7 +4,8 @@ import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 
-import { VIEW_ONLY } from "@/data/auth";
+import { getViewer, VIEW_ONLY, type Viewer } from "@/data/auth";
+import { getCompanyDocuments, getPortfolio } from "@/data/company";
 import {
   findPeople,
   getCall,
@@ -53,6 +54,12 @@ import {
   removeGoogleLogin,
   type PushResult,
 } from "@/lib/sales/google";
+import { companyFileUrl } from "@/lib/company/files";
+import {
+  buildAssignedEmail,
+  buildCallEmail,
+  mailPerson,
+} from "@/lib/sales/email";
 import { tellCancelled, tellPushed } from "@/lib/sales/notify";
 import {
   cleanLink,
@@ -61,6 +68,14 @@ import {
   linkedinIdOf,
 } from "@/lib/sales/linkedin";
 import { TITLE_MAX } from "@/lib/sales/meeting-title";
+import {
+  askedText,
+  DEALS,
+  isAsked,
+  nextProblem,
+  type NextInput,
+  type ResultInput,
+} from "@/lib/sales/result";
 import { isStage, isTemperature } from "@/lib/sales/stages";
 import type {
   Call,
@@ -69,12 +84,14 @@ import type {
   Person,
   PersonPage,
   SalesFile,
+  SalesMember,
   SalesSettings,
   Ticked,
   Written,
 } from "@/lib/sales/types";
 import { readPerson, type PersonInput } from "@/lib/sales/validate";
 import { createClient } from "@/lib/supabase/server";
+import { canSee } from "@/lib/team/tabs";
 
 const FILE_BUCKET = "app-sales-files";
 const FILE_MAX = 25 * 1024 * 1024;
@@ -250,7 +267,29 @@ export async function logMessage(
   });
 }
 
+// Emails whoever got something to do from someone else.
+async function mailAssigned(
+  to: string | null | undefined,
+  viewer: Viewer | null,
+  input: Omit<Parameters<typeof buildAssignedEmail>[0], "from">,
+) {
+  if (!to || !viewer || to === viewer.id) return;
+  await mailPerson(
+    to,
+    buildAssignedEmail(
+      { ...input, from: viewer.displayName ?? viewer.fullName },
+      await bookingOrigin(),
+    ),
+  );
+}
+
+async function leadName(id: string) {
+  return (await getPerson(id))?.person.fullName || "A lead";
+}
+
 export async function saveStep(input: {
+  // Who had it before, so only a new person is emailed.
+  was?: string | null;
   id: string | null;
   personId: string;
   meetingId: string | null;
@@ -263,16 +302,261 @@ export async function saveStep(input: {
   if (input.dueOn && !isDateKey(input.dueOn)) return wrong("Pick a real date.");
   if (!String(input.title).trim()) return wrong("Write the action item.");
   const theirs = input.who === "theirs";
-  return saveAndTell("app_sales_save_step", {
+  const owner = !theirs && input.who && isUuid(input.who) ? input.who : null;
+  const title = String(input.title).trim().slice(0, 300);
+  const saved = await saveAndTell("app_sales_save_step", {
     target: input.id,
     person_id: input.personId,
     meeting_id:
       input.meetingId && isUuid(input.meetingId) ? input.meetingId : null,
-    title: String(input.title).trim().slice(0, 300),
+    title,
     side: theirs ? "theirs" : "ours",
-    owner_id: !theirs && input.who && isUuid(input.who) ? input.who : null,
+    owner_id: owner,
     due_on: input.dueOn || null,
   });
+  if (saved.ok && owner && owner !== input.was) {
+    const viewer = await getViewer();
+    after(async () =>
+      mailAssigned(owner, viewer, {
+        personId: input.personId,
+        heading: `${await leadName(input.personId)}: ${title}`,
+        lines: [],
+        dueOn: input.dueOn,
+      }),
+    );
+  }
+  return saved;
+}
+
+export async function moveStep(id: string, date: string) {
+  if (!isUuid(id)) return GONE;
+  if (!isDateKey(date)) return wrong("Pick a date.");
+  return save("app_sales_move_step", { target: id, on_date: date });
+}
+
+const cleanNext = (next: NextInput): NextInput => ({
+  mode: next.mode === "lost" || next.mode === "nurture" ? next.mode : "step",
+  id: next.id && isUuid(next.id) ? next.id : null,
+  title: String(next.title ?? "")
+    .trim()
+    .slice(0, 300),
+  ownerId: isUuid(next.ownerId) ? next.ownerId : "",
+  dueOn: isDateKey(next.dueOn) ? next.dueOn : "",
+  reason: String(next.reason ?? "")
+    .trim()
+    .slice(0, 500),
+});
+
+async function mailNext(personId: string, next: NextInput) {
+  if (next.mode !== "step") return;
+  const viewer = await getViewer();
+  after(async () =>
+    mailAssigned(next.ownerId, viewer, {
+      personId,
+      heading: `${await leadName(personId)}: ${next.title}`,
+      lines: [],
+      dueOn: next.dueOn,
+    }),
+  );
+}
+
+export async function setNext(
+  personId: string,
+  input: NextInput,
+): Promise<SalesResult> {
+  if (!isUuid(personId)) return GONE;
+  const next = cleanNext(input);
+  const { today } = await getSalesOptions();
+  const problem = nextProblem(next, today);
+  if (problem) return wrong(problem);
+  const saved = await saveAndTell("app_sales_set_next", {
+    target: personId,
+    next,
+  });
+  if (saved.ok) await mailNext(personId, next);
+  return saved;
+}
+
+export async function remind(
+  personId: string,
+  input: { who: string; date: string; time: string; note: string },
+): Promise<SalesResult> {
+  if (!isUuid(personId) || !isUuid(input.who)) return GONE;
+  if (!isDateKey(input.date)) return wrong("Pick a date.");
+  if (input.time && !isClock(input.time)) return wrong("Pick a time.");
+  const note = String(input.note).trim().slice(0, 300);
+  const saved = await saveAndTell("app_sales_remind", {
+    target: personId,
+    who: input.who,
+    on_date: input.date,
+    at_time: input.time || null,
+    note: note || null,
+  });
+  if (!saved.ok) return saved;
+  const viewer = await getViewer();
+  after(async () =>
+    mailAssigned(input.who, viewer, {
+      personId,
+      heading: `${await leadName(personId)}: ${note || "Follow up"}`,
+      lines: [],
+      dueOn: input.date,
+    }),
+  );
+  return { ok: true, data: null };
+}
+
+export type AskForm = {
+  me: string;
+  today: string;
+  timezone: string;
+  team: SalesMember[];
+  call: Call | null;
+};
+
+// What the pop ups need: today, the team and the meeting they ask about.
+export async function askForm(
+  meetingId: string | null,
+): Promise<SalesResult<AskForm>> {
+  if (meetingId && !isUuid(meetingId)) return GONE;
+  const [access, viewer] = await Promise.all([getSalesAccess(), getViewer()]);
+  if (!access.write || !viewer) return wrong(VIEW_ONLY);
+  const [page, { today, settings, team }] = await Promise.all([
+    meetingId ? getCall(meetingId) : null,
+    getSalesOptions(),
+  ]);
+  if (meetingId && !page) return GONE;
+  return {
+    ok: true,
+    data: {
+      me: viewer.id,
+      today,
+      timezone: settings.timezone,
+      team,
+      call: page?.meeting ?? null,
+    },
+  };
+}
+
+export async function saveResult(
+  id: string,
+  input: ResultInput,
+): Promise<SalesResult> {
+  if (!isUuid(id)) return GONE;
+  if (!Object.hasOwn(DEALS, input.kind))
+    return wrong("Pick client or partnership.");
+  if (!isTemperature(input.temperature))
+    return wrong("Pick cold, warm or hot.");
+  const discussed = checkDoc(input.discussed);
+  if (typeof discussed === "string") return wrong(discussed);
+  if (docIsEmpty(discussed)) return wrong("Write what was discussed.");
+  const videoUrl = input.videoUrl.trim() ? cleanLink(input.videoUrl) : "";
+  if (videoUrl === null) return wrong("The video link does not look right.");
+  const asked = (Array.isArray(input.asked) ? input.asked : []).filter(isAsked);
+  const sendTo = String(input.sendTo ?? "").trim();
+  if (asked.length && sendTo && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(sendTo))
+    return wrong("The email does not look right.");
+  const { today } = await getSalesOptions();
+  const next = input.next ? cleanNext(input.next) : null;
+  if (next) {
+    // Sending what they asked for can be the next step itself.
+    const onlySending = next.mode === "step" && !next.title && asked.length > 0;
+    const problem = nextProblem(
+      onlySending ? { ...next, title: "Send" } : next,
+      today,
+    );
+    if (problem) return wrong(problem);
+  }
+  const saved = await saveAndTell("app_sales_save_result", {
+    target: id,
+    payload: {
+      kind: input.kind,
+      discussed,
+      needs: String(input.needs ?? "").slice(0, 2000),
+      asked,
+      askedOther: String(input.askedOther ?? "").slice(0, 120),
+      sendTo: asked.length ? sendTo : "",
+      videoUrl,
+      temperature: input.temperature,
+      next,
+    },
+  });
+  if (!saved.ok) return saved;
+  const { personId, items } = saved.data as unknown as {
+    personId: string;
+    items: string[];
+  };
+  if (next?.mode === "step" && (items.length || next.title)) {
+    const viewer = await getViewer();
+    after(async () => {
+      const name = await leadName(personId);
+      await mailAssigned(next.ownerId, viewer, {
+        personId,
+        heading: items.length
+          ? `${name} needs the ${askedText(asked, input.askedOther)}`
+          : `${name}: ${next.title}`,
+        lines: items.length
+          ? [
+              `Send ${items.length > 1 ? "them" : "it"} to ${sendTo || "them"}.`,
+              ...(next.title ? [`Then: ${next.title}.`] : []),
+            ]
+          : [],
+        dueOn: next.dueOn,
+      });
+    });
+  }
+  return { ok: true, data: null };
+}
+
+export async function resultLater(id: string) {
+  if (!isUuid(id)) return GONE;
+  return save("app_sales_result_later", { target: id });
+}
+
+export type SendFile = {
+  id: string;
+  name: string;
+  from: "Portfolio" | "Documents";
+  url: string;
+};
+
+// Only what this person can already open in the Portfolio and Documents tabs.
+export async function filesToSend(): Promise<SendFile[]> {
+  const viewer = await getViewer();
+  if (!viewer) return [];
+  const [projects, documents] = await Promise.all([
+    canSee(viewer, "portfolio") ? getPortfolio() : [],
+    canSee(viewer, "documents") ? getCompanyDocuments() : [],
+  ]);
+  return [
+    ...documents.map((item) => ({
+      id: item.id,
+      name: item.title || item.name,
+      from: "Documents" as const,
+      url: companyFileUrl(item, true),
+    })),
+    ...projects.flatMap((item) =>
+      item.liveUrl
+        ? [
+            {
+              id: item.id,
+              name: item.name,
+              from: "Portfolio" as const,
+              url: item.liveUrl,
+            },
+          ]
+        : [],
+    ),
+  ];
+}
+
+export async function setMembers(
+  id: string,
+  members: string[],
+): Promise<SalesResult> {
+  if (!isUuid(id)) return GONE;
+  if (!Array.isArray(members) || members.length > 100 || !members.every(isUuid))
+    return wrong("Pick people from the list.");
+  return save("app_sales_set_members", { target: id, members });
 }
 
 export async function tickStep(
@@ -415,7 +699,14 @@ export async function bookCall(input: {
   minutes?: number;
   brief?: unknown;
   also?: string[];
-}): Promise<SalesResult<{ id: string } & GoogleAnswer>> {
+}): Promise<
+  SalesResult<
+    {
+      id: string;
+      reminder: { id: string; title: string; dueOn: string | null } | null;
+    } & GoogleAnswer
+  >
+> {
   if (input.personId && !isUuid(input.personId)) return GONE;
   const also = input.also ?? [];
   if (!Array.isArray(also) || also.length > 30 || !also.every(isUuid))
@@ -455,7 +746,22 @@ export async function bookCall(input: {
     tellPushed(booked.data, pushed, { origin, timezone: settings.timezone }),
   );
   revalidatePath("/sales", "layout");
-  return { ok: true, data: { id: booked.data.id, ...answerOf(pushed) } };
+  const lead = await getPerson(booked.data.personId);
+  const reminder =
+    lead?.steps.find((step) => step.kind === "reminder" && !step.doneAt) ??
+    null;
+  return {
+    ok: true,
+    data: {
+      id: booked.data.id,
+      reminder: reminder && {
+        id: reminder.id,
+        title: reminder.title,
+        dueOn: reminder.dueOn,
+      },
+      ...answerOf(pushed),
+    },
+  };
 }
 
 export async function rescheduleCall(
@@ -684,8 +990,14 @@ export async function unlinkEvent(id: string): Promise<SalesResult<string>> {
 export async function cancelCall(
   id: string,
   reason: string,
+  input: NextInput | null = null,
 ): Promise<SalesResult> {
   if (!isUuid(id)) return GONE;
+  const next = input ? cleanNext(input) : null;
+  if (next) {
+    const problem = nextProblem(next, (await getSalesOptions()).today);
+    if (problem) return wrong(problem);
+  }
   const cancelled = await write<Call>("app_sales_cancel", {
     target: id,
     reason: reason.trim().slice(0, 500) || null,
@@ -702,13 +1014,42 @@ export async function cancelCall(
       reason: reason.trim(),
     }),
   );
+  const planned = next
+    ? await write("app_sales_set_next", {
+        target: cancelled.data.personId,
+        next,
+      })
+    : null;
+  if (next && planned?.ok) await mailNext(cancelled.data.personId, next);
   revalidatePath("/sales", "layout");
-  return { ok: true, data: null };
+  return planned && !planned.ok
+    ? wrong(`The meeting is cancelled. ${planned.message}`)
+    : { ok: true, data: null };
 }
 
-export async function markNoShow(id: string) {
+export async function markNoShow(id: string): Promise<SalesResult> {
   if (!isUuid(id)) return GONE;
-  return saveAndTell("app_sales_no_show", { target: id });
+  const page = await getCall(id);
+  if (!page) return GONE;
+  const saved = await saveAndTell("app_sales_no_show", { target: id });
+  if (!saved.ok) return saved;
+  const [viewer, { settings }] = await Promise.all([
+    getViewer(),
+    getSalesOptions(),
+  ]);
+  const booker = page.meeting.bookedById;
+  if (booker && booker !== viewer?.id)
+    after(async () =>
+      mailPerson(
+        booker,
+        buildCallEmail("no_show", {
+          call: page.meeting,
+          origin: await bookingOrigin(),
+          timezone: settings.timezone,
+        }),
+      ),
+    );
+  return { ok: true, data: null };
 }
 
 async function keepStartingBrief(id: string): Promise<SalesResult | null> {
@@ -756,11 +1097,6 @@ export async function shareNotes(
   });
   if (result.ok) revalidatePath(`/sales/people/${id}`);
   return result;
-}
-
-export async function finishMeeting(id: string) {
-  if (!isUuid(id)) return GONE;
-  return saveAndTell("app_sales_finish_meeting", { target: id });
 }
 
 export async function saveTranscript(
@@ -818,7 +1154,7 @@ export async function retrySync(id: string): Promise<SalesResult> {
 
 export type BulkChange =
   | {
-      kind: "temperature" | "star" | "profile" | "campaign";
+      kind: "temperature" | "star" | "profile" | "campaign" | "owner";
       value: string;
     }
   | { kind: "stage"; value: string; fields: Record<string, string> }
@@ -833,6 +1169,8 @@ export async function changeLeads(
   const targets = ids.filter(isUuid).slice(0, 1000);
   if (!targets.length) return wrong("Pick some leads first.");
   let payload: BulkChange = change;
+  if (change.kind === "owner" && !isUuid(change.value))
+    return wrong("Pick someone from the sales team.");
   if (change.kind === "star" && !["on", "off"].includes(change.value))
     return wrong("Pick starred or not starred.");
   if (change.kind === "stage") {

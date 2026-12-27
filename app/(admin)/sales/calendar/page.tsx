@@ -11,6 +11,7 @@ import {
 import { addDays, isDateKey, mondayOf } from "@/lib/booking/schedule";
 import { isUuid } from "@/lib/projects/validation";
 import { CONNECT_MESSAGES, type ConnectMessage } from "@/lib/sales/connect";
+import { uuidParam } from "@/lib/sales/filters";
 import { eventId, googleEvents } from "@/lib/sales/google";
 import type { CalendarWeek, GoogleItem } from "@/lib/sales/types";
 import { freeOf, weekRange } from "@/lib/sales/week";
@@ -28,13 +29,18 @@ async function outsideItems(
       googleEvents(range.from, range.to),
       week,
     ]);
-    const ours = new Set(calendar.meetings.map(eventId));
+    const hidden = calendar.hidden ?? [];
+    // Someone else's meeting is already in busy, without its name.
+    const known = new Set([
+      ...calendar.meetings.map(eventId),
+      ...hidden.map((slot) => slot.eventId),
+    ]);
     return [
-      ...google.events.filter((event) => !ours.has(event.id)),
-      ...freeOf(
-        google.busy,
-        calendar.meetings.filter((call) => call.status !== "cancelled"),
-      ).map((slot) => ({
+      ...google.events.filter((event) => !known.has(event.id)),
+      ...freeOf(google.busy, [
+        ...calendar.meetings.filter((call) => call.status !== "cancelled"),
+        ...hidden,
+      ]).map((slot) => ({
         ...slot,
         id: `busy-${slot.startsAt}`,
         title: "Busy",
@@ -60,6 +66,7 @@ export default async function SalesCalendarPage({
     getSalesOptions(),
     searchParams,
   ]);
+  const who = access.owner ? uuidParam(params.who) : null;
   const { settings, today } = options;
   const day = isDateKey(params.date)
     ? params.date
@@ -68,7 +75,7 @@ export default async function SalesCalendarPage({
       : today;
   const monday = mondayOf(day);
   const range = weekRange(monday, settings.timezone, 7);
-  const week = getCalendarWeek(range.from, range.to);
+  const week = getCalendarWeek(range.from, range.to, who);
   const outside = options.google ? outsideItems(range, week) : null;
 
   const [calendar, person, move] = await Promise.all([
@@ -95,12 +102,14 @@ export default async function SalesCalendarPage({
       outside={outside}
       person={person?.person ?? null}
       missed={
-        person?.person.stage === "reschedule"
+        person?.person.flag === "no_show"
           ? (person.meetings.find((call) => call.status === "no_show") ?? null)
           : null
       }
       moving={move?.meeting.status === "booked" ? move.meeting : null}
       canSetUp={access.setup}
+      who={who}
+      everyone={access.owner}
     />
   );
 }

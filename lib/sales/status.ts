@@ -5,6 +5,10 @@ import type { LeadCard, Step, StepKind } from "@/lib/sales/types";
 export const STEP_LABEL: Record<StepKind, string> = {
   task: "Action item",
   follow_up: "Follow up",
+  send: "To send",
+  rebook: "New time",
+  check_in: "Check in",
+  reminder: "Reminder",
 };
 
 export type LeadStatus = { label: string; tone: Tone; overdue: boolean };
@@ -53,6 +57,9 @@ export function untilLabel(startsAt: string, now: number, timezone: string) {
   return `In ${days} days`;
 }
 
+export const missLabel = (misses = 1) =>
+  misses > 1 ? `No show x${misses}` : "No show";
+
 const status = (
   label: string,
   tone: Tone = "muted",
@@ -69,8 +76,6 @@ export function leadStatus(
   if (lead.nextStepOn && lead.nextStepOn < today)
     return status(`Overdue since ${shortDay(lead.nextStepOn)}`, "danger", true);
   if (lead.meeting) return status("Meeting booked", "info");
-  if (lead.stage === "reschedule")
-    return status("Needs rescheduling", "danger", true);
   if (lead.nextMessageOn) {
     const label = `Msg ${lead.messageNumber + 1} due ${dueLabel(lead.nextMessageOn, today)}`;
     if (lead.nextMessageOn < today) return status(label, "danger", true);

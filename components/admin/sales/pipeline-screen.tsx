@@ -1,10 +1,11 @@
 "use client";
 
 import { memo, useOptimistic, useState } from "react";
-import { FileUp, MoreHorizontal } from "lucide-react";
+import { Bell, FileUp, MoreHorizontal } from "lucide-react";
 
 import { useCanChange } from "@/components/admin/can-change";
 import { HoverLink, WaitIcon } from "@/components/admin/link-wait";
+import { ask } from "@/components/admin/sales/ask";
 import { FilterBar } from "@/components/admin/sales/filter-bar";
 import { WaitArea } from "@/components/admin/sales/nav";
 import {
@@ -20,6 +21,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
@@ -31,7 +33,7 @@ import {
   TEMPERATURE_LABEL,
   type Stage,
 } from "@/lib/sales/stages";
-import { leadStatus } from "@/lib/sales/status";
+import { dueLabel, leadStatus, missLabel } from "@/lib/sales/status";
 import type { Board, LeadCard, SalesOptions } from "@/lib/sales/types";
 import { cn } from "@/lib/utils";
 
@@ -62,12 +64,14 @@ export function PipelineScreen({
   options,
   now,
   canImport,
+  everyone,
 }: {
   board: Board;
   filters: LeadFilters;
   options: SalesOptions;
   now: number;
   canImport: boolean;
+  everyone: boolean;
 }) {
   const { move, dialog } = useMoveLead();
   const [board, shift] = useOptimistic(saved, moveCard);
@@ -93,6 +97,7 @@ export function PipelineScreen({
         label="Pipeline"
         filters={filters}
         options={options}
+        everyone={everyone}
       />
 
       <WaitArea path={PATH} fallback={<BoardSkeleton />}>
@@ -196,7 +201,13 @@ const Card = memo(function Card({
   onMove,
 }: CardProps) {
   const canChange = useCanChange();
-  const status = leadStatus(lead, options.today, now);
+  const planned = lead.nextStep;
+  // The next step has its own line, so the status leaves it out.
+  const status = leadStatus(
+    planned ? { ...lead, nextStepOn: null } : lead,
+    options.today,
+    now,
+  );
   const profile = options.profiles.find((item) => item.name === lead.profile);
   return (
     <li
@@ -243,7 +254,16 @@ const Card = memo(function Card({
         >
           {TEMPERATURE_LABEL[lead.temperature]}
         </span>
-        {status ? (
+        {lead.flag ? (
+          <span
+            className={cn(
+              "ml-auto truncate font-medium",
+              TONE_INK[lead.flag === "no_show" ? "danger" : "info"],
+            )}
+          >
+            {lead.flag === "no_show" ? missLabel(lead.misses) : "Rescheduled"}
+          </span>
+        ) : status ? (
           <span
             className={cn(
               "ml-auto truncate tabular-nums",
@@ -268,6 +288,24 @@ const Card = memo(function Card({
           </span>
         ) : null}
       </div>
+      {planned ? (
+        <p
+          title={planned.owner ?? undefined}
+          className={cn(
+            "mt-1.5 flex min-w-0 gap-1 text-xs tabular-nums",
+            planned.dueOn && planned.dueOn < options.today
+              ? "text-destructive font-medium"
+              : "text-muted-foreground",
+          )}
+        >
+          <span className="truncate">{planned.title}</span>
+          {planned.dueOn ? (
+            <span className="shrink-0">
+              {dueLabel(planned.dueOn, options.today)}
+            </span>
+          ) : null}
+        </p>
+      ) : null}
     </li>
   );
 }, sameCard);
@@ -295,13 +333,22 @@ function MoveMenu({
           type="button"
           variant="ghost"
           size="icon-sm"
-          aria-label={`Move ${lead.fullName}`}
+          aria-label={`Options for ${lead.fullName || "this lead"}`}
           className="text-muted-foreground relative z-1 -mt-1 -mr-1.5"
         >
           <MoreHorizontal />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent className="max-h-(--radix-dropdown-menu-content-available-height) min-w-44 overflow-y-auto">
+        <DropdownMenuItem
+          onSelect={() =>
+            ask({ kind: "remind", lead: { id: lead.id, name: lead.fullName } })
+          }
+        >
+          <Bell />
+          Remind me
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
         {STAGES.filter((stage) => stage !== lead.stage).map((stage) => (
           <DropdownMenuItem key={stage} onSelect={() => onMove(lead, stage)}>
             <span

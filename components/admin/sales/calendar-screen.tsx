@@ -15,6 +15,7 @@ import { useCanChange, WriteOnly } from "@/components/admin/can-change";
 import { moveGoogleEvent, rescheduleCall } from "@/app/(admin)/sales/actions";
 import { HoverLink } from "@/components/admin/link-wait";
 import { CancelDialog } from "@/components/admin/sales/cancel-dialog";
+import { Choice } from "@/components/admin/sales/filter-bar";
 import { FormDialog } from "@/components/admin/sales/controls";
 import { GoogleBar, GoogleGear } from "@/components/admin/sales/google-panel";
 import { useArrowKeys, useGoal } from "@/components/admin/sales/nav";
@@ -131,7 +132,12 @@ export function CalendarScreen({
   missed,
   moving: loadedMoving,
   canSetUp,
+  who: loadedWho,
+  everyone,
 }: {
+  // Whose meetings to show. Only a Super Admin can pick.
+  who: string | null;
+  everyone: boolean;
   day: string;
   view: View;
   first: string;
@@ -158,6 +164,7 @@ export function CalendarScreen({
       ? "day"
       : "week"
     : loadedView;
+  const who = goal ? goal.get("who") : loadedWho;
   const person =
     !canChange || (goal && !goal.get("person")) ? null : loadedPerson;
   const moving =
@@ -219,16 +226,19 @@ export function CalendarScreen({
     view?: View;
     person?: string | null;
     move?: string | null;
+    whose?: string | null;
   }) => {
     const params = new URLSearchParams();
     const date = change.date ?? day;
     if (date !== today) params.set("date", date);
     const nextView = change.view ?? view;
     if (nextView === "day") params.set("view", "day");
-    const who = change.person === undefined ? person?.id : change.person;
-    if (who) params.set("person", who);
+    const lead = change.person === undefined ? person?.id : change.person;
+    if (lead) params.set("person", lead);
     const move = change.move === undefined ? moving?.id : change.move;
     if (move) params.set("move", move);
+    const whose = change.whose === undefined ? who : change.whose;
+    if (whose) params.set("who", whose);
     const text = params.toString();
     return text ? `${PATH}?${text}` : PATH;
   };
@@ -355,6 +365,14 @@ export function CalendarScreen({
         ) : null}
         <div className="ml-auto flex flex-wrap items-center gap-2">
           {canSetUp ? <GoogleGear options={options} /> : null}
+          {everyone ? (
+            <Choice
+              label="Person"
+              value={who}
+              onChange={(whose) => go(link({ whose }))}
+              options={team}
+            />
+          ) : null}
           <Tabs
             value={view}
             onValueChange={(next) =>

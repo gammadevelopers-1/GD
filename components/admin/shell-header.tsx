@@ -3,6 +3,7 @@ import { AccountMenu } from "@/components/admin/account-menu";
 import { AnnouncementStrip } from "@/components/admin/announcements/strip";
 import { NotificationBell } from "@/components/admin/notification-bell";
 import { NavCount } from "@/components/admin/nav-count";
+import { ResultWatch } from "@/components/admin/sales/ask-host";
 import {
   MeetingLight,
   MeetingSoon,
@@ -65,24 +66,29 @@ export function ShellTasks() {
   );
 }
 
-type LightPlace = React.ComponentProps<typeof MeetingLight>["place"];
+type Light = Pick<React.ComponentProps<typeof MeetingLight>, "place" | "about">;
 
-async function TodayLight({ place }: { place: LightPlace }) {
+async function SalesLight(props: Light) {
   const found = await getSoon();
-  return found ? <MeetingLight {...found} place={place} /> : null;
+  return found ? <MeetingLight {...found} {...props} /> : null;
 }
 
-export function ShellLight({ place }: { place: LightPlace }) {
+export function ShellLight(props: Light) {
   return (
     <Suspense fallback={null}>
-      <TodayLight place={place} />
+      <SalesLight {...props} />
     </Suspense>
   );
 }
 
 async function NextMeeting() {
   const found = await getSoon();
-  return found ? <MeetingSoon {...found} /> : null;
+  return found ? (
+    <>
+      <MeetingSoon {...found} />
+      <ResultWatch {...found} />
+    </>
+  ) : null;
 }
 
 export function ShellSoon() {

@@ -12,8 +12,10 @@ export type NextAction =
   | "proposal_sent"
   | "won"
   | "lost"
-  | "held"
+  | "result"
   | "no_show"
+  | "done"
+  | "plan"
   | "join"
   | "meeting";
 
@@ -33,6 +35,9 @@ type Lead = Pick<
   | "wonValue"
   | "wonCurrency"
   | "revisitOn"
+  | "nextStep"
+  | "flag"
+  | "misses"
 >;
 
 const step = (
@@ -44,17 +49,57 @@ const step = (
 
 export function nextStep(
   lead: Lead,
-  call: { when: string; ended: boolean; link: boolean } | null,
+  call: {
+    when: string;
+    ended: boolean;
+    link: boolean;
+    canFill?: boolean;
+    host?: string | null;
+  } | null,
   today: string,
   maxMessages: number,
 ): NextStep {
   if (call?.ended)
-    return step("Was the meeting held?", "held", "no_show", true);
+    return call.canFill
+      ? step("How did the meeting go?", "result", "no_show", true)
+      : step(
+          `Waiting for ${call.host || "the host"} to say how it went`,
+          null,
+          "no_show",
+        );
   if (call)
     return call.link
       ? step(`Meeting ${call.when}`, "join", "meeting")
       : step(`Meeting ${call.when}`, "meeting");
+  if (lead.flag === "no_show")
+    return step(
+      (lead.misses ?? 1) > 1
+        ? `They missed ${lead.misses} meetings, ask for a new time`
+        : "They did not show up, ask for a new time",
+      "rebook",
+      "link",
+      true,
+    );
 
+  const base = stageStep(lead, today, maxMessages);
+  const planned = lead.nextStep;
+  // A LinkedIn message that is due sooner still comes first.
+  if (
+    planned?.dueOn &&
+    !(lead.nextMessageOn && lead.nextMessageOn < planned.dueOn)
+  )
+    return step(
+      [planned.title, planned.owner, dueLabel(planned.dueOn, today)]
+        .filter(Boolean)
+        .join(", "),
+      "done",
+      base.main === "plan" ? base.other : base.main,
+      planned.dueOn < today,
+    );
+  return base;
+}
+
+function stageStep(lead: Lead, today: string, maxMessages: number): NextStep {
   const next = lead.messageNumber + 1;
   switch (lead.stage) {
     case "sourced":
@@ -82,15 +127,13 @@ export function nextStep(
         : step(line, "reply", "message");
     }
     case "replied":
-      return step("They replied, book a meeting", "book");
+      return step("They replied, book a meeting", "book", "plan");
     case "meeting_booked":
       return step("Book a time, or link the booking", "book", "link");
-    case "reschedule":
-      return step("The meeting did not happen", "rebook", "link", true);
     case "meeting_done":
-      return step("Send the proposal", "proposal_sent", "book");
+      return step("No next step yet", "plan", "proposal_sent", true);
     case "proposal_sent":
-      return step("Waiting for their answer", "won", "lost");
+      return step("No next step yet", "plan", "won", true);
     case "won":
       return step(
         lead.wonValue

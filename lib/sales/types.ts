@@ -1,5 +1,6 @@
 import type { Interval } from "@/lib/booking/schedule";
 import type { RoleKind, Stage, Temperature } from "@/lib/sales/stages";
+import type { Asked, Deal } from "@/lib/sales/result";
 
 export type SalesAccess = {
   use: boolean;
@@ -53,11 +54,13 @@ export type Campaign = {
 
 export type ImportMatch = {
   url: string;
-  id: string;
+  // Empty when the lead is with someone else, then only contact says who has it.
+  id: string | null;
   fullName: string;
   company: string;
   campaign: string | null;
-  stage: Stage;
+  stage: Stage | null;
+  contact?: string;
 };
 
 export type CampaignRow = {
@@ -67,7 +70,8 @@ export type CampaignRow = {
   leads: number;
   contacted?: number;
   replied?: number;
-  reschedule?: number;
+  missed?: number;
+  members?: string[];
   profiles?: CampaignProfile[];
   archived: boolean;
 };
@@ -89,6 +93,9 @@ export type SalesOptions = {
   campaigns: Campaign[];
   team: SalesMember[];
 };
+
+// A label on the lead, not a stage.
+export type Flag = "no_show" | "rescheduled" | null;
 
 export type LeadCard = {
   id: string;
@@ -117,6 +124,15 @@ export type LeadCard = {
   createdAt: string;
   nextStepOn: string | null;
   nextStepKind?: StepKind | null;
+  nextStep?: {
+    id: string;
+    title: string;
+    owner: string | null;
+    dueOn: string | null;
+    kind: StepKind;
+  } | null;
+  flag?: Flag;
+  misses?: number;
   meeting: ({ id: string } & Interval) | null;
 };
 
@@ -199,9 +215,26 @@ export type Call = Interval & {
   email: string | null;
   stage?: Stage;
   alsoTold?: string[];
+  hostId?: string | null;
+  bookedById?: string | null;
+  // What was filled in after the meeting.
+  kind?: Deal | null;
+  discussed?: unknown;
+  needs?: string;
+  asked?: Asked[];
+  askedOther?: string;
+  sendTo?: string | null;
+  videoUrl?: string | null;
+  resultAt?: string | null;
+  resultBy?: string | null;
+  canFill?: boolean;
+  movedFrom?: string | null;
+  flag?: Flag;
+  misses?: number;
 };
 
-export type StepKind = "task" | "follow_up";
+export type StepKind =
+  "task" | "follow_up" | "send" | "rebook" | "check_in" | "reminder";
 
 export type Step = {
   id: string;
@@ -219,9 +252,23 @@ export type Step = {
   number?: number | null;
   parentId?: string | null;
   parent?: string | null;
+  item?: Asked | null;
+  sendTo?: string | null;
+  remindAt?: string | null;
 };
 
-export type Ticked = { next: Step | null; last: boolean };
+// ask: nothing is planned for this lead any more, so ask what is next.
+export type Ticked = { next: Step | null; last: boolean; ask?: boolean };
+
+export type LeadEvent = {
+  id: number;
+  kind: string;
+  title: string;
+  body: string | null;
+  by: string | null;
+  at: string;
+  meetingId: string | null;
+};
 
 export type SalesFile = {
   id: string;
@@ -245,6 +292,7 @@ export type PersonPage = {
   notesRev?: number;
   notesBy?: string | null;
   notesAt?: string | null;
+  events?: LeadEvent[];
 };
 
 // Someone saved newer text than the one this page was opened with.
@@ -302,12 +350,13 @@ export type CalendarWeek = {
   meetings: Call[];
   steps?: Step[];
   busy: Interval[];
+  // Meetings of others: they block the time, nothing more is shown.
+  hidden?: ({ eventId: string | null } & Interval)[];
 };
 
 export type TodayData = {
   meetings: Call[];
-  notesDue: Call[];
-  reschedule: (LeadCard & { missedAt: string | null })[];
+  results: Call[];
   steps: Step[];
   messages: LeadCard[];
   messagesTotal: number;
@@ -317,12 +366,32 @@ export type SoonMeeting = Interval & {
   id: string;
   name: string;
   mine: boolean;
+  canFill?: boolean;
+  later?: string | null;
 };
 
 export type Soon = {
   timezone: string;
   remindMinutes: number;
   meetings: SoonMeeting[];
+  // How many meetings wait for something on the Meetings page.
+  action?: number;
+};
+
+export type MeetingNeed = "result" | "next_step" | "due";
+
+export type MeetingRow = Omit<Call, "context" | "brief" | "discussed"> & {
+  needsNow: MeetingNeed | null;
+  campaign: string | null;
+  next: Step | null;
+};
+
+export type MeetingTab = "action" | "upcoming" | "no_show" | "all";
+
+export type MeetingList = {
+  counts: Record<MeetingTab, number>;
+  total: number;
+  rows: MeetingRow[];
 };
 
 export type Board = Partial<

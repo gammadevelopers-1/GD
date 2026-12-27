@@ -157,7 +157,7 @@ export function AlertsSkeleton() {
   );
 }
 
-function AlertsBody() {
+export function AlertsBody() {
   return (
     <Waiting className="grid items-start gap-x-8 gap-y-6 lg:grid-cols-[minmax(0,1fr)_21.5rem]">
       <div className="space-y-2">
@@ -176,6 +176,21 @@ export function WarmSkeleton() {
     <div className="mx-auto max-w-6xl">
       <SalesHeading title="Warm leads" />
       <div className="mb-5 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+        {times(5).map((item) => (
+          <Skeleton key={item} className="h-9 sm:w-32 md:h-8" />
+        ))}
+      </div>
+      <LeadRowsSkeleton />
+    </div>
+  );
+}
+
+export function MeetingsSkeleton() {
+  return (
+    <div className="mx-auto max-w-6xl">
+      <SalesHeading title="Meetings" />
+      <Skeleton className="mb-3 h-9 w-96 max-w-full md:h-8" />
+      <div className="mb-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
         {times(5).map((item) => (
           <Skeleton key={item} className="h-9 sm:w-32 md:h-8" />
         ))}

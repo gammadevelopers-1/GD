@@ -34,6 +34,7 @@ export function FilterBar({
   withStage,
   withCampaign = true,
   warm,
+  everyone,
   end,
 }: {
   path: string;
@@ -43,8 +44,10 @@ export function FilterBar({
   keep?: Record<string, string>;
   withStage?: boolean;
   withCampaign?: boolean;
-  // Warm leads filter on the follow up and the owner instead of the temperature.
+  // Warm leads filter on the follow up instead of the temperature.
   warm?: boolean;
+  // A Super Admin can look at the leads of one person.
+  everyone?: boolean;
   end?: React.ReactNode;
 }) {
   const { goal, go } = useGoal(path);
@@ -76,6 +79,14 @@ export function FilterBar({
       aria-busy={goal !== null}
       className="mb-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center"
     >
+      {everyone ? (
+        <Choice
+          label="Person"
+          value={filters.owner}
+          onChange={(owner) => apply({ owner })}
+          options={options.team}
+        />
+      ) : null}
       {warm ? (
         <Choice
           label="Follow up"
@@ -97,6 +108,14 @@ export function FilterBar({
           }))}
         />
       ) : null}
+      {filters.missed ? (
+        <Choice
+          label="Meeting"
+          value={filters.missed}
+          onChange={(value) => apply({ missed: value ? "yes" : null })}
+          options={[{ id: "yes", name: "No show" }]}
+        />
+      ) : null}
       <Choice
         label="Profile"
         value={filters.profile}
@@ -111,14 +130,7 @@ export function FilterBar({
           options={options.campaigns}
         />
       ) : null}
-      {warm ? (
-        <Choice
-          label="Owner"
-          value={filters.owner}
-          onChange={(owner) => apply({ owner })}
-          options={options.team}
-        />
-      ) : (
+      {warm ? null : (
         <Choice
           label="Temperature"
           value={filters.temperature}

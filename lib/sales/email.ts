@@ -17,7 +17,7 @@ import type { Call, Step } from "@/lib/sales/types";
 import { adminRpc } from "@/lib/supabase/admin";
 
 export type CallEmailKind =
-  "booked" | "moved" | "failed" | "cancelled" | "soon" | "notes_due";
+  "booked" | "moved" | "failed" | "cancelled" | "soon" | "result" | "no_show";
 
 export function buildCallEmail(
   kind: CallEmailKind,
@@ -34,7 +34,14 @@ export function buildCallEmail(
   const name = call.name;
   const at = formatTime(call.startsAt, timezone);
   const short = `${formatShortDay(call.startsAt, timezone)}, ${at}`;
-  const page = origin ? `${origin}/sales/meetings/${call.id}` : null;
+  const page = !origin
+    ? null
+    : kind === "result"
+      ? `${origin}/sales/meetings/${call.id}?result=${call.id}`
+      : kind === "no_show"
+        ? `${origin}/sales/people/${call.personId}`
+        : `${origin}/sales/meetings/${call.id}`;
+  const over = kind === "cancelled" || kind === "result" || kind === "no_show";
 
   const copy = {
     booked: {
@@ -67,30 +74,35 @@ export function buildCallEmail(
       heading: `Your meeting with ${name} is at ${at}`,
       button: "Read the context",
     },
-    notes_due: {
-      subject: `Was the meeting with ${name} held?`,
-      eyebrow: "Meeting ended",
-      heading: `Was the meeting with ${name} held?`,
-      button: "Open meeting",
+    result: {
+      subject: `How did the meeting with ${name} go?`,
+      eyebrow: "No result yet",
+      heading: `How did the meeting with ${name} go?`,
+      button: "Add the result",
+    },
+    no_show: {
+      subject: `${name} did not show up`,
+      eyebrow: "No show",
+      heading: `${name} did not show up`,
+      button: "Find a new time",
     },
   }[kind];
 
-  const context_rows =
-    kind === "cancelled" || kind === "notes_due"
-      ? []
-      : !docIsEmpty(readDoc(call.brief))
-        ? [{ label: "Context", value: docText(readDoc(call.brief)) }]
-        : [
-            { label: "Who", value: roleAtCompany(context) },
-            { label: "Why they are coming", value: context.reason },
-            { label: "Background", value: context.background },
-            { label: "What they replied", value: context.replySummary },
-            {
-              label: "LinkedIn",
-              value: context.linkedinUrl,
-              href: context.linkedinUrl,
-            },
-          ].filter((row) => row.value);
+  const context_rows = over
+    ? []
+    : !docIsEmpty(readDoc(call.brief))
+      ? [{ label: "Context", value: docText(readDoc(call.brief)) }]
+      : [
+          { label: "Who", value: roleAtCompany(context) },
+          { label: "Why they are coming", value: context.reason },
+          { label: "Background", value: context.background },
+          { label: "What they replied", value: context.replySummary },
+          {
+            label: "LinkedIn",
+            value: context.linkedinUrl,
+            href: context.linkedinUrl,
+          },
+        ].filter((row) => row.value);
 
   return finish(copy.subject, {
     origin,
@@ -98,9 +110,11 @@ export function buildCallEmail(
     eyebrow: copy.eyebrow,
     heading: copy.heading,
     intro: [
-      kind === "notes_due"
-        ? "Mark it done or missed, paste the transcript and add the action items."
-        : null,
+      kind === "result"
+        ? "It still has no result. It takes 2 minutes."
+        : kind === "no_show"
+          ? "Ask for a new time today. If they do not answer, you get a follow up on day 2 and day 5."
+          : null,
       ...(input.lines ?? []),
       reason ? `Reason: ${reason}` : null,
     ].filter((line): line is string => Boolean(line)),
@@ -112,12 +126,77 @@ export function buildCallEmail(
     rows: context_rows,
     button: page ? { label: copy.button, href: page } : null,
     links:
-      call.meetUrl &&
-      kind !== "cancelled" &&
-      kind !== "notes_due" &&
-      kind !== "failed"
+      call.meetUrl && !over && kind !== "failed"
         ? [{ label: "Join Google Meet", href: call.meetUrl }]
         : [],
+    quiet: null,
+  });
+}
+
+// Someone else gave this person something to do.
+export function buildAssignedEmail(
+  input: {
+    personId: string;
+    heading: string;
+    lines: string[];
+    dueOn: string | null;
+    from: string;
+  },
+  origin: string | null,
+): BuiltEmail {
+  return finish(input.heading, {
+    origin,
+    preheader: input.lines.join(" "),
+    eyebrow: "New follow up",
+    heading: input.heading,
+    intro: input.lines,
+    when: null,
+    rows: [
+      ...(input.dueOn ? [{ label: "Due", value: shortDay(input.dueOn) }] : []),
+      { label: "From", value: input.from },
+    ],
+    button: origin
+      ? {
+          label: "Open the lead",
+          href: `${origin}/sales/people/${input.personId}`,
+        }
+      : null,
+    links: [],
+    quiet: null,
+  });
+}
+
+export type HotLead = {
+  id: string;
+  name: string;
+  company: string;
+  owner: string | null;
+  quietSince: string;
+  to: string[];
+};
+
+export function buildHotEmail(
+  lead: HotLead,
+  origin: string | null,
+  timezone: string,
+): BuiltEmail {
+  const name = lead.name || "A lead";
+  const since = formatShortDay(lead.quietSince, timezone);
+  return finish(`${name} is hot and has gone quiet`, {
+    origin,
+    preheader: `Nothing has happened since ${since}.`,
+    eyebrow: "Hot lead",
+    heading: `${name} is hot and has gone quiet`,
+    intro: [`Nothing has happened since ${since}. Plan the next step.`],
+    when: null,
+    rows: [
+      { label: "Company", value: lead.company },
+      { label: "Owner", value: lead.owner ?? "" },
+    ].filter((row) => row.value),
+    button: origin
+      ? { label: "Open the lead", href: `${origin}/sales/people/${lead.id}` }
+      : null,
+    links: [],
     quiet: null,
   });
 }

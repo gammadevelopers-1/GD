@@ -1,7 +1,8 @@
 "use client";
 
-import { Fragment, useOptimistic, useRef, useState } from "react";
+import { Fragment, useRef, useState } from "react";
 import {
+  CalendarClock,
   CalendarPlus,
   ChevronDown,
   MoreHorizontal,
@@ -11,10 +12,10 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { toast } from "sonner";
 
-import { useCanChange, WriteOnly } from "@/components/admin/can-change";
-import { removeStep, saveStep, tickStep } from "@/app/(admin)/sales/actions";
+import { useCanChange, useTab, WriteOnly } from "@/components/admin/can-change";
+import { moveStep, removeStep, saveStep } from "@/app/(admin)/sales/actions";
+import { ask } from "@/components/admin/sales/ask";
 import {
   Nothing,
   Panel,
@@ -25,6 +26,7 @@ import {
 import { TextField } from "@/components/admin/sales/person-fields";
 import { DateField } from "@/components/admin/sales/stage-dialog";
 import { useSave } from "@/components/admin/sales/use-save";
+import { useTick } from "@/components/admin/sales/use-tick";
 import { parseDate, serialiseDate } from "@/components/common/form-date-picker";
 import { HoverLink } from "@/components/admin/link-wait";
 import { Button } from "@/components/ui/button";
@@ -66,21 +68,13 @@ import {
   isFollowUp,
   shortDay,
   STEP_LABEL,
-  weekdayDate,
 } from "@/lib/sales/status";
-import type { SalesMember, Step, Ticked } from "@/lib/sales/types";
+import type { SalesMember, Step } from "@/lib/sales/types";
 import { cn } from "@/lib/utils";
 
 const THEIRS = "theirs";
 
 const labelOf = (step: Step) => STEP_LABEL[step.kind ?? "task"];
-
-export const doneText = (answer: Ticked | null) =>
-  answer?.next?.dueOn
-    ? `Done, next follow up ${weekdayDate(answer.next.dueOn)}`
-    : answer?.last
-      ? "Done, that was the last follow up"
-      : "Done";
 
 export function StepForm({
   step,
@@ -116,6 +110,7 @@ export function StepForm({
               meetingId: step.meetingId,
               title,
               who: who || null,
+              was: step.ownerId,
               dueOn: dueOn || null,
             }),
           { notice: `${labelOf(step)} saved`, done: onDone },
@@ -218,6 +213,11 @@ function StepMeta({
       </span>
     ) : null,
     who ? <span key="who">{who}</span> : null,
+    showPerson && step.kind === "send" && step.sendTo ? (
+      <span key="to" className="max-w-56 truncate">
+        To {step.sendTo}
+      </span>
+    ) : null,
     step.dueOn ? (
       <span key="due" className={cn(late && "text-destructive font-semibold")}>
         {late ? "Overdue, " : "Due "}
@@ -260,6 +260,7 @@ function StepTitle({ step, done }: { step: Step; done: boolean }) {
           meetingId: step.meetingId,
           title,
           who: step.side === "theirs" ? THEIRS : step.ownerId,
+          was: step.ownerId,
           dueOn: step.dueOn,
         }),
       { loud: true, done: () => setDraft(null) },
@@ -339,24 +340,15 @@ export function StepRow({
 }) {
   const [editing, setEditing] = useState(false);
   const canChange = useCanChange();
-  const { pending, save } = useSave();
-  const [done, show] = useOptimistic(Boolean(step.doneAt));
+  const calendar = useTab("sales_calendar");
+  const { pending: saving, save } = useSave();
+  const { pending: ticking, done, finish, reopen } = useTick(step);
+  const pending = saving || ticking;
   const follow = isFollowUp(step);
-
-  const reopen = () =>
-    save(() => tickStep(step.id, false), {
-      soon: () => show(false),
-      notice: "Opened again",
+  const move = (date: string) =>
+    save(() => moveStep(step.id, date), {
+      notice: `Moved to ${shortDay(date)}`,
       loud: true,
-    });
-  const finish = () =>
-    save(() => tickStep(step.id, true), {
-      soon: () => show(true),
-      loud: true,
-      done: (answer) =>
-        toast.success(doneText(answer), {
-          action: { label: "Undo", onClick: reopen },
-        }),
     });
 
   return (
@@ -382,6 +374,31 @@ export function StepRow({
         <StepMeta step={step} today={today} showPerson={showPerson} />
       </div>
       <WriteOnly>
+        {done ? null : step.kind === "send" ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="-my-0.5 bg-white"
+            onClick={() => ask({ kind: "send", step })}
+          >
+            Send
+          </Button>
+        ) : step.kind === "rebook" && calendar.change ? (
+          <Button
+            asChild
+            variant="outline"
+            size="sm"
+            className="-my-0.5 bg-white"
+          >
+            <HoverLink href={`/sales/calendar?person=${step.personId}`}>
+              New time
+            </HoverLink>
+          </Button>
+        ) : null}
+        {done ? null : (
+          <MoveDay step={step} today={today} disabled={pending} onMove={move} />
+        )}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button
@@ -389,7 +406,7 @@ export function StepRow({
               size="icon-sm"
               type="button"
               aria-label={`Options for ${step.title}`}
-              className="-my-1"
+              className="-my-1 -ml-2"
             >
               <MoreHorizontal />
             </Button>
@@ -429,6 +446,51 @@ export function StepRow({
         />
       </FormDialog>
     </div>
+  );
+}
+
+function MoveDay({
+  step,
+  today,
+  disabled,
+  onMove,
+}: {
+  step: Step;
+  today: string;
+  disabled: boolean;
+  onMove: (date: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          disabled={disabled}
+          aria-label={`Move ${step.title} to another day`}
+          title="Move to another day"
+          className="-my-1"
+        >
+          <CalendarClock />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="end" collisionPadding={12} className="w-auto p-0">
+        <Calendar
+          mode="single"
+          selected={parseDate(step.dueOn ?? "")}
+          defaultMonth={parseDate(
+            step.dueOn && step.dueOn > today ? step.dueOn : today,
+          )}
+          disabled={{ before: parseDate(today) as Date }}
+          onSelect={(date) => {
+            setOpen(false);
+            if (date) onMove(serialiseDate(date));
+          }}
+        />
+      </PopoverContent>
+    </Popover>
   );
 }
 

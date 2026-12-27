@@ -7,8 +7,10 @@ import { pushNews } from "@/lib/notifications/push";
 import {
   buildCallEmail,
   buildDigestEmail,
+  buildHotEmail,
   mail,
   type Digest,
+  type HotLead,
 } from "@/lib/sales/email";
 import { syncCalls } from "@/lib/sales/google";
 import { mailTeam, tellSynced } from "@/lib/sales/notify";
@@ -23,7 +25,9 @@ type HostCall = Call & { hostId: string | null };
 
 type Due = {
   soon: HostCall[];
-  notes: HostCall[];
+  // No result by the next morning, with who can fill it in.
+  results: (Call & { to: string[] })[];
+  hot: HotLead[];
   digest: Digest[];
   timezone: string;
 };
@@ -39,18 +43,16 @@ export async function POST(request: Request) {
     return badRequest("The reminders could not be read.", {}, 503);
   }
 
-  const { soon, notes, digest, timezone } = result.data as Due;
+  const { soon, results, hot, digest, timezone } = result.data as Due;
   const pushing = pushNews();
   const sent = await Promise.all([
     ...soon.map((call) =>
       mailTeam(call.id, buildCallEmail("soon", { call, origin, timezone })),
     ),
-    ...notes.map((call) =>
-      mailTeam(
-        call.id,
-        buildCallEmail("notes_due", { call, origin, timezone }),
-      ),
+    ...results.map((call) =>
+      mail(call.to, buildCallEmail("result", { call, origin, timezone })),
     ),
+    ...hot.map((lead) => mail(lead.to, buildHotEmail(lead, origin, timezone))),
     ...digest.map((person) =>
       mail(person.email, buildDigestEmail(person, origin)),
     ),
@@ -59,7 +61,8 @@ export async function POST(request: Request) {
   return NextResponse.json({
     ok: true,
     calls: soon.length,
-    notes: notes.length,
+    results: results.length,
+    hot: hot.length,
     digests: digest.length,
     sent: sent.filter(Boolean).length,
     failed: sent.filter((done) => !done).length,

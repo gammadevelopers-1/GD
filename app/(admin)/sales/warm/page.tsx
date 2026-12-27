@@ -11,10 +11,17 @@ export default async function WarmLeadsPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const query = await searchParams;
-  const filters = { ...readFilters(query), temperature: null };
+  const [{ access }, query] = await Promise.all([
+    requireSales("use", "sales_warm"),
+    searchParams,
+  ]);
+  const read = readFilters(query);
+  const filters = {
+    ...read,
+    temperature: null,
+    owner: access.owner ? read.owner : null,
+  };
   const page = readPage(query);
-  await requireSales("use", "sales_warm");
   const [leads, options] = await Promise.all([
     getWarmLeads(filters, (page - 1) * PAGE_SIZE),
     getSalesOptions(),
@@ -28,6 +35,7 @@ export default async function WarmLeadsPage({
       page={page}
       filters={filters}
       options={options}
+      everyone={access.owner}
     />
   );
 }

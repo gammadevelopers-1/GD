@@ -20,18 +20,22 @@ export default async function CampaignPage({
   params: Promise<{ id: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const [{ id }, query] = await Promise.all([params, searchParams]);
+  const [{ id }, query, { access }] = await Promise.all([
+    params,
+    searchParams,
+    requireSales("use", "sales_campaigns"),
+  ]);
   if (!isUuid(id)) notFound();
+  const read = readFilters(query);
   const filters = {
-    ...readFilters(query),
+    ...read,
     campaign: null,
-    owner: null,
+    owner: access.owner ? read.owner : null,
     follow: null,
   };
   const sort = readSort(query);
   const page = readPage(query);
   const size = readSize(query);
-  const { access } = await requireSales("use", "sales_campaigns");
   const [campaigns, leads, options] = await Promise.all([
     getCampaigns(),
     getLeads({ ...filters, campaign: id }, sort, (page - 1) * size, size),
@@ -53,6 +57,7 @@ export default async function CampaignPage({
       options={options}
       canRemove={access.setup}
       canImport={access.setup}
+      everyone={access.owner}
     />
   );
 }

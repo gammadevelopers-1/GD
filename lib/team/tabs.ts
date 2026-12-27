@@ -9,6 +9,7 @@ import {
   Files,
   Flame,
   FolderKanban,
+  Handshake,
   IdCard,
   Images,
   KanbanSquare,
@@ -171,12 +172,18 @@ export const TABS: Tab[] = [
     group: "Sales",
   },
   {
+    key: "sales_meetings",
+    label: "Meetings",
+    href: "/sales/meetings",
+    icon: Handshake,
+    group: "Sales",
+  },
+  {
     key: "sales_calendar",
     label: "Calendar",
     href: "/sales/calendar",
     icon: CalendarDays,
     group: "Sales",
-    also: "/sales/meetings/",
   },
   {
     key: "sales_jobs",

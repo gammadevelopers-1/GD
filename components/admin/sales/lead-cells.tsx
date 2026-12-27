@@ -314,7 +314,7 @@ export function MeetingCell({
         {formatTime(lead.meeting.startsAt, timezone)}
       </HoverLink>
     );
-  const again = lead.stage === "reschedule";
+  const again = lead.flag === "no_show";
   if ((!again && lead.stage !== "meeting_booked") || !calendar.change)
     return null;
   return (

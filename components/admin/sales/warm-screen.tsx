@@ -3,9 +3,8 @@
 import { useEffect, useOptimistic, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CalendarPlus, Flame, Plus } from "lucide-react";
-import { toast } from "sonner";
 
-import { saveStep, tickStep } from "@/app/(admin)/sales/actions";
+import { saveStep } from "@/app/(admin)/sales/actions";
 import { useCanChange, WriteOnly } from "@/components/admin/can-change";
 import { HoverLink } from "@/components/admin/link-wait";
 import { FormDialog } from "@/components/admin/sales/controls";
@@ -26,9 +25,9 @@ import {
   SalesHeading,
 } from "@/components/admin/sales/parts";
 import { LeadRowsSkeleton } from "@/components/admin/sales/skeletons";
-import { doneText } from "@/components/admin/sales/steps";
 import { useMoveLead } from "@/components/admin/sales/use-move-lead";
 import { useSave } from "@/components/admin/sales/use-save";
+import { useTick } from "@/components/admin/sales/use-tick";
 import { WarmForm } from "@/components/admin/sales/warm-form";
 import { parseDate, serialiseDate } from "@/components/common/form-date-picker";
 import { Button } from "@/components/ui/button";
@@ -78,6 +77,7 @@ export function WarmScreen({
   page,
   filters,
   options,
+  everyone,
 }: {
   leads: WarmLead[];
   total: number;
@@ -85,6 +85,7 @@ export function WarmScreen({
   page: number;
   filters: LeadFilters;
   options: SalesOptions;
+  everyone: boolean;
 }) {
   const router = useRouter();
   const go = useGo();
@@ -169,6 +170,7 @@ export function WarmScreen({
           options={options}
           withStage
           warm
+          everyone={everyone}
         />
       ) : null}
 
@@ -351,9 +353,18 @@ function NextCell({ lead, today }: { lead: WarmLead; today: string }) {
   const { next } = lead;
   const [open, setOpen] = useState(false);
   const canChange = useCanChange();
-  const { pending, save } = useSave();
+  const { pending: saving, save } = useSave();
   const [dueOn, showDue] = useOptimistic(next?.dueOn ?? null);
-  const [done, showDone] = useOptimistic(false);
+  const {
+    pending: ticking,
+    done,
+    finish,
+  } = useTick({
+    id: next?.id ?? "",
+    personId: lead.id,
+    name: lead.fullName,
+  });
+  const pending = saving || ticking;
   const late = Boolean(dueOn && dueOn < today);
   const name = lead.fullName || "this lead";
   const when = dueOn ? dueLabel(dueOn, today) : next ? "No date" : null;
@@ -367,6 +378,7 @@ function NextCell({ lead, today }: { lead: WarmLead; today: string }) {
           meetingId: next?.meetingId ?? null,
           title: next?.title ?? "Follow up",
           who: next?.side === "theirs" ? "theirs" : (next?.ownerId ?? null),
+          was: next?.ownerId,
           dueOn: date,
         }),
       {
@@ -375,17 +387,6 @@ function NextCell({ lead, today }: { lead: WarmLead; today: string }) {
         loud: true,
       },
     );
-  const tick = (id: string, on: boolean) =>
-    save(() => tickStep(id, on), {
-      soon: () => showDone(on),
-      loud: true,
-      done: (answer) => {
-        if (!on) return toast.success("Opened again");
-        toast.success(doneText(answer), {
-          action: { label: "Undo", onClick: () => tick(id, false) },
-        });
-      },
-    });
 
   if (!canChange && !when)
     return <span className="text-muted-foreground text-[13px]">Not set</span>;
@@ -402,7 +403,7 @@ function NextCell({ lead, today }: { lead: WarmLead; today: string }) {
           checked={done}
           disabled={pending || !canChange}
           aria-label={`Mark ${next.title} with ${name} done`}
-          onCheckedChange={() => tick(next.id, true)}
+          onCheckedChange={() => finish()}
           className="mt-[5px]"
         />
       ) : null}

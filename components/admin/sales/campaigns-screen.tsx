@@ -13,12 +13,14 @@ import {
   Plus,
   Trash2,
   UserPlus,
+  UsersRound,
 } from "lucide-react";
 
 import {
   archiveSetup,
   deleteCampaign,
   saveCampaign,
+  setMembers,
 } from "@/app/(admin)/sales/actions";
 import {
   Blank,
@@ -32,6 +34,8 @@ import {
   FormDialog,
   FormField,
 } from "@/components/admin/sales/controls";
+import { Choice } from "@/components/admin/sales/filter-bar";
+import { useGoal } from "@/components/admin/sales/nav";
 import { FormEnd } from "@/components/admin/sales/person-form";
 import { ProfilesDialog } from "@/components/admin/sales/profiles-dialog";
 import { useSave } from "@/components/admin/sales/use-save";
@@ -50,13 +54,20 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { leadSplit } from "@/lib/sales/split";
-import type { CampaignRow, LinkedinProfile } from "@/lib/sales/types";
+import type {
+  CampaignRow,
+  LinkedinProfile,
+  SalesMember,
+} from "@/lib/sales/types";
 import { cn } from "@/lib/utils";
 
 type Edit = (row: CampaignRow) => void;
 
+const PATH = "/sales/campaigns";
 const SHOWN = 2;
 const MANY = 8;
 
@@ -73,11 +84,19 @@ export function CampaignsScreen({
   campaigns,
   profiles,
   canEdit,
+  team,
+  who,
 }: {
   campaigns: CampaignRow[];
   profiles: LinkedinProfile[];
   canEdit: boolean;
+  // Only for a Super Admin: whose leads to count, and who works on a campaign.
+  team: SalesMember[] | null;
+  who: string | null;
 }) {
+  const { goal, go } = useGoal(PATH);
+  const shown = goal ? goal.get("who") : who;
+  const [sharing, setSharing] = useState<CampaignRow | null>(null);
   const [editing, setEditing] = useState<CampaignRow | "new" | null>(null);
   const [listing, setListing] = useState(false);
   const active = campaigns.filter((item) => !item.archived);
@@ -100,6 +119,14 @@ export function CampaignsScreen({
         title="Campaigns"
         below={active.length ? left(active) : null}
       >
+        {team ? (
+          <Choice
+            label="Person"
+            value={shown}
+            onChange={(id) => go(id ? `${PATH}?who=${id}` : PATH, true)}
+            options={team}
+          />
+        ) : null}
         {canEdit ? (
           <Button
             type="button"
@@ -115,7 +142,12 @@ export function CampaignsScreen({
       </SalesHeading>
 
       {active.length ? (
-        <CampaignList rows={active} canEdit={canEdit} onEdit={setEditing} />
+        <CampaignList
+          rows={active}
+          canEdit={canEdit}
+          onEdit={setEditing}
+          onShare={team ? setSharing : undefined}
+        />
       ) : (
         <Blank
           icon={Megaphone}
@@ -150,6 +182,7 @@ export function CampaignsScreen({
               rows={archived}
               canEdit={canEdit}
               onEdit={setEditing}
+              onShare={team ? setSharing : undefined}
             />
           </CollapsibleContent>
         </Collapsible>
@@ -160,6 +193,19 @@ export function CampaignsScreen({
         profiles={profiles}
         onClose={() => setListing(false)}
       />
+      <FormDialog
+        open={Boolean(sharing)}
+        onClose={() => setSharing(null)}
+        title={`Who works on ${sharing?.name || "this campaign"}`}
+      >
+        {sharing && team ? (
+          <PeopleForm
+            campaign={sharing}
+            team={team}
+            onDone={() => setSharing(null)}
+          />
+        ) : null}
+      </FormDialog>
       <FormDialog
         open={Boolean(editing)}
         onClose={() => setEditing(null)}
@@ -185,10 +231,12 @@ function CampaignList({
   rows,
   canEdit,
   onEdit,
+  onShare,
 }: {
   rows: CampaignRow[];
   canEdit: boolean;
   onEdit: Edit;
+  onShare?: Edit;
 }) {
   const dense = rows.length > MANY;
   return (
@@ -218,7 +266,7 @@ function CampaignList({
 
             {canEdit ? (
               <div className="@max-4xl:col-start-2 @max-4xl:row-start-1 @max-4xl:self-start @4xl:col-start-5">
-                <RowMenu row={row} onEdit={onEdit} />
+                <RowMenu row={row} onEdit={onEdit} onShare={onShare} />
               </div>
             ) : null}
           </li>
@@ -237,12 +285,12 @@ function Makeup({ row }: { row: CampaignRow }) {
       <span className="shrink-0 tabular-nums">
         {number(row.leads)} {row.leads === 1 ? "lead" : "leads"}
       </span>
-      {row.reschedule ? (
+      {row.missed ? (
         <HoverLink
-          href={`/sales/campaigns/${row.id}?stage=reschedule`}
+          href={`/sales/campaigns/${row.id}?missed=yes`}
           className="text-destructive relative z-10 shrink-0 rounded font-medium tabular-nums underline-offset-4 hover:underline"
         >
-          {number(row.reschedule)} to reschedule
+          {number(row.missed)} no {row.missed === 1 ? "show" : "shows"}
         </HoverLink>
       ) : null}
       {profiles.slice(0, SHOWN).map((item) => (
@@ -311,7 +359,15 @@ function Progress({ row, canEdit }: { row: CampaignRow; canEdit: boolean }) {
   );
 }
 
-function RowMenu({ row, onEdit }: { row: CampaignRow; onEdit: Edit }) {
+function RowMenu({
+  row,
+  onEdit,
+  onShare,
+}: {
+  row: CampaignRow;
+  onEdit: Edit;
+  onShare?: Edit;
+}) {
   const { pending, save } = useSave();
   const [deleting, setDeleting] = useState(false);
   const name = row.name || "Untitled campaign";
@@ -334,6 +390,12 @@ function RowMenu({ row, onEdit }: { row: CampaignRow; onEdit: Edit }) {
             <Pencil className="size-3.5" />
             Rename
           </DropdownMenuItem>
+          {onShare ? (
+            <DropdownMenuItem onSelect={() => onShare(row)}>
+              <UsersRound className="size-3.5" />
+              People
+            </DropdownMenuItem>
+          ) : null}
           <DropdownMenuItem
             onSelect={() =>
               save(() => archiveSetup("campaign", row.id, !row.archived), {
@@ -387,6 +449,57 @@ function RowMenu({ row, onEdit }: { row: CampaignRow; onEdit: Edit }) {
         }
       />
     </>
+  );
+}
+
+function PeopleForm({
+  campaign,
+  team,
+  onDone,
+}: {
+  campaign: CampaignRow;
+  team: SalesMember[];
+  onDone: () => void;
+}) {
+  const [picked, setPicked] = useState<string[]>(campaign.members ?? []);
+  const { pending, problem, save } = useSave();
+  return (
+    <form
+      className="space-y-3.5"
+      onSubmit={(event) => {
+        event.preventDefault();
+        save(() => setMembers(campaign.id, picked), {
+          notice: "People saved",
+          done: onDone,
+        });
+      }}
+    >
+      <ul className="divide-border divide-y">
+        {team.map((member) => (
+          <li key={member.id}>
+            <Label className="flex items-center gap-3 py-2.5 font-normal">
+              <Checkbox
+                checked={picked.includes(member.id)}
+                onCheckedChange={(on) =>
+                  setPicked((before) =>
+                    on
+                      ? [...before, member.id]
+                      : before.filter((id) => id !== member.id),
+                  )
+                }
+              />
+              {member.name}
+            </Label>
+          </li>
+        ))}
+      </ul>
+      <FormEnd
+        pending={pending}
+        label="Save"
+        problem={problem?.message}
+        onCancel={onDone}
+      />
+    </form>
   );
 }
 

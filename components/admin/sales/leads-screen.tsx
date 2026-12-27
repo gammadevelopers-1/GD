@@ -151,6 +151,7 @@ export function LeadsScreen({
   options,
   canRemove,
   canImport,
+  everyone,
 }: {
   campaign: CampaignRow;
   leads: Person[];
@@ -163,6 +164,7 @@ export function LeadsScreen({
   options: SalesOptions;
   canRemove: boolean;
   canImport: boolean;
+  everyone: boolean;
 }) {
   const router = useRouter();
   const path = `/sales/campaigns/${campaign.id}`;
@@ -550,6 +552,7 @@ export function LeadsScreen({
           options={options}
           keep={keep}
           withStage
+          everyone={everyone}
           withCampaign={false}
           end={
             <SortBy
@@ -717,7 +720,19 @@ export function LeadsScreen({
             <Kbd>Shift</Kbd> + click picks many at once
           </span>
         )}
-        <span className="ml-auto flex items-center gap-1.5">
+        <span className="ml-auto flex flex-wrap items-center gap-1.5">
+          {QUICK_STAGES.map((stage) => (
+            <Button
+              key={stage}
+              type="button"
+              variant="outline"
+              size="lg"
+              disabled={pending}
+              onClick={() => run({ kind: "stage", value: stage, fields: {} })}
+            >
+              {STAGE_LABEL[stage]}
+            </Button>
+          ))}
           <Button
             type="button"
             size="lg"
@@ -776,6 +791,7 @@ export function LeadsScreen({
         <BulkForm
           options={options}
           canAdd={canImport}
+          canGive={everyone}
           pending={pending}
           onCancel={() => setChanging(false)}
           onSave={(change) => run(change, () => setChanging(false))}
@@ -796,23 +812,29 @@ const BULK_STAGES = [
   "dormant",
 ] as const satisfies readonly Stage[];
 
+// The three updates done every day, in one click.
+const QUICK_STAGES = ["connected", "messaged", "replied"] as const;
+
 const CHANGES = {
   stage: "Stage",
   star: "Star",
   temperature: "Temperature",
   profile: "Our LinkedIn profile",
   campaign: "Campaign",
+  owner: "Owner",
 } as const;
 
 function BulkForm({
   options,
   canAdd,
+  canGive,
   pending,
   onCancel,
   onSave,
 }: {
   options: SalesOptions;
   canAdd: boolean;
+  canGive: boolean;
   pending: boolean;
   onCancel: () => void;
   onSave: (change: BulkChange) => void;
@@ -836,6 +858,9 @@ function BulkForm({
     campaign: options.campaigns
       .filter((item) => !item.archived)
       .map(({ id, name }) => ({ value: id, label: name })),
+    owner: canGive
+      ? options.team.map(({ id, name }) => ({ value: id, label: name }))
+      : [],
   };
   const kinds = (Object.keys(CHANGES) as (keyof typeof CHANGES)[]).filter(
     (item) => choices[item].length || (item === "profile" && canAdd),

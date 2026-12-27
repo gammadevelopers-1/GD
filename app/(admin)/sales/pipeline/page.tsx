@@ -11,13 +11,17 @@ export default async function PipelinePage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  const [{ access }, query] = await Promise.all([
+    requireSales("use", "sales_pipeline"),
+    searchParams,
+  ]);
+  const read = readFilters(query);
   const filters = {
-    ...readFilters(await searchParams),
+    ...read,
     stage: null,
-    owner: null,
+    owner: access.owner ? read.owner : null,
     follow: null,
   };
-  const { access } = await requireSales("use", "sales_pipeline");
   const [board, options] = await Promise.all([
     getBoard(filters),
     getSalesOptions(),
@@ -30,6 +34,7 @@ export default async function PipelinePage({
       options={options}
       now={new Date().getTime()}
       canImport={access.setup}
+      everyone={access.owner}
     />
   );
 }

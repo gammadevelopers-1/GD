@@ -10,6 +10,7 @@ import {
   type LeadFilters,
   type LeadSort,
 } from "@/lib/sales/filters";
+import type { MeetingFilters } from "@/lib/sales/meeting-filters";
 import {
   filled,
   JOBS_PER_PAGE,
@@ -25,6 +26,8 @@ import type {
   CampaignRow,
   ImportMatch,
   ImportRun,
+  MeetingList,
+  MeetingTab,
   Person,
   PersonPage,
   SalesAccess,
@@ -83,8 +86,13 @@ export const getSalesOptions = cache(() =>
   read<SalesOptions>("app_sales_options"),
 );
 
-export const getCalendarWeek = (from: string, to: string) =>
-  read<CalendarWeek>("app_sales_calendar", { from_at: from, to_at: to });
+// who: only for a Super Admin, to look at one person. Everyone else always gets their own.
+export const getCalendarWeek = (
+  from: string,
+  to: string,
+  who: string | null = null,
+) =>
+  read<CalendarWeek>("app_sales_calendar", { from_at: from, to_at: to, who });
 
 export const getPerson = cache((id: string) =>
   read<PersonPage | null>("app_sales_person", { target: id }),
@@ -94,9 +102,22 @@ export const getCall = cache((id: string) =>
   read<CallPage | null>("app_sales_meeting", { target: id }),
 );
 
-export const getToday = () => read<TodayData>("app_sales_today");
+export const getToday = (who: string | null = null) =>
+  read<TodayData>("app_sales_today", { who });
 
-// Null for someone without the Alerts tab.
+export const getMeetings = (
+  tab: MeetingTab,
+  filters: MeetingFilters,
+  skip = 0,
+) =>
+  read<MeetingList>("app_sales_meeting_list", {
+    tab,
+    filters: filled(filters),
+    skip,
+    take: PAGE_SIZE,
+  });
+
+// Null for someone without the Alerts or Meetings tab.
 export const getSoon = cache(async () => {
   const { data } = await rpc("app_sales_soon");
   return data ? { soon: data as Soon, start: Date.now() } : null;
@@ -136,8 +157,8 @@ export const getJobs = (filters: JobFilters, page: number) =>
 
 export const getImports = () => read<ImportRun[]>("app_sales_imports");
 
-export const getCampaigns = () =>
-  read<CampaignRow[]>("app_sales_campaign_list");
+export const getCampaigns = (who: string | null = null) =>
+  read<CampaignRow[]>("app_sales_campaign_list", { who });
 
 export const getAccessRows = () => read<AccessRow[]>("app_sales_team");
 
@@ -164,11 +185,11 @@ export async function write<T = null>(
   const { data, error } = await rpc(fn, args);
   if (!error) return { ok: true, data: data as T };
 
-  const twin = /^person_exists:([0-9a-f-]{36})$/.exec(error.message);
+  const twin = /^person_exists:([0-9a-f-]{36}):?(.*)$/.exec(error.message);
   if (twin)
     return {
       ok: false,
-      message: "This LinkedIn profile already has a page.",
+      message: twin[2] || "This LinkedIn profile already has a page.",
       existingId: twin[1],
     };
   if (error.code === "P0001" || error.code === "42501")
