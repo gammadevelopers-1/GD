@@ -69,6 +69,8 @@ export function leadStatus(
   if (lead.nextStepOn && lead.nextStepOn < today)
     return status(`Overdue since ${shortDay(lead.nextStepOn)}`, "danger", true);
   if (lead.meeting) return status("Meeting booked", "info");
+  if (lead.stage === "reschedule")
+    return status("Needs rescheduling", "danger", true);
   if (lead.nextMessageOn) {
     const label = `Msg ${lead.messageNumber + 1} due ${dueLabel(lead.nextMessageOn, today)}`;
     if (lead.nextMessageOn < today) return status(label, "danger", true);

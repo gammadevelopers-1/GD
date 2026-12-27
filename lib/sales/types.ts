@@ -67,6 +67,7 @@ export type CampaignRow = {
   leads: number;
   contacted?: number;
   replied?: number;
+  reschedule?: number;
   profiles?: CampaignProfile[];
   archived: boolean;
 };
@@ -132,6 +133,8 @@ export type Person = LeadCard & {
   companyWebsite?: string;
   callPrep?: string;
   starred?: boolean;
+  starBy?: string | null;
+  starChangedAt?: string | null;
   profileId: string | null;
   campaignId: string | null;
   ownerId: string | null;
@@ -161,11 +164,15 @@ export type CallStatus = "booked" | "done" | "no_show" | "cancelled";
 export type Call = Interval & {
   id: string;
   personId: string;
+  title?: string;
   status: CallStatus;
   host: string | null;
   bookedBy: string | null;
   context: CallContext;
   brief?: unknown;
+  briefRev?: number;
+  briefBy?: string | null;
+  briefAt?: string | null;
   notes: string;
   outcome: Temperature | null;
   savedAt: string | null;
@@ -184,6 +191,7 @@ export type Call = Interval & {
   temperature: Temperature;
   timezone: string | null;
   email: string | null;
+  stage?: Stage;
   alsoTold?: string[];
 };
 
@@ -228,7 +236,20 @@ export type PersonPage = {
   steps: Step[];
   files: SalesFile[];
   notes: unknown;
+  notesRev?: number;
+  notesBy?: string | null;
+  notesAt?: string | null;
 };
+
+// Someone saved newer text than the one this page was opened with.
+export type Newer = {
+  by: string | null;
+  mine: boolean;
+  at: string | null;
+  doc: unknown;
+};
+
+export type Written = { rev: number; newer?: Newer };
 
 export type SharedBrief = Interval & {
   id: string;
@@ -264,6 +285,9 @@ export type CallPage = {
   person: Person;
   notes: unknown;
   transcript: unknown;
+  transcriptRev?: number;
+  transcriptBy?: string | null;
+  transcriptAt?: string | null;
   steps: Step[];
   files: SalesFile[];
 };
@@ -349,5 +373,6 @@ export type LinkOption = {
   startsAt: string;
   endsAt: string;
   guests: string[];
-  match: boolean;
+  score: number;
+  linked: { meetingId: string; personId: string; name: string } | null;
 };

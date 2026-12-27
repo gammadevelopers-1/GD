@@ -150,7 +150,7 @@ export function ToneBadge({
 export function StatusPill({ call, now }: { call: Call; now: number }) {
   if (call.status === "done") return <ToneBadge tone="ok">Done</ToneBadge>;
   if (call.status === "no_show")
-    return <ToneBadge tone="warning">No show</ToneBadge>;
+    return <ToneBadge tone="danger">Missed</ToneBadge>;
   if (call.status === "cancelled")
     return <ToneBadge tone="muted">Cancelled</ToneBadge>;
   if (new Date(call.endsAt).getTime() <= now)
@@ -199,6 +199,7 @@ export const STAGE_DOT: Record<Stage, string> = {
   messaged: IDLE,
   replied: GOING,
   meeting_booked: GOING,
+  reschedule: "bg-red-600",
   meeting_done: GOING,
   proposal_sent: GOING,
   won: GOING,
@@ -214,6 +215,7 @@ export const STAGE_LOOK: Record<Stage, string> = {
   messaged: PLAIN,
   replied: GOOD,
   meeting_booked: GOOD,
+  reschedule: "bg-bad-soft text-red-800",
   meeting_done: GOOD,
   proposal_sent: GOOD,
   won: GOOD,

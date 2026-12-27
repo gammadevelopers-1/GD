@@ -128,6 +128,7 @@ export function CalendarScreen({
   googleResult,
   outside: late,
   person: loadedPerson,
+  missed,
   moving: loadedMoving,
   canSetUp,
 }: {
@@ -141,6 +142,7 @@ export function CalendarScreen({
   googleResult: ConnectMessage | null;
   outside: Promise<GoogleItem[]> | null;
   person: Person | null;
+  missed: Call | null;
   moving: Call | null;
   canSetUp: boolean;
 }) {
@@ -417,8 +419,8 @@ export function CalendarScreen({
         </Banner>
       ) : person ? (
         <Banner
-          icon={CalendarPlus}
-          text={`Pick a time for ${person.fullName || "this lead"}`}
+          icon={missed ? CalendarClock : CalendarPlus}
+          text={`Pick a ${missed ? "new time" : "time"} for ${person.fullName || "this lead"}`}
         >
           <Button
             type="button"
@@ -468,6 +470,7 @@ export function CalendarScreen({
         meetings={meetings}
         steps={calendar.steps ?? []}
         team={team}
+        campaigns={options.campaigns}
         today={today}
         outside={outside}
         draft={draft}
@@ -500,6 +503,7 @@ export function CalendarScreen({
           open={open}
           startsAt={booking}
           person={person}
+          missed={person ? missed : null}
           settings={settings}
           team={options.team}
           campaigns={options.campaigns}

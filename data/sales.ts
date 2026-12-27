@@ -128,8 +128,12 @@ export const getCampaigns = () =>
 
 export const getAccessRows = () => read<AccessRow[]>("app_sales_team");
 
-export const findPeople = (query: string) =>
-  read<Person[]>("app_sales_find", { query });
+export const findPeople = (
+  query: string,
+  campaign: string | null,
+  skip: number,
+  take: number,
+) => read<Person[]>("app_sales_find", { query, campaign, skip, take });
 
 export const importMatches = (urls: string[], ids: string[]) =>
   read<ImportMatch[]>("app_sales_import_matches", { urls, ids });

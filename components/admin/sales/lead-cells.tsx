@@ -125,14 +125,26 @@ function Choice({
 
 const named = (lead: Person) => lead.fullName || "this lead";
 
+export const starNote = (
+  lead: Pick<Person, "starBy" | "starChangedAt">,
+  on: boolean,
+  timezone: string,
+) => {
+  if (!lead.starChangedAt || !lead.starBy)
+    return on ? "Starred, click to unstar" : "Star to keep on top";
+  return `${on ? "Starred" : "Unstarred"} by ${lead.starBy}, ${formatShortDay(lead.starChangedAt, timezone)}`;
+};
+
 export function StarButton({
   on,
   name,
+  note,
   className,
   ...props
 }: {
   on: boolean;
   name: string;
+  note?: string;
   className?: string;
 } & Omit<React.ComponentProps<"button">, "children">) {
   const canChange = useCanChange();
@@ -141,6 +153,7 @@ export function StarButton({
       <span
         role="img"
         aria-label="Starred"
+        title={note}
         className="grid size-7 shrink-0 place-items-center text-amber-600"
       >
         <Star className="size-4 fill-current" />
@@ -150,7 +163,7 @@ export function StarButton({
     <Toggle
       pressed={on}
       aria-label={on ? `Unstar ${name}` : `Star ${name}`}
-      title={on ? "Starred, click to unstar" : "Star to keep on top"}
+      title={note}
       className={cn(
         "size-7 min-w-7 shrink-0 px-0 aria-pressed:bg-transparent data-[state=on]:bg-transparent",
         on
@@ -167,10 +180,12 @@ export function StarButton({
 
 export function StarCell({
   lead,
+  timezone,
   quick,
   className,
 }: {
   lead: Person;
+  timezone: string;
   quick: Quick;
   className?: string;
 }) {
@@ -179,6 +194,7 @@ export function StarCell({
     <StarButton
       on={on}
       name={named(lead)}
+      note={starNote(lead, on, timezone)}
       className={className}
       onClick={() =>
         quick(
@@ -298,10 +314,15 @@ export function MeetingCell({
         {formatTime(lead.meeting.startsAt, timezone)}
       </HoverLink>
     );
-  if (lead.stage !== "meeting_booked" || !calendar.change) return null;
+  const again = lead.stage === "reschedule";
+  if ((!again && lead.stage !== "meeting_booked") || !calendar.change)
+    return null;
   return (
-    <HoverLink href={`/sales/calendar?person=${lead.id}`} className={look}>
-      Book meeting
+    <HoverLink
+      href={`/sales/calendar?person=${lead.id}`}
+      className={cn(look, again && "text-destructive font-medium")}
+    >
+      {again ? "Pick a new time" : "Book meeting"}
     </HoverLink>
   );
 }

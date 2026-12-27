@@ -7,6 +7,7 @@ export type NextAction =
   | "message"
   | "reply"
   | "book"
+  | "rebook"
   | "link"
   | "proposal_sent"
   | "won"
@@ -84,6 +85,8 @@ export function nextStep(
       return step("They replied, book a meeting", "book");
     case "meeting_booked":
       return step("Book a time, or link the booking", "book", "link");
+    case "reschedule":
+      return step("The meeting did not happen", "rebook", "link", true);
     case "meeting_done":
       return step("Send the proposal", "proposal_sent", "book");
     case "proposal_sent":

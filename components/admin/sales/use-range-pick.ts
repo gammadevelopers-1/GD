@@ -15,7 +15,7 @@ export function useRangePick(
   picked: Picked,
   setPicked: (next: Picked) => void,
 ) {
-  const anchor = useRef<number | null>(null);
+  const anchor = useRef<string | null>(null);
   const sweep = useRef<Sweep | null>(null);
   const boxes = useRef<(HTMLButtonElement | null)[]>([]);
 
@@ -29,12 +29,10 @@ export function useRangePick(
 
   const pick = (index: number, shift: boolean) => {
     const on = !picked.has(ids[index]);
-    const from =
-      shift && anchor.current !== null && anchor.current < ids.length
-        ? anchor.current
-        : index;
+    const first = shift && anchor.current ? ids.indexOf(anchor.current) : -1;
+    const from = first < 0 ? index : first;
     fill(picked, from, index, on);
-    anchor.current = index;
+    anchor.current = ids[index];
     sweep.current = { anchor: index, cursor: index, on, base: null };
   };
 
@@ -66,7 +64,7 @@ export function useRangePick(
     const base = now.base ?? picked;
     sweep.current = { ...now, cursor: to, base };
     fill(base, now.anchor, to, now.on);
-    anchor.current = to;
+    anchor.current = ids[to];
   };
 
   const setBox = (index: number, element: HTMLButtonElement | null) => {

@@ -189,7 +189,7 @@ function useKnown(link: string) {
     let live = true;
     const timer = setTimeout(() => {
       searchPeople(url.split("/").at(-1) ?? "")
-        .then((people) => {
+        .then(({ people }) => {
           const person = people.find(
             (item) => item.linkedinUrl.toLowerCase() === url.toLowerCase(),
           );

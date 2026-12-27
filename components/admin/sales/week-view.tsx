@@ -11,8 +11,12 @@ import {
 } from "lucide-react";
 
 import { useCanChange } from "@/components/admin/can-change";
-import { linkEvent } from "@/app/(admin)/sales/actions";
-
+import {
+  changeLinkedLead,
+  finishMeeting,
+  linkEvent,
+  markNoShow,
+} from "@/app/(admin)/sales/actions";
 import { HoverLink } from "@/components/admin/link-wait";
 import { sayLinked } from "@/components/admin/sales/link-event";
 import { PeopleSearch } from "@/components/admin/sales/person-picker";
@@ -30,7 +34,7 @@ import {
   StatusPill,
   ToneBadge,
 } from "@/components/admin/sales/parts";
-import { useSave } from "@/components/admin/sales/use-save";
+import { useSave, type SaveProblem } from "@/components/admin/sales/use-save";
 import { Spinner } from "@/components/ui/spinner";
 import {
   addDays,
@@ -47,7 +51,9 @@ import {
 import { stepLine } from "@/lib/sales/status";
 import type {
   Call,
+  Campaign,
   GoogleItem,
+  Person,
   SalesMember,
   SalesSettings,
   Step,
@@ -71,7 +77,7 @@ type Entry = Interval & { id: string; call?: Call; event?: GoogleItem };
 const EVENT = {
   booked: "bg-blue-100 text-blue-950 hover:bg-blue-200/80",
   done: "bg-good-soft text-gd-green-ink hover:bg-good-soft-hover",
-  no_show: "bg-orange-100/80 text-orange-950 hover:bg-orange-100",
+  no_show: "bg-bad-soft text-red-800 hover:bg-red-100",
   cancelled: "bg-secondary text-muted-foreground line-through",
 } as const;
 
@@ -91,6 +97,7 @@ export function WeekView({
   meetings,
   steps,
   team,
+  campaigns,
   today,
   outside,
   draft,
@@ -111,6 +118,7 @@ export function WeekView({
   meetings: Call[];
   steps: Step[];
   team: SalesMember[];
+  campaigns: Campaign[];
   today: string;
   outside: GoogleItem[];
   draft: Interval | null;
@@ -410,6 +418,7 @@ export function WeekView({
                   <EventBlock
                     key={place.entry.id}
                     call={place.entry.call}
+                    campaigns={campaigns}
                     place={place}
                     timezone={timezone}
                     now={clock}
@@ -429,6 +438,7 @@ export function WeekView({
                   <GoogleBlock
                     key={place.entry.id}
                     event={place.entry.event}
+                    campaigns={campaigns}
                     place={place}
                     timezone={timezone}
                     now={clock}
@@ -448,7 +458,7 @@ export function WeekView({
                     height: Math.max(22, px(lengthOf(dragHere.call))),
                   }}
                 >
-                  {dragHere.call.name || "No name"},{" "}
+                  {dragHere.call.title || dragHere.call.name || "No name"},{" "}
                   {formatTime(
                     slotAt(day, dragHere.minutes, timezone),
                     timezone,
@@ -560,6 +570,7 @@ const placeStyle = (place: Placed, hour: number) => {
 
 function GoogleBlock({
   event,
+  campaigns,
   place,
   timezone,
   now,
@@ -568,6 +579,7 @@ function GoogleBlock({
   onMove,
 }: {
   event: GoogleItem;
+  campaigns: Campaign[];
   place: Placed;
   timezone: string;
   now: number;
@@ -611,7 +623,13 @@ function GoogleBlock({
       </div>
     );
   return (
-    <GooglePopover event={event} timezone={timezone} now={now} onMove={onMove}>
+    <GooglePopover
+      event={event}
+      campaigns={campaigns}
+      timezone={timezone}
+      now={now}
+      onMove={onMove}
+    >
       <Button
         type="button"
         variant="bare"
@@ -625,14 +643,54 @@ function GoogleBlock({
   );
 }
 
+function LeadPane({
+  title,
+  campaigns,
+  pending,
+  problem,
+  onBack,
+  onPick,
+}: {
+  title: string;
+  campaigns?: Campaign[];
+  pending: boolean;
+  problem: SaveProblem | null;
+  onBack: () => void;
+  onPick: (person: Person) => void;
+}) {
+  return (
+    <>
+      <div className="flex items-center gap-1 px-1 pt-1 pb-0.5">
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          aria-label="Back"
+          onClick={onBack}
+        >
+          <ArrowLeft />
+        </Button>
+        <p className="min-w-0 flex-1 truncate text-sm font-semibold">{title}</p>
+        {pending ? <Spinner className="mr-2" /> : null}
+      </div>
+      {problem ? (
+        <Problem className="mx-1 my-1 w-auto">{problem.message}</Problem>
+      ) : null}
+      <PeopleSearch campaigns={campaigns} disabled={pending} onPick={onPick} />
+    </>
+  );
+}
+
 function GooglePopover({
   event,
+  campaigns,
   timezone,
   now,
   onMove,
   children,
 }: {
   event: GoogleItem;
+  campaigns?: Campaign[];
   timezone: string;
   now: number;
   onMove?: (event: GoogleItem) => void;
@@ -663,40 +721,24 @@ function GooglePopover({
         className={cn("w-80 rounded-2xl p-4", linking && "p-1")}
       >
         {linking ? (
-          <>
-            <div className="flex items-center gap-1 px-1 pt-1 pb-0.5">
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                aria-label="Back"
-                onClick={() => {
-                  setLinking(false);
-                  setProblem(null);
-                }}
-              >
-                <ArrowLeft />
-              </Button>
-              <p className="min-w-0 flex-1 truncate text-sm font-semibold">
-                Link to a lead
-              </p>
-              {pending ? <Spinner className="mr-2" /> : null}
-            </div>
-            {problem ? (
-              <Problem className="mx-1 my-1 w-auto">{problem.message}</Problem>
-            ) : null}
-            <PeopleSearch
-              disabled={pending}
-              onPick={(person) =>
-                save(() => linkEvent(person.id, event.id), {
-                  done: (data) => {
-                    toggle(false);
-                    sayLinked(data.id);
-                  },
-                })
-              }
-            />
-          </>
+          <LeadPane
+            title="Link to a lead"
+            campaigns={campaigns}
+            pending={pending}
+            problem={problem}
+            onBack={() => {
+              setLinking(false);
+              setProblem(null);
+            }}
+            onPick={(person) =>
+              save(() => linkEvent(person.id, event.id), {
+                done: (data) => {
+                  toggle(false);
+                  sayLinked(data.id);
+                },
+              })
+            }
+          />
         ) : (
           <GoogleDetails
             event={event}
@@ -787,6 +829,7 @@ function GoogleDetails({
 
 function EventBlock({
   call,
+  campaigns,
   place,
   timezone,
   now,
@@ -799,6 +842,7 @@ function EventBlock({
   takeDrag,
 }: {
   call: Call;
+  campaigns: Campaign[];
   place: Placed;
   timezone: string;
   now: number;
@@ -816,9 +860,28 @@ function EventBlock({
   const canChange = useCanChange();
   const movable = canChange && call.status === "booked" && !over;
   const name = call.name || "No name";
+  const title = call.title || name;
+  const [open, setOpen] = useState(false);
+  const [changing, setChanging] = useState(false);
+  const [pressed, setPressed] = useState<"held" | "no_show" | null>(null);
+  const { pending, problem, setProblem, save } = useSave();
+  const toggle = (next: boolean) => {
+    setOpen(next);
+    if (!next) {
+      setChanging(false);
+      setProblem(null);
+    }
+  };
+  const answer = (kind: "held" | "no_show") => {
+    setPressed(kind);
+    save(() => (kind === "held" ? finishMeeting : markNoShow)(call.id), {
+      notice: kind === "held" ? "Meeting done" : "Moved to Reschedule meeting",
+      loud: true,
+    });
+  };
 
   return (
-    <Popover>
+    <Popover open={open} onOpenChange={toggle}>
       <PopoverTrigger asChild>
         <Button
           type="button"
@@ -844,14 +907,14 @@ function EventBlock({
         >
           {tall ? (
             <>
-              <span className="w-full truncate font-semibold">{name}</span>
+              <span className="w-full truncate font-semibold">{title}</span>
               <span className="w-full truncate tabular-nums opacity-85">
                 {formatRange(call, timezone)}
               </span>
             </>
           ) : (
             <span className="w-full truncate">
-              <span className="font-semibold">{name}</span>,{" "}
+              <span className="font-semibold">{title}</span>,{" "}
               <span className="tabular-nums">
                 {formatTime(call.startsAt, timezone)}
               </span>
@@ -862,65 +925,126 @@ function EventBlock({
       <PopoverContent
         align="start"
         collisionPadding={12}
-        className="w-80 rounded-2xl p-4"
+        className={cn("w-80 rounded-2xl p-4", changing && "p-1")}
       >
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <p className="text-[17px] leading-6 font-semibold tracking-[-0.015em] break-words">
-              {name}
+        {changing ? (
+          <LeadPane
+            title="Change lead"
+            campaigns={campaigns}
+            pending={pending}
+            problem={problem}
+            onBack={() => {
+              setChanging(false);
+              setProblem(null);
+            }}
+            onPick={(person) =>
+              save(() => changeLinkedLead(call.id, person.id), {
+                notice: `Linked to ${person.fullName || "the lead"}`,
+                done: () => toggle(false),
+              })
+            }
+          />
+        ) : (
+          <>
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-[17px] leading-6 font-semibold tracking-[-0.015em] break-words">
+                  {title}
+                </p>
+                {(call.title ? [name, call.company] : [call.company]).some(
+                  Boolean,
+                ) ? (
+                  <p className="text-muted-foreground text-[13px]">
+                    {(call.title ? [name, call.company] : [call.company])
+                      .filter(Boolean)
+                      .join(", ")}
+                  </p>
+                ) : null}
+              </div>
+              <StatusPill call={call} now={now} />
+            </div>
+            <p className="mt-2 text-[13px] tabular-nums">
+              {formatShortDay(call.startsAt, timezone)},{" "}
+              {formatRange(call, timezone)}
             </p>
-            {call.company ? (
-              <p className="text-muted-foreground text-[13px]">
-                {call.company}
+            {call.bookedBy ? (
+              <p className="text-muted-foreground mt-0.5 text-[13px]">
+                Booked by {call.bookedBy}
               </p>
             ) : null}
-          </div>
-          <StatusPill call={call} now={now} />
-        </div>
-        <p className="mt-2 text-[13px] tabular-nums">
-          {formatShortDay(call.startsAt, timezone)},{" "}
-          {formatRange(call, timezone)}
-        </p>
-        {call.bookedBy ? (
-          <p className="text-muted-foreground mt-0.5 text-[13px]">
-            Booked by {call.bookedBy}
-          </p>
-        ) : null}
-        <div className="mt-4 flex flex-wrap gap-2">
-          <Button asChild>
-            <HoverLink href={`/sales/meetings/${call.id}`}>
-              Open meeting
-            </HoverLink>
-          </Button>
-          {call.status === "booked" && call.meetUrl && !over ? (
-            <Button asChild variant="outline">
-              <a href={call.meetUrl} target="_blank" rel="noreferrer">
-                <Video data-icon="inline-start" />
-                Join Meet
-              </a>
-            </Button>
-          ) : null}
-          {movable ? (
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => onMove(call)}
-            >
-              <CalendarClock data-icon="inline-start" />
-              Reschedule
-            </Button>
-          ) : null}
-          {movable ? (
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => onCancel(call)}
-            >
-              <CalendarX2 data-icon="inline-start" />
-              Cancel meeting
-            </Button>
-          ) : null}
-        </div>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <Button asChild>
+                <HoverLink href={`/sales/meetings/${call.id}`}>
+                  Open meeting
+                </HoverLink>
+              </Button>
+              {call.status === "booked" && call.meetUrl && !over ? (
+                <Button asChild variant="outline">
+                  <a href={call.meetUrl} target="_blank" rel="noreferrer">
+                    <Video data-icon="inline-start" />
+                    Join Meet
+                  </a>
+                </Button>
+              ) : null}
+              {movable ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => onMove(call)}
+                >
+                  <CalendarClock data-icon="inline-start" />
+                  Reschedule
+                </Button>
+              ) : null}
+              {movable ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => onCancel(call)}
+                >
+                  <CalendarX2 data-icon="inline-start" />
+                  Cancel meeting
+                </Button>
+              ) : null}
+              {canChange && call.status === "booked" && over
+                ? (["no_show", "held"] as const).map((kind) => (
+                    <Button
+                      key={kind}
+                      type="button"
+                      variant="outline"
+                      disabled={pending}
+                      onClick={() => answer(kind)}
+                    >
+                      {pending && pressed === kind ? (
+                        <Spinner data-icon="inline-start" />
+                      ) : null}
+                      {kind === "held" ? "Meeting done" : "Didn\u2019t happen"}
+                    </Button>
+                  ))
+                : null}
+              {canChange &&
+              call.status === "no_show" &&
+              call.stage === "reschedule" ? (
+                <Button asChild variant="outline">
+                  <HoverLink href={`/sales/calendar?person=${call.personId}`}>
+                    <CalendarClock data-icon="inline-start" />
+                    Reschedule
+                  </HoverLink>
+                </Button>
+              ) : null}
+              {canChange && call.linked ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setChanging(true)}
+                >
+                  <Link2 data-icon="inline-start" />
+                  Change lead
+                </Button>
+              ) : null}
+            </div>
+          </>
+        )}
       </PopoverContent>
     </Popover>
   );

@@ -228,7 +228,7 @@ function EndedMeeting({
   const answer = (kind: "held" | "no_show") => {
     setPressed(kind);
     save(() => (kind === "held" ? finishMeeting : markNoShow)(call.id), {
-      notice: kind === "held" ? "Meeting done" : "Marked as no show",
+      notice: kind === "held" ? "Meeting done" : "Moved to Reschedule meeting",
       loud: true,
     });
   };
@@ -253,7 +253,7 @@ function EndedMeeting({
           {pending && pressed === "no_show" ? (
             <Spinner data-icon="inline-start" />
           ) : null}
-          No show
+          Didn&apos;t happen
         </Button>
         <Button
           type="button"

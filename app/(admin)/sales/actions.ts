@@ -33,6 +33,7 @@ import {
   readDoc,
 } from "@/lib/sales/brief";
 import type { ImportRow } from "@/lib/sales/csv";
+import { eventScore } from "@/lib/sales/event-match";
 import {
   filterParams,
   LEAD_SORTS,
@@ -59,21 +60,25 @@ import {
   cleanLinkedinId,
   linkedinIdOf,
 } from "@/lib/sales/linkedin";
+import { TITLE_MAX } from "@/lib/sales/meeting-title";
 import { isStage, isTemperature } from "@/lib/sales/stages";
 import type {
   Call,
   ImportMatch,
   LinkOption,
+  Person,
   PersonPage,
   SalesFile,
   SalesSettings,
   Ticked,
+  Written,
 } from "@/lib/sales/types";
 import { readPerson, type PersonInput } from "@/lib/sales/validate";
 import { createClient } from "@/lib/supabase/server";
 
 const FILE_BUCKET = "app-sales-files";
 const FILE_MAX = 25 * 1024 * 1024;
+const PEOPLE_AT_ONCE = 30;
 
 const readFilterInput = (filters: LeadFilters) =>
   readFilters(Object.fromEntries(filterParams(filters)));
@@ -93,9 +98,25 @@ async function saveAndTell(fn: string, args: Record<string, unknown>) {
   return result;
 }
 
-export async function searchPeople(query: string) {
+export async function searchPeople(
+  query: string,
+  campaign: string | null = null,
+  skip = 0,
+): Promise<{ people: Person[]; more: boolean }> {
   const access = await getSalesAccess();
-  return access.use ? findPeople(String(query).slice(0, 80)) : [];
+  if (!access.use || (campaign && !isUuid(campaign)))
+    return { people: [], more: false };
+  const from = Math.max(0, Math.floor(Number(skip)) || 0);
+  const people = await findPeople(
+    String(query).slice(0, 80),
+    campaign,
+    from,
+    PEOPLE_AT_ONCE + 1,
+  );
+  return {
+    people: people.slice(0, PEOPLE_AT_ONCE),
+    more: people.length > PEOPLE_AT_ONCE,
+  };
 }
 
 export async function savePerson(
@@ -360,6 +381,7 @@ function readSlot(startsAt: string, minutes: number) {
 export async function bookCall(input: {
   personId: string | null;
   person: Partial<PersonInput>;
+  title: string;
   startsAt: string;
   minutes?: number;
   brief?: unknown;
@@ -373,6 +395,10 @@ export async function bookCall(input: {
   if (!access.write) return wrong(VIEW_ONLY);
   const read = readPerson(input.person);
   if (!read.ok) return read;
+  if (!read.value.company) return wrong("Add the company name.");
+  const title = String(input.title ?? "").trim();
+  if (!title) return wrong("Add a meeting title.");
+  if (title.length > TITLE_MAX) return wrong("The meeting title is too long.");
   const brief = checkDoc(input.brief ?? { type: "doc", content: [] });
   if (typeof brief === "string") return wrong(brief);
 
@@ -389,6 +415,7 @@ export async function bookCall(input: {
     slot_end: slot.endsAt,
     brief,
     also,
+    title,
   });
   if (!booked.ok) return booked;
   after(pushNews);
@@ -457,26 +484,37 @@ export async function rescheduleCall(
   return { ok: true, data: answerOf(pushed) };
 }
 
+const readSeen = (seen: number | null) =>
+  Number.isInteger(seen) ? seen : null;
+
 export async function saveBrief(
   id: string,
   input: unknown,
-): Promise<SalesResult> {
+  seen: number | null,
+): Promise<SalesResult<Written>> {
   if (!isUuid(id)) return GONE;
   const brief = checkDoc(input);
   if (typeof brief === "string") return wrong(brief);
-  const saved = await write("app_sales_save_brief", { target: id, brief });
-  return saved.ok ? { ok: true, data: null } : saved;
+  return write<Written>("app_sales_save_brief", {
+    target: id,
+    brief,
+    seen: readSeen(seen),
+  });
 }
 
 export async function saveNotes(
   id: string,
   input: unknown,
-): Promise<SalesResult> {
+  seen: number | null,
+): Promise<SalesResult<Written>> {
   if (!isUuid(id)) return GONE;
   const notes = checkDoc(input);
   if (typeof notes === "string") return wrong(notes);
-  const saved = await write("app_sales_save_notes", { target: id, notes });
-  return saved.ok ? { ok: true, data: null } : saved;
+  return write<Written>("app_sales_save_notes", {
+    target: id,
+    notes,
+    seen: readSeen(seen),
+  });
 }
 
 export async function leadNotes(
@@ -526,16 +564,6 @@ export async function moveGoogleEvent(
 }
 
 const DAY = 86_400_000;
-const COMMON = new Set(
-  "the and for with ltd llc inc plc com net org www gmail outlook hotmail yahoo meeting call group company".split(
-    " ",
-  ),
-);
-const words = (text: string) =>
-  text
-    .toLowerCase()
-    .split(/[^\p{L}\p{N}]+/u)
-    .filter((word) => word.length > 2 && !COMMON.has(word));
 
 export async function calendarEvents(
   personId: string,
@@ -554,35 +582,39 @@ export async function calendarEvents(
   if (!page) return GONE;
   if (!found.ok) return wrong(found.problem);
 
-  const linked = await write<string[]>("app_sales_linked_events", {
+  const linked = await write<
+    { eventId: string; meetingId: string; personId: string; name: string }[]
+  >("app_sales_linked_events", {
     ids: found.events.map((event) => event.id),
   });
   if (!linked.ok) return linked;
-  const taken = new Set(linked.data);
+  const owners = new Map(linked.data.map((item) => [item.eventId, item]));
 
-  // Their name, company or email in the title or guest list puts the event on top.
-  const { person } = page;
-  const email = person.email?.toLowerCase() ?? "";
-  const hints = new Set(words(`${person.fullName} ${person.company}`));
-  const matches = (event: { title: string; guests?: string[] }) => {
-    const guests = event.guests ?? [];
-    if (email && guests.includes(email)) return true;
-    return words(`${event.title} ${guests.join(" ")}`).some((word) =>
-      hints.has(word),
-    );
-  };
-
-  const options = found.events
-    .filter((event) => !taken.has(event.id))
-    .map((event) => ({
+  const away = (event: { startsAt: string }) =>
+    Math.abs(new Date(event.startsAt).getTime() - now);
+  const options = found.events.map((event) => {
+    const owner = owners.get(event.id);
+    return {
       id: event.id,
       title: event.title,
       startsAt: event.startsAt,
       endsAt: event.endsAt,
       guests: event.guests ?? [],
-      match: matches(event),
-    }));
-  return { ok: true, data: options.slice(0, 300) };
+      score: Math.max(
+        eventScore(page.person, event),
+        owner?.personId === personId ? 1 : 0,
+      ),
+      linked: owner
+        ? {
+            meetingId: owner.meetingId,
+            personId: owner.personId,
+            name: owner.name,
+          }
+        : null,
+    };
+  });
+  options.sort((a, b) => b.score - a.score || away(a) - away(b));
+  return { ok: true, data: options.slice(0, 500) };
 }
 
 export async function linkEvent(
@@ -601,6 +633,18 @@ export async function linkEvent(
   if (!linked.ok) return linked;
   revalidatePath("/sales", "layout");
   return { ok: true, data: { id: linked.data.id } };
+}
+
+export async function changeLinkedLead(
+  id: string,
+  personId: string,
+): Promise<SalesResult<{ id: string }>> {
+  if (!isUuid(id) || !isUuid(personId)) return GONE;
+  const moved = await save<Call>("app_sales_change_lead", {
+    target: id,
+    person: personId,
+  });
+  return moved.ok ? { ok: true, data: { id: moved.data.id } } : moved;
 }
 
 export async function unlinkEvent(id: string): Promise<SalesResult<string>> {
@@ -693,20 +737,21 @@ export async function finishMeeting(id: string) {
 export async function saveTranscript(
   id: string,
   input: unknown,
-): Promise<SalesResult> {
+  seen: number | null,
+): Promise<SalesResult<Written>> {
   if (!isUuid(id)) return GONE;
   const transcript = checkDoc(input, true);
   if (typeof transcript === "string") return wrong(transcript);
-  const saved = await write<{ finished: boolean }>(
+  const saved = await write<Written & { finished: boolean }>(
     "app_sales_save_transcript",
-    { target: id, transcript },
+    { target: id, transcript, seen: readSeen(seen) },
   );
   if (!saved.ok) return saved;
-  if (saved.data?.finished) {
+  if (saved.data.finished) {
     after(pushNews);
     revalidatePath("/sales", "layout");
   }
-  return { ok: true, data: null };
+  return saved;
 }
 
 export async function saveMeetingEmails(emails: string[]) {

@@ -237,6 +237,14 @@ function Makeup({ row }: { row: CampaignRow }) {
       <span className="shrink-0 tabular-nums">
         {number(row.leads)} {row.leads === 1 ? "lead" : "leads"}
       </span>
+      {row.reschedule ? (
+        <HoverLink
+          href={`/sales/campaigns/${row.id}?stage=reschedule`}
+          className="text-destructive relative z-10 shrink-0 rounded font-medium tabular-nums underline-offset-4 hover:underline"
+        >
+          {number(row.reschedule)} to reschedule
+        </HoverLink>
+      ) : null}
       {profiles.slice(0, SHOWN).map((item) => (
         <span key={item.id} className="flex min-w-0 items-center gap-1.5">
           <span
@@ -364,8 +372,8 @@ function RowMenu({ row, onEdit }: { row: CampaignRow; onEdit: Edit }) {
         note={
           row.leads
             ? row.leads === 1
-              ? "Its 1 lead goes too."
-              : `Its ${number(row.leads)} leads go too.`
+              ? "Its 1 lead goes too. If you worked on it, importing it again brings it back."
+              : `Its ${number(row.leads)} leads go too. The ones you worked on come back if you import them again.`
             : undefined
         }
         confirm="Delete forever"

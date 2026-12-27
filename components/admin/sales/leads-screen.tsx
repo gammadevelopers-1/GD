@@ -175,7 +175,7 @@ export function LeadsScreen({
   const go = useGo();
   const canChange = useCanChange();
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
-  const [anchor, setAnchor] = useState<number | null>(null);
+  const [anchor, setAnchor] = useState<{ at: number; id: string } | null>(null);
   const [selecting, startSelecting] = useTransition();
   const boxes = useRef<(HTMLButtonElement | null)[]>([]);
   const sweep = useRef<Sweep | null>(null);
@@ -187,14 +187,60 @@ export function LeadsScreen({
   const quick: Quick = (work, notice, soon) =>
     saveOne(work, { notice, soon, loud: true });
 
-  const starredNow = () =>
-    new Set(leads.filter((lead) => lead.starred).map((lead) => lead.id));
-  const [stars, setStars] = useState<ReadonlySet<string>>(starredNow);
+  // Star clicks the server has not sent back yet.
+  const [clicked, setClicked] = useState<ReadonlyMap<string, boolean>>(
+    new Map(),
+  );
   const [starsFrom, setStarsFrom] = useState(leads);
   if (starsFrom !== leads) {
     setStarsFrom(leads);
-    setStars(starredNow());
+    const real = new Map(leads.map((lead) => [lead.id, !!lead.starred]));
+    setClicked(
+      new Map(
+        [...clicked].filter(([id, on]) => real.has(id) && real.get(id) !== on),
+      ),
+    );
   }
+  const stars = new Set(
+    leads
+      .filter((lead) => clicked.get(lead.id) ?? lead.starred)
+      .map((lead) => lead.id),
+  );
+  const putBack = (ids: string[], on: boolean) =>
+    setClicked((before) => {
+      const next = new Map(before);
+      for (const id of ids) if (next.get(id) === on) next.delete(id);
+      return next;
+    });
+  const sendStars = (ids: string[], on: boolean) => {
+    const word = on ? "Starred" : "Unstarred";
+    const text = ids.length === 1 ? word : `${word} ${ids.length} leads`;
+    saveOne(
+      async () => {
+        try {
+          const result = await changeLeads(ids, {
+            kind: "star",
+            value: on ? "on" : "off",
+          });
+          if (!result.ok) putBack(ids, on);
+          return result;
+        } catch (error) {
+          putBack(ids, on);
+          throw error;
+        }
+      },
+      {
+        loud: true,
+        done: () => {
+          if (on) toast.success(text);
+          else
+            toast.success(text, {
+              action: { label: "Undo", onClick: () => sendStars(ids, true) },
+            });
+        },
+      },
+    );
+  };
   const waiting = useRef(new Map<string, boolean>());
   const saveStars = () => {
     const changes = [...waiting.current];
@@ -202,24 +248,20 @@ export function LeadsScreen({
     for (const on of [true, false]) {
       const ids = changes.filter(([, value]) => value === on).map(([id]) => id);
       if (!ids.length) continue;
-      const word = on ? "Starred" : "Unstarred";
-      saveOne(
-        () => changeLeads(ids, { kind: "star", value: on ? "on" : "off" }),
-        {
-          notice: ids.length === 1 ? word : `${word} ${ids.length} leads`,
-          loud: true,
-        },
-      );
+      sendStars(ids, on);
     }
   };
   const starPick = useRangePick(
     leads.map((lead) => lead.id),
     stars,
     (next) => {
-      for (const lead of leads)
-        if (next.has(lead.id) !== stars.has(lead.id))
-          waiting.current.set(lead.id, next.has(lead.id));
-      setStars(next);
+      const now = new Map(clicked);
+      for (const { id } of leads)
+        if (next.has(id) !== stars.has(id)) {
+          waiting.current.set(id, next.has(id));
+          now.set(id, next.has(id));
+        }
+      setClicked(now);
     },
   );
   const flushStars = useEffectEvent(() => {
@@ -296,12 +338,21 @@ export function LeadsScreen({
       }
     });
 
+  const anchorAt = () => {
+    if (!anchor) return null;
+    const here = leads.findIndex((lead) => lead.id === anchor.id);
+    if (here >= 0) return start + here;
+    const moved = anchor.at >= start && anchor.at < start + leads.length;
+    return moved ? null : anchor.at;
+  };
+
   const pickRow = (index: number, shift: boolean) => {
     const at = start + index;
     const on = !picked.has(leads[index].id);
-    if (shift && anchor !== null && anchor !== at) {
-      const from = Math.min(anchor, at);
-      const to = Math.max(anchor, at);
+    const first = anchorAt();
+    if (shift && first !== null && first !== at) {
+      const from = Math.min(first, at);
+      const to = Math.max(first, at);
       if (from >= start && to < start + leads.length)
         mark(
           leads.slice(from - start, to - start + 1).map((lead) => lead.id),
@@ -309,7 +360,7 @@ export function LeadsScreen({
         );
       else grab(from, to - from + 1, on);
     } else mark([leads[index].id], on);
-    setAnchor(at);
+    setAnchor({ at, id: leads[index].id });
     sweep.current = { start, anchor: index, cursor: index, on, base: null };
   };
 
@@ -347,7 +398,7 @@ export function LeadsScreen({
       if (now.on) next.add(leads[at].id);
       else next.delete(leads[at].id);
     setPicked(next);
-    setAnchor(start + to);
+    setAnchor({ at: start + to, id: leads[to].id });
   };
 
   const ids = leads.map((lead) => lead.id).join();

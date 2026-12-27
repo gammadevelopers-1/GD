@@ -133,9 +133,11 @@ function eventFor(
     call.context.linkedinUrl && `LinkedIn: ${call.context.linkedinUrl}`,
   ];
   return {
-    summary: shared
-      ? `${call.name} and ${site.name}`
-      : `Meeting with ${call.name}${call.company ? `, ${call.company}` : ""}`,
+    summary:
+      call.title ||
+      (shared
+        ? `${call.name} and ${site.name}`
+        : `Meeting with ${call.name}${call.company ? `, ${call.company}` : ""}`),
     description: shared
       ? `Meeting with ${site.name}.`
       : inside.filter(Boolean).join("\n\n"),
@@ -322,6 +324,7 @@ export async function eventToLink(id: string) {
       ok: true as const,
       event: {
         eventId: event.id,
+        title: event.summary ?? "",
         startsAt: new Date(startsAt).toISOString(),
         endsAt: new Date(endsAt).toISOString(),
         link: event.htmlLink ?? null,

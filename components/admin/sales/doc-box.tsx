@@ -19,18 +19,19 @@ import { Problem } from "@/components/admin/sales/parts";
 import { Button } from "@/components/ui/button";
 import { useSave } from "@/components/admin/sales/use-save";
 import { Card } from "@/components/ui/card";
-import type { Doc } from "@/lib/sales/brief";
+import { formatShortDay, formatTime } from "@/lib/booking/schedule";
+import { checkDoc, readLongDoc, type Doc } from "@/lib/sales/brief";
+import type { Newer, Written } from "@/lib/sales/types";
 import type { SalesResult } from "@/data/sales";
 import { cn } from "@/lib/utils";
 
-const RECENT = 60_000;
-const kept = new Map<string, { doc: Doc; at: number; saved: boolean }>();
+// What this tab last knew about each document, and its saves, one after another.
+const kept = new Map<string, { doc: Doc; rev: number; saved: boolean }>();
+const queue = new Map<string, Promise<unknown>>();
 
-function recent(key: string) {
+function ours(key: string, rev: number) {
   const last = kept.get(key);
-  return last && (!last.saved || Date.now() - last.at < RECENT)
-    ? last.doc
-    : null;
+  return last && (!last.saved || last.rev > rev) ? last : null;
 }
 
 const plain = (value: unknown) =>
@@ -42,27 +43,41 @@ const plain = (value: unknown) =>
       : item,
   );
 
+export type Save = (
+  doc: unknown,
+  seen: number | null,
+) => Promise<SalesResult<Written>>;
+
+export type Edited = { by?: string | null; at?: string | null };
+
 export function DocBox({
+  id: key,
   title,
   heading,
   initial,
+  rev = 0,
+  edited,
+  timezone,
   personId,
   meetingId = null,
   placeholder,
   onSave,
   className,
 }: {
+  id: string;
   title: string;
   heading?: React.ReactNode;
   initial: Doc;
+  rev?: number;
+  edited?: Edited;
+  timezone: string;
   personId: string;
   meetingId?: string | null;
   placeholder: string;
-  onSave: (doc: unknown) => Promise<SalesResult>;
+  onSave: Save;
   className?: string;
 }) {
-  const key = [personId, meetingId, title].join();
-  const [start, setStart] = useState<Doc>(() => recent(key) ?? initial);
+  const [start, setStart] = useState<Doc>(() => ours(key, rev)?.doc ?? initial);
   const [seen, setSeen] = useState(initial);
   const [round, setRound] = useState(0);
   const editor = useRef<IdeaEditorHandle>(null);
@@ -75,13 +90,26 @@ export function DocBox({
   const [uploading, setUploading] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const [formatting, setFormatting] = useState<FormatState | null>(null);
+  const [written, setWritten] = useState<Doc | null>(null);
+  const [newer, setNewer] = useState<{ rev: number; found: Newer } | null>(
+    null,
+  );
+  const clash = useRef(false);
+  const known = useRef(ours(key, rev)?.rev ?? rev);
   const canChange = useCanChange();
   const { pending, problem, save } = useSave();
 
   if (initial !== seen) {
     setSeen(initial);
-    if (state === "idle" && !recent(key) && plain(initial) !== plain(start)) {
+    if (
+      state !== "typing" &&
+      !newer &&
+      !ours(key, rev) &&
+      plain(initial) !== plain(written ?? start)
+    ) {
+      setWritten(null);
       setStart(initial);
+      setState("idle");
       setRound((count) => count + 1);
     }
   }
@@ -93,6 +121,11 @@ export function DocBox({
   }, [start, key]);
 
   useEffect(() => {
+    if (rev > known.current && plain(initial) === plain(latest.current))
+      known.current = rev;
+  }, [start, initial, rev]);
+
+  useEffect(() => {
     keep.current = onSave;
   }, [onSave]);
 
@@ -102,16 +135,43 @@ export function DocBox({
       const text = JSON.stringify(latest.current);
       if (text === stored.current) return;
       const doc = JSON.parse(text) as Doc;
-      const entry = { doc, at: Date.now(), saved: false };
+      const entry = { doc, rev: known.current, saved: false };
       kept.set(key, entry);
-      save(() => keep.current(doc), {
-        loud: leaving,
-        done: () => {
-          entry.saved = true;
-          stored.current = text;
-          setState("saved");
+      if (clash.current) return;
+      const before = queue.get(key);
+      const work = async () => {
+        await before?.catch(() => {});
+        if (clash.current)
+          return { ok: true as const, data: { rev: known.current } };
+        const result = await keep.current(doc, known.current);
+        if (result.ok && result.data.newer) clash.current = true;
+        else if (result.ok) {
+          known.current = result.data.rev;
+          entry.rev = result.data.rev;
+        }
+        return result;
+      };
+      save(
+        () => {
+          const running = work();
+          queue.set(key, running);
+          return running;
         },
-      });
+        {
+          loud: leaving,
+          done: (answer) => {
+            if (answer.newer) {
+              setNewer({ rev: answer.rev, found: answer.newer });
+              return;
+            }
+            if (clash.current) return;
+            entry.saved = true;
+            stored.current = text;
+            setWritten(doc);
+            if (JSON.stringify(latest.current) === text) setState("saved");
+          },
+        },
+      );
     },
     [save, key],
   );
@@ -137,6 +197,35 @@ export function DocBox({
       commit(true);
     };
   }, [commit]);
+
+  const settle = (both: boolean) => {
+    if (!newer) return;
+    const theirs = readLongDoc(newer.found.doc);
+    const typed = JSON.parse(JSON.stringify(latest.current)) as Doc;
+    const cleaned = checkDoc(typed, true);
+    const mine = typeof cleaned === "string" ? typed : cleaned;
+    clash.current = false;
+    known.current = newer.rev;
+    stored.current = JSON.stringify(theirs);
+    setNewer(null);
+    const shared = new Set(theirs.content.map(plain));
+    const extra = mine.content.filter((node) => !shared.has(plain(node)));
+    const next =
+      both && extra.length
+        ? {
+            ...theirs,
+            content: [...theirs.content, { type: "horizontalRule" }, ...extra],
+          }
+        : theirs;
+    kept.set(key, { doc: next, rev: newer.rev, saved: next === theirs });
+    setStart(next);
+    setWritten(null);
+    setState("idle");
+    setRound((count) => count + 1);
+    if (!both) return;
+    latest.current = next;
+    timer.current = window.setTimeout(() => commit(), 0);
+  };
 
   const upload = useCallback(
     async (files: File[]) => {
@@ -191,7 +280,9 @@ export function DocBox({
       ? "Saving"
       : state === "saved"
         ? "Saved"
-        : "";
+        : state === "idle" && edited?.by && edited.at
+          ? `Edited by ${edited.by}, ${formatShortDay(edited.at, timezone)}`
+          : "";
 
   return (
     <Card
@@ -234,6 +325,39 @@ export function DocBox({
         <Problem className="mx-4 mt-3 sm:mx-5">
           {failed ?? problem?.message}
         </Problem>
+      ) : null}
+      {newer ? (
+        <div
+          role="alert"
+          className="mx-4 mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-amber-50 py-2 pr-2 pl-3.5 text-sm sm:mx-5"
+        >
+          <span>
+            {newer.found.mine
+              ? "You changed this in another tab"
+              : `${newer.found.by ?? "Someone"} changed this`}
+            {newer.found.at
+              ? ` at ${formatTime(newer.found.at, timezone)}`
+              : ""}
+          </span>
+          <span className="flex gap-1.5">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => settle(false)}
+            >
+              Use {newer.found.mine ? "that one" : "theirs"}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => settle(true)}
+            >
+              Keep both
+            </Button>
+          </span>
+        </div>
       ) : null}
       <div className="relative flex min-h-0 flex-1 flex-col">
         <div

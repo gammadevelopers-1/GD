@@ -45,6 +45,7 @@ type GoogleListed = {
 
 export type GoogleEvent = {
   id: string;
+  summary?: string;
   status?: string;
   htmlLink?: string;
   hangoutLink?: string;

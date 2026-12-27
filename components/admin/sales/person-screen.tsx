@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useOptimistic, useState } from "react";
 import {
   CalendarPlus,
+  ChevronRight,
   Link2,
   MoreHorizontal,
   Pencil,
@@ -89,6 +90,8 @@ export function PersonScreen({
 
   const profile = options.profiles.find((item) => item.id === person.profileId);
   const booked = meetings.find((call) => call.status === "booked") ?? null;
+  const last =
+    booked ?? meetings.find((call) => call.status !== "cancelled") ?? null;
   const role = [roleText(person), person.company].filter(Boolean).join(", ");
   const name = person.fullName || "No name";
   const home = !seesCampaigns
@@ -157,6 +160,7 @@ export function PersonScreen({
           >
             <StarCell
               lead={person}
+              timezone={options.settings.timezone}
               quick={quick}
               className="size-8 [&_svg]:size-5"
             />
@@ -181,6 +185,7 @@ export function PersonScreen({
         <NextStep
           person={person}
           call={booked}
+          last={last}
           options={options}
           now={now}
           onLink={onLink}
@@ -189,11 +194,15 @@ export function PersonScreen({
 
       <div className="mt-5 grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_21.5rem]">
         <DocBox
+          id={`notes:${person.id}`}
           title="Notes"
           initial={notesOf(notes, person, files)}
+          rev={page.notesRev}
+          edited={{ by: page.notesBy, at: page.notesAt }}
+          timezone={options.settings.timezone}
           personId={person.id}
           placeholder="What was said on LinkedIn, what they need and what to talk about. Drop files here too."
-          onSave={(doc) => saveNotes(person.id, doc)}
+          onSave={(doc, seen) => saveNotes(person.id, doc, seen)}
           className="h-[70dvh] min-h-[28rem] rounded-2xl lg:sticky lg:top-[calc(4.5rem+var(--notice))] lg:h-[calc(100dvh-6rem-var(--notice))]"
         />
 
@@ -201,6 +210,7 @@ export function PersonScreen({
           <Meetings
             meetings={meetings}
             personId={person.id}
+            again={person.stage === "reschedule"}
             timezone={options.settings.timezone}
             now={now}
             onLink={onLink}
@@ -315,12 +325,14 @@ function NameLine({
 function Meetings({
   meetings,
   personId,
+  again,
   timezone,
   now,
   onLink,
 }: {
   meetings: Call[];
   personId: string;
+  again: boolean;
   timezone: string;
   now: number;
   onLink?: () => void;
@@ -345,7 +357,7 @@ function Meetings({
               <Button asChild variant="ghost" size="sm">
                 <HoverLink href={`/sales/calendar?person=${personId}`}>
                   <CalendarPlus data-icon="inline-start" />
-                  Book
+                  {again ? "Reschedule" : "Book"}
                 </HoverLink>
               </Button>
             ) : null}
@@ -395,7 +407,10 @@ function MeetingRow({
           {formatShortDay(call.startsAt, timezone)},{" "}
           {formatTime(call.startsAt, timezone)}
         </HoverLink>
-        <StatusPill call={call} now={now} />
+        <span className="flex shrink-0 items-center gap-1">
+          <StatusPill call={call} now={now} />
+          <ChevronRight className="text-muted-foreground size-4" />
+        </span>
       </div>
       {coming ? (
         <p className="mt-1 flex flex-wrap gap-x-3 text-[13px] leading-5">

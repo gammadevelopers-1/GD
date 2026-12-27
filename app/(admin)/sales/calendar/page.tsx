@@ -94,6 +94,11 @@ export default async function SalesCalendarPage({
       googleResult={result}
       outside={outside}
       person={person?.person ?? null}
+      missed={
+        person?.person.stage === "reschedule"
+          ? (person.meetings.find((call) => call.status === "no_show") ?? null)
+          : null
+      }
       moving={move?.meeting.status === "booked" ? move.meeting : null}
       canSetUp={access.setup}
     />

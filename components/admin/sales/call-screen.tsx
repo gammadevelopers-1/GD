@@ -4,7 +4,6 @@ import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import {
   CalendarClock,
-  CalendarPlus,
   Check,
   RefreshCw,
   UserRound,
@@ -78,7 +77,9 @@ export function CallScreen({
   const live = call.status === "booked" && !ended;
 
   const calendar = useTab("sales_calendar");
-  const role = roleAtCompany(call.context);
+  const role = [call.title ? call.name : "", roleAtCompany(call.context)]
+    .filter(Boolean)
+    .join(", ");
   const theirs =
     call.timezone && call.timezone !== timezone ? call.timezone : null;
 
@@ -112,12 +113,16 @@ export function CallScreen({
       <header
         className={cn(
           "grid gap-x-10 gap-y-5 rounded-2xl p-5 sm:p-6 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center",
-          cancelled ? "bg-muted" : MEETING_TINT,
+          cancelled
+            ? "bg-muted"
+            : call.status === "no_show"
+              ? "bg-bad-faint"
+              : MEETING_TINT,
         )}
       >
         <div className="min-w-0">
           <h1 className="min-w-0 text-2xl leading-8 font-semibold tracking-[-0.03em] break-words">
-            Meeting with {call.name || "a lead"}
+            {call.title || `Meeting with ${call.name || "a lead"}`}
           </h1>
           {role ? (
             <p className="text-muted-foreground mt-0.5 text-[15px] leading-6 break-words">
@@ -215,7 +220,9 @@ function MeetingDocs({
   const { meeting: call, person, files, notes, transcript } = page;
   const cancelled = call.status === "cancelled";
   const [tab, setTab] = useState(
-    started && !cancelled ? "transcript" : "context",
+    started && !cancelled && call.status !== "no_show"
+      ? "transcript"
+      : "context",
   );
   const box = useRef<HTMLDivElement>(null);
   const pick = (next: string) => {
@@ -232,6 +239,7 @@ function MeetingDocs({
   const profile = options.profiles.find((item) => item.id === person.profileId);
   const context = (
     <DocBox
+      id={`context:${call.id}`}
       title="Context"
       heading={!cancelled && tab === "context" ? <DocTabs /> : null}
       initial={
@@ -242,9 +250,12 @@ function MeetingDocs({
             )
           : brief
       }
+      rev={call.briefRev}
+      edited={{ by: call.briefBy, at: call.briefAt }}
+      timezone={options.settings.timezone}
       personId={person.id}
       placeholder="Who they are, what was said on LinkedIn and what to talk about"
-      onSave={(doc) => saveBrief(call.id, doc)}
+      onSave={(doc, seen) => saveBrief(call.id, doc, seen)}
       className={BOX}
     />
   );
@@ -270,13 +281,17 @@ function MeetingDocs({
         className="data-[state=inactive]:hidden"
       >
         <DocBox
+          id={`transcript:${call.id}`}
           title="Transcript"
           heading={tab === "transcript" ? <DocTabs /> : null}
           initial={readLongDoc(transcript)}
+          rev={page.transcriptRev}
+          edited={{ by: page.transcriptBy, at: page.transcriptAt }}
+          timezone={options.settings.timezone}
           personId={person.id}
           meetingId={call.id}
           placeholder="Paste the Kutshot transcript here. You can drop files too."
-          onSave={(doc) => saveTranscript(call.id, doc)}
+          onSave={(doc, seen) => saveTranscript(call.id, doc, seen)}
           className={BOX}
         />
       </TabsContent>
@@ -327,7 +342,8 @@ function MeetingStep({
         onClick={() => {
           setPressed(kind);
           save(() => (kind === "held" ? finishMeeting : markNoShow)(call.id), {
-            notice: kind === "held" ? "Meeting done" : "Marked as no show",
+            notice:
+              kind === "held" ? "Meeting done" : "Moved to Reschedule meeting",
             loud: true,
           });
         }}
@@ -360,8 +376,8 @@ function MeetingStep({
           href={`/sales/calendar?person=${call.personId}`}
           mark={false}
         >
-          <WaitIcon icon={CalendarPlus} data-icon="inline-start" />
-          Book a new time
+          <WaitIcon icon={CalendarClock} data-icon="inline-start" />
+          Reschedule
         </HoverLink>
       </Button>
     ) : null;
@@ -373,11 +389,15 @@ function MeetingStep({
     line = call.savedBy ? `Done, marked by ${call.savedBy}` : "Done";
     buttons = null;
   } else if (call.status === "no_show") {
-    line = "They did not join";
+    line =
+      call.stage === "reschedule"
+        ? "The meeting did not happen, it needs a new time"
+        : "The meeting did not happen";
+    late = true;
     buttons = (
       <>
-        {mark("held", "They joined after all", false)}
-        {again}
+        {mark("held", "It did happen", false)}
+        {call.stage === "reschedule" ? again : null}
       </>
     );
   } else if (call.status === "cancelled") {
@@ -391,7 +411,7 @@ function MeetingStep({
     buttons = (
       <>
         {canJoin ? join(false) : null}
-        {mark("no_show", "No show", false)}
+        {mark("no_show", "Didn't happen", false)}
         {mark("held", "Meeting done", true)}
       </>
     );

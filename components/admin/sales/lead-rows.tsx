@@ -12,6 +12,7 @@ import {
   type Quick,
   StageCell,
   StarButton,
+  starNote,
   TemperatureCell,
 } from "@/components/admin/sales/lead-cells";
 import { Button } from "@/components/ui/button";
@@ -91,6 +92,7 @@ const RowCells = memo(function RowCells({
         <StarButton
           on={starred}
           name={lead.fullName || "this lead"}
+          note={starNote(lead, starred, options.settings.timezone)}
           ref={(box) => setStarBox(index, box)}
           {...clicks(index, onStar)}
         />
@@ -134,7 +136,10 @@ export const LeadRow = memo(function LeadRow({
       data-state={picked ? "selected" : undefined}
       className={cn(
         ROW_LINE,
-        "hover:bg-muted has-aria-expanded:bg-muted data-[state=selected]:bg-gd-green/[0.07]",
+        cells.lead.stage === "reschedule"
+          ? "bg-bad-faint hover:bg-bad-soft has-aria-expanded:bg-bad-soft"
+          : "hover:bg-muted has-aria-expanded:bg-muted",
+        "data-[state=selected]:bg-gd-green/[0.07]",
       )}
     >
       {canChange ? (
@@ -165,7 +170,12 @@ export const LeadItem = memo(function LeadItem({
 }: RowProps) {
   const canChange = useCanChange();
   return (
-    <li className="flex gap-3 py-3.5">
+    <li
+      className={cn(
+        "flex gap-3 py-3.5",
+        lead.stage === "reschedule" && "bg-bad-faint -mx-3 rounded-xl px-3",
+      )}
+    >
       {canChange ? (
         <Checkbox
           checked={picked}
@@ -190,6 +200,7 @@ export const LeadItem = memo(function LeadItem({
       <StarButton
         on={starred}
         name={lead.fullName || "this lead"}
+        note={starNote(lead, starred, options.settings.timezone)}
         className="-mt-1 -mr-1"
         {...clicks(index, onStar)}
       />

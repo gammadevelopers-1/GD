@@ -294,7 +294,7 @@ function Weeks({ weeks }: { weeks: SalesDashboard["weeks"] }) {
         <tr className="text-muted-foreground text-left text-[13px]">
           <th className="pb-1 font-normal">Week of</th>
           <th className="pb-1 font-normal">Held</th>
-          <th className="pb-1 font-normal">No show</th>
+          <th className="pb-1 font-normal">Missed</th>
         </tr>
       </thead>
       <tbody className="divide-border divide-y">

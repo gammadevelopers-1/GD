@@ -3,7 +3,7 @@
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Choose, FormField } from "@/components/admin/sales/controls";
-import type { Campaign, Person, SalesOptions } from "@/lib/sales/types";
+import type { Person, SalesOptions } from "@/lib/sales/types";
 import type { PersonInput } from "@/lib/sales/validate";
 
 export const EMPTY_PERSON: PersonInput = {
@@ -92,37 +92,6 @@ export function TextField({
           {...props}
         />
       )}
-    </FormField>
-  );
-}
-
-export const newestCampaign = (campaigns: Campaign[]) =>
-  campaigns.filter((item) => !item.archived).at(-1)?.id ?? "";
-
-export function CampaignField({
-  value,
-  set,
-  campaigns,
-}: {
-  value: Pick<PersonInput, "campaignId">;
-  set: Set;
-  campaigns: Campaign[];
-}) {
-  const shown = campaigns.filter(
-    (item) => !item.archived || item.id === value.campaignId,
-  );
-  if (!shown.length) return null;
-  return (
-    <FormField label="Campaign">
-      <Choose
-        label="Campaign"
-        value={value.campaignId}
-        onChange={(campaignId) => set({ campaignId })}
-        options={[
-          ...(value.campaignId ? [] : [{ value: "", label: "No campaign" }]),
-          ...shown.map((item) => ({ value: item.id, label: item.name })),
-        ]}
-      />
     </FormField>
   );
 }

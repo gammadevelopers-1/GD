@@ -16,9 +16,7 @@ import {
 import { showAnswer } from "@/lib/sales/google-answer";
 import { Problem, SubmitButton } from "@/components/admin/sales/parts";
 import {
-  CampaignField,
   EMPTY_PERSON,
-  newestCampaign,
   personInput,
   TextField,
 } from "@/components/admin/sales/person-fields";
@@ -40,7 +38,6 @@ import {
   Item,
   ItemActions,
   ItemContent,
-  ItemDescription,
   ItemTitle,
 } from "@/components/ui/item";
 import {
@@ -53,9 +50,16 @@ import {
   zoneCity,
 } from "@/lib/booking/schedule";
 import { EMPTY_DOC } from "@/lib/projects/idea-doc";
-import { briefTemplate, notesOf, type Doc } from "@/lib/sales/brief";
-import { roleAtCompany } from "@/lib/sales/stages";
+import {
+  briefTemplate,
+  docIsEmpty,
+  notesOf,
+  readDoc,
+  type Doc,
+} from "@/lib/sales/brief";
+import { meetingTitle, TITLE_MAX } from "@/lib/sales/meeting-title";
 import type {
+  Call,
   Campaign,
   Person,
   SalesOptions,
@@ -65,6 +69,12 @@ import type { PersonInput } from "@/lib/sales/validate";
 import { cn } from "@/lib/utils";
 
 const LENGTHS = [15, 30, 45, 60, 90, 120];
+
+const lengthOf = (call: Call) =>
+  Math.round(
+    (new Date(call.endsAt).getTime() - new Date(call.startsAt).getTime()) /
+      60_000,
+  );
 
 const lengthLabel = (minutes: number) =>
   minutes < 60
@@ -77,6 +87,7 @@ export function BookDialog({
   open,
   startsAt,
   person,
+  missed,
   settings,
   team,
   campaigns,
@@ -86,6 +97,7 @@ export function BookDialog({
   open: boolean;
   startsAt: string | null;
   person: Person | null;
+  missed: Call | null;
   settings: SalesSettings;
   team: SalesOptions["team"];
   campaigns: Campaign[];
@@ -93,11 +105,17 @@ export function BookDialog({
   onBooked: (startsAt: string) => void;
 }) {
   return (
-    <FormDialog open={open} onClose={onClose} title="Book a meeting" wide>
+    <FormDialog
+      open={open}
+      onClose={onClose}
+      title={missed ? "Reschedule meeting" : "Book a meeting"}
+      wide
+    >
       {open ? (
         <BookForm
           startsAt={startsAt}
           person={person}
+          missed={missed}
           settings={settings}
           team={team}
           campaigns={campaigns}
@@ -124,6 +142,7 @@ function templateFor(lead: Person | PersonInput, notes: Doc = EMPTY_DOC) {
 function BookForm({
   startsAt,
   person,
+  missed,
   settings,
   team,
   campaigns,
@@ -132,6 +151,7 @@ function BookForm({
 }: {
   startsAt: string | null;
   person: Person | null;
+  missed: Call | null;
   settings: SalesSettings;
   team: SalesOptions["team"];
   campaigns: Campaign[];
@@ -141,20 +161,33 @@ function BookForm({
   const { timezone } = settings;
   const first = startsAt ?? new Date().toISOString();
   const [lead, setLead] = useState<Person | null>(person);
-  const [adding, setAdding] = useState(false);
-  const [value, setValue] = useState<PersonInput>(
-    person ? personInput(person) : EMPTY_PERSON,
+  const open = campaigns.filter(
+    (item) => !item.archived || item.id === person?.campaignId,
   );
+  const [adding, setAdding] = useState(false);
+  const [value, setValue] = useState<PersonInput>(() =>
+    person
+      ? personInput(person)
+      : {
+          ...EMPTY_PERSON,
+          campaignId: open.length === 1 ? open[0].id : "",
+        },
+  );
+  const [typed, setTyped] = useState<string | null>(missed?.title || null);
+  const title = typed ?? meetingTitle(value.company);
   const [date, setDate] = useState(dayKey(first, timezone));
   const [clock, setClock] = useState(clockOf(first, timezone));
-  const [minutes, setMinutes] = useState(settings.callMinutes);
+  const [minutes, setMinutes] = useState(
+    missed ? lengthOf(missed) : settings.callMinutes,
+  );
+  const before = missed ? readDoc(missed.brief) : EMPTY_DOC;
   const [brief, setBrief] = useState<unknown>(() =>
-    person ? templateFor(person) : EMPTY_DOC,
+    !docIsEmpty(before) ? before : person ? templateFor(person) : EMPTY_DOC,
   );
   const [editor, setEditor] = useState(0);
   const box = useRef<IdeaEditorHandle>(null);
   const [formatting, setFormatting] = useState<FormatState | null>(null);
-  const [touched, setTouched] = useState(false);
+  const [touched, setTouched] = useState(!docIsEmpty(before));
   const [also, setAlso] = useState<string[]>([]);
   const { pending, problem, setProblem, save } = useSave();
 
@@ -185,6 +218,7 @@ function BookForm({
     if (leadId) return loadNotes(leadId);
   }, [leadId]);
   const chosen = Boolean(lead) || adding;
+  const ready = chosen && Boolean(value.company.trim() && title.trim());
   const start = zonedToUtc(date, clock, timezone).toISOString();
   const slot = {
     startsAt: start,
@@ -193,21 +227,35 @@ function BookForm({
     ).toISOString(),
   };
   const theirs = value.timezone;
-  const lengths = LENGTHS.includes(settings.callMinutes)
-    ? LENGTHS
-    : [...LENGTHS, settings.callMinutes].sort((a, b) => a - b);
+  const lengths = [
+    ...new Set([...LENGTHS, settings.callMinutes, minutes]),
+  ].sort((a, b) => a - b);
+
+  const clear = (campaignId = value.campaignId) => {
+    setLead(null);
+    setAdding(false);
+    setValue({ ...EMPTY_PERSON, campaignId });
+    setTyped(null);
+    setProblem(null);
+    refill(EMPTY_DOC);
+  };
+  const pickCampaign = (campaignId: string) => {
+    if (lead?.campaignId) clear(campaignId);
+    else set({ campaignId });
+  };
 
   return (
     <form
       className="space-y-4"
       onSubmit={(event) => {
         event.preventDefault();
-        if (!chosen) return;
+        if (!ready) return;
         save(
           () =>
             bookCall({
               personId: lead?.id ?? null,
               person: value,
+              title,
               startsAt: start,
               minutes,
               brief: JSON.parse(JSON.stringify(brief)),
@@ -215,89 +263,134 @@ function BookForm({
             }),
           {
             done: (answer) => {
-              showAnswer("Meeting booked", answer);
+              showAnswer(
+                missed ? "Meeting rescheduled" : "Meeting booked",
+                answer,
+              );
               onBooked(start);
             },
           },
         );
       }}
     >
-      <FormField label="Lead">
-        {lead ? (
-          <Item variant="outline" size="xs">
-            <ItemContent className="min-w-0">
-              <ItemTitle>
-                {lead.fullName || lead.linkedinUrl || "No name"}
-              </ItemTitle>
-              {roleAtCompany(lead) ? (
-                <ItemDescription>{roleAtCompany(lead)}</ItemDescription>
-              ) : null}
-            </ItemContent>
-            <ItemActions>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => {
-                  setLead(null);
-                  setValue(EMPTY_PERSON);
-                  setProblem(null);
-                  refill(EMPTY_DOC);
-                }}
-              >
-                <X data-icon="inline-start" />
-                Change
-              </Button>
-            </ItemActions>
-          </Item>
-        ) : adding ? null : (
-          <PersonPicker
-            label={null}
-            onPick={(found) => {
-              setLead(found);
-              setValue(personInput(found));
-              setProblem(null);
-              refill(templateFor(found));
-            }}
-            onAdd={(fullName) => {
-              setAdding(true);
-              const next = {
-                ...EMPTY_PERSON,
-                fullName,
-                campaignId: newestCampaign(campaigns),
-              };
-              setValue(next);
-              refill(templateFor(next));
-            }}
-          />
-        )}
-      </FormField>
-
-      {adding ? (
-        <div className="grid gap-3 sm:grid-cols-2">
-          <TextField
-            id="book-name"
-            label="Name"
-            value={value.fullName}
-            onChange={(fullName) => set({ fullName })}
-            maxLength={160}
-            autoFocus={!value.fullName}
-          />
-          <TextField
-            id="book-linkedin"
-            label="LinkedIn profile"
-            value={value.linkedinUrl}
-            onChange={(linkedinUrl) => set({ linkedinUrl })}
-            placeholder="linkedin.com/in/name"
-            inputMode="url"
-          />
-          <CampaignField value={value} set={set} campaigns={campaigns} />
-        </div>
-      ) : lead && !lead.campaignId ? (
-        <div className="grid gap-3 sm:grid-cols-2">
-          <CampaignField value={value} set={set} campaigns={campaigns} />
-        </div>
-      ) : null}
+      <div className="grid items-start gap-3 sm:grid-cols-2">
+        {open.length ? (
+          <FormField label="Campaign">
+            <Choose
+              label="Campaign"
+              value={value.campaignId}
+              onChange={pickCampaign}
+              options={[
+                ...(value.campaignId
+                  ? []
+                  : [{ value: "", label: "Pick a campaign" }]),
+                ...open.map((item) => ({
+                  value: item.id,
+                  label: item.name || "Untitled campaign",
+                })),
+              ]}
+            />
+          </FormField>
+        ) : null}
+        <FormField label="Lead">
+          {chosen ? (
+            <Item
+              variant="outline"
+              size="xs"
+              className="border-input h-9 flex-nowrap py-0 pr-1 pl-3 sm:h-8"
+            >
+              <ItemContent className="min-w-0">
+                <ItemTitle className="max-w-full">
+                  <span className="truncate">
+                    {lead
+                      ? lead.fullName || lead.linkedinUrl || "No name"
+                      : value.fullName || "New lead"}
+                  </span>
+                </ItemTitle>
+              </ItemContent>
+              <ItemActions>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="xs"
+                  onClick={() => clear()}
+                >
+                  <X data-icon="inline-start" />
+                  Change
+                </Button>
+              </ItemActions>
+            </Item>
+          ) : (
+            <PersonPicker
+              campaign={value.campaignId || null}
+              disabled={open.length > 0 && !value.campaignId}
+              placeholder={
+                open.length > 0 && !value.campaignId
+                  ? "Pick a campaign first"
+                  : "Search or add new"
+              }
+              onPick={(found) => {
+                setLead(found);
+                setValue(personInput(found));
+                setTyped(null);
+                setProblem(null);
+                refill(templateFor(found));
+              }}
+              onAdd={(fullName) => {
+                setAdding(true);
+                const next = {
+                  ...EMPTY_PERSON,
+                  fullName,
+                  campaignId: value.campaignId,
+                };
+                setValue(next);
+                refill(templateFor(next));
+              }}
+            />
+          )}
+        </FormField>
+        {adding ? (
+          <>
+            <TextField
+              id="book-name"
+              label="Name"
+              value={value.fullName}
+              onChange={(fullName) => set({ fullName })}
+              maxLength={160}
+              autoFocus={!value.fullName}
+            />
+            <TextField
+              id="book-linkedin"
+              label="LinkedIn profile"
+              value={value.linkedinUrl}
+              onChange={(linkedinUrl) => set({ linkedinUrl })}
+              placeholder="linkedin.com/in/name"
+              inputMode="url"
+            />
+          </>
+        ) : null}
+        {chosen ? (
+          <>
+            <TextField
+              id="book-company"
+              label="Company name (required)"
+              value={value.company}
+              onChange={(company) => set({ company })}
+              maxLength={200}
+              required
+            />
+            <TextField
+              id="book-title"
+              label="Meeting title (required)"
+              value={title}
+              onChange={setTyped}
+              placeholder="GD x Company"
+              maxLength={TITLE_MAX}
+              required
+            />
+          </>
+        ) : null}
+      </div>
 
       <div className="grid gap-3 sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)]">
         <FormField label="Date">
@@ -416,8 +509,8 @@ function BookForm({
         <Button type="button" variant="ghost" size="lg" onClick={onClose}>
           Cancel
         </Button>
-        <SubmitButton pending={pending} disabled={!chosen} icon={CalendarCheck}>
-          Book meeting
+        <SubmitButton pending={pending} disabled={!ready} icon={CalendarCheck}>
+          {missed ? "Reschedule meeting" : "Book meeting"}
         </SubmitButton>
       </DialogFooter>
     </form>

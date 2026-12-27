@@ -73,7 +73,7 @@ export default async function SharedBriefPage({
       : brief.status === "done"
         ? { label: "Done", tone: TONE_SOFT.ok }
         : brief.status === "no_show"
-          ? { label: "No show", tone: TONE_SOFT.danger }
+          ? { label: "Missed", tone: TONE_SOFT.danger }
           : ended
             ? { label: "Ended", tone: TONE_SOFT.muted }
             : null;

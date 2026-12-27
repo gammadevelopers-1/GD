@@ -74,7 +74,7 @@ export async function searchPortal(input: string): Promise<SearchResults> {
           limit: LIMIT,
         })
       : [],
-    access.use ? findPeople(query).catch(() => []) : [],
+    access.use ? findPeople(query, null, 0, 8).catch(() => []) : [],
     viewer.role === "owner" ? findTeam(query) : [],
     searchCompany(query, {
       portfolio: canSee(viewer, "portfolio"),

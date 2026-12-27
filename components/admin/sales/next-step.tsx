@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import {
+  CalendarClock,
   CalendarPlus,
   Check,
   ExternalLink,
@@ -42,12 +43,14 @@ const MOVES: Partial<Record<NextAction, { stage: Stage; label: string }>> = {
 export function NextStep({
   person,
   call,
+  last,
   options,
   now,
   onLink,
 }: {
   person: Person;
   call: Call | null;
+  last: Call | null;
   options: SalesOptions;
   now: number;
   onLink?: () => void;
@@ -108,7 +111,7 @@ export function NextStep({
       });
     else if (call && action === "no_show")
       save(() => markNoShow(call.id), {
-        notice: "Marked as no show",
+        notice: "Moved to Reschedule meeting",
         loud: true,
       });
   };
@@ -120,12 +123,15 @@ export function NextStep({
       className: strong ? "max-sm:order-first max-sm:w-full" : ON_TINT,
     } as const;
     if (!canChange && action !== "meeting" && action !== "join") return null;
-    if (action === "book")
+    if (action === "book" || action === "rebook")
       return calendar.change ? (
         <Button key={action} asChild {...look}>
           <HoverLink href={`/sales/calendar?person=${person.id}`} mark={false}>
-            <WaitIcon icon={CalendarPlus} data-icon="inline-start" />
-            Book meeting
+            <WaitIcon
+              icon={action === "book" ? CalendarPlus : CalendarClock}
+              data-icon="inline-start"
+            />
+            {action === "book" ? "Book meeting" : "Reschedule"}
           </HoverLink>
         </Button>
       ) : null;
@@ -136,10 +142,10 @@ export function NextStep({
           Link booking
         </Button>
       ) : null;
-    if (call && action === "meeting")
+    if (last && action === "meeting")
       return (
         <Button key={action} asChild {...look}>
-          <HoverLink href={`/sales/meetings/${call.id}`} mark={false}>
+          <HoverLink href={`/sales/meetings/${last.id}`} mark={false}>
             <WaitIcon icon={NotebookPen} data-icon="inline-start" />
             Open meeting
           </HoverLink>
@@ -162,7 +168,7 @@ export function NextStep({
           : action === "held"
             ? "Meeting done"
             : action === "no_show"
-              ? "No show"
+              ? "Didn't happen"
               : (MOVES[action]?.label ?? "");
     return (
       <Button
@@ -207,6 +213,9 @@ export function NextStep({
             </a>
           </Button>
         ) : null}
+        {last && main !== "meeting" && other !== "meeting"
+          ? button("meeting", false)
+          : null}
         {other ? button(other, false) : null}
         {main ? button(main, true) : null}
       </div>

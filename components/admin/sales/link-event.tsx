@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Link2, Search } from "lucide-react";
+import { ChevronRight, Link2, Search } from "lucide-react";
 import { toast } from "sonner";
 
 import {
@@ -10,6 +10,7 @@ import {
   linkEvent,
   unlinkEvent,
 } from "@/app/(admin)/sales/actions";
+import { HoverLink } from "@/components/admin/link-wait";
 import { ConfirmDialog, FormDialog } from "@/components/admin/sales/controls";
 import { Nothing, Problem } from "@/components/admin/sales/parts";
 import { useSave } from "@/components/admin/sales/use-save";
@@ -79,6 +80,7 @@ function EventList({
     problem: string | null;
   } | null>(null);
   const [query, setQuery] = useState("");
+  const [everything, setEverything] = useState(false);
   const [picked, setPicked] = useState<string | null>(null);
   const { pending, problem, save } = useSave();
 
@@ -120,22 +122,26 @@ function EventList({
     return <Nothing>No events in Google Calendar to link.</Nothing>;
 
   const text = query.trim().toLowerCase();
-  const shown = loaded.events.filter(
+  const found = loaded.events.filter(
     (event) =>
       !text ||
       event.title.toLowerCase().includes(text) ||
-      event.guests.some((guest) => guest.includes(text)),
+      event.guests.some((guest) => guest.toLowerCase().includes(text)),
   );
+  const shown =
+    text || everything ? found : found.filter((event) => event.score);
+  const more = found.length - shown.length;
   const ended = (event: LinkOption) => new Date(event.endsAt).getTime() <= now;
-  const coming = shown.filter((event) => !ended(event));
-  const earlier = shown.filter(ended).reverse();
   const groups = [
+    { title: "Looks like them", events: shown.filter((event) => event.score) },
     {
-      title: "Looks like them",
-      events: [...coming, ...earlier].filter((event) => event.match),
+      title: "Coming up",
+      events: shown.filter((event) => !event.score && !ended(event)),
     },
-    { title: "Coming up", events: coming.filter((event) => !event.match) },
-    { title: "Earlier", events: earlier.filter((event) => !event.match) },
+    {
+      title: "Earlier",
+      events: shown.filter((event) => !event.score && ended(event)),
+    },
   ].filter((group) => group.events.length);
 
   const link = (event: LinkOption) => {
@@ -169,52 +175,126 @@ function EventList({
               <ul className="space-y-0.5">
                 {group.events.map((event) => (
                   <li key={event.id}>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="none"
-                      disabled={pending}
-                      onClick={() => link(event)}
-                      className="group/event h-auto w-full justify-between gap-3 rounded-lg px-2 py-2 text-left whitespace-normal disabled:opacity-100"
-                    >
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-medium">
-                          {event.title}
-                        </span>
-                        <span className="text-muted-foreground block truncate text-[13px] font-normal tabular-nums">
-                          {formatShortDay(event.startsAt, timezone)},{" "}
-                          {formatRange(event, timezone)}
-                          {event.guests.length
-                            ? `, ${event.guests[0]}${event.guests.length > 1 ? ` +${event.guests.length - 1}` : ""}`
-                            : ""}
-                        </span>
-                      </span>
-                      {pending && picked === event.id ? (
-                        <Spinner />
-                      ) : (
-                        <span
-                          className={cn(
-                            "text-muted-foreground flex items-center gap-1 text-[13px] opacity-0 transition-opacity duration-150 group-hover/event:opacity-100 group-focus-visible/event:opacity-100",
-                            "[@media(hover:none)]:opacity-100",
-                          )}
-                        >
-                          <Link2 className="size-3.5" />
-                          Link
-                        </span>
-                      )}
-                    </Button>
+                    {event.linked ? (
+                      <LinkedEvent
+                        event={event}
+                        linked={event.linked}
+                        mine={event.linked.personId === personId}
+                        timezone={timezone}
+                      />
+                    ) : (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="none"
+                        disabled={pending}
+                        onClick={() => link(event)}
+                        className="group/event h-auto w-full justify-between gap-3 rounded-lg px-2 py-2 text-left whitespace-normal disabled:opacity-100"
+                      >
+                        <EventText event={event} timezone={timezone} />
+                        {pending && picked === event.id ? (
+                          <Spinner />
+                        ) : (
+                          <span
+                            className={cn(
+                              "text-muted-foreground flex items-center gap-1 text-[13px] opacity-0 transition-opacity duration-150 group-hover/event:opacity-100 group-focus-visible/event:opacity-100",
+                              "[@media(hover:none)]:opacity-100",
+                            )}
+                          >
+                            <Link2 className="size-3.5" />
+                            Link
+                          </span>
+                        )}
+                      </Button>
+                    )}
                   </li>
                 ))}
               </ul>
             </section>
           ))
         ) : (
-          <Nothing>No events match.</Nothing>
+          <div className="px-2">
+            <Nothing>
+              {text
+                ? "No events match."
+                : "No event has their name or company."}
+            </Nothing>
+          </div>
         )}
       </div>
+      {more ? (
+        <Button
+          type="button"
+          variant="ghost"
+          onClick={() => setEverything(true)}
+          className="mt-2"
+        >
+          Show {shown.length ? `${more} other` : `all ${more}`}{" "}
+          {more === 1 ? "event" : "events"}
+        </Button>
+      ) : null}
     </div>
   );
 }
+
+function EventText({
+  event,
+  timezone,
+}: {
+  event: LinkOption;
+  timezone: string;
+}) {
+  return (
+    <span className="min-w-0 flex-1">
+      <span className="block truncate text-sm font-medium">{event.title}</span>
+      <span className="text-muted-foreground block truncate text-[13px] font-normal tabular-nums">
+        {formatShortDay(event.startsAt, timezone)},{" "}
+        {formatRange(event, timezone)}
+        {event.guests.length
+          ? `, ${event.guests[0]}${event.guests.length > 1 ? ` +${event.guests.length - 1}` : ""}`
+          : ""}
+      </span>
+    </span>
+  );
+}
+
+function LinkedEvent({
+  event,
+  linked,
+  mine,
+  timezone,
+}: {
+  event: LinkOption;
+  linked: NonNullable<LinkOption["linked"]>;
+  mine: boolean;
+  timezone: string;
+}) {
+  return (
+    <Button
+      asChild
+      variant="ghost"
+      size="none"
+      className="h-auto w-full justify-between gap-3 rounded-lg px-2 py-2 text-left whitespace-normal"
+    >
+      <HoverLink href={`/sales/meetings/${linked.meetingId}`}>
+        <EventText event={event} timezone={timezone} />
+        <span className="text-gd-green-deep flex max-w-[45%] min-w-0 items-center gap-1 text-[13px]">
+          <span className="truncate">
+            {mine ? "Linked" : `Linked to ${linked.name || "another lead"}`}
+          </span>
+          <ChevronRight className="size-3.5 shrink-0" />
+        </span>
+      </HoverLink>
+    </Button>
+  );
+}
+
+const relink = (personId: string, event: string) =>
+  void linkEvent(personId, event).then(
+    (result) =>
+      result.ok ? toast.success("Linked again") : toast.error(result.message),
+    () => toast.error("The server did not answer. Try again."),
+  );
 
 export function UnlinkButton({ call }: { call: Call }) {
   const [asking, setAsking] = useState(false);
@@ -240,8 +320,21 @@ export function UnlinkButton({ call }: { call: Call }) {
         problem={problem?.message}
         onConfirm={() =>
           save(() => unlinkEvent(call.id), {
-            notice: "Unlinked",
-            done: () => router.push(`/sales/people/${call.personId}`),
+            done: () => {
+              const event = call.googleEventId;
+              toast.success(
+                "Unlinked",
+                event
+                  ? {
+                      action: {
+                        label: "Undo",
+                        onClick: () => relink(call.personId, event),
+                      },
+                    }
+                  : undefined,
+              );
+              router.push(`/sales/people/${call.personId}`);
+            },
           })
         }
       />

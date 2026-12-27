@@ -99,7 +99,7 @@ export function buildCallEmail(
     heading: copy.heading,
     intro: [
       kind === "notes_due"
-        ? "Mark it done or no show, paste the transcript and add the action items."
+        ? "Mark it done or missed, paste the transcript and add the action items."
         : null,
       ...(input.lines ?? []),
       reason ? `Reason: ${reason}` : null,
