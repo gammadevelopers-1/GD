@@ -3,6 +3,10 @@ import { AccountMenu } from "@/components/admin/account-menu";
 import { AnnouncementStrip } from "@/components/admin/announcements/strip";
 import { NotificationBell } from "@/components/admin/notification-bell";
 import { NavCount } from "@/components/admin/nav-count";
+import {
+  MeetingLight,
+  MeetingSoon,
+} from "@/components/admin/sales/meeting-light";
 import { ChatButton } from "@/components/admin/top-bar";
 import { ProjectNav } from "@/components/admin/work/project-nav";
 import {
@@ -11,6 +15,7 @@ import {
   getTaskUnread,
 } from "@/data/notifications";
 import { getNewAnnouncements } from "@/data/office";
+import { getSoon } from "@/data/sales";
 import { getProjectNav } from "@/data/work";
 import { createClient } from "@/lib/supabase/server";
 import type { Viewer } from "@/data/auth";
@@ -56,6 +61,34 @@ export function ShellTasks() {
   return (
     <Suspense fallback={null}>
       <TaskCount />
+    </Suspense>
+  );
+}
+
+type LightPlace = React.ComponentProps<typeof MeetingLight>["place"];
+
+async function TodayLight({ place }: { place: LightPlace }) {
+  const found = await getSoon();
+  return found ? <MeetingLight {...found} place={place} /> : null;
+}
+
+export function ShellLight({ place }: { place: LightPlace }) {
+  return (
+    <Suspense fallback={null}>
+      <TodayLight place={place} />
+    </Suspense>
+  );
+}
+
+async function NextMeeting() {
+  const found = await getSoon();
+  return found ? <MeetingSoon {...found} /> : null;
+}
+
+export function ShellSoon() {
+  return (
+    <Suspense fallback={null}>
+      <NextMeeting />
     </Suspense>
   );
 }

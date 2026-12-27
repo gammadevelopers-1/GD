@@ -2,8 +2,10 @@
 
 import { useOptimistic, useState } from "react";
 import {
+  CalendarClock,
   CalendarPlus,
   Check,
+  CircleCheck,
   ExternalLink,
   Settings,
   Video,
@@ -17,8 +19,9 @@ import {
 } from "@/app/(admin)/sales/actions";
 import { HoverLink, WaitIcon } from "@/components/admin/link-wait";
 import { PushPrompt } from "@/components/admin/push-prompt";
-import { LinkGroup, WaitArea } from "@/components/admin/sales/nav";
+import { Light } from "@/components/admin/sales/meeting-light";
 import {
+  Blank,
   MEETING_TINT,
   Nothing,
   ON_TINT,
@@ -27,7 +30,6 @@ import {
   RING,
   SalesHeading,
 } from "@/components/admin/sales/parts";
-import { TodayBodySkeleton } from "@/components/admin/sales/skeletons";
 import { StageDialog } from "@/components/admin/sales/stage-dialog";
 import { StepRow } from "@/components/admin/sales/steps";
 import { useSave } from "@/components/admin/sales/use-save";
@@ -40,7 +42,7 @@ import {
   formatTime,
 } from "@/lib/booking/schedule";
 import { cleanLinkedin } from "@/lib/sales/linkedin";
-import { dueLabel, untilLabel } from "@/lib/sales/status";
+import { dueLabel, STEP_LABEL, untilLabel } from "@/lib/sales/status";
 import type {
   Call,
   LeadCard,
@@ -50,23 +52,25 @@ import type {
 } from "@/lib/sales/types";
 import { cn } from "@/lib/utils";
 
-const PATH = "/sales";
-const FEW = 8;
+const FEW = 5;
 
 const NAME = cn(
   "block truncate rounded text-[15px] leading-5 font-medium underline-offset-4 hover:underline",
   RING,
 );
 
-export function TodayScreen({
+export function AlertsScreen({
   data,
   options,
+  me,
   everyone,
   canSetUp,
   now,
 }: {
   data: TodayData;
   options: SalesOptions;
+  me: string;
+  // The Super Admin sees everyone's, so each row says whose it is.
   everyone: boolean;
   canSetUp: boolean;
   now: number;
@@ -74,33 +78,48 @@ export function TodayScreen({
   const { today, settings, team } = options;
   const { timezone } = settings;
   const calendar = useTab("sales_calendar");
+  const { notesDue, reschedule, steps } = data;
   const calls = data.meetings.filter(
     (call) => call.status === "booked" && new Date(call.endsAt).getTime() > now,
   );
-  const next =
-    calls.find((call) => dayKey(call.startsAt, timezone) === today) ?? null;
+  const isToday = (call: Call) => dayKey(call.startsAt, timezone) === today;
+  const todays = calls.filter(isToday);
+  const overdue = steps.filter((step) => step.dueOn && step.dueOn < today);
+  const dueToday = steps.filter((step) => step.dueOn === today);
+  const undated = steps.filter((step) => !step.dueOn);
+  const missed = notesDue.length + reschedule.length + overdue.length;
+  const clear =
+    !todays.length &&
+    !dueToday.length &&
+    !missed &&
+    !undated.length &&
+    !data.messagesTotal;
+  const row = { today, team };
+  const myName = team.find((member) => member.id === me)?.name;
+  const hostOf = (call: Call) =>
+    everyone || call.host !== myName ? call.host : null;
 
   return (
     <div className="mx-auto max-w-6xl">
       <SalesHeading
-        title="Today"
+        title="Alerts"
         below={formatDateKey(today, {
           weekday: "long",
           day: "numeric",
           month: "long",
         })}
       >
-        <LinkGroup
-          label="Whose work"
-          items={[
-            { href: PATH, label: "Mine", active: !everyone },
-            {
-              href: `${PATH}?view=everyone`,
-              label: "Everyone",
-              active: everyone,
-            },
-          ]}
-        />
+        {canSetUp ? (
+          <Button asChild variant="ghost" size="icon-lg" title="Follow up days">
+            <HoverLink
+              href="/settings?tab=follow-ups"
+              aria-label="Follow up days"
+              mark={false}
+            >
+              <WaitIcon icon={Settings} />
+            </HoverLink>
+          </Button>
+        ) : null}
         {calendar.change ? (
           <Button asChild variant="admin-cta" size="lg">
             <HoverLink href="/sales/calendar" mark={false}>
@@ -113,40 +132,86 @@ export function TodayScreen({
 
       <PushPrompt place="page" />
 
-      <WaitArea path={PATH} fallback={<TodayBodySkeleton />}>
-        {data.notesDue.length || next ? (
-          <ul className="mb-7 space-y-2">
-            {data.notesDue.map((call) => (
-              <EndedMeeting
-                key={call.id}
-                call={call}
-                today={today}
-                timezone={timezone}
-              />
-            ))}
-            {next ? (
-              <NextMeeting call={next} now={now} timezone={timezone} />
-            ) : null}
-          </ul>
-        ) : null}
+      <div className="grid items-start gap-x-8 gap-y-8 lg:grid-cols-[minmax(0,1fr)_21.5rem]">
+        <div className="min-w-0 space-y-8">
+          {todays.length || dueToday.length ? (
+            <Section title="Today" count={todays.length + dueToday.length}>
+              {todays.length ? (
+                <ul className="space-y-2">
+                  {todays.map((call) => (
+                    <TodayMeeting
+                      key={call.id}
+                      call={call}
+                      host={hostOf(call)}
+                      now={now}
+                      timezone={timezone}
+                    />
+                  ))}
+                </ul>
+              ) : null}
+              <Steps steps={dueToday} {...row} />
+            </Section>
+          ) : null}
 
-        <div className="grid items-start gap-x-8 gap-y-7 lg:grid-cols-[minmax(0,1fr)_21.5rem]">
-          <div className="min-w-0 space-y-8">
+          {missed ? (
+            <Section title="Missed" count={missed} late>
+              {notesDue.length || reschedule.length ? (
+                <ul className="space-y-2">
+                  {notesDue.map((call) => (
+                    <EndedMeeting
+                      key={call.id}
+                      call={call}
+                      host={hostOf(call)}
+                      today={today}
+                      timezone={timezone}
+                    />
+                  ))}
+                  <Few items={reschedule}>
+                    {(lead) => (
+                      <MissedMeeting
+                        key={lead.id}
+                        lead={lead}
+                        owner={everyone ? lead.owner : null}
+                        today={today}
+                        timezone={timezone}
+                      />
+                    )}
+                  </Few>
+                </ul>
+              ) : null}
+              <Steps steps={overdue} {...row} />
+            </Section>
+          ) : null}
+
+          {data.messagesTotal ? (
             <Messages
               leads={data.messages}
               total={data.messagesTotal}
               options={options}
             />
-            <ToDo
-              steps={data.steps}
-              today={today}
-              team={team}
-              canSetUp={canSetUp}
+          ) : null}
+
+          {undated.length ? (
+            <Section title="No date" count={undated.length}>
+              <Steps steps={undated} {...row} />
+            </Section>
+          ) : null}
+
+          {clear ? (
+            <Blank
+              icon={CircleCheck}
+              title="Nothing waiting"
+              text="No meetings or follow ups for today, and nothing missed."
             />
-          </div>
-          <Upcoming calls={calls} today={today} timezone={timezone} />
+          ) : null}
         </div>
-      </WaitArea>
+        <ComingUp
+          calls={calls.filter((call) => !isToday(call))}
+          steps={steps.filter((step) => step.dueOn && step.dueOn > today)}
+          today={today}
+          timezone={timezone}
+        />
+      </div>
     </div>
   );
 }
@@ -154,40 +219,95 @@ export function TodayScreen({
 function Section({
   title,
   count,
-  action,
+  late,
   children,
 }: {
   title: string;
   count: number;
-  action?: React.ReactNode;
+  late?: boolean;
   children: React.ReactNode;
 }) {
   return (
     <section>
-      <div className="mb-3 flex min-h-8 items-center gap-2">
-        <h2 className="text-base leading-6 font-semibold tracking-[-0.01em]">
-          {title}
-        </h2>
-        {count ? (
-          <span className="text-muted-foreground text-[15px] tabular-nums">
-            {count.toLocaleString("en-US")}
-          </span>
-        ) : null}
-        {action ? <span className="ml-auto">{action}</span> : null}
-      </div>
+      <h2 className="mb-3 flex items-center gap-2 text-base leading-6 font-semibold tracking-[-0.01em]">
+        {title}
+        <span
+          className={cn(
+            "text-[15px] font-normal tabular-nums",
+            late ? "text-destructive" : "text-muted-foreground",
+          )}
+        >
+          {count.toLocaleString("en-US")}
+        </span>
+      </h2>
       {children}
     </section>
   );
 }
 
+function Few<T>({
+  items,
+  children,
+}: {
+  items: T[];
+  children: (item: T) => React.ReactNode;
+}) {
+  const [all, setAll] = useState(false);
+  const left = items.length - FEW;
+  return (
+    <>
+      {(all ? items : items.slice(0, FEW)).map(children)}
+      {!all && left > 0 ? (
+        <li>
+          <Button
+            type="button"
+            variant="ghost"
+            size="lg"
+            onClick={() => setAll(true)}
+          >
+            Show {left} more
+          </Button>
+        </li>
+      ) : null}
+    </>
+  );
+}
+
+function Steps({
+  steps,
+  today,
+  team,
+}: {
+  steps: Step[];
+  today: string;
+  team: SalesOptions["team"];
+}) {
+  if (!steps.length) return null;
+  return (
+    <ul className="divide-border mt-1 divide-y">
+      <Few items={steps}>
+        {(step) => (
+          <li key={step.id}>
+            <StepRow step={step} today={today} team={team} showPerson />
+          </li>
+        )}
+      </Few>
+    </ul>
+  );
+}
+
 function Band({
-  call,
-  when,
+  href,
+  name,
+  line,
+  light,
   className,
   children,
 }: {
-  call: Call;
-  when: string;
+  href: string;
+  name: string;
+  line: (string | null)[];
+  light?: boolean;
   className: string;
   children: React.ReactNode;
 }) {
@@ -199,14 +319,17 @@ function Band({
       )}
     >
       <div className="min-w-0">
-        <HoverLink
-          href={`/sales/meetings/${call.id}`}
-          className={cn(NAME, "text-lg leading-6 font-semibold")}
-        >
-          {call.name || "No name"}
-        </HoverLink>
+        <div className="flex min-w-0 items-center gap-2.5">
+          {light ? <Light /> : null}
+          <HoverLink
+            href={href}
+            className={cn(NAME, "text-lg leading-6 font-semibold")}
+          >
+            {name || "No name"}
+          </HoverLink>
+        </div>
         <p className="text-muted-foreground text-sm tabular-nums first-letter:uppercase">
-          {[when, call.company].filter(Boolean).join(", ")}
+          {line.filter(Boolean).join(", ")}
         </p>
       </div>
       <div className="flex flex-wrap items-center gap-2">{children}</div>
@@ -214,12 +337,57 @@ function Band({
   );
 }
 
+const hostedBy = (host: string | null) => (host ? `with ${host}` : null);
+
+function TodayMeeting({
+  call,
+  host,
+  now,
+  timezone,
+}: {
+  call: Call;
+  host: string | null;
+  now: number;
+  timezone: string;
+}) {
+  return (
+    <Band
+      href={`/sales/meetings/${call.id}`}
+      name={call.name}
+      line={[
+        `Meeting at ${formatTime(call.startsAt, timezone)}`,
+        call.company,
+        hostedBy(host),
+      ]}
+      light
+      className={MEETING_TINT}
+    >
+      <span className="mr-1 text-[15px] font-medium">
+        {untilLabel(call.startsAt, now, timezone)}
+      </span>
+      <Button asChild variant="outline" size="lg" className={ON_TINT}>
+        <HoverLink href={`/sales/meetings/${call.id}`}>Open</HoverLink>
+      </Button>
+      {call.meetUrl ? (
+        <Button asChild variant="outline" size="lg" className={ON_TINT}>
+          <a href={call.meetUrl} target="_blank" rel="noopener noreferrer">
+            <Video data-icon="inline-start" />
+            Join
+          </a>
+        </Button>
+      ) : null}
+    </Band>
+  );
+}
+
 function EndedMeeting({
   call,
+  host,
   today,
   timezone,
 }: {
   call: Call;
+  host: string | null;
   today: string;
   timezone: string;
 }) {
@@ -228,14 +396,22 @@ function EndedMeeting({
   const answer = (kind: "held" | "no_show") => {
     setPressed(kind);
     save(() => (kind === "held" ? finishMeeting : markNoShow)(call.id), {
-      notice: kind === "held" ? "Meeting done" : "Moved to Reschedule meeting",
+      notice:
+        kind === "held"
+          ? "Meeting done, added to Warm leads"
+          : "Moved to Reschedule meeting",
       loud: true,
     });
   };
   return (
     <Band
-      call={call}
-      when={`${dueLabel(dayKey(call.startsAt, timezone), today)}, ${formatTime(call.startsAt, timezone)}`}
+      href={`/sales/meetings/${call.id}`}
+      name={call.name}
+      line={[
+        `${dueLabel(dayKey(call.startsAt, timezone), today)}, ${formatTime(call.startsAt, timezone)}`,
+        call.company,
+        hostedBy(host),
+      ]}
       className="bg-bad-faint"
     >
       <span className="text-destructive mr-1 text-[15px] font-medium max-sm:w-full">
@@ -275,86 +451,116 @@ function EndedMeeting({
   );
 }
 
-function NextMeeting({
-  call,
-  now,
+function MissedMeeting({
+  lead,
+  owner,
+  today,
   timezone,
 }: {
-  call: Call;
-  now: number;
+  lead: TodayData["reschedule"][number];
+  owner: string | null;
+  today: string;
   timezone: string;
 }) {
+  const calendar = useTab("sales_calendar");
   return (
     <Band
-      call={call}
-      when={`Meeting at ${formatTime(call.startsAt, timezone)}`}
-      className={MEETING_TINT}
+      href={`/sales/people/${lead.id}`}
+      name={lead.fullName}
+      line={[
+        lead.missedAt
+          ? `Missed ${dueLabel(dayKey(lead.missedAt, timezone), today)}, ${formatTime(lead.missedAt, timezone)}`
+          : null,
+        lead.company,
+        owner,
+      ]}
+      className="bg-bad-faint"
     >
-      <span className="mr-1 text-[15px] font-medium">
-        {untilLabel(call.startsAt, now, timezone)}
+      <span className="text-destructive mr-1 text-[15px] font-medium max-sm:w-full">
+        Needs a new time
       </span>
-      <Button asChild variant="outline" size="lg" className={ON_TINT}>
-        <HoverLink href={`/sales/meetings/${call.id}`}>Open</HoverLink>
-      </Button>
-      {call.meetUrl ? (
+      {calendar.change ? (
         <Button asChild variant="outline" size="lg" className={ON_TINT}>
-          <a href={call.meetUrl} target="_blank" rel="noreferrer">
-            <Video data-icon="inline-start" />
-            Join
-          </a>
+          <HoverLink href={`/sales/calendar?person=${lead.id}`} mark={false}>
+            <WaitIcon icon={CalendarClock} data-icon="inline-start" />
+            Reschedule
+          </HoverLink>
         </Button>
       ) : null}
     </Band>
   );
 }
 
-function Upcoming({
+function ComingUp({
   calls,
+  steps,
   today,
   timezone,
 }: {
   calls: Call[];
+  steps: Step[];
   today: string;
   timezone: string;
 }) {
-  const days = [
-    ...new Set(calls.map((call) => dayKey(call.startsAt, timezone))),
-  ];
+  const items = [
+    ...calls.map((call) => ({
+      id: call.id,
+      day: dayKey(call.startsAt, timezone),
+      order: call.startsAt,
+      href: `/sales/meetings/${call.id}`,
+      at: formatTime(call.startsAt, timezone),
+      name: call.name,
+      line: call.company,
+    })),
+    ...steps.map((step) => ({
+      id: step.id,
+      day: step.dueOn as string,
+      order: "~",
+      href: `/sales/people/${step.personId}`,
+      at: STEP_LABEL[step.kind ?? "task"],
+      name: step.name,
+      line: step.parent ? `${step.title}: ${step.parent}` : step.title,
+    })),
+  ].sort(
+    (a, b) => a.day.localeCompare(b.day) || a.order.localeCompare(b.order),
+  );
+  const days = [...new Set(items.map((item) => item.day))];
   const dayName = (day: string) =>
-    day === today || day === addDays(today, 1)
-      ? dueLabel(day, today)
+    day === addDays(today, 1)
+      ? "Tomorrow"
       : formatDateKey(day, { weekday: "long", day: "numeric", month: "short" });
+
   return (
-    <Panel soft title="Meetings, next 7 days">
-      {calls.length ? (
+    <Panel soft title="Coming up">
+      {items.length ? (
         <div className="space-y-4">
           {days.map((day) => (
             <div key={day}>
-              <p className="text-muted-foreground mb-1 text-[13px] first-letter:uppercase">
+              <h3 className="text-muted-foreground mb-1 text-[13px]">
                 {dayName(day)}
-              </p>
+              </h3>
               <ul className="-mx-2">
-                {calls
-                  .filter((call) => dayKey(call.startsAt, timezone) === day)
-                  .map((call) => (
-                    <li key={call.id}>
+                {items
+                  .filter((item) => item.day === day)
+                  .map((item) => (
+                    <li key={item.id}>
                       <HoverLink
-                        href={`/sales/meetings/${call.id}`}
+                        href={item.href}
                         mark={false}
                         className={cn(
                           "flex items-baseline gap-3 rounded-lg px-2 py-1.5 transition-colors duration-150 hover:bg-white",
                           RING,
                         )}
                       >
-                        <span className="w-16 shrink-0 text-[13px] tabular-nums">
-                          {formatTime(call.startsAt, timezone)}
+                        <span className="w-19 shrink-0 text-[13px] whitespace-nowrap tabular-nums">
+                          {item.at}
                         </span>
                         <span className="min-w-0">
                           <span className="block truncate text-sm font-medium">
-                            {call.name || "No name"}
+                            {item.name || "No name"}
                           </span>
                           <span className="text-muted-foreground block truncate text-[13px]">
-                            {call.company}
+                            {item.line}
                           </span>
                         </span>
                       </HoverLink>
@@ -365,82 +571,9 @@ function Upcoming({
           ))}
         </div>
       ) : (
-        <Nothing>None booked.</Nothing>
+        <Nothing>Nothing in the next 7 days.</Nothing>
       )}
     </Panel>
-  );
-}
-
-function ToDo({
-  steps,
-  today,
-  team,
-  canSetUp,
-}: {
-  steps: Step[];
-  today: string;
-  team: SalesOptions["team"];
-  canSetUp: boolean;
-}) {
-  const groups = [
-    {
-      label: "Overdue",
-      steps: steps.filter((step) => step.dueOn && step.dueOn < today),
-    },
-    { label: "Today", steps: steps.filter((step) => step.dueOn === today) },
-    {
-      label: "Next 7 days",
-      steps: steps.filter((step) => step.dueOn && step.dueOn > today),
-    },
-    { label: "No date", steps: steps.filter((step) => !step.dueOn) },
-  ].filter((group) => group.steps.length);
-
-  return (
-    <Section
-      title="Follow ups and action items"
-      count={steps.length}
-      action={
-        canSetUp ? (
-          <Button asChild variant="ghost" size="icon" title="Follow up days">
-            <HoverLink
-              href="/settings?tab=follow-ups"
-              aria-label="Follow up days"
-              mark={false}
-            >
-              <WaitIcon icon={Settings} />
-            </HoverLink>
-          </Button>
-        ) : null
-      }
-    >
-      {groups.length ? (
-        <div className="space-y-5">
-          {groups.map((group) => (
-            <div key={group.label}>
-              <h3
-                className={cn(
-                  "text-[13px]",
-                  group.label === "Overdue"
-                    ? "text-destructive font-medium"
-                    : "text-muted-foreground",
-                )}
-              >
-                {group.label}
-              </h3>
-              <ul className="divide-border divide-y">
-                {group.steps.map((step) => (
-                  <li key={step.id}>
-                    <StepRow step={step} today={today} team={team} showPerson />
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
-        </div>
-      ) : (
-        <Nothing>Nothing to follow up.</Nothing>
-      )}
-    </Section>
   );
 }
 
@@ -454,20 +587,18 @@ function Messages({
   options: SalesOptions;
 }) {
   const [replied, setReplied] = useState<LeadCard | null>(null);
-  const [all, setAll] = useState(false);
   const [sent, markSent] = useOptimistic<string[], string>([], (ids, id) => [
     ...ids,
     id,
   ]);
   const left = leads.filter((lead) => !sent.includes(lead.id));
-  const shown = all ? left : left.slice(0, FEW);
 
   return (
     <Section title="LinkedIn messages to send" count={total - sent.length}>
       {left.length ? (
-        <>
-          <ul className="space-y-1.5">
-            {shown.map((lead) => (
+        <ul className="space-y-1.5">
+          <Few items={left}>
+            {(lead) => (
               <MessageRow
                 key={lead.id}
                 lead={lead}
@@ -475,20 +606,9 @@ function Messages({
                 onSent={() => markSent(lead.id)}
                 onReplied={() => setReplied(lead)}
               />
-            ))}
-          </ul>
-          {left.length > shown.length ? (
-            <Button
-              type="button"
-              variant="ghost"
-              size="lg"
-              className="mt-2"
-              onClick={() => setAll(true)}
-            >
-              Show {left.length - shown.length} more
-            </Button>
-          ) : null}
-        </>
+            )}
+          </Few>
+        </ul>
       ) : (
         <Nothing>No messages due.</Nothing>
       )}

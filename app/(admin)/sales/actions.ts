@@ -154,6 +154,35 @@ export async function removePerson(id: string) {
   return save("app_sales_remove_person", { target: id });
 }
 
+export async function addWarmLead(
+  input: Partial<PersonInput>,
+  notes: unknown,
+  dueOn: string,
+): Promise<SalesResult<string>> {
+  const read = readPerson(input);
+  if (!read.ok) return read;
+  if (!read.value.fullName && !read.value.linkedinUrl)
+    return wrong("Add a name or a LinkedIn link.");
+  if (dueOn && !isDateKey(dueOn)) return wrong("Pick a real date.");
+  const doc = checkDoc(notes);
+  if (typeof doc === "string") return wrong(doc);
+  return save<string>("app_sales_add_warm", {
+    person: read.value,
+    notes: docIsEmpty(doc) ? null : doc,
+    due_on: dueOn || null,
+  });
+}
+
+export async function setWarm(id: string, on: boolean) {
+  if (!isUuid(id)) return GONE;
+  return save("app_sales_set_warm", { target: id, turn_on: on === true });
+}
+
+export async function setOwner(id: string, owner: string) {
+  if (!isUuid(id) || !isUuid(owner)) return GONE;
+  return saveAndTell("app_sales_set_owner", { target: id, new_owner: owner });
+}
+
 export async function setStar(id: string, starred: boolean) {
   if (!isUuid(id)) return GONE;
   return save("app_sales_set_star", { target: id, starred: starred === true });

@@ -5,6 +5,7 @@ import { useOptimistic, useState } from "react";
 import {
   CalendarPlus,
   ChevronRight,
+  Flame,
   Link2,
   MoreHorizontal,
   Pencil,
@@ -16,6 +17,8 @@ import {
   removePerson,
   saveNotes,
   savePerson,
+  setOwner,
+  setWarm,
 } from "@/app/(admin)/sales/actions";
 import { Choose, ConfirmDialog } from "@/components/admin/sales/controls";
 import { DocBox } from "@/components/admin/sales/doc-box";
@@ -79,6 +82,7 @@ export function PersonScreen({
   const canChange = useCanChange();
   const seesCampaigns = useTab("sales_campaigns").see;
   const seesPipeline = useTab("sales_pipeline").see;
+  const seesWarm = useTab("sales_warm").see;
   const onLink =
     options.google && canChange ? () => setLinking(true) : undefined;
   const { pending, problem, save } = useSave();
@@ -94,35 +98,30 @@ export function PersonScreen({
     booked ?? meetings.find((call) => call.status !== "cancelled") ?? null;
   const role = [roleText(person), person.company].filter(Boolean).join(", ");
   const name = person.fullName || "No name";
-  const home = !seesCampaigns
-    ? seesPipeline
-      ? "/sales/pipeline"
-      : "/sales"
-    : person.campaignId
-      ? `/sales/campaigns/${person.campaignId}`
-      : "/sales/campaigns";
+  const home =
+    (person.warm && !person.campaignId && seesWarm) ||
+    (!seesCampaigns && !seesPipeline && seesWarm)
+      ? { href: "/sales/warm", label: "Warm leads" }
+      : !seesCampaigns
+        ? seesPipeline
+          ? { href: "/sales/pipeline", label: "Pipeline" }
+          : { href: "/sales", label: "Alerts" }
+        : person.campaignId
+          ? {
+              href: `/sales/campaigns/${person.campaignId}`,
+              label: person.campaign || "Untitled campaign",
+            }
+          : { href: "/sales/campaigns", label: "Campaigns" };
 
   return (
     <div className="mx-auto max-w-6xl">
-      <LeadWalk
-        id={person.id}
-        back={{
-          href: home,
-          label: !seesCampaigns
-            ? seesPipeline
-              ? "Pipeline"
-              : "Sales"
-            : person.campaignId
-              ? person.campaign || "Untitled campaign"
-              : "Campaigns",
-        }}
-      >
+      <LeadWalk id={person.id} back={home}>
         <ShareBrief
           kind="lead"
           target={person.id}
           token={person.shareToken ?? null}
         />
-        {canRemove ? (
+        {canRemove || canChange ? (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button
@@ -135,13 +134,30 @@ export function PersonScreen({
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="min-w-44">
-              <DropdownMenuItem
-                variant="destructive"
-                onSelect={() => setRemoving(true)}
-              >
-                <Trash2 />
-                Remove from Sales
-              </DropdownMenuItem>
+              {canChange ? (
+                <DropdownMenuItem
+                  onSelect={() =>
+                    quick(
+                      () => setWarm(person.id, !person.warm),
+                      person.warm
+                        ? "Removed from Warm leads"
+                        : "Added to Warm leads",
+                    )
+                  }
+                >
+                  <Flame />
+                  {person.warm ? "Remove from Warm leads" : "Add to Warm leads"}
+                </DropdownMenuItem>
+              ) : null}
+              {canRemove ? (
+                <DropdownMenuItem
+                  variant="destructive"
+                  onSelect={() => setRemoving(true)}
+                >
+                  <Trash2 />
+                  Remove from Sales
+                </DropdownMenuItem>
+              ) : null}
             </DropdownMenuContent>
           </DropdownMenu>
         ) : null}
@@ -223,7 +239,13 @@ export function PersonScreen({
             team={team}
             today={today}
           />
-          <Details person={person} options={options} keep={keep} />
+          <Details person={person} keep={keep} />
+          <CameFrom
+            person={person}
+            meetings={meetings}
+            options={options}
+            keep={keep}
+          />
         </aside>
       </div>
 
@@ -245,7 +267,7 @@ export function PersonScreen({
         onConfirm={() =>
           save(() => removePerson(person.id), {
             notice: "Removed",
-            done: () => router.push(home),
+            done: () => router.push(home.href),
           })
         }
       />
@@ -454,21 +476,7 @@ const shortLink = (url: string) =>
     .replace(/\/+$/, "")
     .replace(/^linkedin\.com\//i, "");
 
-function Details({
-  person,
-  options,
-  keep,
-}: {
-  person: Person;
-  options: SalesOptions;
-  keep: Keep;
-}) {
-  const { save } = useSave();
-  const canChange = useCanChange();
-  const [campaign, showCampaign] = useOptimistic(person.campaignId);
-  const campaigns = options.campaigns.filter(
-    (item) => !item.archived || item.id === person.campaignId,
-  );
+function Details({ person, keep }: { person: Person; keep: Keep }) {
   const link = (label: string, key: keyof PersonInput, value: string) => (
     <EditRow
       label={label}
@@ -531,6 +539,50 @@ function Details({
           maxLength={8000}
           onSave={(background) => keep({ background })}
         />
+        {person.stage === "won" && person.wonValue ? (
+          <Row label="Won">
+            {[person.wonService, money(person.wonValue, person.wonCurrency)]
+              .filter(Boolean)
+              .join(", ")}
+          </Row>
+        ) : null}
+        {person.lostReason ? (
+          <Row label="Lost because">{person.lostReason}</Row>
+        ) : null}
+        {person.revisitOn ? (
+          <Row label="Revisit on">{shortDay(person.revisitOn)}</Row>
+        ) : null}
+      </div>
+    </Panel>
+  );
+}
+
+function CameFrom({
+  person,
+  meetings,
+  options,
+  keep,
+}: {
+  person: Person;
+  meetings: Call[];
+  options: SalesOptions;
+  keep: Keep;
+}) {
+  const { save } = useSave();
+  const canChange = useCanChange();
+  const [campaign, showCampaign] = useOptimistic(person.campaignId);
+  const [owner, showOwner] = useOptimistic(person.ownerId);
+  const campaigns = options.campaigns.filter(
+    (item) => !item.archived || item.id === person.campaignId,
+  );
+  const { timezone } = options.settings;
+  const day = (at: string) => shortDay(dayKey(at, timezone));
+  const held = meetings.filter((call) => call.status === "done");
+  const pick = "h-7! bg-white px-2 text-[13px]";
+  const gone = !options.team.some((member) => member.id === person.ownerId);
+  return (
+    <Panel soft title="Where they came from">
+      <div className="-my-1">
         {!canChange ? (
           person.campaign ? (
             <Row label="Campaign">{person.campaign}</Row>
@@ -540,7 +592,7 @@ function Details({
             <Choose
               label="Campaign"
               value={campaign ?? ""}
-              className="h-7! bg-white px-2 text-[13px]"
+              className={pick}
               onChange={(campaignId) =>
                 save(() => keep({ campaignId }), {
                   soon: () => showCampaign(campaignId),
@@ -560,19 +612,53 @@ function Details({
             />
           </Row>
         ) : null}
-        {person.stage === "won" && person.wonValue ? (
-          <Row label="Won">
-            {[person.wonService, money(person.wonValue, person.wonCurrency)]
-              .filter(Boolean)
-              .join(", ")}
+        {person.profile ? <Row label="Profile">{person.profile}</Row> : null}
+        {canChange ? (
+          <Row label="Owner">
+            <Choose
+              label="Owner"
+              value={owner ?? ""}
+              className={pick}
+              onChange={(id) =>
+                save(() => setOwner(person.id, id), {
+                  soon: () => showOwner(id),
+                  notice: "Owner changed",
+                  loud: true,
+                })
+              }
+              options={[
+                ...(gone
+                  ? [
+                      {
+                        value: person.ownerId ?? "",
+                        label: person.owner ?? "No owner",
+                      },
+                    ]
+                  : []),
+                ...options.team.map((member) => ({
+                  value: member.id,
+                  label: member.name,
+                })),
+              ]}
+            />
+          </Row>
+        ) : person.owner ? (
+          <Row label="Owner">{person.owner}</Row>
+        ) : null}
+        {held.length ? (
+          <Row label={held.length === 1 ? "Met on" : "Last met on"}>
+            <HoverLink
+              href={`/sales/meetings/${held[0].id}`}
+              className="rounded underline-offset-4 outline-none hover:underline focus-visible:underline"
+            >
+              {day(held[0].startsAt)}
+            </HoverLink>
           </Row>
         ) : null}
-        {person.lostReason ? (
-          <Row label="Lost because">{person.lostReason}</Row>
+        {person.requestSentOn ? (
+          <Row label="Request sent">{shortDay(person.requestSentOn)}</Row>
         ) : null}
-        {person.revisitOn ? (
-          <Row label="Revisit on">{shortDay(person.revisitOn)}</Row>
-        ) : null}
+        <Row label="Added on">{day(person.createdAt)}</Row>
       </div>
     </Panel>
   );

@@ -144,6 +144,12 @@ export type Person = LeadCard & {
   lostOn: string | null;
   missing: string | null;
   shareToken?: string | null;
+  warm?: boolean;
+};
+
+export type WarmLead = Person & {
+  lastMeeting: { id: string; startsAt: string } | null;
+  next: Step | null;
 };
 
 export type CallContext = {
@@ -301,9 +307,22 @@ export type CalendarWeek = {
 export type TodayData = {
   meetings: Call[];
   notesDue: Call[];
+  reschedule: (LeadCard & { missedAt: string | null })[];
   steps: Step[];
   messages: LeadCard[];
   messagesTotal: number;
+};
+
+export type SoonMeeting = Interval & {
+  id: string;
+  name: string;
+  mine: boolean;
+};
+
+export type Soon = {
+  timezone: string;
+  remindMinutes: number;
+  meetings: SoonMeeting[];
 };
 
 export type Board = Partial<

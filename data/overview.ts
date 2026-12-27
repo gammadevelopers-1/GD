@@ -21,7 +21,7 @@ export async function getNextMeetings(
     : null;
   const today =
     !week && canSee(viewer, "sales_today")
-      ? await getToday(viewer.role !== "owner").catch(() => null)
+      ? await getToday().catch(() => null)
       : null;
   const booked = week?.meetings ?? today?.meetings;
   if (!booked) return null;

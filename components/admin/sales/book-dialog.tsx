@@ -1,18 +1,9 @@
 "use client";
 
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import { CalendarCheck, X } from "lucide-react";
 
 import { bookCall, leadNotes } from "@/app/(admin)/sales/actions";
-import {
-  IdeaEditor,
-  type IdeaEditorHandle,
-} from "@/components/admin/projects/idea-editor";
-import {
-  FormatButton,
-  FormatOverlay,
-  type FormatState,
-} from "@/components/admin/sales/format-button";
 import { showAnswer } from "@/lib/sales/google-answer";
 import { Problem, SubmitButton } from "@/components/admin/sales/parts";
 import {
@@ -21,6 +12,7 @@ import {
   TextField,
 } from "@/components/admin/sales/person-fields";
 import { PersonPicker } from "@/components/admin/sales/person-picker";
+import { RichField } from "@/components/admin/sales/rich-field";
 import { useSave } from "@/components/admin/sales/use-save";
 import { HoverLink } from "@/components/admin/link-wait";
 import { Button } from "@/components/ui/button";
@@ -32,7 +24,6 @@ import {
   TimePicker,
 } from "@/components/admin/sales/controls";
 import { DialogFooter } from "@/components/ui/dialog";
-import { FieldTitle } from "@/components/ui/field";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import {
   Item,
@@ -66,7 +57,6 @@ import type {
   SalesSettings,
 } from "@/lib/sales/types";
 import type { PersonInput } from "@/lib/sales/validate";
-import { cn } from "@/lib/utils";
 
 const LENGTHS = [15, 30, 45, 60, 90, 120];
 
@@ -185,8 +175,6 @@ function BookForm({
     !docIsEmpty(before) ? before : person ? templateFor(person) : EMPTY_DOC,
   );
   const [editor, setEditor] = useState(0);
-  const box = useRef<IdeaEditorHandle>(null);
-  const [formatting, setFormatting] = useState<FormatState | null>(null);
   const [touched, setTouched] = useState(!docIsEmpty(before));
   const [also, setAlso] = useState<string[]>([]);
   const { pending, problem, setProblem, save } = useSave();
@@ -459,34 +447,16 @@ function BookForm({
         </FormField>
       ) : null}
 
-      <div className="min-w-0">
-        <div className="mb-1.5 flex items-center justify-between gap-3">
-          <FieldTitle>Context</FieldTitle>
-          <FormatButton editor={box} onProgress={setFormatting} />
-        </div>
-        <div className="relative">
-          <div
-            aria-busy={Boolean(formatting)}
-            className={cn(
-              "border-border bg-card has-[[contenteditable=true]:focus]:border-ring flex h-80 flex-col overflow-hidden rounded-xl border transition duration-200",
-              formatting && "pointer-events-none opacity-55 select-none",
-            )}
-          >
-            <IdeaEditor
-              ref={box}
-              key={editor}
-              initialDoc={brief as Doc}
-              editable
-              onChange={(doc) => {
-                setBrief(doc);
-                setTouched(true);
-              }}
-              placeholder="Who they are, what was said on LinkedIn and what to talk about"
-            />
-          </div>
-          <FormatOverlay state={formatting} />
-        </div>
-      </div>
+      <RichField
+        label="Context"
+        doc={brief as Doc}
+        version={editor}
+        placeholder="Who they are, what was said on LinkedIn and what to talk about"
+        onChange={(doc) => {
+          setBrief(doc);
+          setTouched(true);
+        }}
+      />
 
       {problem ? (
         <Problem>

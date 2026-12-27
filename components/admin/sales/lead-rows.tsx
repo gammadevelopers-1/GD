@@ -208,7 +208,7 @@ export const LeadItem = memo(function LeadItem({
   );
 });
 
-function PersonLink({ lead }: { lead: Person }) {
+export function PersonLink({ lead }: { lead: Person }) {
   const profile = cleanLinkedin(lead.linkedinUrl);
   return (
     <>

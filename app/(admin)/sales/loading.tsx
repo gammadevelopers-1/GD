@@ -1,3 +1,3 @@
-import { TodaySkeleton } from "@/components/admin/sales/skeletons";
+import { AlertsSkeleton } from "@/components/admin/sales/skeletons";
 
-export default TodaySkeleton;
+export default AlertsSkeleton;

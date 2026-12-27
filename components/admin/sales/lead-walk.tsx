@@ -16,6 +16,8 @@ export type Walk = {
   start: number;
   total: number;
   next: string | null;
+  // Where the arrow back goes to, when it is not the campaign.
+  label?: string;
 };
 
 const KEY = "sales-walk";
@@ -89,7 +91,9 @@ export function LeadWalk({
 
   return (
     <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-      <BackLink href={walk?.back ?? back.href}>{back.label}</BackLink>
+      <BackLink href={walk?.back ?? back.href}>
+        {walk?.label ?? back.label}
+      </BackLink>
       <div className="flex items-center gap-2">
         {walk ? (
           <nav aria-label="Leads" className="mr-1 flex items-center">

@@ -7,6 +7,8 @@ import { Choose } from "@/components/admin/sales/controls";
 import { useGoal } from "@/components/admin/sales/nav";
 import {
   filterParams,
+  FOLLOWS,
+  isFollow,
   NO_FILTERS,
   readFilters,
   type LeadFilters,
@@ -31,6 +33,7 @@ export function FilterBar({
   keep = {},
   withStage,
   withCampaign = true,
+  warm,
   end,
 }: {
   path: string;
@@ -40,6 +43,8 @@ export function FilterBar({
   keep?: Record<string, string>;
   withStage?: boolean;
   withCampaign?: boolean;
+  // Warm leads filter on the follow up and the owner instead of the temperature.
+  warm?: boolean;
   end?: React.ReactNode;
 }) {
   const { goal, go } = useGoal(path);
@@ -71,6 +76,16 @@ export function FilterBar({
       aria-busy={goal !== null}
       className="mb-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center"
     >
+      {warm ? (
+        <Choice
+          label="Follow up"
+          value={filters.follow}
+          onChange={(value) =>
+            apply({ follow: isFollow(value) ? value : null })
+          }
+          options={Object.entries(FOLLOWS).map(([id, name]) => ({ id, name }))}
+        />
+      ) : null}
       {withStage ? (
         <Choice
           label="Stage"
@@ -96,17 +111,26 @@ export function FilterBar({
           options={options.campaigns}
         />
       ) : null}
-      <Choice
-        label="Temperature"
-        value={filters.temperature}
-        onChange={(value) =>
-          apply({ temperature: isTemperature(value) ? value : null })
-        }
-        options={TEMPERATURES.map((value) => ({
-          id: value,
-          name: TEMPERATURE_LABEL[value],
-        }))}
-      />
+      {warm ? (
+        <Choice
+          label="Owner"
+          value={filters.owner}
+          onChange={(owner) => apply({ owner })}
+          options={options.team}
+        />
+      ) : (
+        <Choice
+          label="Temperature"
+          value={filters.temperature}
+          onChange={(value) =>
+            apply({ temperature: isTemperature(value) ? value : null })
+          }
+          options={TEMPERATURES.map((value) => ({
+            id: value,
+            name: TEMPERATURE_LABEL[value],
+          }))}
+        />
+      )}
       {active ? (
         <Button
           type="button"

@@ -12,7 +12,21 @@ export type LeadFilters = {
   campaign: string | null;
   temperature: Temperature | null;
   stage: Stage | null;
+  // Only on Warm leads.
+  owner: string | null;
+  follow: Follow | null;
 };
+
+export const FOLLOWS = {
+  overdue: "Overdue",
+  today: "Today",
+  week: "Next 7 days",
+  none: "Not set",
+} as const;
+export type Follow = keyof typeof FOLLOWS;
+
+export const isFollow = (value: unknown): value is Follow =>
+  typeof value === "string" && Object.hasOwn(FOLLOWS, value);
 
 export const LEAD_SORTS = {
   newest: "Newest first",
@@ -32,6 +46,8 @@ export const NO_FILTERS: LeadFilters = {
   campaign: null,
   temperature: null,
   stage: null,
+  owner: null,
+  follow: null,
 };
 
 type Params = Record<string, string | string[] | undefined>;
@@ -45,12 +61,15 @@ const uuid = (value: string | string[] | undefined) =>
 export function readFilters(params: Params): LeadFilters {
   const temperature = first(params.temperature);
   const stage = first(params.stage);
+  const follow = first(params.follow);
   return {
     search: first(params.q).slice(0, 80),
     profile: uuid(params.profile),
     campaign: uuid(params.campaign),
     temperature: isTemperature(temperature) ? temperature : null,
     stage: isStage(stage) ? stage : null,
+    owner: uuid(params.owner),
+    follow: isFollow(follow) ? follow : null,
   };
 }
 
@@ -72,10 +91,8 @@ export function readPage(params: Params) {
 export function filterParams(filters: LeadFilters) {
   const params = new URLSearchParams();
   if (filters.search) params.set("q", filters.search);
-  for (const key of ["profile", "campaign", "temperature", "stage"] as const) {
-    const value = filters[key];
-    if (value) params.set(key, value);
-  }
+  for (const [key, value] of Object.entries(filters))
+    if (value && key !== "search") params.set(key, value);
   return params;
 }
 

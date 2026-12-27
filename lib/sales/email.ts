@@ -166,7 +166,7 @@ export function buildDigestEmail(
       value: stepLine(step),
       href: origin ? `${origin}/sales/people/${step.personId}` : undefined,
     })),
-    button: origin ? { label: "Open Today", href: `${origin}/sales` } : null,
+    button: origin ? { label: "Open Alerts", href: `${origin}/sales` } : null,
     links: [],
     quiet: null,
   });

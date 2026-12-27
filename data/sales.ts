@@ -30,7 +30,9 @@ import type {
   SalesAccess,
   SalesDashboard,
   SalesOptions,
+  Soon,
   TodayData,
+  WarmLead,
 } from "@/lib/sales/types";
 import { createClient } from "@/lib/supabase/server";
 
@@ -92,8 +94,19 @@ export const getCall = cache((id: string) =>
   read<CallPage | null>("app_sales_meeting", { target: id }),
 );
 
-export const getToday = (onlyMine: boolean) =>
-  read<TodayData>("app_sales_today", { only_mine: onlyMine });
+export const getToday = () => read<TodayData>("app_sales_today");
+
+// Null for someone without the Alerts tab.
+export const getSoon = cache(async () => {
+  const { data } = await rpc("app_sales_soon");
+  return data ? { soon: data as Soon, start: Date.now() } : null;
+});
+
+export const getWarmLeads = (filters: LeadFilters, skip = 0) =>
+  read<{ total: number; overdue: number; rows: WarmLead[] }>(
+    "app_sales_warm_leads",
+    { filters: filtersForDb(filters), skip, take: PAGE_SIZE },
+  );
 
 export const getBoard = (filters: LeadFilters) =>
   read<Board>("app_sales_board", { filters: filtersForDb(filters) });

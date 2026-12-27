@@ -11,7 +11,12 @@ export default async function PipelinePage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const filters = { ...readFilters(await searchParams), stage: null };
+  const filters = {
+    ...readFilters(await searchParams),
+    stage: null,
+    owner: null,
+    follow: null,
+  };
   const { access } = await requireSales("use", "sales_pipeline");
   const [board, options] = await Promise.all([
     getBoard(filters),

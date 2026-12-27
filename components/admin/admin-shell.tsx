@@ -59,6 +59,7 @@ export function AdminShell({
   notice,
   chat,
   counts,
+  lights,
   projects,
   account,
   defaultSidebarOpen,
@@ -73,6 +74,8 @@ export function AdminShell({
   chat: React.ReactNode;
   // Numbers next to a tab, by its key.
   counts: Record<string, React.ReactNode>;
+  // The same news on a closed group, by its label, and on the phone's menu button.
+  lights: Record<string, React.ReactNode>;
   // The rows under Projects.
   projects: React.ReactNode;
   account: React.ReactNode;
@@ -159,9 +162,15 @@ export function AdminShell({
                   label={group.label}
                   cookie={group.cookie}
                   defaultOpen={!closedGroups.includes(group.cookie)}
+                  light={lights[group.label]}
                 >
                   {group.tabs.map((tab) => (
-                    <NavLink key={tab.key} tab={tab} pathname={pathname} />
+                    <NavLink
+                      key={tab.key}
+                      tab={tab}
+                      pathname={pathname}
+                      count={counts[tab.key]}
+                    />
                   ))}
                 </NavGroup>
               </Fragment>
@@ -179,7 +188,10 @@ export function AdminShell({
         {/* With the sidebar closed the page uses the room it leaves. */}
         <SidebarInset className="text-foreground min-w-0 overflow-x-clip bg-transparent [--side:1rem] sm:[--side:1.5rem] lg:[--side:2rem] lg:peer-data-[state=collapsed]:[--container-6xl:100rem] lg:peer-data-[state=collapsed]:[--side:1.25rem] xl:[--side:2.5rem]">
           <header className="sticky top-(--notice) z-30 flex h-14 items-center gap-2 px-(--side) backdrop-blur-xl transition-[padding] duration-200 ease-linear">
-            <SidebarTrigger className="-ml-2 size-10 shrink-0 text-black/60 hover:text-black md:size-8" />
+            <span className="relative -ml-2 shrink-0">
+              <SidebarTrigger className="size-10 text-black/60 hover:text-black md:size-8" />
+              {lights.menu}
+            </span>
             <GlobalSearch pages={pages} />
             <div className="-mr-2 ml-auto flex shrink-0 items-center md:mr-0 md:gap-1.5">
               {canChange ? null : (
@@ -280,11 +292,13 @@ function NavGroup({
   label,
   cookie,
   defaultOpen,
+  light,
   children,
 }: {
   label: string;
   cookie: string;
   defaultOpen: boolean;
+  light: React.ReactNode;
   children: React.ReactNode;
 }) {
   const [open, setOpen] = useRemembered(cookie, defaultOpen);
@@ -298,6 +312,7 @@ function NavGroup({
         >
           <CollapsibleTrigger>
             {label}
+            {open ? null : light}
             <ChevronDown
               className={cn(
                 "ml-auto transition-transform duration-200 motion-reduce:transition-none",

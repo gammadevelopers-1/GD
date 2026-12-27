@@ -10,7 +10,9 @@ import {
   ShellAnnouncement,
   ShellBell,
   ShellChat,
+  ShellLight,
   ShellProjects,
+  ShellSoon,
   ShellTasks,
 } from "@/components/admin/shell-header";
 import { requireViewer } from "@/data/auth";
@@ -27,6 +29,7 @@ export default async function AdminLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   const [viewer, cookieStore] = await Promise.all([requireViewer(), cookies()]);
+  const alerts = canSee(viewer, "sales_today");
   const defaultSidebarOpen =
     cookieStore.get("sidebar_state")?.value !== "false";
 
@@ -36,7 +39,14 @@ export default async function AdminLayout({
       bell={<ShellBell viewer={viewer} />}
       notice={<ShellAnnouncement />}
       chat={canSee(viewer, "chat") ? <ShellChat /> : null}
-      counts={{ projects: <ShellTasks /> }}
+      counts={{
+        projects: <ShellTasks />,
+        sales_today: alerts ? <ShellLight place="tab" /> : null,
+      }}
+      lights={{
+        Sales: alerts ? <ShellLight place="group" /> : null,
+        menu: alerts ? <ShellLight place="menu" /> : null,
+      }}
       projects={canSee(viewer, "projects") ? <ShellProjects /> : null}
       account={<ShellAccount viewer={viewer} />}
       defaultSidebarOpen={defaultSidebarOpen}
@@ -52,6 +62,7 @@ export default async function AdminLayout({
       <RefreshOld />
       <PushSetup pushKey={pushKey()} />
       <RouteNotice />
+      {alerts ? <ShellSoon /> : null}
       {children}
     </AdminShell>
   );

@@ -1,27 +1,20 @@
 import type { Metadata } from "next";
 
-import { TodayScreen } from "@/components/admin/sales/today-screen";
+import { AlertsScreen } from "@/components/admin/sales/alerts-screen";
 import { getSalesOptions, getToday, requireSales } from "@/data/sales";
 
-export const metadata: Metadata = { title: "Sales today" };
+export const metadata: Metadata = { title: "Alerts" };
 
-export default async function SalesTodayPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ view?: string }>;
-}) {
-  const everyone = (await searchParams).view === "everyone";
-  const { access } = await requireSales("use", "sales_today");
-  const [data, options] = await Promise.all([
-    getToday(!everyone),
-    getSalesOptions(),
-  ]);
+export default async function SalesAlertsPage() {
+  const { viewer, access } = await requireSales("use", "sales_today");
+  const [data, options] = await Promise.all([getToday(), getSalesOptions()]);
 
   return (
-    <TodayScreen
+    <AlertsScreen
       data={data}
       options={options}
-      everyone={everyone}
+      me={viewer.id}
+      everyone={viewer.role === "owner"}
       canSetUp={access.setup}
       now={new Date().getTime()}
     />

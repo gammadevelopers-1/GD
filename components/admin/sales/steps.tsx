@@ -75,7 +75,7 @@ const THEIRS = "theirs";
 
 const labelOf = (step: Step) => STEP_LABEL[step.kind ?? "task"];
 
-const doneText = (answer: Ticked | null) =>
+export const doneText = (answer: Ticked | null) =>
   answer?.next?.dueOn
     ? `Done, next follow up ${weekdayDate(answer.next.dueOn)}`
     : answer?.last

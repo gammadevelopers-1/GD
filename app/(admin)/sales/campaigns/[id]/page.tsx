@@ -22,7 +22,12 @@ export default async function CampaignPage({
 }) {
   const [{ id }, query] = await Promise.all([params, searchParams]);
   if (!isUuid(id)) notFound();
-  const filters = { ...readFilters(query), campaign: null };
+  const filters = {
+    ...readFilters(query),
+    campaign: null,
+    owner: null,
+    follow: null,
+  };
   const sort = readSort(query);
   const page = readPage(query);
   const size = readSize(query);

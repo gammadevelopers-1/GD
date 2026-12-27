@@ -10,8 +10,6 @@ import {
   useTransition,
 } from "react";
 import {
-  ChevronLeft,
-  ChevronRight,
   Contact,
   Download,
   FileUp,
@@ -38,6 +36,7 @@ import {
   ToneBadge,
 } from "@/components/admin/sales/parts";
 import { keepWalk } from "@/components/admin/sales/lead-walk";
+import { PageTurn } from "@/components/admin/sales/pager";
 import { ProfilePicker } from "@/components/admin/sales/profile-picker";
 import { useRangePick } from "@/components/admin/sales/use-range-pick";
 import type { Quick } from "@/components/admin/sales/lead-cells";
@@ -78,11 +77,6 @@ import {
 } from "@/components/admin/sales/controls";
 import { Spinner } from "@/components/ui/spinner";
 import { Kbd } from "@/components/ui/kbd";
-import {
-  Pagination,
-  PaginationContent,
-  PaginationItem,
-} from "@/components/ui/pagination";
 import {
   filterParams,
   LEAD_SORTS,
@@ -663,38 +657,7 @@ export function LeadsScreen({
                     }))}
                   />
                 </div>
-                {pages > 1 ? (
-                  <Pagination className="mx-0 w-auto">
-                    <PaginationContent className="gap-2">
-                      {page > 1 ? (
-                        <PaginationItem>
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="lg"
-                            onClick={() => toPage(page - 1)}
-                          >
-                            <ChevronLeft data-icon="inline-start" />
-                            Back
-                          </Button>
-                        </PaginationItem>
-                      ) : null}
-                      {page < pages ? (
-                        <PaginationItem>
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="lg"
-                            onClick={() => toPage(page + 1)}
-                          >
-                            Next
-                            <ChevronRight data-icon="inline-end" />
-                          </Button>
-                        </PaginationItem>
-                      ) : null}
-                    </PaginationContent>
-                  </Pagination>
-                ) : null}
+                <PageTurn page={page} pages={pages} onTurn={toPage} />
               </div>
             ) : null}
           </>
