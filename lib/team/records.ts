@@ -73,7 +73,7 @@ export type ParsedTeamRecord = {
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export const NAME_MAX = 60;
-export const PASSWORD_MIN = 12;
+export const PASSWORD_MIN = 8;
 
 export const isEmail = (value: string) => EMAIL.test(value);
 

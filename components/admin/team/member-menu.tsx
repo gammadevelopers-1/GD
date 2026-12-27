@@ -1,13 +1,21 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Ban, CircleCheck, EllipsisVertical, Pencil, Send } from "lucide-react";
+import {
+  Ban,
+  CircleCheck,
+  EllipsisVertical,
+  Pencil,
+  Send,
+  Trash2,
+} from "lucide-react";
 import {
   setTeamMemberArchived,
   type InviteDraft,
 } from "@/app/(admin)/team/actions";
 import { HoverLink } from "@/components/admin/link-wait";
 import { Modal } from "@/components/admin/projects/modal";
+import { DeleteMember } from "@/components/admin/team/delete-member";
 import { InviteComposer } from "@/components/admin/team/invite-composer";
 import { Button } from "@/components/ui/button";
 import {
@@ -28,7 +36,7 @@ export function MemberMenu({
   draft: InviteDraft;
   isSelf: boolean;
 }) {
-  const [open, setOpen] = useState<"email" | "switch" | null>(null);
+  const [open, setOpen] = useState<"email" | "switch" | "delete" | null>(null);
   const [pending, start] = useTransition();
   const close = () => setOpen(null);
   const off = member.state === "archived";
@@ -36,6 +44,19 @@ export function MemberMenu({
 
   return (
     <>
+      {off && !isSelf ? (
+        <Button
+          type="button"
+          variant="admin-icon-danger"
+          size="none"
+          aria-label={`Delete ${member.fullName}`}
+          title="Delete"
+          onClick={() => setOpen("delete")}
+          className="size-10 md:size-8"
+        >
+          <Trash2 className="size-4" />
+        </Button>
+      ) : null}
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button
@@ -84,6 +105,12 @@ export function MemberMenu({
       >
         <InviteComposer draft={draft} onDone={close} />
       </Modal>
+
+      <DeleteMember
+        open={open === "delete"}
+        onClose={close}
+        member={member}
+      />
 
       <Modal open={open === "switch"} onClose={close} title={word}>
         <p className="text-muted-foreground text-sm leading-6">

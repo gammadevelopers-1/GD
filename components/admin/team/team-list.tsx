@@ -28,7 +28,7 @@ const STATE_TONES: Record<TeamAccountState, Tone> = {
 };
 
 const COLUMNS =
-  "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 pr-14 pl-4 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1.4fr)_8rem_8rem]";
+  "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 pr-24 pl-4 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1.4fr)_8rem_8rem]";
 
 export function TeamList({
   members,

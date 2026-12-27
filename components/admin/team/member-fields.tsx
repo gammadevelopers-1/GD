@@ -18,18 +18,22 @@ export function MemberFields({
   values,
   errors,
   onChange,
+  inside = false,
   lockEmail = false,
   lockRole = false,
 }: {
   values: TeamFormValues;
   errors: TeamFieldErrors;
   onChange: (name: TeamField, value: string) => void;
+  inside?: boolean;
   lockEmail?: boolean;
   lockRole?: boolean;
 }) {
-  const field = (name: TeamField) => ({
+  const field = (name: TeamField, label: string) => ({
     name,
     value: values[name],
+    "aria-label": label,
+    placeholder: inside ? label : undefined,
     "aria-invalid": Boolean(errors[name]),
     onChange: (event: React.ChangeEvent<HTMLInputElement>) =>
       onChange(name, event.target.value),
@@ -41,32 +45,31 @@ export function MemberFields({
 
   return (
     <div className="grid gap-4 sm:grid-cols-2">
-      <Field label="First name" error={errors.firstName}>
+      <Field label="First name" inside={inside} error={errors.firstName}>
         <Input
           variant="admin"
           maxLength={NAME_MAX}
           className="h-10 md:h-8"
-          {...field("firstName")}
+          {...field("firstName", "First name")}
         />
       </Field>
-      <Field label="Last name" error={errors.lastName}>
+      <Field label="Last name" inside={inside} error={errors.lastName}>
         <Input
           variant="admin"
           maxLength={NAME_MAX}
           className="h-10 md:h-8"
-          {...field("lastName")}
+          {...field("lastName", "Last name")}
         />
       </Field>
-      <Field label="Email" error={errors.email}>
+      <Field label="Email" inside={inside} error={errors.email}>
         <EmailInput
           variant="admin"
           readOnly={lockEmail}
-          placeholder="name@gammadevelopers.ai"
           className={cn("h-10 md:h-8", lockEmail && "bg-black/[0.03]")}
-          {...field("email")}
+          {...field("email", "Email")}
         />
       </Field>
-      <Field label="Role" error={errors.role}>
+      <Field label="Role" inside={inside} error={errors.role}>
         {lockRole ? (
           <Input
             variant="admin"
@@ -93,16 +96,20 @@ export function MemberFields({
 
 function Field({
   label,
+  inside,
   error,
   children,
 }: {
   label: string;
+  inside: boolean;
   error?: string;
   children: React.ReactNode;
 }) {
   return (
     <label className="block space-y-1.5">
-      <span className="text-[13px] font-medium">{label}</span>
+      {inside ? null : (
+        <span className="text-[13px] font-medium">{label}</span>
+      )}
       {children}
       {error ? (
         <span className="text-destructive block text-[13px]">{error}</span>

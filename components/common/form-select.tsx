@@ -116,7 +116,7 @@ export function FormSelect({
               value={option.value === "" ? EMPTY_VALUE : option.value}
               disabled={option.disabled}
               className={cn(
-                "min-h-9 cursor-pointer rounded-lg px-3 py-2 pr-9 text-[13px] focus:bg-[#eef0e9] data-[state=checked]:font-semibold",
+                "min-h-9 cursor-pointer rounded-lg px-3 py-2 pr-9 text-[13px] data-[state=checked]:font-semibold",
                 itemClassName,
               )}
             >

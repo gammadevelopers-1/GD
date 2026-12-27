@@ -26,9 +26,7 @@ export type TeamMember = {
   state: TeamAccountState;
 };
 
-export type TeamPerson = TeamMember & {
-  deleteBlocker: string | null;
-};
+export type TeamPerson = TeamMember;
 
 export const MEMBER_COLUMNS =
   "id, first_name, last_name, full_name, email, role, member_type, avatar_path, tab_access, is_active, archived_at, invited_at, activated_at, created_at";
@@ -96,19 +94,6 @@ export const getTeamPerson = cache(
       .eq("id", profileId)
       .maybeSingle();
 
-    if (!profile) return null;
-
-    const blockerResult = await supabase.rpc("app_team_member_deletable", {
-      target: profileId,
-    });
-
-    return {
-      ...toMember(profile),
-      deleteBlocker: blockerResult.data
-        ? String(blockerResult.data)
-        : blockerResult.error
-          ? "that could not be checked"
-          : null,
-    };
+    return profile ? toMember(profile) : null;
   },
 );

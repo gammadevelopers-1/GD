@@ -96,6 +96,7 @@ export function AddMember() {
           }}
         >
           <MemberFields
+            inside
             values={values}
             errors={errors}
             onChange={(name, value) => {

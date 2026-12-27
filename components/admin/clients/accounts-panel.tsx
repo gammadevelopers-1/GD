@@ -20,9 +20,6 @@ import { IDLE_FORM } from "@/lib/projects/form-state";
 import { BUTTON_SECONDARY, PANEL } from "@/lib/admin-ui";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-
-const CONFIRM_WORD = "confirm";
 
 export function AccountsPanel({
   clientId,
@@ -69,9 +66,7 @@ function AccountRow({
     IDLE_FORM,
   );
   const [confirming, setConfirming] = useState(false);
-  const [typed, setTyped] = useState("");
   const archived = account.state === "archived";
-  const confirmed = typed.trim().toLowerCase() === CONFIRM_WORD;
 
   return (
     <li className="rounded-xl border border-black/[0.07] bg-white px-3.5 py-3">
@@ -127,10 +122,7 @@ function AccountRow({
           variant="admin-danger"
           size="none"
           type="button"
-          onClick={() => {
-            setTyped("");
-            setConfirming(true);
-          }}
+          onClick={() => setConfirming(true)}
           className="h-8 px-2.5 text-xs"
         >
           <Trash2 className="size-3.5" />
@@ -170,35 +162,25 @@ function AccountRow({
               </p>
             ) : null}
 
-            <label className="block space-y-1.5">
-              <span className="text-[12px] text-black/55">
-                Type{" "}
-                <span className="font-mono font-semibold text-black/75">
-                  {CONFIRM_WORD}
-                </span>{" "}
-                to continue
-              </span>
-              <Input
-                variant="admin"
-                value={typed}
-                onChange={(event) => setTyped(event.target.value)}
-                autoComplete="off"
-                className={cn("h-10 md:h-8")}
-              />
-            </label>
-
-            <Button
-              variant="admin-danger"
-              size="none"
-              type="submit"
-              disabled={!confirmed || removing}
-              className={cn(
-                "h-10 w-full text-sm disabled:cursor-not-allowed disabled:bg-red-50 disabled:text-red-300 disabled:opacity-100 disabled:shadow-none md:h-8",
-              )}
-            >
-              {removing ? <Loader2 className="size-4 animate-spin" /> : null}
-              Delete permanently
-            </Button>
+            <div className="flex justify-end gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setConfirming(false)}
+                className="h-10 md:h-8"
+              >
+                Cancel
+              </Button>
+              <Button
+                variant="admin-danger"
+                type="submit"
+                disabled={removing}
+                className="h-10 md:h-8"
+              >
+                {removing ? <Loader2 className="size-4 animate-spin" /> : null}
+                Delete
+              </Button>
+            </div>
           </form>
         </DialogContent>
       </Dialog>
