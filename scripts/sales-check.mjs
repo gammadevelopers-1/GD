@@ -718,9 +718,9 @@ check(
 );
 await call(OWNER, "app_sales_no_show", { target: bob.id });
 check(
-  "no show stays at Meeting to book again",
+  "a missed meeting moves to Reschedule",
   await stageOf(bob.personId),
-  "meeting_booked",
+  "reschedule",
 );
 
 console.log("\n10. Campaigns");
@@ -2986,11 +2986,13 @@ check(
   null,
 );
 check(
-  "linked events are left out of the picker",
-  await call(SELLER, "app_sales_linked_events", {
-    ids: ["googlemadeit123", "other123"],
-  }),
-  ["googlemadeit123"],
+  "the picker knows which lead an event is linked to",
+  (
+    await call(SELLER, "app_sales_linked_events", {
+      ids: ["googlemadeit123", "other123"],
+    })
+  ).map((item) => [item.eventId, item.meetingId, item.personId, item.name]),
+  [["googlemadeit123", linaMeeting.id, lina, "Lina"]],
 );
 const omar = await call(SELLER, "app_sales_save_person", {
   target: null,

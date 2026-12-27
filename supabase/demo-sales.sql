@@ -80,7 +80,7 @@ begin
       'replySummary', 'Yes, this is a real problem for us. Can we talk this week?',
       'offered', 'A free look at their booking flow and a short plan.',
       'profileId', profiles[1 + n % 4], 'campaignId', campaigns[1 + n % 2]
-    ), slot, slot + interval '30 minutes') ->> 'id')::uuid;
+    ), slot, slot + interval '30 minutes', '[]', '{}', 'GD x ' || companies[n]) ->> 'id')::uuid;
 
     if n = 7 then
       update public.app_sales_meetings m
