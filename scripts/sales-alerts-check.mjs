@@ -89,7 +89,15 @@ check(
   (await tabsOf(SELLER)).sales_warm,
   "write",
 );
-const SALES = ["today", "warm", "campaigns", "pipeline", "calendar", "jobs"];
+const SALES = [
+  "today",
+  "warm",
+  "campaigns",
+  "pipeline",
+  "meetings",
+  "calendar",
+  "jobs",
+];
 await setTabs(
   READER,
   Object.fromEntries(SALES.map((tab) => [`sales_${tab}`, "read"])),
@@ -125,18 +133,17 @@ const book = async (id, hoursAway, user = SELLER) => {
   );
   return meeting.id;
 };
-const today = async (user, only_mine = false) => {
-  const data = await call(user, "app_sales_today", { only_mine });
+const today = async (user, who = null) => {
+  const data = await call(user, "app_sales_today", { who });
   const names = (list) => list.map((item) => item.name ?? item.fullName).sort();
   return {
     meetings: names(data.meetings.filter((item) => item.status === "booked")),
-    notesDue: names(data.notesDue),
-    reschedule: names(data.reschedule),
+    results: names(data.results),
     steps: names(data.steps),
     messages: names(data.messages),
   };
 };
-const warm = async (user = SELLER, filters = {}) =>
+const warm = async (user = OWNER, filters = {}) =>
   (await call(user, "app_sales_warm_leads", { filters })).rows;
 const names = (rows) => rows.map((row) => row.fullName);
 
@@ -194,14 +201,13 @@ check(
 );
 check(
   "a salesperson sees only their own, even when they ask for all",
-  [(await today(SELLER)).meetings, (await today(OTHER, false)).meetings],
+  [(await today(SELLER)).meetings, (await today(OTHER, SELLER)).meetings],
   [["Ana"], ["Ben"]],
 );
 const soon = async (user) =>
-  (await call(user, "app_sales_soon")).meetings.map((item) => [
-    item.name,
-    item.mine,
-  ]);
+  (await call(user, "app_sales_soon")).meetings
+    .filter((item) => new Date(item.endsAt) > new Date())
+    .map((item) => [item.name, item.mine]);
 check(
   "the light follows the same rule",
   [await soon(OWNER), await soon(SELLER)],
@@ -217,27 +223,23 @@ const cat = await add("Cat");
 const missed = await book(cat, { from: "-3 hours", hour: 13 });
 check(
   "an ended meeting asks if it was held, and has no light",
-  [(await today(SELLER)).notesDue, (await soon(SELLER)).length],
+  [(await today(SELLER)).results, (await soon(SELLER)).length],
   [["Cat"], 1],
 );
 await call(SELLER, "app_sales_no_show", { target: missed });
-const afterMiss = await call(SELLER, "app_sales_today", {});
+const afterMiss = await today(SELLER);
 check(
-  "a missed one moves to reschedule, with the time it was missed",
-  [
-    afterMiss.notesDue.length,
-    afterMiss.reschedule.map((item) => item.fullName),
-    typeof afterMiss.reschedule[0].missedAt,
-  ],
-  [0, ["Cat"], "string"],
+  "a missed one asks for a new time instead, three times",
+  [afterMiss.results, afterMiss.steps],
+  [[], ["Cat", "Cat", "Cat"]],
 );
 check(
   "someone else's missed meeting is not on my page",
-  (await today(OTHER)).reschedule,
+  (await today(OTHER)).steps,
   [],
 );
 await book(cat, { from: "26 hours", hour: 15 });
-check("a new time takes it off the list", (await today(SELLER)).reschedule, []);
+check("a new time takes them off the list", (await today(SELLER)).steps, []);
 
 const step = (id, days, user = SELLER, title = "Follow up") =>
   db
@@ -274,7 +276,7 @@ check("the new owner of a lead is told", await bell(OTHER, "sales_step"), [
   "Ana is your lead now",
 ]);
 await db.query(
-  "update public.app_sales_meetings set starts_at = now() + interval '30 minutes', ends_at = now() + interval '1 hour' where person_id = $1",
+  "update public.app_sales_meetings set starts_at = now() + interval '25 minutes', ends_at = now() + interval '1 hour' where person_id = $1",
   [ana],
 );
 await call("server", "app_sales_reminders");
@@ -294,7 +296,7 @@ console.log("\n4. Warm leads");
 check("nobody was met yet", await warm(), []);
 const dan = await add("Dan", { company: "Dan Ltd" });
 const held = await book(dan, { from: "-2 hours", hour: 6 });
-await call(SELLER, "app_sales_finish_meeting", { target: held });
+await call(OWNER, "app_sales_finish_meeting", { target: held });
 const [first] = await warm();
 check(
   "a held meeting adds the lead, warm, with the meeting",
@@ -374,11 +376,15 @@ check(
       linkedinUrl: "https://www.linkedin.com/in/fay-co",
     }),
   }),
-  `person_exists:${fay}`,
+  `person_exists:${fay}:Other already has this lead.`,
 );
 await step(dan, -1);
 check("the overdue one is on top", names(await warm()), ["Dan", "Fay", "Eve"]);
-const list = await call(SELLER, "app_sales_warm_leads", {});
+check("a salesperson sees only their own", names(await warm(SELLER)), [
+  "Dan",
+  "Eve",
+]);
+const list = await call(OWNER, "app_sales_warm_leads", {});
 check("the counts", [list.total, list.overdue], [3, 1]);
 for (const [follow, expected] of [
   ["overdue", ["Dan"]],
@@ -388,22 +394,20 @@ for (const [follow, expected] of [
 ])
   check(
     `follow up filter: ${follow}`,
-    names(await warm(SELLER, { follow })),
+    names(await warm(OWNER, { follow })),
     expected,
   );
 check(
   "filter by whose lead it is, and search",
   [
-    names(await warm(SELLER, { owner: OTHER })),
-    names(await warm(SELLER, { search: "dan ltd" })),
+    names(await warm(OWNER, { owner: OTHER })),
+    names(await warm(OWNER, { search: "dan ltd" })),
   ],
   [["Fay"], ["Dan"]],
 );
 check(
   "one page at a time",
-  names(
-    (await call(SELLER, "app_sales_warm_leads", { skip: 1, take: 1 })).rows,
-  ),
+  names((await call(OWNER, "app_sales_warm_leads", { skip: 1, take: 1 })).rows),
   ["Fay"],
 );
 
@@ -425,15 +429,15 @@ check(
   "an archived campaign does not hide someone we met",
   [
     names(await warm()).includes("Dan"),
-    names(await warm(SELLER, { campaign: target })),
+    names(await warm(OWNER, { campaign: target })),
   ],
   [true, ["Dan"]],
 );
 
-await call(SELLER, "app_sales_set_warm", { target: fay, turn_on: false });
+await call(OWNER, "app_sales_set_warm", { target: fay, turn_on: false });
 check("taken off by hand", names(await warm()).includes("Fay"), false);
-await call(SELLER, "app_sales_set_warm", { target: fay, turn_on: true });
-await call(SELLER, "app_sales_set_warm", { target: ben, turn_on: true });
+await call(OWNER, "app_sales_set_warm", { target: fay, turn_on: true });
+await call(OWNER, "app_sales_set_warm", { target: ben, turn_on: true });
 check(
   "a lead we did not meet can be put there and keeps the stage",
   [names(await warm()).includes("Ben"), (await page(ben)).person.stage],
@@ -452,7 +456,7 @@ const linked = await call(SELLER, "app_sales_link_event", {
     endsAt: new Date(past.getTime() + 1_800_000).toISOString(),
   },
 });
-await call(SELLER, "app_sales_finish_meeting", { target: linked.id });
+await call(OWNER, "app_sales_finish_meeting", { target: linked.id });
 check("a linked meeting counts too", names(await warm()).includes("Hal"), true);
 await call(SELLER, "app_sales_change_lead", { target: linked.id, person: gus });
 const moved = names(await warm());
@@ -477,7 +481,7 @@ await call(SELLER, "app_sales_remove_person", { target: gus });
 check("a removed lead is gone", names(await warm()).includes("Gus"), false);
 check(
   "a lead can not be given to someone outside Sales",
-  await refused(SELLER, "app_sales_set_owner", {
+  await refused(OWNER, "app_sales_set_owner", {
     target: ben,
     new_owner: STRANGER,
   }),

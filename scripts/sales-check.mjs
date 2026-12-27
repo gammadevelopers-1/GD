@@ -184,7 +184,7 @@ check("a reply leads to a meeting", nextOf(leadAt("replied")), [
   "They replied, book a meeting",
   false,
   "book",
-  null,
+  "plan",
 ]);
 check(
   "a booked meeting wins over the stage",
@@ -196,9 +196,48 @@ check(
   ["Meeting Sun 20 Dec, 8:00 PM", false, "meeting", null],
 );
 check(
-  "an ended meeting asks if it was held",
-  nextOf(leadAt("meeting_booked"), { when: "", ended: true, link: true }),
-  ["Was the meeting held?", true, "held", "no_show"],
+  "an ended meeting asks the host how it went",
+  nextOf(leadAt("meeting_booked"), {
+    when: "",
+    ended: true,
+    link: true,
+    canFill: true,
+  }),
+  ["How did the meeting go?", true, "result", "no_show"],
+);
+check(
+  "whoever booked it can only say it did not happen",
+  nextOf(leadAt("meeting_booked"), {
+    when: "",
+    ended: true,
+    link: true,
+    canFill: false,
+    host: "Ghulam",
+  }),
+  ["Waiting for Ghulam to say how it went", false, null, "no_show"],
+);
+check(
+  "a lead after a meeting with nothing planned is late",
+  nextOf(leadAt("meeting_done")),
+  ["No next step yet", true, "plan", "proposal_sent"],
+);
+check(
+  "the planned step comes first",
+  nextOf(
+    leadAt("meeting_done", {
+      nextStep: {
+        title: "Send portfolio",
+        owner: "Ahmed",
+        dueOn: "2026-12-18",
+      },
+    }),
+  ),
+  ["Send portfolio, Ahmed, yesterday", true, "done", "proposal_sent"],
+);
+check(
+  "a lead who did not show up needs a new time",
+  nextOf(leadAt("meeting_booked", { flag: "no_show", misses: 2 })),
+  ["They missed 2 meetings, ask for a new time", true, "rebook", "link"],
 );
 check(
   "every lead is in one part only",
@@ -340,7 +379,7 @@ check(
       linkedinUrl: "https://linkedin.com/in/Jane-Doe/",
     },
   }),
-  `person_exists:${jane}`,
+  `person_exists:${jane}:Seller already has this lead.`,
 );
 const blank = { target: null, payload: { fullName: "", linkedinUrl: "" } };
 check(
@@ -681,7 +720,7 @@ const bob = await call(SELLER, "app_sales_book", {
   ...slot(at(4, 15)),
 });
 await db.query(
-  "update public.app_sales_meetings set starts_at = now() + interval '50 minutes', ends_at = now() + interval '80 minutes', scheduled_at = now() - interval '1 day' where id = $1",
+  "update public.app_sales_meetings set starts_at = now() + interval '25 minutes', ends_at = now() + interval '80 minutes', scheduled_at = now() - interval '1 day' where id = $1",
   [bob.id],
 );
 await db.query(
@@ -692,7 +731,7 @@ await db.query(
 );
 const first = await call("server", "app_sales_reminders");
 check(
-  "one hour before",
+  "half an hour before",
   first.soon.map((item) => item.name),
   ["Bob"],
 );
@@ -704,7 +743,7 @@ check(
 const second = await call("server", "app_sales_reminders");
 check(
   "only once",
-  [second.soon.length, second.notes.length, second.digest.length],
+  [second.soon.length, second.results.length, second.digest.length],
   [0, 0, 0],
 );
 await db.query(
@@ -712,15 +751,26 @@ await db.query(
   [bob.id],
 );
 check(
-  "notes due",
-  (await call("server", "app_sales_reminders")).notes.map((item) => item.name),
-  ["Bob"],
+  "the ended meeting asks the host how it went",
+  await call("server", "app_sales_reminders").then(() =>
+    db
+      .query(
+        "select distinct title from public.app_notifications where kind = 'sales_notes_due' and profile_id = $1 and title like '%Bob%'",
+        [OWNER],
+      )
+      .then(({ rows }) => rows.map((row) => row.title)),
+  ),
+  ["How did the meeting with Bob go?"],
 );
 await call(OWNER, "app_sales_no_show", { target: bob.id });
 check(
-  "a missed meeting moves to Reschedule",
-  await stageOf(bob.personId),
-  "reschedule",
+  "a missed meeting stays in Meeting with a No show label",
+  [
+    await stageOf(bob.personId),
+    (await call(OWNER, "app_sales_person", { target: bob.personId })).person
+      .flag,
+  ],
+  ["meeting_booked", "no_show"],
 );
 
 console.log("\n10. Campaigns");
@@ -1190,9 +1240,9 @@ check("booked again after cancelling", again.status, "booked");
 console.log("\n17. Notes on a lead");
 const fresh = await call(SELLER, "app_sales_person", { target: mia });
 check(
-  "new notes start empty, no timeline sent",
+  "new notes start empty, the history comes along",
   [keysSorted(fresh.notes), "events" in fresh],
-  [keysSorted({ type: "doc", content: [] }), false],
+  [keysSorted({ type: "doc", content: [] }), true],
 );
 await call(SELLER, "app_sales_save_notes", { target: mia, notes: edited });
 check(
@@ -1404,7 +1454,7 @@ check(
   })) !== "allowed",
   true,
 );
-await call(SELLER, "app_sales_finish_meeting", { target: bob.id });
+await call(OWNER, "app_sales_finish_meeting", { target: bob.id });
 check(
   "no show, then they joined after all",
   [
@@ -1427,16 +1477,19 @@ await db.query(
   "update public.app_sales_meetings set starts_at = now() - interval '2 hours', ends_at = now() - interval '1 hour' where id = $1",
   [kaiMeeting.id],
 );
-await call(SELLER, "app_sales_move", {
-  target: kai,
-  to_stage: "proposal_sent",
-  fields: {},
-});
+const kaiStatus = async (user) => {
+  await call(user, "app_sales_move", {
+    target: kai,
+    to_stage: "proposal_sent",
+    fields: {},
+  });
+  return (await call(SELLER, "app_sales_meeting", { target: kaiMeeting.id }))
+    .meeting.status;
+};
 check(
-  "moving past the meeting marks it done",
-  (await call(SELLER, "app_sales_meeting", { target: kaiMeeting.id })).meeting
-    .status,
-  "done",
+  "moving past the meeting marks it done, only when the host does it",
+  [await kaiStatus(SELLER), await kaiStatus(OWNER)],
+  ["booked", "done"],
 );
 const lou = await call(SELLER, "app_sales_save_person", {
   target: null,
@@ -1503,8 +1556,7 @@ check(
   true,
 );
 await call(SELLER, "app_sales_tick_step", { target: long.id, done: false });
-const todaySteps = (await call(SELLER, "app_sales_today", { only_mine: false }))
-  .steps;
+const todaySteps = (await call(SELLER, "app_sales_today", {})).steps;
 check(
   "Today shows action items with no date",
   todaySteps.some((item) => item.id === long.id),
@@ -1594,9 +1646,9 @@ const onBoard = async () =>
     "Ola Archived",
   );
 const onToday = async () =>
-  JSON.stringify(
-    await call(SELLER, "app_sales_today", { only_mine: false }),
-  ).includes("Ola Archived");
+  JSON.stringify(await call(SELLER, "app_sales_today", {})).includes(
+    "Ola Archived",
+  );
 check(
   "shown while the campaign is open",
   [await onBoard(), await onToday()],
@@ -2111,7 +2163,7 @@ check(
 check("not in another week", (await monthOf(20, 27)).includes(dated.id), false);
 check(
   "Today shows it to the person who added it",
-  (await call(SELLER, "app_sales_today", { only_mine: true })).steps.some(
+  (await call(SELLER, "app_sales_today", {})).steps.some(
     (item) => item.id === dated.id,
   ),
   true,
@@ -2344,24 +2396,31 @@ await db.query(
   "update public.app_sales_meetings set starts_at = now() - interval '2 hours', ends_at = now() - interval '1 hour' where id = $1",
   [zoeMeeting.id],
 );
-const asked = async () =>
-  (await call("server", "app_sales_reminders")).notes.filter(
-    (item) => item.name === "Zoe",
-  ).length;
-const askedNow = [await asked(), await asked()];
-await db.query(
-  "update public.app_sales_meetings set notes_reminded_at = now() - interval '25 hours', starts_at = now() - interval '27 hours', ends_at = now() - interval '26 hours' where id = $1",
-  [zoeMeeting.id],
+const asked = async () => {
+  const { results } = await call("server", "app_sales_reminders");
+  const mails = results.filter((item) => item.name === "Zoe").length;
+  const { rows } = await db.query(
+    "select count(*)::int as n from public.app_notifications where profile_id = $1 and kind = 'sales_notes_due' and href like '%' || $2 || '%'",
+    [OWNER, zoeMeeting.id],
+  );
+  return [rows[0].n, mails];
+};
+check(
+  "asked once at the end",
+  [await asked(), await asked()],
+  [
+    [1, 0],
+    [1, 0],
+  ],
 );
-const askedNextDay = await asked();
 await db.query(
-  "update public.app_sales_meetings set notes_reminded_at = now() - interval '25 hours', starts_at = now() - interval '51 hours', ends_at = now() - interval '50 hours' where id = $1",
+  "update public.app_sales_meetings set told_hour_at = null, starts_at = now() - interval '27 hours', ends_at = now() - interval '26 hours' where id = $1",
   [zoeMeeting.id],
 );
 check(
-  "was it held is asked twice, then stops",
-  [...askedNow, askedNextDay, await asked()],
-  [1, 0, 1, 0],
+  "and the next morning, by email too, then no more",
+  [await asked(), await asked()],
+  [[2, 1], [2, 1].map((n, i) => (i ? 0 : n))],
 );
 await sentNow();
 await call(OWNER, "app_sales_finish_meeting", { target: zoeMeeting.id });

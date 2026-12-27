@@ -24,6 +24,7 @@
     "test:sales": "node scripts/sales-check.mjs",
     "test:meetings": "node scripts/sales-meetings-check.mjs",
     "test:alerts": "node scripts/sales-alerts-check.mjs",
+    "test:after": "node scripts/sales-after-check.mjs",
     "test:tasks": "node scripts/tasks-check.mjs",
     "test:company": "node scripts/company-check.mjs",
     "test:clients": "node scripts/clients-check.mjs",

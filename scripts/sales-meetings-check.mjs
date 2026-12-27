@@ -75,12 +75,15 @@ check(
 );
 check("no company, no title", meetingTitle("  "), "");
 check(
-  "Reschedule is a stage but not a step of the funnel",
-  [STAGES.includes("reschedule"), FUNNEL_STAGES.includes("reschedule")],
-  [true, false],
+  "No show is a label, there are 12 stages",
+  [STAGES.includes("reschedule"), STAGES.length, FUNNEL_STAGES.length],
+  [false, 12, 9],
 );
-const next = nextStep({ stage: "reschedule", messageNumber: 0 }, null);
-check("the next step is to reschedule", next.main, "rebook");
+const next = nextStep(
+  { stage: "meeting_booked", flag: "no_show", messageNumber: 0 },
+  null,
+);
+check("the next step after a no show is a new time", next.main, "rebook");
 
 const { db } = await openPortalDb("memory://");
 const OWNER = "d0f00000-0000-4000-8000-000000000001";
@@ -275,25 +278,26 @@ await ended(aliMeeting.id);
 await call(SELLER, "app_sales_set_star", { target: ali, starred: false });
 await call(SELLER, "app_sales_no_show", { target: aliMeeting.id });
 check(
-  "the lead moves to Reschedule, with its star back and on top",
+  "the lead stays in Meeting as a No show, with its star back and on top",
   [
     await stageOf(ali),
+    (await page(ali)).person.flag,
     (await page(ali)).person.starred,
     (await listed(cars))[0],
   ],
-  ["reschedule", true, "Ali"],
+  ["meeting_booked", "no_show", true, "Ali"],
 );
 check(
-  "everyone in Sales is told, also the one who pressed it",
-  [(await told(OWNER))[0], (await told(SELLER))[0]],
-  ["Ali needs rescheduling", "Ali needs rescheduling"],
+  "the booker already knows, they pressed it",
+  (await told(SELLER)).includes("Ali did not show up"),
+  false,
 );
 check("nobody else is", (await told(MEMBER)).length, 0);
 check(
   "the campaign counts it",
   (await call(SELLER, "app_sales_campaign_list")).find(
     (item) => item.id === cars,
-  ).reschedule,
+  ).missed,
   1,
 );
 const again = await call(SELLER, "app_sales_book", {
@@ -303,9 +307,9 @@ const again = await call(SELLER, "app_sales_book", {
   ...slot(at(5, 9)),
 });
 check(
-  "a new time moves it back to Meeting",
-  await stageOf(ali),
-  "meeting_booked",
+  "a new time makes the label Rescheduled",
+  (await page(ali)).person.flag,
+  "rescheduled",
 );
 check(
   "the history says rescheduled",
@@ -322,26 +326,8 @@ check(
 await call(SELLER, "app_sales_cancel", { target: again.id, reason: "" });
 check(
   "cancelling it asks for a new time again",
-  await stageOf(ali),
-  "reschedule",
-);
-
-const hand = await add("Hand");
-const handMeeting = await call(SELLER, "app_sales_book", {
-  target: hand,
-  person: { fullName: "Hand" },
-  ...slot(at(6, 9)),
-});
-await ended(handMeeting.id);
-await call(SELLER, "app_sales_move", {
-  target: hand,
-  to_stage: "reschedule",
-  fields: {},
-});
-check(
-  "picking Reschedule by hand marks the old meeting as missed",
-  [await stageOf(hand), (await page(hand)).meetings[0].status],
-  ["reschedule", "no_show"],
+  [await stageOf(ali), (await page(ali)).person.flag],
+  ["meeting_booked", "no_show"],
 );
 
 console.log("\n5. Unlinking, linking again and changing the lead");
@@ -401,7 +387,7 @@ check(
 check(
   "a meeting booked here cannot change lead",
   await refused(SELLER, "app_sales_change_lead", {
-    target: handMeeting.id,
+    target: aliMeeting.id,
     person: nadia,
   }),
   "Only a meeting linked from Google Calendar can move to another lead.",

@@ -99,7 +99,11 @@ begin
       perform set_config('request.jwt.claims', json_build_object('sub', ghulam, 'role', 'authenticated')::text, false);
       perform public.app_sales_save_step(null, id, call, 'Send the proposal', 'ours', ghulam, today - 6 + n);
       perform public.app_sales_save_step(null, id, call, 'Share their booking numbers', 'theirs', null, today + 2);
-      perform public.app_sales_save_meeting(call, 'Good call. They want to start with one branch and see results in a month.', (array['hot','warm','hot'])[n - 3]);
+      perform public.app_sales_save_result(call, jsonb_build_object(
+        'kind', (array['client','partnership','client'])[n - 3], 'temperature', (array['hot','warm','hot'])[n - 3],
+        'discussed', '{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"Good call. They want to start with one branch and see results in a month."}]}]}'::jsonb,
+        'needs', 'A booking page with online payment', 'asked', '[]'::jsonb, 'videoUrl', 'https://watch.kutshot.com/demo'
+      ));
       perform public.app_sales_add_file(id, '{"direction":"received","name":"Their current process","url":"https://example.com/process"}');
       if n > 4 then perform public.app_sales_move(id, 'proposal_sent', '{"proposalUrl":"https://example.com/proposal"}'); end if;
       if n > 5 then perform public.app_sales_move(id, 'won', '{"service":"Booking agent","value":"4500","currency":"USD"}'); end if;
