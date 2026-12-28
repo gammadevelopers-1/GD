@@ -17,6 +17,7 @@ import {
   changeLeads,
   leadIds,
   type BulkChange,
+  type LeadChange,
 } from "@/app/(admin)/sales/actions";
 import { PageBack } from "@/components/admin/page-back";
 import { RowActions } from "@/components/admin/row-actions";
@@ -72,14 +73,21 @@ import {
   type LeadFilters,
   readSort,
   type LeadSort,
+  SIZE_COOKIE,
 } from "@/lib/sales/filters";
 import {
   STAGE_LABEL,
+  STAGES,
   TEMPERATURE_LABEL,
   TEMPERATURES,
   type Stage,
 } from "@/lib/sales/stages";
-import type { CampaignRow, Person, SalesOptions } from "@/lib/sales/types";
+import type {
+  CampaignRow,
+  Person,
+  SalesOptions,
+  StageCounts,
+} from "@/lib/sales/types";
 import { cn } from "@/lib/utils";
 
 const MAX_PICK = 10_000;
@@ -93,6 +101,11 @@ const COLUMNS = [
 ] as const;
 
 const count = (value: number) => value.toLocaleString("en-US");
+
+// Remembered on this device, for every campaign.
+function keepSize(value: string) {
+  document.cookie = `${SIZE_COOKIE}=${value}; path=/; max-age=31536000; samesite=lax`;
+}
 
 type Sweep = {
   start: number;
@@ -131,6 +144,7 @@ export function LeadsScreen({
   leads,
   total,
   dormant,
+  stages,
   page,
   size,
   sort,
@@ -144,6 +158,7 @@ export function LeadsScreen({
   leads: Person[];
   total: number;
   dormant: number;
+  stages: StageCounts;
   page: number;
   size: number;
   sort: LeadSort;
@@ -280,12 +295,28 @@ export function LeadsScreen({
     const text = next.toString();
     return text ? `${path}?${text}` : path;
   };
+  const showSize = (value: string) => {
+    keepSize(value);
+    go(link({ size: value }), true);
+  };
 
   const toPage = (to: number) => {
     window.scrollTo({ top: 0 });
     go(link({ page: String(to) }));
   };
 
+  // Dormant leads have their own number next to the title.
+  const every = STAGES.filter((stage) => stage !== "dormant").reduce(
+    (sum, stage) => sum + (stages[stage] ?? 0),
+    0,
+  );
+  const worked = every - (stages.sourced ?? 0);
+  const workedOn = every ? (
+    <>
+      <span className="text-foreground font-medium">{count(worked)}</span> of{" "}
+      {count(every)} worked on
+    </>
+  ) : null;
   const pages = Math.max(1, Math.ceil(total / size));
   const start = (page - 1) * size;
   const all = leads.length > 0 && leads.every((lead) => picked.has(lead.id));
@@ -482,6 +513,9 @@ export function LeadsScreen({
                 {count(dormant)} dormant
               </Link>
             ) : null}
+            {workedOn ? (
+              <span className="ml-3 sm:hidden">{workedOn}</span>
+            ) : null}
           </>
         }
       >
@@ -531,11 +565,18 @@ export function LeadsScreen({
           everyone={everyone}
           withCampaign={false}
           end={
-            <SortBy
-              path={path}
-              sort={sort}
-              onChange={(value) => go(link({ sort: value }), true)}
-            />
+            <>
+              {workedOn ? (
+                <p className="text-muted-foreground mr-2 self-center text-[13px] tabular-nums max-sm:hidden">
+                  {workedOn}
+                </p>
+              ) : null}
+              <SortBy
+                path={path}
+                sort={sort}
+                onChange={(value) => go(link({ sort: value }), true)}
+              />
+            </>
           }
         />
       ) : null}
@@ -629,7 +670,7 @@ export function LeadsScreen({
                     label="Leads per page"
                     className="w-auto"
                     value={String(size)}
-                    onChange={(value) => go(link({ size: value }), true)}
+                    onChange={showSize}
                     options={PAGE_SIZES.map((value) => ({
                       value: String(value),
                       label: `${value} per page`,
@@ -770,7 +811,9 @@ export function LeadsScreen({
           canGive={everyone}
           pending={pending}
           onCancel={() => setChanging(false)}
-          onSave={(change) => run(change, () => setChanging(false))}
+          onSave={(changes) =>
+            run({ kind: "many", changes }, () => setChanging(false))
+          }
         />
       </FormDialog>
     </div>
@@ -791,14 +834,17 @@ const BULK_STAGES = [
 // The three updates done every day, in one click.
 const QUICK_STAGES = ["connected", "messaged", "replied"] as const;
 
+// The owner comes last: after that the lead can be someone else's.
 const CHANGES = {
   stage: "Stage",
-  star: "Star",
-  temperature: "Temperature",
   profile: "Our LinkedIn profile",
+  temperature: "Temperature",
+  star: "Star",
   campaign: "Campaign",
   owner: "Owner",
 } as const;
+
+type Kind = keyof typeof CHANGES;
 
 function BulkForm({
   options,
@@ -813,7 +859,7 @@ function BulkForm({
   canGive: boolean;
   pending: boolean;
   onCancel: () => void;
-  onSave: (change: BulkChange) => void;
+  onSave: (changes: LeadChange[]) => void;
 }) {
   const choices = {
     stage: BULK_STAGES.map((stage) => ({
@@ -838,13 +884,12 @@ function BulkForm({
       ? options.team.map(({ id, name }) => ({ value: id, label: name }))
       : [],
   };
-  const kinds = (Object.keys(CHANGES) as (keyof typeof CHANGES)[]).filter(
-    (item) => choices[item].length || (item === "profile" && canAdd),
+  const kinds = (Object.keys(CHANGES) as Kind[]).filter(
+    (kind) => choices[kind].length || (kind === "profile" && canAdd),
   );
-  const [kind, setKind] = useState<keyof typeof CHANGES>("stage");
-  const [value, setValue] = useState<string>("request_sent");
-  const pick = (next: string) => setValue(next);
-  const adds = kind === "profile" && canAdd;
+  const [values, setValues] = useState<Partial<Record<Kind, string>>>({});
+  const set = (kind: Kind) => (value: string) =>
+    setValues((before) => ({ ...before, [kind]: value }));
 
   return (
     <form
@@ -852,49 +897,53 @@ function BulkForm({
       onSubmit={(event) => {
         event.preventDefault();
         onSave(
-          kind === "stage" ? { kind, value, fields: {} } : { kind, value },
+          kinds.flatMap((kind): LeadChange[] => {
+            const value = values[kind];
+            if (!value) return [];
+            return kind === "stage"
+              ? [{ kind, value, fields: {} }]
+              : [{ kind, value }];
+          }),
         );
       }}
     >
       <div className="grid gap-3.5 sm:grid-cols-2">
-        <FormField label="Change">
-          <Choose
-            label="Change"
-            value={kind}
-            onChange={(next) => {
-              const what = next as keyof typeof CHANGES;
-              setKind(what);
-              pick(choices[what][0]?.value ?? "");
-            }}
-            options={kinds.map((item) => ({
-              value: item,
-              label: CHANGES[item],
-            }))}
-          />
-        </FormField>
-        {adds ? null : (
-          <FormField label="To">
-            <Choose
-              label="To"
-              value={value}
-              onChange={(next) => pick(next)}
-              options={choices[kind]}
-            />
-          </FormField>
-        )}
+        {kinds.map((kind) => {
+          const adds = kind === "profile" && canAdd;
+          return (
+            <FormField
+              key={kind}
+              label={CHANGES[kind]}
+              className={
+                adds || (kind === "stage" && canAdd)
+                  ? "sm:col-span-2"
+                  : undefined
+              }
+            >
+              {adds ? (
+                <ProfilePicker
+                  profiles={options.profiles}
+                  value={values.profile ?? ""}
+                  onChange={set(kind)}
+                />
+              ) : (
+                <Choose
+                  label={CHANGES[kind]}
+                  value={values[kind] ?? ""}
+                  onChange={set(kind)}
+                  options={[
+                    { value: "", label: "No change" },
+                    ...choices[kind],
+                  ]}
+                />
+              )}
+            </FormField>
+          );
+        })}
       </div>
-      {adds ? (
-        <FormField label="To">
-          <ProfilePicker
-            profiles={options.profiles}
-            value={value}
-            onChange={pick}
-          />
-        </FormField>
-      ) : null}
       <FormEnd
         pending={pending}
-        disabled={!value}
+        disabled={!kinds.some((kind) => values[kind])}
         label="Change"
         problem={null}
         onCancel={onCancel}

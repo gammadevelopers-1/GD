@@ -76,6 +76,16 @@ export type CampaignRow = {
   archived: boolean;
 };
 
+export type StageCounts = Partial<Record<Stage, number>>;
+
+export type LeadList = {
+  total: number;
+  dormant: number;
+  // Every stage, also when the list shows only one of them.
+  stages: StageCounts;
+  rows: Person[];
+};
+
 export type CampaignProfile = {
   id: string;
   name: string;
