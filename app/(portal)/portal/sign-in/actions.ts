@@ -6,12 +6,10 @@ import { createClient } from "@/lib/supabase/server";
 import { adminConfigured } from "@/lib/supabase/admin";
 import { hasSupabaseConfig } from "@/lib/supabase/config";
 import { withoutSpaces } from "@/lib/auth/spaces";
-import { clientHome } from "@/lib/clients/pages";
 
 export type PortalAuthState = { error?: string };
 
 export async function signIn(
-  next: string,
   _state: PortalAuthState,
   formData: FormData,
 ): Promise<PortalAuthState> {
@@ -49,6 +47,18 @@ export async function signIn(
     .maybeSingle();
 
   if (!account) {
+    // Someone from the team on the client page goes to their own dashboard.
+    const { data: member } = await supabase
+      .from("app_profiles")
+      .select("id")
+      .eq("id", data.user.id)
+      .eq("is_active", true)
+      .is("archived_at", null)
+      .maybeSingle();
+    if (member) {
+      await recordSignIn(email, true);
+      redirect("/dashboard");
+    }
     await supabase.auth.signOut();
     await recordSignIn(email, false);
     return { error: "That email and password were not accepted." };
@@ -57,7 +67,7 @@ export async function signIn(
   await recordSignIn(email, true);
   await supabase.rpc("app_client_signed_in");
 
-  redirect(clientHome(next));
+  redirect("/portal");
 }
 
 export async function signOutClient() {

@@ -1,11 +1,11 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import type { Metadata } from "next";
+import { getViewer } from "@/data/auth";
 import { getClientViewer } from "@/data/portal";
 import { AuthForm } from "@/components/portal/auth-form";
 import { PortalCard } from "@/components/portal/portal-card";
 import { signIn } from "./actions";
-import { clientHome } from "@/lib/clients/pages";
 
 export const metadata: Metadata = {
   title: "Sign in",
@@ -21,11 +21,11 @@ const REASONS: Record<string, string> = {
 export default async function PortalSignInPage({
   searchParams,
 }: {
-  searchParams: Promise<{ reason?: string; next?: string }>;
+  searchParams: Promise<{ reason?: string }>;
 }) {
-  const viewer = await getClientViewer();
-  const { reason, next } = await searchParams;
-  if (viewer) redirect(clientHome(next));
+  const { reason } = await searchParams;
+  if (await getClientViewer()) redirect("/portal");
+  if (await getViewer()) redirect("/dashboard");
 
   return (
     <PortalCard
@@ -37,7 +37,7 @@ export default async function PortalSignInPage({
       }
     >
       <AuthForm
-        action={signIn.bind(null, String(next ?? ""))}
+        action={signIn}
         submit="Sign in"
         fields={[
           {

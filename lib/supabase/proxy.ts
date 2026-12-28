@@ -86,7 +86,7 @@ export async function updateSession(request: NextRequest) {
   if (isProtectedPath(pathname) && signedOut) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
-    url.searchParams.set("next", pathname);
+    url.search = "";
     return NextResponse.redirect(url);
   }
 
@@ -94,7 +94,6 @@ export async function updateSession(request: NextRequest) {
     const url = request.nextUrl.clone();
     url.pathname = "/portal/sign-in";
     url.search = "?reason=access";
-    if (pathname !== "/portal") url.searchParams.set("next", pathname);
     return NextResponse.redirect(url);
   }
 

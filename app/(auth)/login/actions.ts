@@ -4,7 +4,6 @@ import { redirect } from "next/navigation";
 import { recordSignIn, signInWait, waitMessage } from "@/lib/clients/sign-in";
 import { createClient } from "@/lib/supabase/server";
 import { hasSupabaseConfig } from "@/lib/supabase/config";
-import { clientHome } from "@/lib/clients/pages";
 import { withoutSpaces } from "@/lib/auth/spaces";
 
 export type LoginState = { error?: string };
@@ -58,7 +57,7 @@ export async function login(
     if (client && wait === 0) {
       await recordSignIn(email, true);
       await supabase.rpc("app_client_signed_in");
-      redirect(clientHome(next));
+      redirect("/portal");
     }
     await supabase.auth.signOut({ scope: "local" });
     if (client)
@@ -70,7 +69,8 @@ export async function login(
     };
   }
 
-  if (next.startsWith("/") && !next.startsWith("//")) redirect(next);
+  // Everyone starts on the dashboard. Only connecting an app goes on from here.
+  if (next.startsWith("/oauth/authorize?")) redirect(next);
   redirect("/dashboard");
 }
 
