@@ -1,5 +1,5 @@
 import { site } from "@/lib/content/site";
-import { absoluteUrl } from "@/lib/seo";
+import { absoluteUrl, OG_IMAGE } from "@/lib/seo";
 
 /**
  * Structured data, so a search engine reads the page as a thing rather than
@@ -33,8 +33,8 @@ export function OrganizationJsonLd() {
         name: site.name,
         legalName: site.legalName,
         url: absoluteUrl("/"),
-        logo: absoluteUrl("/icon.png"),
-        image: absoluteUrl("/opengraph-image.png"),
+        logo: absoluteUrl("/pwa/icon-512.png"),
+        image: absoluteUrl(OG_IMAGE),
         description:
           "AI agents and workflow automation for small and medium businesses, built into how the business actually runs.",
         email: site.email,
