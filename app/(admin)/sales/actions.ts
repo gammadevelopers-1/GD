@@ -1152,25 +1152,13 @@ export async function retrySync(id: string): Promise<SalesResult> {
     : wrong(`Google Calendar said: ${pushed.problem}`);
 }
 
-export type LeadChange =
+export type BulkChange =
   | {
       kind: "temperature" | "star" | "profile" | "campaign" | "owner";
       value: string;
     }
-  | { kind: "stage"; value: string; fields: Record<string, string> };
-
-export type BulkChange =
-  LeadChange | { kind: "many"; changes: LeadChange[] } | { kind: "remove" };
-
-function readChange(change: LeadChange): SalesResult<LeadChange> {
-  if (change.kind === "owner" && !isUuid(change.value))
-    return wrong("Pick someone from the sales team.");
-  if (change.kind === "star" && !["on", "off"].includes(change.value))
-    return wrong("Pick starred or not starred.");
-  if (change.kind !== "stage") return { ok: true, data: change };
-  const read = readStageFields(change.value, change.fields);
-  return read.ok ? { ok: true, data: { ...change, fields: read.value } } : read;
-}
+  | { kind: "stage"; value: string; fields: Record<string, string> }
+  | { kind: "remove" };
 
 export async function changeLeads(
   ids: string[],
@@ -1180,21 +1168,17 @@ export async function changeLeads(
 > {
   const targets = ids.filter(isUuid).slice(0, 1000);
   if (!targets.length) return wrong("Pick some leads first.");
-  if (change.kind === "remove")
-    return save("app_sales_bulk", { targets, change });
-  if (change.kind !== "many") {
-    const read = readChange(change);
+  let payload: BulkChange = change;
+  if (change.kind === "owner" && !isUuid(change.value))
+    return wrong("Pick someone from the sales team.");
+  if (change.kind === "star" && !["on", "off"].includes(change.value))
+    return wrong("Pick starred or not starred.");
+  if (change.kind === "stage") {
+    const read = readStageFields(change.value, change.fields);
     if (!read.ok) return read;
-    return save("app_sales_bulk", { targets, change: read.data });
+    payload = { ...change, fields: read.value };
   }
-  if (!change.changes.length) return wrong("Pick what to change first.");
-  const changes: LeadChange[] = [];
-  for (const item of change.changes) {
-    const read = readChange(item);
-    if (!read.ok) return read;
-    changes.push(read.data);
-  }
-  return save("app_sales_bulk", { targets, change: { kind: "many", changes } });
+  return save("app_sales_bulk", { targets, change: payload });
 }
 
 export async function leadIds(

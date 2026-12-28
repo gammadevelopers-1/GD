@@ -60,8 +60,6 @@ export type RowTools = {
 type RowProps = RowTools & {
   lead: Person;
   index: number;
-  // Its place in the whole list, not only on this page.
-  place: number;
   picked: boolean;
   starred: boolean;
   options: SalesOptions;
@@ -84,7 +82,6 @@ const clicks = (
 const RowCells = memo(function RowCells({
   lead,
   index,
-  place,
   starred,
   options,
   quick,
@@ -94,10 +91,7 @@ const RowCells = memo(function RowCells({
 }: Omit<RowProps, "picked" | "onPick" | "setBox">) {
   return (
     <>
-      <TableCell className="text-muted-foreground px-0 text-right text-xs tabular-nums first:pl-3">
-        {place.toLocaleString("en-US")}
-      </TableCell>
-      <TableCell data-stay className="w-9 cursor-default pr-0 pl-2">
+      <TableCell data-stay className="w-9 cursor-default px-0">
         <StarButton
           on={starred}
           name={lead.fullName || "this lead"}
@@ -174,7 +168,6 @@ export const LeadRow = memo(function LeadRow({
 export const LeadItem = memo(function LeadItem({
   lead,
   index,
-  place,
   picked,
   starred,
   options,
@@ -192,19 +185,14 @@ export const LeadItem = memo(function LeadItem({
         lead.flag === "no_show" && "bg-bad-faint -mx-3 rounded-xl px-3",
       )}
     >
-      <div className="flex min-w-4 shrink-0 flex-col items-center gap-1.5">
-        {canChange ? (
-          <Checkbox
-            checked={picked}
-            aria-label={`Select ${lead.fullName}`}
-            {...clicks(index, onPick)}
-            className="mt-0.5"
-          />
-        ) : null}
-        <span className="text-muted-foreground text-[11px] leading-4 tabular-nums">
-          {place.toLocaleString("en-US")}
-        </span>
-      </div>
+      {canChange ? (
+        <Checkbox
+          checked={picked}
+          aria-label={`Select ${lead.fullName}`}
+          {...clicks(index, onPick)}
+          className="mt-0.5"
+        />
+      ) : null}
       <div className="min-w-0 flex-1">
         <PersonLink lead={lead} />
         <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 pl-1.5">

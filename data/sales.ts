@@ -26,7 +26,6 @@ import type {
   CampaignRow,
   ImportMatch,
   ImportRun,
-  LeadList,
   MeetingList,
   MeetingTab,
   Person,
@@ -139,7 +138,7 @@ export const getLeads = (
   skip = 0,
   take = PAGE_SIZE,
 ) =>
-  read<LeadList>("app_sales_leads", {
+  read<{ total: number; dormant: number; rows: Person[] }>("app_sales_leads", {
     filters: filtersForDb(filters),
     sort,
     skip,

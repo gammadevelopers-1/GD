@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   useEffect,
@@ -16,13 +17,17 @@ import {
   changeLeads,
   leadIds,
   type BulkChange,
-  type LeadChange,
 } from "@/app/(admin)/sales/actions";
 import { PageBack } from "@/components/admin/page-back";
 import { RowActions } from "@/components/admin/row-actions";
 import { CsvDrop, holdFile } from "@/components/admin/sales/csv-drop";
 import { FilterBar } from "@/components/admin/sales/filter-bar";
-import { Blank, SalesHeading, ToneBadge } from "@/components/admin/sales/parts";
+import {
+  Blank,
+  RING,
+  SalesHeading,
+  ToneBadge,
+} from "@/components/admin/sales/parts";
 import { keepWalk } from "@/components/admin/sales/lead-walk";
 import { PageTurn } from "@/components/admin/sales/pager";
 import { ProfilePicker } from "@/components/admin/sales/profile-picker";
@@ -56,7 +61,6 @@ import {
   FormDialog,
   FormField,
   ConfirmButton,
-  Pills,
 } from "@/components/admin/sales/controls";
 import { Spinner } from "@/components/ui/spinner";
 import { Kbd } from "@/components/ui/kbd";
@@ -68,22 +72,14 @@ import {
   type LeadFilters,
   readSort,
   type LeadSort,
-  SIZE_COOKIE,
 } from "@/lib/sales/filters";
 import {
-  isStage,
   STAGE_LABEL,
-  STAGES,
   TEMPERATURE_LABEL,
   TEMPERATURES,
   type Stage,
 } from "@/lib/sales/stages";
-import type {
-  CampaignRow,
-  Person,
-  SalesOptions,
-  StageCounts,
-} from "@/lib/sales/types";
+import type { CampaignRow, Person, SalesOptions } from "@/lib/sales/types";
 import { cn } from "@/lib/utils";
 
 const MAX_PICK = 10_000;
@@ -97,11 +93,6 @@ const COLUMNS = [
 ] as const;
 
 const count = (value: number) => value.toLocaleString("en-US");
-
-// Remembered on this device, for every campaign.
-function keepSize(value: string) {
-  document.cookie = `${SIZE_COOKIE}=${value}; path=/; max-age=31536000; samesite=lax`;
-}
 
 type Sweep = {
   start: number;
@@ -135,50 +126,11 @@ function SortBy({
   );
 }
 
-// How many leads each stage has. A click shows only that stage.
-function StagePills({
-  path,
-  counts,
-  stage,
-  onChange,
-}: {
-  path: string;
-  counts: StageCounts;
-  stage: Stage | null;
-  onChange: (stage: Stage | null) => void;
-}) {
-  const { goal } = useGoal(path);
-  const aim = goal?.get("stage");
-  const now = goal ? (isStage(aim) ? aim : null) : stage;
-  const all = STAGES.reduce(
-    (sum, item) => sum + (item === "dormant" ? 0 : (counts[item] ?? 0)),
-    0,
-  );
-  return (
-    <div className="mb-3 tabular-nums">
-      <Pills
-        label="Stage"
-        value={now ?? "all"}
-        onChange={(next) => onChange(isStage(next) ? next : null)}
-        options={[
-          { value: "all", label: `All ${count(all)}` },
-          ...STAGES.filter((item) => counts[item] || item === now).map(
-            (item) => ({
-              value: item,
-              label: `${STAGE_LABEL[item]} ${count(counts[item] ?? 0)}`,
-            }),
-          ),
-        ]}
-      />
-    </div>
-  );
-}
-
 export function LeadsScreen({
   campaign,
   leads,
   total,
-  stages,
+  dormant,
   page,
   size,
   sort,
@@ -191,7 +143,7 @@ export function LeadsScreen({
   campaign: CampaignRow;
   leads: Person[];
   total: number;
-  stages: StageCounts;
+  dormant: number;
   page: number;
   size: number;
   sort: LeadSort;
@@ -328,29 +280,12 @@ export function LeadsScreen({
     const text = next.toString();
     return text ? `${path}?${text}` : path;
   };
-  const showStage = (stage: Stage | null) => {
-    const next = filterParams({ ...filters, stage });
-    for (const [key, value] of Object.entries(keep)) next.set(key, value);
-    go(next.size ? `${path}?${next}` : path, true);
-  };
-  const showSize = (value: string) => {
-    keepSize(value);
-    go(link({ size: value }), true);
-  };
 
   const toPage = (to: number) => {
     window.scrollTo({ top: 0 });
     go(link({ page: String(to) }));
   };
 
-  const left = stages.sourced ?? 0;
-  const worked = STAGES.reduce(
-    (sum, stage) =>
-      stage === "sourced" || stage === "dormant"
-        ? sum
-        : sum + (stages[stage] ?? 0),
-    0,
-  );
   const pages = Math.max(1, Math.ceil(total / size));
   const start = (page - 1) * size;
   const all = leads.length > 0 && leads.every((lead) => picked.has(lead.id));
@@ -531,12 +466,21 @@ export function LeadsScreen({
         }
         below={
           <>
-            {count(worked + left)} {worked + left === 1 ? "lead" : "leads"}
-            {worked + left ? (
-              <>
-                , <span className="text-gd-green-ink">{count(worked)}</span>{" "}
-                worked on, {count(left)} left
-              </>
+            {count(total)} {total === 1 ? "lead" : "leads"}
+            {dormant ? (
+              <Link
+                href={link({ stage: "dormant" })}
+                onNavigate={(event) => {
+                  event.preventDefault();
+                  go(link({ stage: "dormant" }));
+                }}
+                className={cn(
+                  "hover:text-foreground ml-3 rounded underline underline-offset-4",
+                  RING,
+                )}
+              >
+                {count(dormant)} dormant
+              </Link>
             ) : null}
           </>
         }
@@ -577,20 +521,13 @@ export function LeadsScreen({
       </SalesHeading>
 
       {leads.length || filtered ? (
-        <StagePills
-          path={path}
-          counts={stages}
-          stage={filters.stage}
-          onChange={showStage}
-        />
-      ) : null}
-      {leads.length || filtered ? (
         <FilterBar
           path={path}
           label={campaign.name}
           filters={filters}
           options={options}
           keep={keep}
+          withStage
           everyone={everyone}
           withCampaign={false}
           end={
@@ -632,10 +569,7 @@ export function LeadsScreen({
                           />
                         </TableHead>
                       ) : null}
-                      <TableHead className="w-9 px-0 first:w-12">
-                        <span className="sr-only">Number</span>
-                      </TableHead>
-                      <TableHead className="w-11 px-0">
+                      <TableHead className="w-9 px-0">
                         <span className="sr-only">Star</span>
                       </TableHead>
                       {COLUMNS.map(([head, width]) => (
@@ -657,7 +591,6 @@ export function LeadsScreen({
                         key={lead.id}
                         lead={lead}
                         index={index}
-                        place={start + index + 1}
                         picked={picked.has(lead.id)}
                         starred={stars.has(lead.id)}
                         options={options}
@@ -676,7 +609,6 @@ export function LeadsScreen({
                     key={lead.id}
                     lead={lead}
                     index={index}
-                    place={start + index + 1}
                     picked={picked.has(lead.id)}
                     starred={stars.has(lead.id)}
                     options={options}
@@ -697,7 +629,7 @@ export function LeadsScreen({
                     label="Leads per page"
                     className="w-auto"
                     value={String(size)}
-                    onChange={showSize}
+                    onChange={(value) => go(link({ size: value }), true)}
                     options={PAGE_SIZES.map((value) => ({
                       value: String(value),
                       label: `${value} per page`,
@@ -838,9 +770,7 @@ export function LeadsScreen({
           canGive={everyone}
           pending={pending}
           onCancel={() => setChanging(false)}
-          onSave={(changes) =>
-            run({ kind: "many", changes }, () => setChanging(false))
-          }
+          onSave={(change) => run(change, () => setChanging(false))}
         />
       </FormDialog>
     </div>
@@ -861,17 +791,14 @@ const BULK_STAGES = [
 // The three updates done every day, in one click.
 const QUICK_STAGES = ["connected", "messaged", "replied"] as const;
 
-// The owner comes last: after that the lead can be someone else's.
 const CHANGES = {
   stage: "Stage",
-  profile: "Our LinkedIn profile",
-  temperature: "Temperature",
   star: "Star",
+  temperature: "Temperature",
+  profile: "Our LinkedIn profile",
   campaign: "Campaign",
   owner: "Owner",
 } as const;
-
-type Kind = keyof typeof CHANGES;
 
 function BulkForm({
   options,
@@ -886,7 +813,7 @@ function BulkForm({
   canGive: boolean;
   pending: boolean;
   onCancel: () => void;
-  onSave: (changes: LeadChange[]) => void;
+  onSave: (change: BulkChange) => void;
 }) {
   const choices = {
     stage: BULK_STAGES.map((stage) => ({
@@ -911,12 +838,13 @@ function BulkForm({
       ? options.team.map(({ id, name }) => ({ value: id, label: name }))
       : [],
   };
-  const kinds = (Object.keys(CHANGES) as Kind[]).filter(
-    (kind) => choices[kind].length || (kind === "profile" && canAdd),
+  const kinds = (Object.keys(CHANGES) as (keyof typeof CHANGES)[]).filter(
+    (item) => choices[item].length || (item === "profile" && canAdd),
   );
-  const [values, setValues] = useState<Partial<Record<Kind, string>>>({});
-  const set = (kind: Kind) => (value: string) =>
-    setValues((before) => ({ ...before, [kind]: value }));
+  const [kind, setKind] = useState<keyof typeof CHANGES>("stage");
+  const [value, setValue] = useState<string>("request_sent");
+  const pick = (next: string) => setValue(next);
+  const adds = kind === "profile" && canAdd;
 
   return (
     <form
@@ -924,53 +852,49 @@ function BulkForm({
       onSubmit={(event) => {
         event.preventDefault();
         onSave(
-          kinds.flatMap((kind): LeadChange[] => {
-            const value = values[kind];
-            if (!value) return [];
-            return kind === "stage"
-              ? [{ kind, value, fields: {} }]
-              : [{ kind, value }];
-          }),
+          kind === "stage" ? { kind, value, fields: {} } : { kind, value },
         );
       }}
     >
       <div className="grid gap-3.5 sm:grid-cols-2">
-        {kinds.map((kind) => {
-          const adds = kind === "profile" && canAdd;
-          return (
-            <FormField
-              key={kind}
-              label={CHANGES[kind]}
-              className={
-                adds || (kind === "stage" && canAdd)
-                  ? "sm:col-span-2"
-                  : undefined
-              }
-            >
-              {adds ? (
-                <ProfilePicker
-                  profiles={options.profiles}
-                  value={values.profile ?? ""}
-                  onChange={set(kind)}
-                />
-              ) : (
-                <Choose
-                  label={CHANGES[kind]}
-                  value={values[kind] ?? ""}
-                  onChange={set(kind)}
-                  options={[
-                    { value: "", label: "No change" },
-                    ...choices[kind],
-                  ]}
-                />
-              )}
-            </FormField>
-          );
-        })}
+        <FormField label="Change">
+          <Choose
+            label="Change"
+            value={kind}
+            onChange={(next) => {
+              const what = next as keyof typeof CHANGES;
+              setKind(what);
+              pick(choices[what][0]?.value ?? "");
+            }}
+            options={kinds.map((item) => ({
+              value: item,
+              label: CHANGES[item],
+            }))}
+          />
+        </FormField>
+        {adds ? null : (
+          <FormField label="To">
+            <Choose
+              label="To"
+              value={value}
+              onChange={(next) => pick(next)}
+              options={choices[kind]}
+            />
+          </FormField>
+        )}
       </div>
+      {adds ? (
+        <FormField label="To">
+          <ProfilePicker
+            profiles={options.profiles}
+            value={value}
+            onChange={pick}
+          />
+        </FormField>
+      ) : null}
       <FormEnd
         pending={pending}
-        disabled={!kinds.some((kind) => values[kind])}
+        disabled={!value}
         label="Change"
         problem={null}
         onCancel={onCancel}

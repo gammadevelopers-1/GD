@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 
 import { LeadsScreen } from "@/components/admin/sales/leads-screen";
@@ -10,13 +9,7 @@ import {
   requireSales,
 } from "@/data/sales";
 import { isUuid } from "@/lib/projects/validation";
-import {
-  readFilters,
-  readPage,
-  readSize,
-  readSort,
-  SIZE_COOKIE,
-} from "@/lib/sales/filters";
+import { readFilters, readPage, readSize, readSort } from "@/lib/sales/filters";
 
 export const metadata: Metadata = { title: "Campaign" };
 
@@ -27,11 +20,10 @@ export default async function CampaignPage({
   params: Promise<{ id: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const [{ id }, query, { access }, jar] = await Promise.all([
+  const [{ id }, query, { access }] = await Promise.all([
     params,
     searchParams,
     requireSales("use", "sales_campaigns"),
-    cookies(),
   ]);
   if (!isUuid(id)) notFound();
   const read = readFilters(query);
@@ -43,7 +35,7 @@ export default async function CampaignPage({
   };
   const sort = readSort(query);
   const page = readPage(query);
-  const size = readSize(query, jar.get(SIZE_COOKIE)?.value);
+  const size = readSize(query);
   const [campaigns, leads, options] = await Promise.all([
     getCampaigns(),
     getLeads({ ...filters, campaign: id }, sort, (page - 1) * size, size),
@@ -57,7 +49,7 @@ export default async function CampaignPage({
       campaign={campaign}
       leads={leads.rows}
       total={leads.total}
-      stages={leads.stages}
+      dormant={leads.dormant}
       page={page}
       size={size}
       sort={sort}

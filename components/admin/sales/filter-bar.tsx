@@ -14,7 +14,10 @@ import {
   type LeadFilters,
 } from "@/lib/sales/filters";
 import {
+  isStage,
   isTemperature,
+  STAGE_LABEL,
+  STAGES,
   TEMPERATURE_LABEL,
   TEMPERATURES,
 } from "@/lib/sales/stages";
@@ -28,6 +31,7 @@ export function FilterBar({
   filters: saved,
   options,
   keep = {},
+  withStage,
   withCampaign = true,
   everyone,
   end,
@@ -37,6 +41,7 @@ export function FilterBar({
   filters: LeadFilters;
   options: SalesOptions;
   keep?: Record<string, string>;
+  withStage?: boolean;
   withCampaign?: boolean;
   // A Super Admin can look at the leads of one person.
   everyone?: boolean;
@@ -87,6 +92,17 @@ export function FilterBar({
             apply({ follow: isFollow(value) ? value : null })
           }
           options={Object.entries(FOLLOWS).map(([id, name]) => ({ id, name }))}
+        />
+      ) : null}
+      {withStage ? (
+        <Choice
+          label="Stage"
+          value={filters.stage}
+          onChange={(value) => apply({ stage: isStage(value) ? value : null })}
+          options={STAGES.map((stage) => ({
+            id: stage,
+            name: STAGE_LABEL[stage],
+          }))}
         />
       ) : null}
       {filters.missed ? (

@@ -41,7 +41,6 @@ export type LeadSort = keyof typeof LEAD_SORTS;
 
 export const PAGE_SIZE = 50;
 export const PAGE_SIZES = [50, 100, 250, 500] as const;
-export const SIZE_COOKIE = "leads_per_page";
 
 export const NO_FILTERS: LeadFilters = {
   search: "",
@@ -83,9 +82,8 @@ export function readSort(params: Params): LeadSort {
   return sort in LEAD_SORTS ? (sort as LeadSort) : "newest";
 }
 
-// The size in the link, or the one picked last time on this device.
-export function readSize(params: Params, saved = "") {
-  const size = Number(first(params.size) || saved);
+export function readSize(params: Params) {
+  const size = Number(first(params.size));
   return (PAGE_SIZES as readonly number[]).includes(size) ? size : PAGE_SIZE;
 }
 
