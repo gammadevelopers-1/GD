@@ -105,6 +105,7 @@ const BAND = "bg-gd-green/20! rounded-none";
 
 // The start and end day are solid green, the days between are light green.
 const RANGE_LOOK = cn(
+  "[&_td_button]:transition-none",
   "[&_[data-selected-single=true]]:bg-gd-green! [&_[data-selected-single=true]]:text-white! [&_[data-selected-single=true]]:font-semibold",
   "[&_[data-range-start=true]]:bg-gd-green! [&_[data-range-start=true]]:text-white! [&_[data-range-start=true]]:font-semibold",
   "[&_[data-range-end=true]]:bg-gd-green! [&_[data-range-end=true]]:text-white! [&_[data-range-end=true]]:font-semibold",
@@ -273,34 +274,37 @@ function Days({
           );
         })}
       </div>
-      <Calendar
-        mode="range"
-        selected={
-          from || to
-            ? {
-                from: parseDate(from ?? to!),
-                to: from && to ? parseDate(to) : undefined,
-              }
-            : undefined
-        }
-        month={month}
-        onMonthChange={setMonth}
-        weekStartsOn={1}
-        onSelect={(_, day) => pick(serialiseDate(day))}
-        onDayMouseEnter={(day) => setNear(serialiseDate(day))}
-        onDayMouseLeave={() => setNear(null)}
-        onDayFocus={(day) => setNear(serialiseDate(day))}
-        onDayBlur={() => setNear(null)}
-        modifiers={near ? { near: parseDate(near)! } : undefined}
-        modifiersClassNames={{ near: NEAR_LOOK }}
-        className={cn("w-full p-0", RANGE_LOOK)}
-        classNames={{
-          root: "w-full",
-          range_start: cn(BAND, "rounded-l-(--cell-radius)"),
-          range_middle: BAND,
-          range_end: cn(BAND, "rounded-r-(--cell-radius)"),
-        }}
-      />
+      {/* Cleared only outside the calendar, the gaps between rows would make it flicker. */}
+      <div onMouseLeave={() => setNear(null)}>
+        <Calendar
+          mode="range"
+          selected={
+            from || to
+              ? {
+                  from: parseDate(from ?? to!),
+                  to: from && to ? parseDate(to) : undefined,
+                }
+              : undefined
+          }
+          month={month}
+          onMonthChange={setMonth}
+          weekStartsOn={1}
+          fixedWeeks
+          onSelect={(_, day) => pick(serialiseDate(day))}
+          onDayMouseEnter={(day) => setNear(serialiseDate(day))}
+          onDayFocus={(day) => setNear(serialiseDate(day))}
+          onDayBlur={() => setNear(null)}
+          modifiers={near ? { near: parseDate(near)! } : undefined}
+          modifiersClassNames={{ near: NEAR_LOOK }}
+          className={cn("w-full p-0", RANGE_LOOK)}
+          classNames={{
+            root: "w-full",
+            range_start: cn(BAND, "rounded-l-(--cell-radius)"),
+            range_middle: BAND,
+            range_end: cn(BAND, "rounded-r-(--cell-radius)"),
+          }}
+        />
+      </div>
     </div>
   );
 }
