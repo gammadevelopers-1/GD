@@ -91,7 +91,7 @@ export function ClientScreen({
         <OnlinePing />
         <div
           data-sales="page"
-          className="bg-background flex h-[calc(100dvh-var(--chat-keyboard,0px))] w-full min-w-0 flex-col"
+          className="flex h-[calc(100dvh-var(--chat-keyboard,0px))] w-full min-w-0 flex-col"
         >
           <header className="flex h-14 shrink-0 items-center gap-2 border-b border-black/[0.07] px-4 sm:px-6">
             <Projects

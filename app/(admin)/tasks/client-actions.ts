@@ -73,6 +73,7 @@ async function sendLink(
       email: client.email,
       id: client.id,
       kind: "client",
+      project: projectId,
     });
     link = `${base.origin}/set-password?${query}`;
     email = projectInviteEmail(letter, link, `${base.origin}/login`);

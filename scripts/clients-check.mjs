@@ -632,6 +632,34 @@ check(
   ],
 );
 
+console.log("\n6b. The page where a client sets a password");
+const logo = `project/${shop}/${CLIENT}.webp`;
+await db.query(
+  "update public.app_work_projects set logo_path = $2 where id = $1",
+  [shop, logo],
+);
+const card = (client, home = null) =>
+  db.transaction(async (tx) => {
+    await tx.exec("set local role anon");
+    const { rows } = await tx.query(
+      "select * from public.app_client_invite_card($1, $2)",
+      [client, home],
+    );
+    return rows;
+  });
+const shopCard = {
+  full_name: "Carla Client",
+  project_name: "Shop",
+  logo_path: logo,
+  logo_dark_path: null,
+};
+check("shows their name and project", await card(CLIENT, shop), [shopCard]);
+check("works without the project in the link", await card(CLIENT), [shopCard]);
+check("another project in the link shows their own", await card(CLIENT, bank), [
+  shopCard,
+]);
+check("a team member id shows nothing", await card(DEV, shop), []);
+
 console.log("\n7. Taking the client off");
 await as(
   OWNER,
