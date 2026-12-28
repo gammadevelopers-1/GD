@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
-import { BackLink } from "@/components/admin/back-link";
+import { PageBack } from "@/components/admin/page-back";
 import { SettingsIndex } from "@/components/admin/profile/settings-index";
 import {
   AppPanel,
@@ -59,9 +59,7 @@ export default async function SettingsPage({
 
   return (
     <div className="mx-auto max-w-6xl">
-      <BackLink href="/settings" className="mb-3">
-        Settings
-      </BackLink>
+      <PageBack href="/settings" label="Settings" />
       <PageHeading title={page.title} />
       <Suspense fallback={<PanelSkeleton lines={4} />}>
         <SettingBody

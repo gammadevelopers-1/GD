@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { SlidersHorizontal } from "lucide-react";
-import { BackLink } from "@/components/admin/back-link";
+import { PageBack } from "@/components/admin/page-back";
 import { ArchiveControl } from "@/components/admin/projects/lifecycle-controls";
 import { ProjectForm } from "@/components/admin/projects/project-form";
 import { requireRole } from "@/data/auth";
@@ -55,9 +55,10 @@ export default async function EditProjectPage({
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
-      <BackLink href={projectTabHref(project.publicId, returnTab)}>
-        {project.name}
-      </BackLink>
+      <PageBack
+        href={projectTabHref(project.publicId, returnTab)}
+        label={project.name}
+      />
 
       <div className="card-surface rounded-2xl border border-black/[0.06] p-5 sm:p-7">
         <span className="bg-gd-panel-dark text-brand grid size-11 place-items-center rounded-xl">

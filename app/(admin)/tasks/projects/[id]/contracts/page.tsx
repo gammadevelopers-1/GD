@@ -5,7 +5,7 @@ import { FileSignature } from "lucide-react";
 import { EmptyState } from "@/components/admin/empty-state";
 import { ContractList } from "@/components/contracts/contract-list";
 import { NewContract } from "@/components/contracts/new-contract";
-import { ProjectCrumb } from "@/components/contracts/project-crumb";
+import { PageBack } from "@/components/admin/page-back";
 import { requireTab } from "@/data/auth";
 import { getContracts } from "@/data/contracts";
 import { getProjectSide } from "@/data/project-clients";
@@ -31,7 +31,7 @@ export default async function ContractsPage({ params }: Props) {
 
   return (
     <div className="mx-auto max-w-6xl">
-      <ProjectCrumb project={project} />
+      <PageBack href={`/tasks/projects/${project.id}`} label={project.name} />
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-display text-foreground text-2xl leading-8 font-semibold tracking-[-0.035em]">
           Contracts

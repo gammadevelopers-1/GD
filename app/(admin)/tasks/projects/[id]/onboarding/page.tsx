@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { OnboardingScreen } from "@/components/admin/work/onboarding-screen";
-import { ProjectCrumb } from "@/components/contracts/project-crumb";
+import { PageBack } from "@/components/admin/page-back";
 import { requireTab } from "@/data/auth";
 import { getOnboarding } from "@/data/onboarding";
 import { getWorkProject } from "@/data/work";
@@ -24,7 +24,7 @@ export default async function OnboardingPage({ params }: Props) {
 
   return (
     <div className="mx-auto max-w-6xl">
-      <ProjectCrumb project={project} />
+      <PageBack href={`/tasks/projects/${project.id}`} label={project.name} />
       <OnboardingScreen projectId={id} me={viewer.id} saved={onboarding} />
     </div>
   );

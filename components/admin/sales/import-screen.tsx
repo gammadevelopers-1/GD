@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, ChevronLeft, ChevronRight } from "lucide-react";
 
 import { checkImport, importLeads } from "@/app/(admin)/sales/actions";
-import { BackLink } from "@/components/admin/back-link";
+import { PageBack } from "@/components/admin/page-back";
 import { Choose, FormField } from "@/components/admin/sales/controls";
 import { CsvDrop, takeFile } from "@/components/admin/sales/csv-drop";
 import {
@@ -229,15 +229,15 @@ export function ImportScreen({
 
   return (
     <div className="mx-auto max-w-6xl">
-      <BackLink
-        className="mb-3"
+      <PageBack
         href={
           campaignId ? `/sales/campaigns/${campaignId}` : "/sales/campaigns"
         }
-      >
-        {options.campaigns.find((item) => item.id === campaignId)?.name ||
-          "Campaigns"}
-      </BackLink>
+        label={
+          options.campaigns.find((item) => item.id === campaignId)?.name ||
+          "Campaigns"
+        }
+      />
       <SalesHeading
         title="Import leads"
         below={

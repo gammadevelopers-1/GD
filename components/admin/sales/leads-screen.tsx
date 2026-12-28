@@ -18,7 +18,7 @@ import {
   leadIds,
   type BulkChange,
 } from "@/app/(admin)/sales/actions";
-import { BackLink } from "@/components/admin/back-link";
+import { PageBack } from "@/components/admin/page-back";
 import { RowActions } from "@/components/admin/row-actions";
 import { CsvDrop, holdFile } from "@/components/admin/sales/csv-drop";
 import { FilterBar } from "@/components/admin/sales/filter-bar";
@@ -456,9 +456,7 @@ export function LeadsScreen({
 
   return (
     <div className="mx-auto max-w-6xl">
-      <BackLink href="/sales/campaigns" className="mb-3">
-        Campaigns
-      </BackLink>
+      <PageBack href="/sales/campaigns" label="Campaigns" />
       <SalesHeading
         title={campaign.name || "Untitled campaign"}
         note={

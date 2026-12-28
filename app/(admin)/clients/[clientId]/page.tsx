@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { FolderKanban } from "lucide-react";
-import { BackLink } from "@/components/admin/back-link";
+import { PageBack } from "@/components/admin/page-back";
 import { AccountsPanel } from "@/components/admin/clients/accounts-panel";
 import { ContactsPanel } from "@/components/admin/clients/contacts-panel";
 import { CompanyPanel } from "@/components/admin/clients/company-panel";
@@ -26,9 +26,7 @@ export default async function ClientRecordPage({
 
   return (
     <div className="mx-auto max-w-[1100px]">
-      <BackLink href="/clients" className="mb-4">
-        All clients
-      </BackLink>
+      <PageBack href="/clients" label="All clients" />
 
       <PageHeading title={client.name} />
 

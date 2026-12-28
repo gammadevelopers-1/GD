@@ -93,7 +93,6 @@ export function LeadRowsSkeleton({ rows = 10 }: { rows?: number }) {
 export function LeadsSkeleton() {
   return (
     <div className="mx-auto max-w-6xl">
-      <Bar className="mb-3 h-4 w-24" />
       <Skeleton className="mb-2 h-8 w-64 max-w-full" />
       <Bar className="mb-7 w-20" />
       <div className="mb-5 flex flex-wrap gap-2">
@@ -110,8 +109,7 @@ export function LeadsSkeleton() {
 export function PersonSkeleton() {
   return (
     <Waiting className="mx-auto max-w-6xl">
-      <div className="mb-3 flex h-9 items-center justify-between md:h-8">
-        <Bar className="h-4 w-32" />
+      <div className="mb-3 flex h-9 items-center justify-end md:h-8">
         <Skeleton className="h-9 w-40 md:h-8" />
       </div>
       <div
@@ -305,7 +303,6 @@ export function PipelineSkeleton() {
 export function ImportSkeleton() {
   return (
     <div className="mx-auto max-w-6xl">
-      <Bar className="mb-3 h-4 w-24" />
       <SalesHeading title="Import leads" />
       <Waiting>
         <Skeleton className="h-72 rounded-2xl" />

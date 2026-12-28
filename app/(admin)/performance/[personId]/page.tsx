@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 
-import { BackLink } from "@/components/admin/back-link";
+import { PageBack } from "@/components/admin/page-back";
 import { HowItWorks } from "@/components/admin/performance/parts";
 import { PersonReport } from "@/components/admin/performance/person-report";
 import { WeekNav } from "@/components/admin/performance/week-nav";
@@ -40,9 +40,7 @@ export default async function PersonPerformancePage({
 
   return (
     <div className="mx-auto max-w-6xl">
-      <BackLink href={reportHref(week)} className="mb-5">
-        Performance
-      </BackLink>
+      <PageBack href={reportHref(week)} label="Performance" />
       <div className="mb-5 flex flex-wrap items-center gap-3">
         <Face big name={person.name} photo={person.photo} className="size-10" />
         <h1 className="font-display min-w-0 flex-1 truncate text-2xl leading-8 font-semibold tracking-[-0.035em]">

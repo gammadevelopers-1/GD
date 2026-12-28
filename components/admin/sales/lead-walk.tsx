@@ -7,7 +7,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 
 import { WaitIcon } from "@/components/admin/link-wait";
 import { useArrowKeys } from "@/components/admin/sales/nav";
-import { BackLink } from "@/components/admin/back-link";
+import { PageBack } from "@/components/admin/page-back";
 import { Button } from "@/components/ui/button";
 
 export type Walk = {
@@ -90,10 +90,11 @@ export function LeadWalk({
     );
 
   return (
-    <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-      <BackLink href={walk?.back ?? back.href}>
-        {walk?.label ?? back.label}
-      </BackLink>
+    <div className="mb-3 flex flex-wrap items-center justify-end gap-x-4 gap-y-1">
+      <PageBack
+        href={walk?.back ?? back.href}
+        label={walk?.label ?? back.label}
+      />
       <div className="flex items-center gap-2">
         {walk ? (
           <nav aria-label="Leads" className="mr-1 flex items-center">

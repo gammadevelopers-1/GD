@@ -1,7 +1,7 @@
 "use client";
 
 import { useSelectedLayoutSegment } from "next/navigation";
-import { BackLink } from "@/components/admin/back-link";
+import { PageBack } from "@/components/admin/page-back";
 import { ProjectTabs } from "@/components/admin/projects/project-tabs";
 
 // The frame every project tab sits inside. It lives in the layout, so switching
@@ -28,9 +28,7 @@ export function ProjectShell({
 
   return (
     <div className="mx-auto max-w-[1480px]">
-      <BackLink href="/projects" className="mb-4">
-        All projects
-      </BackLink>
+      <PageBack href="/projects" label="All projects" />
 
       <div>
         <section className="panel-dark overflow-hidden rounded-[20px] border border-black/[0.07] text-white">

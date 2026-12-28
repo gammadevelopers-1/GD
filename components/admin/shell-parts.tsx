@@ -3,6 +3,7 @@
 import type { LucideIcon } from "lucide-react";
 
 import { WaitIcon } from "@/components/admin/link-wait";
+import { TopBack } from "@/components/admin/page-back";
 import { SidebarLink } from "@/components/admin/sidebar-link";
 import {
   Sidebar,
@@ -102,6 +103,7 @@ export function PageFrame({
           <SidebarTrigger className="size-10 text-black/60 hover:text-black md:size-8" />
           {light}
         </span>
+        <TopBack />
         {start}
         <div className="-mr-2 ml-auto flex shrink-0 items-center md:mr-0 md:gap-1.5">
           {icons}

@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 
-import { BackLink } from "@/components/admin/back-link";
+import { PageBack } from "@/components/admin/page-back";
 import { PortfolioItemScreen } from "@/components/admin/company/portfolio-item";
 import { requireTab } from "@/data/auth";
 import { getPortfolio, getPortfolioFiles } from "@/data/company";
@@ -24,9 +24,7 @@ export default async function PortfolioItemPage({
 
   return (
     <div className="mx-auto max-w-6xl">
-      <BackLink href="/portfolio" className="mb-4">
-        Portfolio
-      </BackLink>
+      <PageBack href="/portfolio" label="Portfolio" />
       <PortfolioItemScreen item={{ ...item, files }} me={viewer.id} />
     </div>
   );

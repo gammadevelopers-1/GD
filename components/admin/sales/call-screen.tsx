@@ -18,7 +18,7 @@ import {
   saveTranscript,
 } from "@/app/(admin)/sales/actions";
 import { HoverLink, WaitIcon } from "@/components/admin/link-wait";
-import { BackLink } from "@/components/admin/back-link";
+import { PageBack } from "@/components/admin/page-back";
 import { ask } from "@/components/admin/sales/ask";
 import { CancelDialog } from "@/components/admin/sales/cancel-dialog";
 import { DocBox } from "@/components/admin/sales/doc-box";
@@ -86,16 +86,15 @@ export function CallScreen({
 
   return (
     <div className="mx-auto max-w-6xl">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-        <BackLink
+      <div className="mb-3 flex flex-wrap items-center justify-end gap-x-4 gap-y-1">
+        <PageBack
           href={
             calendar.see
               ? `/sales/calendar?date=${dayKey(call.startsAt, timezone)}`
               : `/sales/people/${call.personId}`
           }
-        >
-          {calendar.see ? "Calendar" : call.name || "Lead"}
-        </BackLink>
+          label={calendar.see ? "Calendar" : call.name || "Lead"}
+        />
         <div className="flex items-center gap-2">
           <Button asChild variant="outline" size="lg">
             <HoverLink href={`/sales/people/${call.personId}`} mark={false}>

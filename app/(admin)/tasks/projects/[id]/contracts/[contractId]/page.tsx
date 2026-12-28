@@ -17,7 +17,7 @@ import {
 } from "@/components/contracts/contract-parts";
 import { ContractDraft } from "@/components/contracts/contract-draft";
 import { RenameContract } from "@/components/contracts/new-contract";
-import { BackLink } from "@/components/contracts/project-crumb";
+import { PageBack } from "@/components/admin/page-back";
 import { SendToSign, StartRevision } from "@/components/contracts/team-buttons";
 import { DocView } from "@/components/portal/doc-view";
 import { Button } from "@/components/ui/button";
@@ -65,9 +65,10 @@ export default async function ContractPage({ params, searchParams }: Props) {
   return (
     <div className="mx-auto max-w-6xl">
       <PageAlerts path={href} news={newest.status + newest.signState} />
-      <BackLink href={`/tasks/projects/${id}/contracts`}>
-        {contract.projectName} contracts
-      </BackLink>
+      <PageBack
+        href={`/tasks/projects/${id}/contracts`}
+        label={`${contract.projectName} contracts`}
+      />
       <ContractHeading title={contract.title} revision={shown} side="team">
         <RenameContract id={contract.id} title={contract.title} />
         <ContractFiles revision={shown} />

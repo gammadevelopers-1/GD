@@ -1,6 +1,6 @@
 "use client";
 
-import { BackLink } from "@/components/admin/back-link";
+import { PageBack } from "@/components/admin/page-back";
 import { useActionState } from "react";
 import { AlertCircle, Check, Loader2 } from "lucide-react";
 
@@ -78,8 +78,8 @@ export function CaseStudyForm({
     <form action={action} className="space-y-5">
       {id ? <input type="hidden" name="id" value={id} /> : null}
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <BackLink href="/cms">All case studies</BackLink>
+      <div className="flex flex-wrap items-center justify-end gap-3">
+        <PageBack href="/cms" label="All case studies" />
 
         <div className="flex items-center gap-3">
           {state.status === "error" ? (

@@ -1,3 +1,11 @@
+import { PageBack } from "@/components/admin/page-back";
 import { PersonSkeleton } from "@/components/admin/sales/skeletons";
 
-export default PersonSkeleton;
+export default function Loading() {
+  return (
+    <>
+      <PageBack href="/sales/meetings" label="Meetings" />
+      <PersonSkeleton />
+    </>
+  );
+}

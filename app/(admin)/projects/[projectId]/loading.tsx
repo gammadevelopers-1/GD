@@ -1,3 +1,4 @@
+import { PageBack } from "@/components/admin/page-back";
 import { HeroSkeleton } from "@/components/admin/projects/hero-skeleton";
 import { PanelSkeleton } from "@/components/admin/skeletons";
 
@@ -6,9 +7,8 @@ import { PanelSkeleton } from "@/components/admin/skeletons";
 export default function ProjectWorkspaceLoading() {
   return (
     <div className="mx-auto max-w-[1480px]" aria-busy role="status">
+      <PageBack href="/projects" label="All projects" />
       <span className="sr-only">Loading project</span>
-
-      <span className="mb-4 block h-3 w-24 animate-pulse rounded bg-black/[0.05]" />
 
       <section className="panel-dark overflow-hidden rounded-[20px] border border-black/[0.07]">
         <HeroSkeleton />

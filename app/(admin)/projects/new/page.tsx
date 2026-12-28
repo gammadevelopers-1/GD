@@ -1,5 +1,5 @@
 import { FolderPlus } from "lucide-react";
-import { BackLink } from "@/components/admin/back-link";
+import { PageBack } from "@/components/admin/page-back";
 import { ProjectForm } from "@/components/admin/projects/project-form";
 import { requireRole } from "@/data/auth";
 import { getProjectFormOptions } from "@/data/project-detail";
@@ -29,9 +29,7 @@ export default async function NewProjectPage() {
 
   return (
     <div className="mx-auto max-w-3xl">
-      <BackLink href="/projects" className="mb-5">
-        Projects
-      </BackLink>
+      <PageBack href="/projects" label="Projects" />
 
       <div className="card-surface rounded-2xl border border-black/[0.06] p-5 sm:p-7">
         <span className="bg-gd-panel-dark text-brand grid size-11 place-items-center rounded-xl">

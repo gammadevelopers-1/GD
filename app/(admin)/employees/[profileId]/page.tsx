@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { AttendanceButton } from "@/components/admin/attendance/attendance-dialog";
-import { BackLink } from "@/components/admin/back-link";
+import { PageBack } from "@/components/admin/page-back";
 import { EmployeeForm } from "@/components/admin/employees/employee-form";
 import { EmployeeFiles, SalaryFiles } from "@/components/admin/employees/files";
 import { MemberActions } from "@/components/admin/team/member-actions";
@@ -63,9 +63,7 @@ export default async function EmployeePage({
 
   return (
     <div className="mx-auto max-w-6xl">
-      <BackLink href="/employees" className="mb-4">
-        Employees
-      </BackLink>
+      <PageBack href="/employees" label="Employees" />
 
       <div className="mb-5 flex flex-wrap items-center gap-x-3.5 gap-y-3">
         <Face member={employee} className="size-12" />
