@@ -360,11 +360,13 @@ const names = async () =>
       "select name from public.app_company_tags order by created_at",
     )
   ).map((row) => row.name);
-check("his four are there, then his own", await names(), [
+check("his six are there, then his own", await names(), [
   "Employee",
   "Client",
   "Legal",
   "Bank",
+  "Salaries",
+  "Operations",
   "Tax",
 ]);
 check(
