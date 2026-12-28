@@ -63,9 +63,11 @@ export type WorkPerson = {
 };
 // logo: the picture's public address, or null for the first letter.
 // logoDark: the one for dark mode; without it dark mode shows logo.
+// code: starts the IDs of its tasks, like DT in DT-12.
 export type WorkProject = {
   id: string;
   name: string;
+  code?: string;
   logo?: string | null;
   logoDark?: string | null;
 };
@@ -75,7 +77,9 @@ export const NO_PROJECT = "none";
 
 export type WorkTask = {
   id: string;
+  // number is in its link, code is what people read.
   number: number;
+  code: string;
   title: string;
   projectId: string | null;
   projectName: string | null;
@@ -102,8 +106,27 @@ export type { ChatMessage as TaskMessage } from "@/lib/chat/messages";
 
 export type Account = { id: string; name: string };
 
-export function taskCode(number: number) {
-  return `T-${number}`;
+// T is for tasks without a project.
+export const NO_PROJECT_CODE = "T";
+export const PROJECT_CODE_MAX = 6;
+
+export const cleanProjectCode = (text: string) =>
+  text
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, "")
+    .slice(0, PROJECT_CODE_MAX);
+
+export const isProjectCode = (code: string) =>
+  /^[A-Z][A-Z0-9]{0,5}$/.test(code) && code !== NO_PROJECT_CODE;
+
+// "DT-12", "dt12" and "T-12".
+export function readTaskCode(text: string) {
+  const match =
+    /^\s*([a-z][a-z0-9]{0,5})\s*-\s*(\d{1,9})\s*$/i.exec(text) ??
+    /^\s*([a-z]{1,6})(\d{1,9})\s*$/i.exec(text);
+  return match
+    ? { code: match[1].toUpperCase(), number: Number(match[2]) }
+    : null;
 }
 
 // ISO weeks: Monday to Sunday, week 1 holds the year's first Thursday.

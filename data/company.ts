@@ -1,9 +1,15 @@
 import "server-only";
 
 import type { CompanyDocument, PortfolioItem } from "@/lib/company/files";
-import type { MoneyEntry, MoneyTotals } from "@/lib/company/money";
-import type { PlanCard } from "@/lib/company/plan";
-import { lastDay } from "@/lib/attendance/days";
+import type {
+  Currency,
+  MoneyEntry,
+  MoneyKind,
+  MoneySum,
+  MoneyTotals,
+} from "@/lib/company/money";
+import type { PlanCard, PlanName, PlanSpan } from "@/lib/company/plan";
+import { tagsOf, type Tags } from "@/lib/company/tags";
 import { createClient } from "@/lib/supabase/server";
 
 type Row = Record<string, unknown>;
@@ -19,63 +25,125 @@ function rowsOf(
   return (data ?? []) as Row[];
 }
 
-// The ideas and the weeks on the board.
-export async function getPlanCards(weeks: string[]): Promise<PlanCard[]> {
+// The ideas and the columns on the board, what they are called, and with the days
+// also the cards of that week.
+export async function getPlan(
+  span: PlanSpan,
+  columns: string[],
+  sprint: string | null,
+): Promise<{
+  cards: PlanCard[];
+  sprintCards: PlanCard[];
+  names: PlanName[];
+}> {
   const supabase = await createClient();
-  const rows = rowsOf(
-    "Planning",
-    await supabase
+  const cards = () =>
+    supabase
       .from("app_plan_cards")
-      .select("id, title, week, position")
-      .or(`week.is.null,week.in.(${weeks.join(",")})`)
+      .select("id, title, span, week, position, priority")
       .order("position")
-      .order("created_at"),
-  );
-  return rows.map((row) => ({
+      .order("created_at");
+  const [mine, week, names] = await Promise.all([
+    cards()
+      .eq("span", span)
+      .or(`week.is.null,week.in.(${columns.join(",")})`),
+    sprint ? cards().eq("span", "week").eq("week", sprint) : null,
+    supabase
+      .from("app_plan_names")
+      .select("starts, name")
+      .eq("span", sprint ? "week" : span)
+      .in("starts", sprint ? [sprint] : columns),
+  ]);
+  const toCard = (row: Row): PlanCard => ({
     id: text(row.id),
     title: text(row.title),
+    span: row.span as PlanSpan,
     week: row.week ? text(row.week) : null,
     position: Number(row.position),
-  }));
+    priority: row.priority as PlanCard["priority"],
+  });
+  return {
+    cards: rowsOf("Planning", mine).map(toCard),
+    sprintCards: week ? rowsOf("Planning", week).map(toCard) : [],
+    names: rowsOf("Planning", names).map((row) => ({
+      starts: text(row.starts),
+      name: text(row.name),
+    })),
+  };
 }
+
+// The API gives 1000 rows at most.
+export const MONEY_ROWS = 1000;
 
 const toEntry = (row: Row): MoneyEntry => ({
   id: text(row.id),
   kind: row.kind as MoneyEntry["kind"],
   title: text(row.title),
   amount: Number(row.amount),
+  currency: row.currency as MoneyEntry["currency"],
   day: text(row.day),
+  tags: (row.tags ?? []) as string[],
 });
 
-export async function getMoney(month: string) {
+export async function getMoney(
+  range: { from: string; to: string } | null,
+  tag: string | null,
+) {
   const supabase = await createClient();
-  const columns = "id, kind, title, amount, day";
-  const [totals, inMonth, pending] = await Promise.all([
-    supabase.rpc("app_money_totals", { month: `${month}-01` }),
-    supabase
+  const list = () => {
+    const query = supabase
       .from("app_money")
-      .select(columns)
-      .neq("kind", "pending")
-      .gte("day", `${month}-01`)
-      .lte("day", lastDay(month))
+      .select("id, kind, title, amount, currency, day, tags");
+    return tag ? query.contains("tags", [tag]) : query;
+  };
+  const sums = (of: string | null) =>
+    supabase.rpc("app_money_sums", {
+      first_day: range?.from ?? null,
+      last_day: range?.to ?? null,
+      tag: of,
+    });
+  const done = list().neq("kind", "pending");
+  const [all, tagged, settings, entries, pending] = await Promise.all([
+    sums(null),
+    tag ? sums(tag) : null,
+    supabase
+      .from("app_money_settings")
+      .select("rate, start_pkr, start_usd")
+      .single(),
+    (range ? done.gte("day", range.from).lte("day", range.to) : done)
       .order("day", { ascending: false })
-      .order("created_at", { ascending: false }),
-    supabase
-      .from("app_money")
-      .select(columns)
-      .eq("kind", "pending")
-      .order("day")
-      .order("created_at"),
+      .order("created_at", { ascending: false })
+      .limit(MONEY_ROWS),
+    list().eq("kind", "pending").order("day").order("created_at"),
   ]);
-  const sums = rowsOf("Finances", totals)[0] ?? {};
+  if (settings.error) throw new Error("Finances could not be loaded.");
+  const { rate, start_pkr, start_usd } = settings.data;
+
+  const everything = rowsOf("Finances", all);
+  const shown = tagged ? rowsOf("Finances", tagged) : everything;
+  const add = (
+    rows: Row[],
+    kind: MoneyKind,
+    inRange: boolean,
+    start: MoneySum = { PKR: 0, USD: 0 },
+  ) =>
+    rows
+      .filter((row) => row.kind === kind && (!inRange || row.in_range))
+      .reduce<MoneySum>((sum, row) => {
+        const currency = row.currency as Currency;
+        return { ...sum, [currency]: sum[currency] + Number(row.total) };
+      }, start);
   return {
     totals: {
-      balance: Number(sums.balance ?? 0),
-      pending: Number(sums.pending ?? 0),
-      earned: Number(sums.earned ?? 0),
-      spent: Number(sums.spent ?? 0),
+      start: { PKR: Number(start_pkr), USD: Number(start_usd) },
+      income: add(everything, "income", false),
+      expense: add(everything, "expense", false),
+      pending: add(shown, "pending", false),
+      earned: add(shown, "income", true),
+      spent: add(shown, "expense", true),
     } satisfies MoneyTotals,
-    entries: rowsOf("Finances", inMonth).map(toEntry),
+    rate: Number(rate),
+    entries: rowsOf("Finances", entries).map(toEntry),
     pending: rowsOf("Finances", pending).map(toEntry),
   };
 }
@@ -134,13 +202,23 @@ export async function getCompanyDocuments(): Promise<CompanyDocument[]> {
   }));
 }
 
-export async function getCompanyTags(): Promise<string[]> {
+// Every project is a tag by its name. "own" are the ones people made themselves.
+export async function getProjectTags(): Promise<string[]> {
   const supabase = await createClient();
-  const rows = rowsOf(
-    "Tags",
-    await supabase.from("app_company_tags").select("name").order("created_at"),
+  const { data } = await supabase.rpc("app_project_tags");
+  return (data ?? []) as string[];
+}
+
+export async function getCompanyTags(): Promise<Tags> {
+  const supabase = await createClient();
+  const [projects, saved] = await Promise.all([
+    getProjectTags(),
+    supabase.from("app_company_tags").select("name").order("created_at"),
+  ]);
+  return tagsOf(
+    projects,
+    rowsOf("Tags", saved).map((row) => text(row.name)),
   );
-  return rows.map((row) => text(row.name));
 }
 
 const SEARCH_LIMIT = 6;

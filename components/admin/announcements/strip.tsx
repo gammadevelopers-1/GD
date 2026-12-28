@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { BellRing } from "lucide-react";
+import { Megaphone } from "lucide-react";
 
 import { readAnnouncement } from "@/app/(admin)/announcements/actions";
 import { Button } from "@/components/ui/button";
@@ -32,7 +32,7 @@ export function AnnouncementStrip({
       aria-label="Announcement"
       className="text-gd-ink fixed inset-x-0 top-0 z-50 flex h-(--notice) items-center gap-3 bg-(--announcement) px-4"
     >
-      <BellRing className="size-4 shrink-0" />
+      <Megaphone className="size-4 shrink-0" />
       <Link
         href={`/announcements#${first.id}`}
         className={cn(

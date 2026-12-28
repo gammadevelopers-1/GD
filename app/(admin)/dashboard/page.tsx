@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { LayoutDashboard, Video } from "lucide-react";
+import { AnnouncementsToday } from "@/components/admin/announcements/today";
 import { DashboardBodySkeleton } from "@/components/admin/dashboard-skeleton";
 import { DashboardNotes } from "@/components/admin/dashboard-notes";
 import { DashboardTasks } from "@/components/admin/dashboard-tasks";
@@ -63,6 +64,7 @@ async function DashboardBody({ viewer }: { viewer: Viewer }) {
 
   return (
     <div className="space-y-5">
+      <AnnouncementsToday />
       {next || tasks || canSee(viewer, "chat") ? null : (
         <EmptyState
           icon={LayoutDashboard}

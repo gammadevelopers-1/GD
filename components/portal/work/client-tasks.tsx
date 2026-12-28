@@ -1,20 +1,23 @@
 "use client";
 
 import { useState } from "react";
-import { ListChecks } from "lucide-react";
+import { ListChecks, Search, X } from "lucide-react";
 
 import { EmptyState } from "@/components/admin/empty-state";
-import { WeekView } from "@/components/portal/work/week-view";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { PANEL, TONE_SOFT } from "@/lib/admin-ui";
-import { CLIENT_TASK_ORDER, type ClientTask } from "@/lib/clients/work";
-import { cn } from "@/lib/utils";
+import { Choose } from "@/components/admin/sales/controls";
 import {
-  dayLabel,
-  TASK_STATUS_LABEL,
-  TASK_STATUS_TONE,
-  type TaskStatus,
-} from "@/lib/work/tasks";
+  DateRangePicker,
+  type DayRange,
+} from "@/components/admin/work/date-range";
+import { ClientTaskTable } from "@/components/portal/work/client-task-table";
+import { Button } from "@/components/ui/button";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+} from "@/components/ui/input-group";
+import type { ClientTask } from "@/lib/clients/work";
+import { TASK_STATUS_LABEL, TASK_STATUSES } from "@/lib/work/tasks";
 
 export function ClientTasks({
   tasks,
@@ -23,104 +26,113 @@ export function ClientTasks({
   tasks: ClientTask[];
   today: string;
 }) {
-  const [view, setView] = useState<"all" | "weeks">("all");
-  const [status, setStatus] = useState<TaskStatus | "all">("all");
-  const shown = tasks
-    .filter((task) => status === "all" || task.status === status)
-    .sort(
-      (a, b) =>
-        CLIENT_TASK_ORDER.indexOf(a.status) -
-          CLIENT_TASK_ORDER.indexOf(b.status) || b.date.localeCompare(a.date),
-    );
-  const count = (wanted: TaskStatus) =>
-    tasks.filter((task) => task.status === wanted).length;
+  const [range, setRange] = useState<DayRange>(null);
+  const [person, setPerson] = useState("");
+  const [status, setStatus] = useState("");
+  const [words, setWords] = useState("");
+  const wanted = words.trim().toLowerCase();
+  const shown = tasks.filter(
+    (task) =>
+      (!range || (task.date >= range.from && task.date <= range.to)) &&
+      (!person || task.personName === person) &&
+      (!status || task.status === status) &&
+      `${task.code} ${task.title}`.toLowerCase().includes(wanted),
+  );
+  const done = shown.filter((task) => task.status === "done").length;
+  const names = [...new Set(tasks.flatMap((task) => task.personName ?? []))];
+  names.sort((a, b) => a.localeCompare(b));
+  const filtered = Boolean(range || person || status || wanted);
 
   return (
-    <>
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-display text-foreground text-2xl leading-8 font-semibold tracking-[-0.035em]">
+    <div className="space-y-4">
+      <div>
+        <h1 className="font-display text-foreground text-2xl leading-7 font-semibold tracking-[-0.035em]">
           Tasks
         </h1>
-        <Tabs
-          value={view}
-          onValueChange={(next) => setView(next as typeof view)}
-          className="max-sm:w-full"
-        >
-          <TabsList className="max-md:h-11! max-sm:w-full">
-            <TabsTrigger value="all">All tasks</TabsTrigger>
-            <TabsTrigger value="weeks">Week by week</TabsTrigger>
-          </TabsList>
-        </Tabs>
+        <p className="text-muted-foreground mt-0.5 text-[13px] tabular-nums">
+          {shown.length === 1 ? "1 task" : `${shown.length} tasks`}, {done} done
+        </p>
       </div>
 
-      {view === "weeks" ? (
-        <WeekView tasks={tasks} today={today} heading="h2" />
-      ) : tasks.length ? (
-        <>
-          <div className="mb-3 overflow-x-auto">
-            <Tabs
-              value={status}
-              onValueChange={(next) => setStatus(next as typeof status)}
-            >
-              <TabsList className="max-md:h-11!">
-                <TabsTrigger value="all">
-                  All <Count>{tasks.length}</Count>
-                </TabsTrigger>
-                {CLIENT_TASK_ORDER.filter(count).map((item) => (
-                  <TabsTrigger key={item} value={item}>
-                    {TASK_STATUS_LABEL[item]} <Count>{count(item)}</Count>
-                  </TabsTrigger>
-                ))}
-              </TabsList>
-            </Tabs>
-          </div>
-          <ul
-            className={cn(
-              PANEL,
-              "divide-y divide-black/[0.06] overflow-hidden rounded-2xl bg-white",
-            )}
+      <section
+        data-sales
+        aria-label="Filters"
+        className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center"
+      >
+        <DateRangePicker
+          className="col-span-2 h-9 sm:w-auto md:h-8"
+          range={range}
+          today={today}
+          onChange={setRange}
+        />
+        <Choose
+          label="Person"
+          className="sm:w-auto"
+          value={person}
+          onChange={setPerson}
+          options={[
+            { value: "", label: "Everyone" },
+            ...names.map((name) => ({ value: name, label: name })),
+          ]}
+        />
+        <Choose
+          label="Status"
+          className="sm:w-auto"
+          value={status}
+          onChange={setStatus}
+          options={[
+            { value: "", label: "Any status" },
+            ...TASK_STATUSES.map((item) => ({
+              value: item,
+              label: TASK_STATUS_LABEL[item],
+            })),
+          ]}
+        />
+        <InputGroup className="col-span-2 h-9 bg-white sm:w-56 md:h-8">
+          <InputGroupAddon>
+            <Search />
+          </InputGroupAddon>
+          <InputGroupInput
+            type="search"
+            aria-label="Search tasks"
+            placeholder="Search tasks"
+            value={words}
+            maxLength={100}
+            onChange={(event) => setWords(event.target.value)}
+          />
+        </InputGroup>
+        {filtered ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="lg"
+            className="max-sm:justify-self-start"
+            onClick={() => {
+              setRange(null);
+              setPerson("");
+              setStatus("");
+              setWords("");
+            }}
           >
-            {shown.map((task) => (
-              <li
-                key={task.id}
-                className="flex items-center gap-4 px-4 py-3 text-sm sm:px-5"
-              >
-                <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-                  <span className="font-medium">{task.title}</span>
-                  <span className="text-muted-foreground block text-xs tabular-nums sm:hidden">
-                    {dayLabel(task.date)}
-                  </span>
-                </span>
-                <span className="text-muted-foreground shrink-0 text-[13px] tabular-nums max-sm:hidden">
-                  {dayLabel(task.date)}
-                </span>
-                <span className="flex shrink-0 justify-end sm:w-24">
-                  <span
-                    className={cn(
-                      "rounded-full border px-2 py-0.5 text-[11px] font-medium whitespace-nowrap",
-                      TONE_SOFT[TASK_STATUS_TONE[task.status]],
-                    )}
-                  >
-                    {TASK_STATUS_LABEL[task.status]}
-                  </span>
-                </span>
-              </li>
-            ))}
-          </ul>
-        </>
+            <X className="size-3.5" />
+            Clear
+          </Button>
+        ) : null}
+      </section>
+
+      {shown.length ? (
+        <ClientTaskTable tasks={shown} />
       ) : (
         <EmptyState
           icon={ListChecks}
-          title="No tasks yet"
-          description="Everything the team works on for you shows up here."
+          title={filtered ? "No tasks match" : "No tasks yet"}
+          description={
+            filtered
+              ? "Try other dates, person or status."
+              : "Everything the team works on for you shows up here."
+          }
         />
       )}
-    </>
+    </div>
   );
 }
-
-const Count = ({ children }: { children: React.ReactNode }) => (
-  <span className="text-muted-foreground font-normal tabular-nums">
-    {children}
-  </span>
-);

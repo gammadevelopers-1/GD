@@ -21,10 +21,12 @@ export function formatDateShort(value: string | null) {
 }
 
 export function formatMoney(amount: number, currency: "PKR" | "USD") {
-  return new Intl.NumberFormat("en-US", {
+  // 5,00,000 everywhere, for dollars too.
+  return new Intl.NumberFormat("en-IN", {
     style: "currency",
     currency,
-    maximumFractionDigits: 0,
+    minimumFractionDigits: Number.isInteger(amount) ? 0 : 2,
+    maximumFractionDigits: Number.isInteger(amount) ? 0 : 2,
   }).format(amount);
 }
 

@@ -12,7 +12,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { FOCUS_RING } from "@/lib/admin-ui";
 import { cn } from "@/lib/utils";
 
-function TagChip({
+export function TagChip({
   on,
   onClick,
   children,

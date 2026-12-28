@@ -1,7 +1,6 @@
 import type { ChatFile } from "@/lib/chat/messages";
 
 export const COMPANY_FILES_BUCKET = "app-company-files";
-export const COMPANY_FILE_MAX = 50 * 1024 * 1024;
 export const COMPANY_FILES_AT_ONCE = 20;
 
 // The folder is also the tab that opens it.

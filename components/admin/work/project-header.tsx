@@ -3,22 +3,26 @@
 import { usePathname, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import {
+  Banknote,
+  BookOpen,
   CalendarPlus,
   FileSignature,
   FolderOpen,
   Handshake,
   MessagesSquare,
+  MoreHorizontal,
   Pencil,
   Trash2,
 } from "lucide-react";
 
-import { AheadLink } from "@/components/admin/ahead";
-import { WriteOnly } from "@/components/admin/can-change";
+import { useCanChange, WriteOnly } from "@/components/admin/can-change";
 import {
   MeetingDialog,
   type ProjectMeetings,
 } from "@/components/admin/clients/meeting-dialog";
+import { PaymentsDialog } from "@/components/admin/clients/payments-dialog";
 import { UnreadCount } from "@/components/admin/nav-count";
+import { ICON_TOOL, IconTool } from "@/components/admin/icon-tool";
 import { PageAlerts } from "@/components/admin/page-alerts";
 import {
   ClientDialog,
@@ -34,10 +38,12 @@ import {
 import { ProjectLogo } from "@/components/admin/work/project-logo";
 import { Button } from "@/components/ui/button";
 import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import type { ClientPayment } from "@/lib/clients/payments";
 import type { ProjectClient } from "@/lib/clients/work";
 import type { WorkProject } from "@/lib/work/tasks";
 
@@ -53,6 +59,8 @@ export function ProjectHeader({
   chat,
   meetings,
   contracts,
+  payments,
+  stats,
   action,
 }: {
   project: WorkProject;
@@ -67,13 +75,17 @@ export function ProjectHeader({
   meetings: ProjectMeetings | null;
   // Contracts can be written before the client is invited.
   contracts: boolean;
+  // Payment reminders. null for everyone but the Super Admin.
+  payments: ClientPayment[] | null;
+  // "3 tasks, 1 done"
+  stats: string;
   // The main button of the page.
   action: React.ReactNode;
 }) {
   const [renamed, setRenamed] = useState<string | null>(null);
   const project = { ...saved, name: renamed ?? saved.name };
   const [open, setOpen] = useState<
-    "edit" | "delete" | "resources" | "meeting" | ClientBox | null
+    "edit" | "delete" | "resources" | "meeting" | "payments" | ClientBox | null
   >(null);
   const [shelf, setShelf] = useState<ResourcesTab>("team");
   const show = (name: typeof open) => (on: boolean) =>
@@ -91,6 +103,8 @@ export function ProjectHeader({
     }
   }
 
+  const invited = Boolean(clients?.length);
+
   return (
     <div className="flex flex-wrap items-center gap-3">
       <ProjectLogo
@@ -100,102 +114,63 @@ export function ProjectHeader({
         size="lg"
         className="max-sm:size-10"
       />
-      <h1 className="font-display text-foreground line-clamp-2 min-w-0 flex-1 text-2xl leading-8 font-semibold tracking-[-0.035em] [overflow-wrap:anywhere] max-sm:text-xl max-sm:leading-7 sm:basis-64">
-        {project.name}
-      </h1>
-      <div className="flex shrink-0 items-center gap-2 max-sm:w-full max-sm:flex-wrap [&>[data-variant=admin-cta]]:max-sm:grow">
-        <WriteOnly>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                type="button"
-                variant="outline"
-                size="icon"
-                aria-label="Edit project"
-                className="size-10 md:size-8"
-                onClick={() => setOpen("edit")}
-              >
-                <Pencil />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>Edit project</TooltipContent>
-          </Tooltip>
-        </WriteOnly>
-        {canDelete ? (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                type="button"
-                variant="outline"
-                size="icon"
-                aria-label="Delete project"
-                className="hover:bg-destructive/10 hover:text-destructive size-10 md:size-8"
-                onClick={() => setOpen("delete")}
-              >
-                <Trash2 />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>Delete project</TooltipContent>
-          </Tooltip>
-        ) : null}
-        <Button
-          type="button"
-          variant="outline"
-          aria-label="Resources"
-          className="h-10 md:h-8"
-          onClick={() => setOpen("resources")}
-        >
+      <div className="min-w-0 flex-1 sm:basis-56">
+        <h1 className="font-display text-foreground line-clamp-2 text-2xl leading-7 font-semibold tracking-[-0.035em] [overflow-wrap:anywhere] max-sm:text-xl max-sm:leading-6">
+          {project.name}
+        </h1>
+        <p className="text-muted-foreground mt-0.5 text-[13px] tabular-nums">
+          {stats}
+        </p>
+      </div>
+      <div className="flex shrink-0 items-center gap-1.5 max-sm:w-full">
+        <IconTool label="Resources" onClick={() => setOpen("resources")}>
           <FolderOpen />
-          <span className="max-lg:hidden">Resources</span>
-        </Button>
+        </IconTool>
+        <IconTool
+          label="Onboarding"
+          href={`/tasks/projects/${project.id}/onboarding`}
+        >
+          <BookOpen />
+        </IconTool>
         {chat ? (
-          <Button asChild variant="outline" className="h-10 md:h-8">
-            <AheadLink href={`/chat/${chat.id}`} aria-label="Client chat">
-              <MessagesSquare />
-              <span className="max-lg:hidden">Client chat</span>
-              <UnreadCount count={chat.unread} />
-            </AheadLink>
-          </Button>
+          <IconTool label="Client chat" href={`/chat/${chat.id}`}>
+            <MessagesSquare />
+            <UnreadCount
+              count={chat.unread}
+              className="absolute -top-1.5 -right-1.5"
+            />
+          </IconTool>
         ) : null}
         {meetings ? (
           <WriteOnly>
-            <Button
-              type="button"
-              variant="outline"
-              aria-label="Client meeting"
-              className="h-10 md:h-8"
-              onClick={() => setOpen("meeting")}
-            >
+            <IconTool label="Client meeting" onClick={() => setOpen("meeting")}>
               <CalendarPlus />
-              <span className="max-lg:hidden">Meeting</span>
-            </Button>
+            </IconTool>
           </WriteOnly>
         ) : null}
         {contracts ? (
-          <Button asChild variant="outline" className="h-10 md:h-8">
-            <AheadLink
-              href={`/tasks/projects/${project.id}/contracts`}
-              aria-label="Contracts"
-            >
-              <FileSignature />
-              <span className="max-lg:hidden">Contracts</span>
-            </AheadLink>
-          </Button>
-        ) : null}
-        {clients ? (
-          <Button
-            type="button"
-            variant="outline"
-            aria-label={clients.length ? "Clients" : "Invite client"}
-            className="h-10 md:h-8"
-            onClick={() => setOpen(clients.length ? "clients" : "invite")}
+          <IconTool
+            label="Contracts"
+            href={`/tasks/projects/${project.id}/contracts`}
           >
-            <Handshake />
-            <span className="max-lg:hidden">
-              {clients.length ? "Clients" : "Invite client"}
-            </span>
-          </Button>
+            <FileSignature />
+          </IconTool>
         ) : null}
+        {payments && invited ? (
+          <IconTool label="Payments" onClick={() => setOpen("payments")}>
+            <Banknote />
+          </IconTool>
+        ) : null}
+        {clients && !invited ? (
+          <IconTool label="Invite client" onClick={() => setOpen("invite")}>
+            <Handshake />
+          </IconTool>
+        ) : null}
+        <MoreMenu
+          clients={invited ? () => setOpen("clients") : null}
+          onEdit={() => setOpen("edit")}
+          onDelete={canDelete ? () => setOpen("delete") : null}
+        />
         {action}
       </div>
 
@@ -233,6 +208,15 @@ export function ProjectHeader({
           onClose={() => setOpen(null)}
         />
       ) : null}
+      {payments && clients && invited ? (
+        <PaymentsDialog
+          projectId={project.id}
+          payments={payments}
+          clients={clients.map((client) => client.name)}
+          open={open === "payments"}
+          onClose={() => setOpen(null)}
+        />
+      ) : null}
       {clients ? (
         <ClientDialog
           projectId={project.id}
@@ -243,5 +227,53 @@ export function ProjectHeader({
         />
       ) : null}
     </div>
+  );
+}
+
+function MoreMenu({
+  clients,
+  onEdit,
+  onDelete,
+}: {
+  clients: (() => void) | null;
+  onEdit: () => void;
+  onDelete: (() => void) | null;
+}) {
+  const canChange = useCanChange();
+  if (!clients && !canChange && !onDelete) return null;
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          type="button"
+          variant="outline"
+          size="icon"
+          aria-label="More"
+          className={ICON_TOOL}
+        >
+          <MoreHorizontal />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="min-w-40">
+        {clients ? (
+          <DropdownMenuItem onSelect={clients}>
+            <Handshake />
+            Clients
+          </DropdownMenuItem>
+        ) : null}
+        {canChange ? (
+          <DropdownMenuItem onSelect={onEdit}>
+            <Pencil />
+            Edit project
+          </DropdownMenuItem>
+        ) : null}
+        {onDelete ? (
+          <DropdownMenuItem variant="destructive" onSelect={onDelete}>
+            <Trash2 />
+            Delete project
+          </DropdownMenuItem>
+        ) : null}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

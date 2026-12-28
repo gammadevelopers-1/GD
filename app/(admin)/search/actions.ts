@@ -8,7 +8,7 @@ import { getTasks, getWorkProjects } from "@/data/work";
 import { canSee } from "@/lib/team/tabs";
 import { roleAtCompany } from "@/lib/sales/stages";
 import { createClient } from "@/lib/supabase/server";
-import { TASK_STATUS_LABEL, taskCode } from "@/lib/work/tasks";
+import { TASK_STATUS_LABEL } from "@/lib/work/tasks";
 
 export type SearchHit = {
   id: string;
@@ -95,7 +95,7 @@ export async function searchPortal(input: string): Promise<SearchResults> {
       })),
     tasks: tasks.map((task) => ({
       id: task.id,
-      title: `${taskCode(task.number)} ${task.title}`,
+      title: `${task.code} ${task.title}`,
       note: [task.projectName, TASK_STATUS_LABEL[task.status]]
         .filter(Boolean)
         .join(", "),

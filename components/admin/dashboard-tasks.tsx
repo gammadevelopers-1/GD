@@ -15,7 +15,6 @@ import {
   TASK_STATUS_LABEL,
   TASK_STATUS_TONE,
   dayLabel,
-  taskCode,
   type WorkPerson,
   type WorkTask,
 } from "@/lib/work/tasks";
@@ -105,7 +104,7 @@ function Row({
       className="cursor-pointer border-b border-black/[0.05] transition-colors duration-150 last:border-0 hover:bg-black/[0.025]"
     >
       <td className="py-3 pr-3 pl-4 font-mono text-xs whitespace-nowrap text-black/55">
-        {taskCode(task.number)}
+        {task.code}
       </td>
       <td className="px-3 py-3">
         <div className="flex items-center gap-2">

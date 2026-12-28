@@ -4,11 +4,8 @@ import { randomUUID } from "node:crypto";
 
 import type { ActionResult } from "@/app/(admin)/tasks/actions";
 import { getViewer, VIEW_ONLY } from "@/data/auth";
-import {
-  COMPANY_FILE_MAX,
-  COMPANY_FILES_BUCKET,
-  type CompanyFolder,
-} from "@/lib/company/files";
+import { COMPANY_FILES_BUCKET, type CompanyFolder } from "@/lib/company/files";
+import { TOO_BIG, UPLOAD_MAX } from "@/lib/files/limit";
 import { createClient } from "@/lib/supabase/server";
 import { canChange } from "@/lib/team/tabs";
 
@@ -25,7 +22,7 @@ export async function startCompanyUpload(
     return fail("That page was not found.");
   if (!canChange(viewer, folder)) return fail(VIEW_ONLY);
   if (!file.size) return fail(`${file.name} is empty.`);
-  if (file.size > COMPANY_FILE_MAX) return fail("Files can be up to 50 MB.");
+  if (file.size > UPLOAD_MAX) return fail(TOO_BIG);
   const safe =
     String(file.name)
       .replace(/[^\w.-]+/g, "_")

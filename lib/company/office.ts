@@ -5,13 +5,32 @@ export type Reader = {
   readAt: string;
 };
 
+export type AnnouncementTo = {
+  team: boolean;
+  clients: boolean;
+  // Picked one by one, by account.
+  people: string[];
+};
+
 export type Announcement = {
   id: string;
   body: string;
   createdAt: string;
+  startsOn: string;
+  // null: 30 days.
+  endsOn: string | null;
+  edited: boolean;
+  to: AnnouncementTo;
   // First to read comes first. The writer is not counted.
   readers: Reader[];
-  team: number;
+  total: number;
+};
+
+export type AnnouncementPerson = {
+  id: string;
+  name: string;
+  photo: string | null;
+  client: boolean;
 };
 
 export const ANNOUNCEMENT_MAX = 2000;

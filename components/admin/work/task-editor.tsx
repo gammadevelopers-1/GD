@@ -6,8 +6,8 @@ import { Copy, Check, Eye, Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { deleteTask, updateTask } from "@/app/(admin)/tasks/actions";
-import { BackLink } from "@/components/admin/back-link";
 import { useCanChange } from "@/components/admin/can-change";
+import { IconTool } from "@/components/admin/icon-tool";
 import { PageScope } from "@/components/admin/page-scope";
 import { ConfirmDialog } from "@/components/admin/sales/controls";
 import { useCameFrom } from "@/components/admin/work/came-from";
@@ -21,11 +21,6 @@ import { TaskResources } from "@/components/admin/work/task-resources";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
 import { FULL_BLEED, RAISED, TONE_SOFT } from "@/lib/admin-ui";
 import type { SearchScope } from "@/lib/hooks/use-search-scope";
 import { cn } from "@/lib/utils";
@@ -33,7 +28,6 @@ import type { TaskFile, TaskKey } from "@/lib/work/resources";
 import {
   TASK_STATUS_LABEL,
   TASK_STATUS_TONE,
-  taskCode,
   type TaskMessage,
   type TaskPriority,
   type TaskStatus,
@@ -111,6 +105,7 @@ export function TaskEditor({
     linked: boolean;
     owner: boolean;
     messages: TaskMessage[];
+    files: TaskFile[];
   };
 }) {
   const router = useRouter();
@@ -202,7 +197,7 @@ export function TaskEditor({
       setSaved(snapshot);
       setState("saved");
       if (result.data.left) {
-        toast.success(`You left ${taskCode(task.number)}`);
+        toast.success(`You left ${task.code}`);
         router.push("/tasks/projects");
         return;
       }
@@ -210,7 +205,7 @@ export function TaskEditor({
     }, wait.current);
     wait.current = TYPING_PAUSE;
     return () => window.clearTimeout(timer);
-  }, [ready, draft, saved, retry, task.id, task.number, router]);
+  }, [ready, draft, saved, retry, task.id, task.code, router]);
 
   useEffect(() => {
     if (!dirty) return;
@@ -238,7 +233,7 @@ export function TaskEditor({
           toast.error(result.error);
           return;
         }
-        toast.success(`${taskCode(task.number)} deleted`);
+        toast.success(`${task.code} deleted`);
         router.push(back.href);
       })
       .catch(() => {
@@ -271,57 +266,33 @@ export function TaskEditor({
         dirty={dirty}
         onRetry={() => setRetry((count) => count + 1)}
       />
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            type="button"
-            variant="outline"
-            size="icon-lg"
-            aria-label={canChange ? "Edit task" : "Task details"}
-            onClick={edit}
-          >
-            {canChange ? <Pencil /> : <Eye />}
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent>
-          {canChange ? "Edit task" : "Task details"}
-        </TooltipContent>
-      </Tooltip>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            type="button"
-            variant="outline"
-            size="icon-lg"
-            aria-label="Copy link"
-            onClick={() =>
-              navigator.clipboard
-                .writeText(window.location.href)
-                .then(() => toast.success("Link copied"))
-                .catch(() => toast.error("Could not copy the link"))
-            }
-          >
-            <Copy />
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent>Copy link</TooltipContent>
-      </Tooltip>
+      <IconTool
+        label={canChange ? "Edit task" : "Task details"}
+        className="max-sm:flex-none"
+        onClick={edit}
+      >
+        {canChange ? <Pencil /> : <Eye />}
+      </IconTool>
+      <IconTool
+        label="Copy link"
+        className="max-sm:flex-none"
+        onClick={() =>
+          navigator.clipboard
+            .writeText(window.location.href)
+            .then(() => toast.success("Link copied"))
+            .catch(() => toast.error("Could not copy the link"))
+        }
+      >
+        <Copy />
+      </IconTool>
       {canDelete ? (
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              type="button"
-              variant="outline"
-              size="icon-lg"
-              aria-label="Delete task"
-              className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-              onClick={() => setRemoving(true)}
-            >
-              <Trash2 />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>Delete task</TooltipContent>
-        </Tooltip>
+        <IconTool
+          label="Delete task"
+          className="hover:bg-destructive/10 hover:text-destructive max-sm:flex-none"
+          onClick={() => setRemoving(true)}
+        >
+          <Trash2 />
+        </IconTool>
       ) : null}
     </div>
   );
@@ -335,11 +306,8 @@ export function TaskEditor({
       )}
     >
       <div className="flex shrink-0 flex-wrap items-center gap-2.5 lg:flex-nowrap">
-        <BackLink href={back.href} className="min-w-0 shrink">
-          {back.label}
-        </BackLink>
         <p className="text-muted-foreground text-[13px] font-medium tabular-nums">
-          {taskCode(task.number)}
+          {task.code}
         </p>
         <div className="flex min-w-0 items-center gap-2.5 max-lg:order-last max-lg:basis-full">
           <h1
@@ -395,8 +363,8 @@ export function TaskEditor({
             home={{ kind: "task", id: task.id }}
             me={chat.me}
             onTask={chat.onTask}
-            people={people}
             files={files}
+            chatFiles={chat.files}
             keys={keys}
             videoUrl={draft.videoUrl}
             links={draft.links}
@@ -454,7 +422,7 @@ export function TaskEditor({
       <ConfirmDialog
         open={removing}
         onClose={() => setRemoving(false)}
-        question={`Delete ${taskCode(task.number)}?`}
+        question={`Delete ${task.code}?`}
         confirm="Delete"
         pending={deleting}
         onConfirm={remove}

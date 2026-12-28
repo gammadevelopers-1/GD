@@ -42,7 +42,6 @@ export type ChatDraft = {
 export type ChatRoomId = "team" | `channel/${string}` | (string & {});
 
 export const CHAT_BUCKET = "app-chat-files";
-export const CHAT_FILE_MAX = 50 * 1024 * 1024;
 export const CHAT_FILES_MAX = 10;
 export const QUICK_EMOJIS = ["👍", "❤️", "😂", "😮", "😢", "🙏"];
 

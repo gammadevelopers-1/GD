@@ -20,7 +20,6 @@ import {
 import { MESSAGE_COLUMNS, toMessage, toReactions } from "@/data/work";
 import {
   CHAT_BUCKET,
-  CHAT_FILE_MAX,
   channelRoom,
   cleanDraft,
   roomKind,
@@ -30,6 +29,7 @@ import {
   type ChatReaction,
   type ChatRoomId,
 } from "@/lib/chat/messages";
+import { TOO_BIG, UPLOAD_MAX } from "@/lib/files/limit";
 import { pushNews, pushRead } from "@/lib/notifications/push";
 import { isUuid } from "@/lib/projects/validation";
 import { removeStoragePaths } from "@/lib/supabase/admin";
@@ -62,7 +62,7 @@ export async function startChatUpload(
   const writer = await writerIn(room);
   if (!writer.ok) return writer;
   if (!file.size) return fail(`${file.name} is empty.`);
-  if (file.size > CHAT_FILE_MAX) return fail("Files can be up to 50 MB.");
+  if (file.size > UPLOAD_MAX) return fail(TOO_BIG);
   const safe =
     String(file.name)
       .replace(/[^\w.-]+/g, "_")

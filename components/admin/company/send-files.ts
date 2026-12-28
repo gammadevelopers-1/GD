@@ -2,21 +2,13 @@ import { startCompanyUpload } from "@/app/(admin)/company/actions";
 import { toast } from "@/components/ui/sonner";
 import type { ChatFile } from "@/lib/chat/messages";
 import { pickFile, putFile, type PickedFile } from "@/lib/chat/upload";
-import {
-  COMPANY_FILE_MAX,
-  COMPANY_FILES_AT_ONCE,
-  type CompanyFolder,
-} from "@/lib/company/files";
+import { COMPANY_FILES_AT_ONCE, type CompanyFolder } from "@/lib/company/files";
+import { tooBigText, UPLOAD_MAX } from "@/lib/files/limit";
 
 export async function pickCompanyFiles(sources: File[], have = 0) {
-  const big = sources.filter((file) => file.size > COMPANY_FILE_MAX);
-  if (big.length)
-    toast.error(
-      `${big.map((file) => file.name).join(", ")} ${big.length > 1 ? "are" : "is"} over 50 MB.`,
-    );
-  let good = sources.filter(
-    (file) => file.size > 0 && file.size <= COMPANY_FILE_MAX,
-  );
+  const big = sources.filter((file) => file.size > UPLOAD_MAX);
+  if (big.length) toast.error(tooBigText(big.map((file) => file.name)));
+  let good = sources.filter((file) => file.size > 0 && file.size <= UPLOAD_MAX);
   if (have + good.length > COMPANY_FILES_AT_ONCE) {
     toast.error(`Add up to ${COMPANY_FILES_AT_ONCE} files at a time.`);
     good = good.slice(0, Math.max(0, COMPANY_FILES_AT_ONCE - have));

@@ -80,8 +80,11 @@ export function ProjectSkeleton() {
     <Loading label="Loading the project" className="space-y-4">
       <div className="flex items-center gap-3">
         <Shimmer className="size-10 rounded-xl sm:size-12" />
-        <Shimmer className="h-6 w-44 rounded-lg" />
-        <Shimmer className="ml-auto h-10 w-64 rounded-lg max-sm:w-28 md:h-8" />
+        <div className="space-y-1.5">
+          <Shimmer className="h-6 w-44 rounded-lg" />
+          <Shimmer className="h-3 w-24" />
+        </div>
+        <Shimmer className="ml-auto h-10 w-64 rounded-lg max-sm:hidden md:h-8" />
       </div>
       <FilterRow />
       <TaskRows />
@@ -96,7 +99,7 @@ export function TaskListSkeleton() {
         <h1 className="font-display text-foreground text-2xl leading-8 font-semibold tracking-[-0.035em]">
           No project
         </h1>
-        <Shimmer className="h-10 w-28 rounded-lg md:h-8" />
+        <Shimmer className="size-10 rounded-lg md:size-8" />
       </div>
       <FilterRow />
       <TaskRows />
@@ -114,7 +117,6 @@ export function TaskSkeleton() {
       )}
     >
       <div className="flex h-9 shrink-0 items-center gap-2.5 md:h-8">
-        <Shimmer className="h-full w-28 rounded-lg" />
         <Shimmer className="h-3 w-9" />
         <Shimmer className="h-5 w-64 max-sm:w-32" />
       </div>

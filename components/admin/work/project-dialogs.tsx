@@ -6,11 +6,12 @@ import { toast } from "sonner";
 
 import {
   deleteProject,
-  renameProject,
+  saveProject,
   saveProjectLinks,
 } from "@/app/(admin)/tasks/actions";
 import { useCanChange } from "@/components/admin/can-change";
 import { ConfirmDialog } from "@/components/admin/sales/controls";
+import { Problem } from "@/components/admin/sales/parts";
 import { Field } from "@/components/admin/work/fields";
 import { ProjectLogoPicker } from "@/components/admin/work/project-logo";
 import { TaskResources } from "@/components/admin/work/task-resources";
@@ -28,7 +29,11 @@ import { BUTTON_PRIMARY, BUTTON_SECONDARY, INPUT } from "@/lib/admin-ui";
 import type { ClientFile } from "@/lib/clients/files";
 import { cn } from "@/lib/utils";
 import type { LinkChange, TaskFile, TaskKey } from "@/lib/work/resources";
-import type { WorkPerson, WorkProject } from "@/lib/work/tasks";
+import {
+  cleanProjectCode,
+  PROJECT_CODE_MAX,
+  type WorkProject,
+} from "@/lib/work/tasks";
 
 export function EditProjectDialog({
   project,
@@ -71,16 +76,36 @@ function EditProject({
   onDone: () => void;
 }) {
   const [name, setName] = useState(project.name);
+  const [code, setCode] = useState(project.code ?? "");
+  const [problem, setProblem] = useState("");
+  const [saving, startSaving] = useTransition();
   const clean = name.trim();
 
-  async function save() {
+  async function saveName() {
     onDone();
     if (clean === project.name) return;
     onName(clean);
-    const result = await renameProject(project.id, clean).catch(() => null);
+    const result = await saveProject(project.id, { name: clean, code }).catch(
+      () => null,
+    );
     if (result?.ok) toast.success("Project saved");
     else toast.error(result?.error ?? "The name was not saved. Try again.");
     onName(null);
+  }
+
+  // Another project can have the new ID, so the box stays open until it is saved.
+  function saveBoth() {
+    startSaving(async () => {
+      const result = await saveProject(project.id, { name: clean, code }).catch(
+        () => null,
+      );
+      if (!result?.ok)
+        return setProblem(
+          result?.error ?? "The project was not saved. Try again.",
+        );
+      toast.success("Project saved");
+      onDone();
+    });
   }
 
   return (
@@ -88,7 +113,9 @@ function EditProject({
       className="grid gap-5"
       onSubmit={(event) => {
         event.preventDefault();
-        if (clean) void save();
+        if (!clean || !code || saving) return;
+        if (code === project.code) void saveName();
+        else saveBoth();
       }}
     >
       <div className="flex items-end gap-3">
@@ -109,7 +136,29 @@ function EditProject({
             onChange={(event) => setName(event.target.value)}
           />
         </Field>
+        <Field label="Task ID" htmlFor="project-code" className="w-24 shrink-0">
+          <input
+            id="project-code"
+            autoComplete="off"
+            spellCheck={false}
+            aria-describedby="project-code-note"
+            className={cn(INPUT, "h-10 md:h-8")}
+            value={code}
+            maxLength={PROJECT_CODE_MAX}
+            onChange={(event) => {
+              setProblem("");
+              setCode(cleanProjectCode(event.target.value));
+            }}
+          />
+        </Field>
       </div>
+      <p
+        id="project-code-note"
+        className="text-muted-foreground -mt-2 text-[13px]"
+      >
+        Tasks are {code || "DT"}-1, {code || "DT"}-2 and so on.
+      </p>
+      {problem ? <Problem>{problem}</Problem> : null}
       <DialogFooter className="gap-2 sm:gap-2">
         <button
           type="button"
@@ -121,7 +170,7 @@ function EditProject({
         <button
           type="submit"
           className={cn(BUTTON_PRIMARY, "h-10 md:h-8")}
-          disabled={!clean}
+          disabled={!clean || !code || saving}
         >
           Save
         </button>
@@ -178,7 +227,6 @@ export type ResourcesTab = "team" | "client";
 
 export type ProjectResources = {
   me: string;
-  people: WorkPerson[];
   files: TaskFile[];
   keys: TaskKey[];
   links: string;
@@ -269,6 +317,7 @@ export function ProjectResourcesDialog({
             projectId={project.id}
             files={shared.files}
             me={resources.me}
+            team
             runs={shared.runs}
             canAdd={canChange}
             empty="Upload one, or drop files here. The client sees them on their Resources page."
@@ -282,10 +331,9 @@ export function ProjectResourcesDialog({
           <div data-sales className="flex min-h-0 flex-1 flex-col">
             <TaskResources
               home={{ kind: "project", id: project.id }}
-              heading={false}
+              title={null}
               me={resources.me}
               onTask
-              people={resources.people}
               files={resources.files}
               keys={resources.keys}
               videoUrl=""

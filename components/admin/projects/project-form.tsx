@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import Link from "next/link";
 import { AlertCircle, CheckCircle2, Loader2, Lock } from "lucide-react";
 import {
@@ -16,7 +16,9 @@ import { FormSelect } from "@/components/common/form-select";
 import { FormDatePicker } from "@/components/common/form-date-picker";
 import { cn } from "@/lib/utils";
 import { Textarea } from "@/components/ui/textarea";
+import { AmountInput } from "@/components/admin/company/amount-input";
 import { Input } from "@/components/ui/input";
+import { typedAmount } from "@/lib/company/money";
 import { Button } from "@/components/ui/button";
 
 type Option = { id: string; name: string };
@@ -47,6 +49,7 @@ export function ProjectForm({
     ...IDLE_PROJECT_FORM,
     values: defaults,
   });
+  const [amount, setAmount] = useState(typedAmount(defaults.valueAmount));
 
   const values = state.values ?? defaults;
   const errors = state.fieldErrors;
@@ -203,13 +206,13 @@ export function ProjectForm({
               label="Project value"
               error={errors.valueAmount}
             >
-              <Input
+              <AmountInput
                 variant="bare"
                 id="valueAmount"
                 name="valueAmount"
-                inputMode="decimal"
-                defaultValue={values.valueAmount}
-                placeholder="24000"
+                value={amount}
+                onChange={setAmount}
+                placeholder="24,000"
                 aria-invalid={Boolean(errors.valueAmount)}
                 className={darkInputClass(Boolean(errors.valueAmount))}
               />

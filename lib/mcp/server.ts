@@ -8,7 +8,7 @@ import { TOOLS, ToolError } from "@/lib/mcp/tools";
 const VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 
 const INSTRUCTIONS = `GD is Gamma Developers' team dashboard. You are signed in to it as a real person, and act as them.
-Tasks are numbered T-1, T-2 and so on. Each task has a project, an assignee (who is doing it), a manager, an end date and a status: To do, In progress, In review, Done or Blocked.
+A task ID is its project's letters and a number, like DT-12 (T-12 without a project). Each task has a project, an assignee (who is doing it), a manager, an end date and a status: To do, In progress, In review, Done or Blocked.
 The team works on Pakistan time; "today" in the answers is today there.
 Use people and project names as list_people and list_projects give them.
 If the repository you are working in names a GD project (for example "GD project: Kutshot" in its CLAUDE.md), use that project unless the user says otherwise.
@@ -37,7 +37,12 @@ function failure(id: Message["id"], code: number, message: string) {
 }
 
 export async function answer(message: Message, context: Context) {
-  if (!message || typeof message !== "object" || message.jsonrpc !== "2.0" || !message.method) {
+  if (
+    !message ||
+    typeof message !== "object" ||
+    message.jsonrpc !== "2.0" ||
+    !message.method
+  ) {
     return failure(message?.id, -32600, "Invalid request");
   }
   // Notifications get no answer.
@@ -58,17 +63,20 @@ export async function answer(message: Message, context: Context) {
       return reply(id, {});
     case "tools/list":
       return reply(id, {
-        tools: TOOLS.map(({ name, title, description, inputSchema, annotations }) => ({
-          name,
-          title,
-          description,
-          inputSchema,
-          annotations,
-        })),
+        tools: TOOLS.map(
+          ({ name, title, description, inputSchema, annotations }) => ({
+            name,
+            title,
+            description,
+            inputSchema,
+            annotations,
+          }),
+        ),
       });
     case "tools/call": {
       const tool = TOOLS.find((item) => item.name === params.name);
-      if (!tool) return failure(id, -32602, `Unknown tool: ${String(params.name)}`);
+      if (!tool)
+        return failure(id, -32602, `Unknown tool: ${String(params.name)}`);
       const args =
         params.arguments && typeof params.arguments === "object"
           ? (params.arguments as Record<string, unknown>)
@@ -85,7 +93,9 @@ export async function answer(message: Message, context: Context) {
           content: [
             {
               type: "text",
-              text: known ? error.message : "That did not work on the GD side. Try again.",
+              text: known
+                ? error.message
+                : "That did not work on the GD side. Try again.",
             },
           ],
           isError: true,

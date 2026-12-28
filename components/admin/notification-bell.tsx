@@ -5,13 +5,14 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   AlarmClock,
+  Banknote,
   Bell,
-  BellRing,
   CalendarCheck,
   CheckCheck,
   FileSignature,
   FolderDown,
   ListChecks,
+  Megaphone,
   MessageCircle,
   NotebookPen,
   Repeat2,
@@ -46,10 +47,11 @@ const ICONS: Record<NotificationKind, typeof Bell> = {
   team_chat: MessageCircle,
   channel_chat: MessageCircle,
   channel_people: UsersRound,
-  announcement: BellRing,
+  announcement: Megaphone,
   contract: FileSignature,
   client_meeting: CalendarCheck,
   client_file: FolderDown,
+  client_payment: Banknote,
 };
 
 export function NotificationBell({ inbox }: { inbox: Inbox }) {

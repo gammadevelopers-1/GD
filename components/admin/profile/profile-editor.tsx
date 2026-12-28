@@ -1,7 +1,11 @@
 "use client";
 
 import { useActionState, useEffect, useState, useTransition } from "react";
-import { changeMyEmail, saveMyName } from "@/app/(admin)/profile/actions";
+import {
+  changeMyEmail,
+  saveMyAvatar,
+  saveMyName,
+} from "@/app/(admin)/profile/actions";
 import { PasswordForm } from "@/components/admin/profile/password-form";
 import { ProfileHeader } from "@/components/admin/profile/profile-header";
 import { SaveBar } from "@/components/admin/save-bar";
@@ -44,7 +48,7 @@ export function ProfileEditor({ profile }: { profile: MyProfile }) {
 
   return (
     <>
-      <ProfileHeader profile={profile} />
+      <ProfileHeader profile={profile} save={saveMyAvatar} />
 
       <form
         className={cn(PANEL, "grid gap-4 p-5 sm:grid-cols-2")}
@@ -137,14 +141,14 @@ export function ProfileEditor({ profile }: { profile: MyProfile }) {
   );
 }
 
-function Line({
+export function Line({
   label,
   value,
   children,
 }: {
   label: string;
   value: string;
-  children: React.ReactNode;
+  children?: React.ReactNode;
 }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 py-4">

@@ -1,109 +1,147 @@
 "use client";
 
-import { Check } from "lucide-react";
+import { Check, CheckCheck } from "lucide-react";
 
 import { Face } from "@/components/admin/work/face";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import type { ChatMessage } from "@/lib/chat/messages";
 import type { ChatPerson } from "@/lib/chat/people";
-import { timeAgo } from "@/lib/projects/format";
+import { cn } from "@/lib/utils";
 
-const STACK = 5;
+export type SeenState = "sent" | "some" | "all";
 
-// Each person's face goes under the last message they have seen.
-export function seenPlaces(
+const SEEN_LABEL: Record<SeenState, string> = {
+  sent: "Sent, not seen yet",
+  some: "Seen by some",
+  all: "Seen by everyone",
+};
+
+// How far each person has read. Writing in the chat counts as reading it.
+export function readUpTo(
   messages: (ChatMessage & { sending?: boolean })[],
   crowd: ChatPerson[],
-  me: string,
 ) {
-  const written = messages.filter((item) => !item.activity && !item.sending);
-  const faces = new Map<string, ChatPerson[]>();
-  let furthest = -1;
-  for (const person of crowd) {
-    if (person.id === me) continue;
-    const read = person.readAt ? Date.parse(person.readAt) : 0;
-    const at = written.findLastIndex(
-      (item) =>
-        item.authorId === person.id || Date.parse(item.createdAt) <= read,
-    );
-    furthest = Math.max(furthest, at);
-    if (at < 0 || written[at].authorId === person.id) continue;
-    const id = written[at].id;
-    faces.set(id, [...(faces.get(id) ?? []), person]);
+  const upTo = new Map(
+    crowd.map((person) => [
+      person.id,
+      person.readAt ? Date.parse(person.readAt) : 0,
+    ]),
+  );
+  for (const item of messages) {
+    if (item.sending || item.activity || !item.authorId) continue;
+    const at = upTo.get(item.authorId);
+    const wrote = Date.parse(item.createdAt);
+    if (at !== undefined && wrote > at) upTo.set(item.authorId, wrote);
   }
-  const newest = written.at(-1);
-  const sentOnly =
-    newest && newest.authorId === me && furthest < written.length - 1
-      ? newest.id
-      : null;
-  return { faces, sentOnly };
+  return upTo;
 }
 
-export function SentMark() {
+// others: the people the message is for, without its writer.
+export function seenState(
+  message: ChatMessage,
+  upTo: Map<string, number>,
+  others: ChatPerson[],
+): SeenState {
+  const at = Date.parse(message.createdAt);
+  const seen = others.filter((person) => (upTo.get(person.id) ?? 0) >= at);
+  if (!seen.length) return "sent";
+  return seen.length === others.length ? "all" : "some";
+}
+
+export function SeenTicks({
+  state,
+  onOpen,
+  className,
+}: {
+  state: SeenState;
+  onOpen: () => void;
+  className?: string;
+}) {
+  const Icon = state === "sent" ? Check : CheckCheck;
   return (
-    <span className="text-muted-foreground mt-1 flex items-center gap-1 px-1 text-[11px]">
-      <Check className="size-3" />
-      Sent
-    </span>
+    <button
+      type="button"
+      aria-label={SEEN_LABEL[state]}
+      title={SEEN_LABEL[state]}
+      onClick={onOpen}
+      className={cn(
+        "focus-visible:ring-gd-green/40 relative rounded outline-none after:absolute after:-inset-2 focus-visible:ring-2",
+        state === "all" ? "text-gd-green-ink" : "text-black/45",
+        className,
+      )}
+    >
+      <Icon className="size-3.5" />
+    </button>
   );
 }
 
-export function SeenBy({ people }: { people: ChatPerson[] }) {
-  const names = people.map((person) => person.name).join(", ");
-  const rest = people.length - STACK;
+function People({
+  title,
+  people,
+  me,
+}: {
+  title: string;
+  people: ChatPerson[];
+  me: string;
+}) {
+  if (!people.length) return null;
   return (
-    <Popover>
-      <PopoverTrigger asChild>
-        <button
-          type="button"
-          aria-label={`Seen by ${names}`}
-          title={`Seen by ${names}`}
-          className="focus-visible:ring-gd-green/40 relative mt-1 flex items-center self-end rounded-full outline-none after:absolute after:-inset-2 focus-visible:ring-2"
-        >
-          <span className="flex -space-x-1">
-            {people.slice(0, STACK).map((person) => (
-              <Face
-                key={person.id}
-                name={person.name}
-                photo={person.photo}
-                className="ring-background motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in-75 ring-2"
-              />
-            ))}
-          </span>
-          {rest > 0 ? (
-            <span className="text-muted-foreground ml-1 text-[11px] tabular-nums">
-              +{rest}
+    <section>
+      <h3 className="text-muted-foreground mb-1 text-xs font-medium">
+        {title}
+        <span className="ml-1.5 tabular-nums">{people.length}</span>
+      </h3>
+      <ul>
+        {people.map((person) => (
+          <li key={person.id} className="flex min-h-10 items-center gap-2.5">
+            <Face big name={person.name} photo={person.photo} />
+            <span className="min-w-0 flex-1 truncate font-medium">
+              {person.id === me ? "You" : person.name}
             </span>
-          ) : null}
-        </button>
-      </PopoverTrigger>
-      <PopoverContent align="end" className="w-60 p-2">
-        <p className="text-muted-foreground px-2 pt-1 pb-1.5 text-xs font-medium">
-          Seen by
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+export function MessageInfo({
+  message,
+  upTo,
+  crowd,
+  members,
+  me,
+  sent,
+  onClose,
+}: {
+  message: ChatMessage | null;
+  upTo: Map<string, number>;
+  crowd: ChatPerson[];
+  // The people the chat is for. Someone else can still have looked in.
+  members: ChatPerson[];
+  me: string;
+  sent: string;
+  onClose: () => void;
+}) {
+  const at = message ? Date.parse(message.createdAt) : 0;
+  const saw = (person: ChatPerson) => (upTo.get(person.id) ?? 0) >= at;
+  const readers = (list: ChatPerson[]) =>
+    list.filter((person) => person.id !== message?.authorId);
+  const seen = readers(crowd).filter(saw);
+  const waiting = readers(members).filter((person) => !saw(person));
+  return (
+    <Dialog open={message !== null} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent
+        aria-describedby={undefined}
+        className="max-h-[70dvh] gap-4 overflow-y-auto sm:max-w-sm"
+      >
+        <DialogTitle>Message info</DialogTitle>
+        <p className="text-muted-foreground -mt-2 text-[13px] tabular-nums">
+          Sent {sent}
         </p>
-        <ul className="max-h-60 overflow-y-auto">
-          {people.map((person) => (
-            <li
-              key={person.id}
-              className="flex min-h-9 items-center gap-2.5 px-2"
-            >
-              <Face big name={person.name} photo={person.photo} />
-              <span className="min-w-0 flex-1 truncate text-[13px] font-medium">
-                {person.name}
-              </span>
-              {person.readAt ? (
-                <span className="text-muted-foreground shrink-0 text-xs tabular-nums">
-                  {timeAgo(person.readAt)}
-                </span>
-              ) : null}
-            </li>
-          ))}
-        </ul>
-      </PopoverContent>
-    </Popover>
+        <People title="Seen by" people={seen} me={me} />
+        <People title="Not seen yet" people={waiting} me={me} />
+      </DialogContent>
+    </Dialog>
   );
 }

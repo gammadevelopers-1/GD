@@ -17,6 +17,8 @@ import { dayLabel, isoWeek, weekKey, weekRange } from "@/lib/work/tasks";
 
 export type DayRange = { from: string; to: string } | null;
 
+const ALL = "All dates";
+
 const MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
 
 function shift(day: string, days: number) {
@@ -45,7 +47,7 @@ export function presets(today: string) {
       label: "This month",
       range: { from: monthStart, to: shift(nextMonth, -1) },
     },
-    { label: "All dates", range: null },
+    { label: ALL, range: null },
   ] as { label: string; range: DayRange }[];
 }
 
@@ -75,8 +77,8 @@ function wholeWeek(range: DayRange) {
 const named = (range: DayRange, today: string) =>
   presets(today).find((item) => same(item.range, range));
 
-export function rangeLabel(range: DayRange, today: string) {
-  if (!range) return "All dates";
+export function rangeLabel(range: DayRange, today: string, any = ALL) {
+  if (!range) return any;
   const days = daysOf(range, today);
   if (wholeWeek(range)) return `Week ${isoWeek(range.from).week} · ${days}`;
   const preset = named(range, today);
@@ -90,14 +92,18 @@ export function DateRangePicker({
   range,
   today,
   onChange,
+  any = ALL,
   className,
 }: {
   range: DayRange;
   today: string;
   onChange: (range: DayRange) => void;
+  // What no dates means here.
+  any?: string;
   className?: string;
 }) {
   const [open, setOpen] = useState(false);
+  const label = rangeLabel(range, today, any);
 
   function choose(next: DayRange) {
     setOpen(false);
@@ -111,11 +117,11 @@ export function DateRangePicker({
           type="button"
           variant="outline"
           size="lg"
-          aria-label={`Dates: ${rangeLabel(range, today)}`}
+          aria-label={`Dates: ${label}`}
           className={cn("border-input justify-start font-normal", className)}
         >
           <CalendarDays data-icon="inline-start" />
-          <span className="truncate">{rangeLabel(range, today)}</span>
+          <span className="truncate">{label}</span>
         </Button>
       </PopoverTrigger>
       <PopoverContent
@@ -133,7 +139,7 @@ export function DateRangePicker({
               className="justify-start max-md:h-9"
               onClick={() => choose(item.range)}
             >
-              {item.label}
+              {item.range ? item.label : any}
             </Button>
           ))}
         </div>

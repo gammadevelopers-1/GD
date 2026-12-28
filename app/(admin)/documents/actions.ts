@@ -4,8 +4,8 @@ import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 
 import type { ActionResult } from "@/app/(admin)/tasks/actions";
-import { getCompanyTags } from "@/data/company";
 import { mayChange, VIEW_ONLY } from "@/data/auth";
+import { keepTags } from "@/data/company-tags";
 import type { ChatFile } from "@/lib/chat/messages";
 import {
   COMPANY_FILES_AT_ONCE,
@@ -17,35 +17,6 @@ import { removeStoragePaths } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
 const fail = (error: string) => ({ ok: false as const, error });
-
-const cleanTag = (tag: unknown) =>
-  String(tag ?? "")
-    .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, 40);
-
-// Makes the tags that are new. "legal" is the same tag as "Legal".
-async function keepTags(wanted: unknown) {
-  const names = (Array.isArray(wanted) ? wanted : [])
-    .slice(0, 20)
-    .map(cleanTag)
-    .filter(Boolean);
-  const saved = await getCompanyTags();
-  const kept = new Map(saved.map((name) => [name.toLowerCase(), name]));
-  const fresh = names.filter((name) => {
-    if (kept.has(name.toLowerCase())) return false;
-    kept.set(name.toLowerCase(), name);
-    return true;
-  });
-  if (fresh.length) {
-    const supabase = await createClient();
-    const { error } = await supabase
-      .from("app_company_tags")
-      .insert(fresh.map((name) => ({ name })));
-    if (error) return null;
-  }
-  return [...new Set(names.map((name) => kept.get(name.toLowerCase())!))];
-}
 
 export async function addDocuments(
   files: (ChatFile & { title: string })[],
@@ -115,26 +86,6 @@ export async function deleteDocument(id: string): Promise<ActionResult> {
   if (error) return fail("The document was not deleted. Try again.");
   const paths = data.map((file) => String(file.path));
   after(() => removeStoragePaths(COMPANY_FILES_BUCKET, paths));
-  revalidatePath("/documents");
-  return { ok: true };
-}
-
-export async function addDocumentTag(tag: string): Promise<ActionResult> {
-  if (!(await mayChange("documents"))) return fail(VIEW_ONLY);
-  if (!cleanTag(tag)) return fail("Write the tag first.");
-  if (!(await keepTags([tag])))
-    return fail("The tag was not saved. Try again.");
-  revalidatePath("/documents");
-  return { ok: true };
-}
-
-export async function deleteDocumentTag(tag: string): Promise<ActionResult> {
-  if (!(await mayChange("documents"))) return fail(VIEW_ONLY);
-  const supabase = await createClient();
-  const { error } = await supabase.rpc("app_company_tag_delete", {
-    tag: String(tag),
-  });
-  if (error) return fail("The tag was not deleted. Try again.");
   revalidatePath("/documents");
   return { ok: true };
 }

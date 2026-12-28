@@ -45,6 +45,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { PANEL } from "@/lib/admin-ui";
 import type { ConfidentialItem } from "@/lib/company/office";
+import type { Tags } from "@/lib/company/tags";
 import { useQuery, useSearchScope } from "@/lib/hooks/use-search-scope";
 import { cn } from "@/lib/utils";
 
@@ -90,10 +91,10 @@ function useWords() {
 
 export function ConfidentialScreen({
   items,
-  tags,
+  tags: { all: tags, own },
 }: {
   items: ConfidentialItem[];
-  tags: string[];
+  tags: Tags;
 }) {
   const { words, inValue, busy } = useWords();
   const [wanted, pickTag] = useState<string | null>(null);
@@ -180,7 +181,7 @@ export function ConfidentialScreen({
         title="Tags"
       >
         <TagList
-          tags={tags}
+          tags={own}
           used={(name) =>
             items.filter((item) => item.tags.includes(name)).length
           }

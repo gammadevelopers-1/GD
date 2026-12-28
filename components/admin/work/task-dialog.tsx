@@ -26,7 +26,6 @@ import { BUTTON_PRIMARY, BUTTON_SECONDARY, INPUT } from "@/lib/admin-ui";
 import { cn } from "@/lib/utils";
 import {
   readHours,
-  taskCode,
   weekLabel,
   type TaskPriority,
   type TaskStatus,
@@ -82,7 +81,7 @@ export function TaskDialog({
         <DialogHeader>
           <DialogTitle>
             {form?.task
-              ? `${canChange ? "Edit " : ""}${taskCode(form.task.number)}`
+              ? `${canChange ? "Edit " : ""}${form.task.code}`
               : "New task"}
           </DialogTitle>
           {note ? <DialogDescription>{note}</DialogDescription> : null}

@@ -6,6 +6,7 @@ import {
   Copy,
   Download,
   EllipsisVertical,
+  Info,
   Pencil,
   Plus,
   Reply,
@@ -16,6 +17,7 @@ import { toast } from "sonner";
 
 import { Marked } from "@/components/admin/marked";
 import { ChatFiles, type OpenImages } from "@/components/admin/chat/chat-files";
+import { SeenTicks, type SeenState } from "@/components/admin/chat/seen-by";
 import { Face } from "@/components/admin/work/face";
 import { Button } from "@/components/ui/button";
 import {
@@ -56,6 +58,7 @@ export type MessageActions = {
   edit: (message: ChatMessage) => void;
   react: (id: string, emoji: string) => void;
   showReactions: (id: string) => void;
+  info: (id: string) => void;
   moreEmojis: (id: string) => void;
   remove: (id: string) => void;
   openImages: (open: OpenImages) => void;
@@ -369,6 +372,7 @@ export const MessageBubble = memo(function MessageBubble({
   canWrite,
   flash,
   find,
+  seen,
   actions,
 }: {
   message: Shown;
@@ -379,6 +383,8 @@ export const MessageBubble = memo(function MessageBubble({
   canWrite: boolean;
   flash: boolean;
   find: string;
+  // Only on your own messages.
+  seen: SeenState | null;
   actions: MessageActions;
 }) {
   const mine = message.authorId === me;
@@ -411,6 +417,11 @@ export const MessageBubble = memo(function MessageBubble({
             toast.error("Could not copy.", { position: "top-center" }),
           ),
     },
+    {
+      label: "Info",
+      icon: Info,
+      run: () => actions.info(message.id),
+    },
     canWrite &&
       mine &&
       !message.files.some(isVoice) && {
@@ -431,6 +442,19 @@ export const MessageBubble = memo(function MessageBubble({
         run: () => actions.remove(message.id),
       },
   ].filter((item) => typeof item === "object");
+
+  const ticks =
+    seen && !message.sending ? (
+      <SeenTicks
+        state={seen}
+        onOpen={() => actions.info(message.id)}
+        className={
+          message.body && !big
+            ? "float-right mt-1.5 -mr-1 -mb-0.5 ml-2"
+            : "mt-1 ml-auto block"
+        }
+      />
+    ) : null;
 
   const bubble = (
     <div
@@ -474,8 +498,10 @@ export const MessageBubble = memo(function MessageBubble({
               {mine ? "Edited by you" : `Edited by ${message.authorName}`}
             </span>
           ) : null}
+          {big ? null : ticks}
         </p>
       ) : null}
+      {message.body && !big ? null : ticks}
       {message.sending && message.files.length ? (
         <Progress
           aria-label="Sending"
@@ -583,6 +609,15 @@ export const MessageBubble = memo(function MessageBubble({
             </DropdownMenuContent>
           </DropdownMenu>
         ) : null}
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label="Who has seen it"
+          title="Info"
+          onClick={() => actions.info(message.id)}
+        >
+          <Info />
+        </Button>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="ghost" size="icon-sm" aria-label="More">

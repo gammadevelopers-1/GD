@@ -10,9 +10,10 @@ import {
   requireViewer,
   VIEW_ONLY,
 } from "@/data/auth";
-import { getClientFiles } from "@/data/client-files";
+import { getSharedFiles } from "@/data/client-files";
 import { projectChatFiles } from "@/data/team-chat";
 import {
+  codeOf,
   getTaskMessages,
   TASK_MESSAGE_COLUMNS,
   getFiles,
@@ -27,14 +28,15 @@ import {
   type ChatFile,
 } from "@/lib/chat/messages";
 import { CLIENT_FILES_BUCKET } from "@/lib/clients/files";
+import { TOO_BIG, UPLOAD_MAX } from "@/lib/files/limit";
 import { pushNews } from "@/lib/notifications/push";
 import { removeStoragePaths } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { isUuid } from "@/lib/projects/validation";
 import {
   WORK_FILES_AT_ONCE,
+  cleanTitles,
   WORK_FILES_BUCKET,
-  WORK_FILE_MAX,
   WORK_LOGOS_BUCKET,
   WORK_LOGO_MAX,
   isProjectLogoPath,
@@ -45,6 +47,8 @@ import {
 } from "@/lib/work/resources";
 import {
   TASK_MESSAGES_PAGE,
+  cleanProjectCode,
+  isProjectCode,
   isTaskPriority,
   isTaskStatus,
   readHours,
@@ -60,6 +64,9 @@ export type ActionResult<T = undefined> =
 // They may not see that project, so it says how to get to it.
 const NAME_TAKEN =
   "There is already a project with that name. If you can't see it, ask for a task in it.";
+
+const CODE_RULE =
+  "A task ID is 1 to 6 letters or numbers and starts with a letter. T alone is taken.";
 
 const fail = (error: string) => ({ ok: false as const, error });
 
@@ -101,28 +108,6 @@ export type TaskInput = {
   linkTitles?: Record<string, string>;
 };
 
-// Keeps a title only for a link the task still has, 120 letters at most.
-function cleanTitles(
-  titles: Record<string, string>,
-  videoUrl: string | null,
-  links: string,
-) {
-  const present = new Set(
-    [videoUrl ?? "", ...links.split(/\r?\n/)]
-      .map((line) => line.trim())
-      .filter(Boolean),
-  );
-  const clean: Record<string, string> = {};
-  for (const [link, title] of Object.entries(titles ?? {}).slice(0, 200)) {
-    const words =
-      typeof title === "string"
-        ? title.replace(/\s+/g, " ").trim().slice(0, 120)
-        : "";
-    if (words && present.has(link)) clean[link] = words;
-  }
-  return clean;
-}
-
 function parseTask(input: TaskInput) {
   const title = cleanText(input.title, 200);
   if (!title) return { error: "Give the task a title." } as const;
@@ -163,7 +148,7 @@ function parseTask(input: TaskInput) {
 
 export async function createTask(
   input: TaskInput,
-): Promise<ActionResult<{ number: number }>> {
+): Promise<ActionResult<{ number: number; code: string }>> {
   if (!(await mayChange("projects"))) return fail(VIEW_ONLY);
   const parsed = parseTask(input);
   if ("error" in parsed) return fail(parsed.error ?? "Check the task.");
@@ -172,13 +157,16 @@ export async function createTask(
   const { data, error } = await supabase
     .from("app_work_tasks")
     .insert(parsed.row)
-    .select("number")
+    .select("number, project_number, project:app_work_projects(code)")
     .single();
 
   if (error || !data) return fail("The task could not be saved.");
   after(pushNews);
   refresh();
-  return { ok: true, data: { number: Number(data.number) } };
+  return {
+    ok: true,
+    data: { number: Number(data.number), code: codeOf(data) },
+  };
 }
 
 export async function updateTask(
@@ -429,24 +417,31 @@ export async function createProject(
   return { ok: true, data: { id: String(data.id), name: String(data.name) } };
 }
 
-export async function renameProject(
+export async function saveProject(
   id: string,
-  name: string,
+  input: { name: string; code: string },
 ): Promise<ActionResult> {
   if (!(await mayChange("projects"))) return fail(VIEW_ONLY);
   if (!isUuid(id)) return fail("That project was not found.");
-  const clean = cleanText(name, 120);
+  const clean = cleanText(input.name, 120);
   if (!clean) return fail("Give the project a name.");
+  const code = cleanProjectCode(String(input.code ?? ""));
+  if (!isProjectCode(code)) return fail(CODE_RULE);
 
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("app_work_projects")
-    .update({ name: clean })
+    .update({ name: clean, code })
     .eq("id", id)
     .select("id");
 
-  if (error?.code === "23505") return fail(NAME_TAKEN);
-  if (error || !data?.length) return fail("The name could not be saved.");
+  if (error?.code === "23505")
+    return fail(
+      error.message.includes("app_work_projects_code_key")
+        ? `Another project already uses ${code}. Pick a different ID.`
+        : NAME_TAKEN,
+    );
+  if (error || !data?.length) return fail("The project could not be saved.");
   refresh([`/tasks/projects/${id}`]);
   return { ok: true };
 }
@@ -471,10 +466,11 @@ export async function deleteProject(id: string): Promise<ActionResult> {
   if (!isUuid(id)) return fail("That project was not found.");
 
   const supabase = await createClient();
-  const [files, chatFiles, shared] = await Promise.all([
+  const [files, onboarding, chatFiles, shared] = await Promise.all([
     getFiles({ kind: "project", id }),
+    getFiles({ kind: "onboarding", id }),
     projectChatFiles(id),
-    getClientFiles(id),
+    getSharedFiles(id),
   ]);
   const { data, error } = await supabase
     .from("app_work_projects")
@@ -488,7 +484,7 @@ export async function deleteProject(id: string): Promise<ActionResult> {
     .filter(Boolean)
     .map(String);
   if (logos.length) after(() => removeStoragePaths(WORK_LOGOS_BUCKET, logos));
-  const paths = files.map((file) => file.path);
+  const paths = [...files, ...onboarding].map((file) => file.path);
   after(() => removeStoragePaths(WORK_FILES_BUCKET, paths));
   after(() => removeStoragePaths(CHAT_BUCKET, chatFiles));
   after(() =>
@@ -665,7 +661,7 @@ export async function deleteSecret(
 // Resources: files and photos ------------------------------------------------------
 
 const homeOf = (home: ResourceHome): ResourceHome | null =>
-  (home?.kind === "task" || home?.kind === "project") && isUuid(home.id)
+  ["task", "project", "onboarding"].includes(home?.kind) && isUuid(home.id)
     ? { kind: home.kind, id: home.id }
     : null;
 
@@ -679,12 +675,13 @@ export async function startWorkFileUpload(
   const home = homeOf(place);
   if (!home) return fail("That page was not found.");
   if (!file.size) return fail(`${file.name} is empty.`);
-  if (file.size > WORK_FILE_MAX) return fail("Files can be up to 50 MB.");
+  if (file.size > UPLOAD_MAX) return fail(TOO_BIG);
   const safe =
     String(file.name)
       .replace(/[^\w.-]+/g, "_")
       .slice(-80) || "file";
-  const path = `${home.kind}/${home.id}/${viewer.id}/${randomUUID()}-${safe}`;
+  const folder = home.kind === "task" ? "task" : "project";
+  const path = `${folder}/${home.id}/${viewer.id}/${randomUUID()}-${safe}`;
   const supabase = await createClient();
   const { data, error } = await supabase.storage
     .from(WORK_FILES_BUCKET)
@@ -722,6 +719,7 @@ export async function addWorkFiles(
       : await supabase.rpc("app_work_project_files_add", {
           project: home.id,
           files: rows,
+          for_onboarding: home.kind === "onboarding",
         });
   if (error)
     return fail(

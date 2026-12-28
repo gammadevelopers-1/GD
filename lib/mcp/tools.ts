@@ -9,6 +9,7 @@ import {
 } from "@/app/(admin)/tasks/actions";
 import { getViewer } from "@/data/auth";
 import {
+  getTaskByCode,
   getTaskByNumber,
   getTaskExtraPeople,
   getFiles,
@@ -22,8 +23,8 @@ import {
   TASK_STATUSES,
   TASK_STATUS_LABEL,
   linkList,
+  readTaskCode,
   safeHref,
-  taskCode,
   todayDay,
   weekKey,
   weekLabel,
@@ -52,7 +53,9 @@ export type Tool = {
   run: (args: Args, context: Context) => Promise<unknown>;
 };
 
-const STATUS_WORDS = TASK_STATUSES.map((status) => `${status} (${TASK_STATUS_LABEL[status]})`).join(", ");
+const STATUS_WORDS = TASK_STATUSES.map(
+  (status) => `${status} (${TASK_STATUS_LABEL[status]})`,
+).join(", ");
 
 // ---- Reading what Claude sends ----
 
@@ -63,11 +66,11 @@ function text(args: Args, key: string, max = 200) {
   return value.trim().slice(0, max);
 }
 
-function taskNumber(args: Args) {
-  const raw = args.task;
-  const match = /^\s*t?-?\s*(\d+)\s*$/i.exec(String(raw ?? ""));
-  if (!match) throw new ToolError("Give the task number, like T-12 or 12.");
-  return Number(match[1]);
+function taskId(args: Args) {
+  const id = String(args.task ?? "").trim();
+  if (!/^\d{1,9}$/.test(id) && !readTaskCode(id))
+    throw new ToolError("Give the task ID, like DT-12.");
+  return id;
 }
 
 function day(args: Args, key: string) {
@@ -83,7 +86,9 @@ function status(args: Args) {
   if (value === undefined) return undefined;
   const key = value.toLowerCase().replace(/[\s-]+/g, "_");
   const found = TASK_STATUSES.find(
-    (item) => item === key || TASK_STATUS_LABEL[item].toLowerCase().replace(/\s+/g, "_") === key,
+    (item) =>
+      item === key ||
+      TASK_STATUS_LABEL[item].toLowerCase().replace(/\s+/g, "_") === key,
   );
   if (!found) throw new ToolError(`Status must be one of: ${STATUS_WORDS}.`);
   return found;
@@ -102,7 +107,9 @@ function byName<T extends { name: string }>(
   const exact = list.filter((item) => squash(item.name) === wanted);
   if (exact.length === 1) return exact[0];
   const close = list.filter(
-    (item) => squash(item.name).startsWith(wanted) || squash(item.name).includes(wanted),
+    (item) =>
+      squash(item.name).startsWith(wanted) ||
+      squash(item.name).includes(wanted),
   );
   if (close.length === 1) return close[0];
   const names = list.map((item) => item.name).join(", ");
@@ -113,13 +120,21 @@ function byName<T extends { name: string }>(
   );
 }
 
-function personId(people: WorkPerson[], name: string | undefined, current: string | null) {
+function personId(
+  people: WorkPerson[],
+  name: string | undefined,
+  current: string | null,
+) {
   if (name === undefined) return current;
   if (NOBODY.has(squash(name))) return null;
   return byName(people, name, "person").id;
 }
 
-function projectId(projects: WorkProject[], name: string | undefined, current: string | null) {
+function projectId(
+  projects: WorkProject[],
+  name: string | undefined,
+  current: string | null,
+) {
   if (name === undefined) return current;
   if (NOBODY.has(squash(name))) return null;
   return byName(projects, name, "project").id;
@@ -144,7 +159,10 @@ function weekOf(value: string | undefined) {
           ? weekKey(shiftDay(today, 7))
           : value.toUpperCase();
   const range = weekRange(key);
-  if (!range) throw new ToolError('week must be "this", "last", "next" or like 2026-W52.');
+  if (!range)
+    throw new ToolError(
+      'week must be "this", "last", "next" or like 2026-W52.',
+    );
   return range;
 }
 
@@ -152,7 +170,7 @@ function weekOf(value: string | undefined) {
 
 function row(task: WorkTask, origin: string) {
   return {
-    task: taskCode(task.number),
+    task: task.code,
     title: task.title,
     project: task.projectName,
     assignee: task.personName,
@@ -166,14 +184,16 @@ function row(task: WorkTask, origin: string) {
 
 async function viewerOrStop() {
   const viewer = await getViewer();
-  if (!viewer) throw new ToolError("Your GD account is not active. Sign in to GD again.");
+  if (!viewer)
+    throw new ToolError("Your GD account is not active. Sign in to GD again.");
   return viewer;
 }
 
 async function taskOrStop(args: Args) {
-  const number = taskNumber(args);
-  const task = await getTaskByNumber(number);
-  if (!task) throw new ToolError(`There is no task ${taskCode(number)}, or you cannot see it.`);
+  const id = taskId(args);
+  const task = await getTaskByCode(id);
+  if (!task)
+    throw new ToolError(`There is no task ${id}, or you cannot see it.`);
   return task;
 }
 
@@ -194,14 +214,23 @@ function inputFrom(task: WorkTask): TaskInput {
 }
 
 function done<T extends { ok: boolean }>(result: T) {
-  if (!result.ok) throw new ToolError((result as unknown as { error: string }).error);
+  if (!result.ok)
+    throw new ToolError((result as unknown as { error: string }).error);
   return result;
 }
 
 // ---- The tools ----
 
-const read = { readOnlyHint: true, destructiveHint: false, openWorldHint: false };
-const change = { readOnlyHint: false, destructiveHint: false, openWorldHint: false };
+const read = {
+  readOnlyHint: true,
+  destructiveHint: false,
+  openWorldHint: false,
+};
+const change = {
+  readOnlyHint: false,
+  destructiveHint: false,
+  openWorldHint: false,
+};
 
 export const TOOLS: Tool[] = [
   {
@@ -209,13 +238,23 @@ export const TOOLS: Tool[] = [
     title: "List projects",
     description:
       "Lists the projects on the GD dashboard, with how many tasks each has in every status.",
-    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    inputSchema: {
+      type: "object",
+      properties: {},
+      additionalProperties: false,
+    },
     annotations: { title: "List projects", ...read },
     async run(_args, { origin }) {
       await viewerOrStop();
       const [projects, tasks] = await Promise.all([
         getWorkProjects(),
-        getTasks({ range: null, personId: null, projectId: null, status: null, search: "" }),
+        getTasks({
+          range: null,
+          personId: null,
+          projectId: null,
+          status: null,
+          search: "",
+        }),
       ]);
       return {
         today: todayDay(),
@@ -242,7 +281,11 @@ export const TOOLS: Tool[] = [
     title: "List people",
     description:
       "Lists the people tasks can be given to (and made manager of), and says who you are signed in as.",
-    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    inputSchema: {
+      type: "object",
+      properties: {},
+      additionalProperties: false,
+    },
     annotations: { title: "List people", ...read },
     async run() {
       const viewer = await viewerOrStop();
@@ -263,22 +306,43 @@ export const TOOLS: Tool[] = [
     inputSchema: {
       type: "object",
       properties: {
-        project: { type: "string", description: "Project name, e.g. Drive247." },
-        person: { type: "string", description: "Who is doing it (the assignee), e.g. Haris." },
-        status: { type: "string", description: `One of: ${TASK_STATUSES.join(", ")}, or "open".` },
+        project: {
+          type: "string",
+          description: "Project name, e.g. Drive247.",
+        },
+        person: {
+          type: "string",
+          description: "Who is doing it (the assignee), e.g. Haris.",
+        },
+        status: {
+          type: "string",
+          description: `One of: ${TASK_STATUSES.join(", ")}, or "open".`,
+        },
         week: {
           type: "string",
-          description: 'Week of the end date: "this", "last", "next" or an ISO week like 2026-W52.',
+          description:
+            'Week of the end date: "this", "last", "next" or an ISO week like 2026-W52.',
         },
-        search: { type: "string", description: "Words in the title, or a task number like T-3." },
-        limit: { type: "integer", minimum: 1, maximum: 200, description: "How many, 50 if not given." },
+        search: {
+          type: "string",
+          description: "Words in the title, or a task ID like DT-3.",
+        },
+        limit: {
+          type: "integer",
+          minimum: 1,
+          maximum: 200,
+          description: "How many, 50 if not given.",
+        },
       },
       additionalProperties: false,
     },
     annotations: { title: "List tasks", ...read },
     async run(args, { origin }) {
       await viewerOrStop();
-      const [people, projects] = await Promise.all([getWorkPeople(), getWorkProjects()]);
+      const [people, projects] = await Promise.all([
+        getWorkPeople(),
+        getWorkProjects(),
+      ]);
       const wantedStatus = text(args, "status", 40);
       const open = wantedStatus?.toLowerCase() === "open";
       const limit = Math.min(200, Math.max(1, Number(args.limit) || 50));
@@ -286,14 +350,27 @@ export const TOOLS: Tool[] = [
       const personName = text(args, "person");
       const tasks = await getTasks({
         range: weekOf(text(args, "week", 20)),
-        personId: personName === undefined ? null : personId(people, personName, null),
-        projectId: projectName === undefined ? null : projectId(projects, projectName, null),
-        status: open || wantedStatus === undefined ? null : (status(args) as TaskStatus),
+        personId:
+          personName === undefined ? null : personId(people, personName, null),
+        projectId:
+          projectName === undefined
+            ? null
+            : projectId(projects, projectName, null),
+        status:
+          open || wantedStatus === undefined
+            ? null
+            : (status(args) as TaskStatus),
         search: text(args, "search") ?? "",
         limit: open ? 1000 : limit,
       });
-      const shown = (open ? tasks.filter((task) => task.status !== "done") : tasks).slice(0, limit);
-      return { today: todayDay(), count: shown.length, tasks: shown.map((task) => row(task, origin)) };
+      const shown = (
+        open ? tasks.filter((task) => task.status !== "done") : tasks
+      ).slice(0, limit);
+      return {
+        today: todayDay(),
+        count: shown.length,
+        tasks: shown.map((task) => row(task, origin)),
+      };
     },
   },
   {
@@ -304,7 +381,10 @@ export const TOOLS: Tool[] = [
     inputSchema: {
       type: "object",
       properties: {
-        task: { type: "string", description: "Task number, like T-12 or 12." },
+        task: {
+          type: "string",
+          description: "Task ID, like DT-12. T-12 is a task without a project.",
+        },
         messages: {
           type: "integer",
           minimum: 0,
@@ -319,7 +399,10 @@ export const TOOLS: Tool[] = [
     async run(args, { origin }) {
       await viewerOrStop();
       const task = await taskOrStop(args);
-      const want = args.messages === undefined ? 30 : Math.min(100, Math.max(0, Number(args.messages) || 0));
+      const want =
+        args.messages === undefined
+          ? 30
+          : Math.min(100, Math.max(0, Number(args.messages) || 0));
       const [messages, files, extra, people] = await Promise.all([
         want ? getTaskMessages(task.id) : Promise.resolve([]),
         getFiles({ kind: "task", id: task.id }),
@@ -339,7 +422,11 @@ export const TOOLS: Tool[] = [
         ...row(task, origin),
         description: task.description,
         links,
-        files: files.map((file) => ({ name: file.name, type: file.type, size: file.size })),
+        files: files.map((file) => ({
+          name: file.name,
+          type: file.type,
+          size: file.size,
+        })),
         also_in_chat: extra
           .map((id) => people.find((person) => person.id === id)?.name)
           .filter(Boolean),
@@ -354,7 +441,9 @@ export const TOOLS: Tool[] = [
               : message.body
                 ? { text: message.body }
                 : {}),
-            ...(message.files.length ? { files: message.files.map((file) => file.name) } : {}),
+            ...(message.files.length
+              ? { files: message.files.map((file) => file.name) }
+              : {}),
           })),
       };
     },
@@ -371,8 +460,14 @@ export const TOOLS: Tool[] = [
         project: { type: "string", description: "Project name." },
         assignee: { type: "string", description: "Who will do it." },
         manager: { type: "string", description: "Who manages it." },
-        end_date: { type: "string", description: "End date, YYYY-MM-DD. Today if not given." },
-        status: { type: "string", description: `One of: ${TASK_STATUSES.join(", ")}. To do if not given.` },
+        end_date: {
+          type: "string",
+          description: "End date, YYYY-MM-DD. Today if not given.",
+        },
+        status: {
+          type: "string",
+          description: `One of: ${TASK_STATUSES.join(", ")}. To do if not given.`,
+        },
         description: { type: "string", description: "Details, plain text." },
       },
       required: ["title"],
@@ -383,7 +478,10 @@ export const TOOLS: Tool[] = [
       await viewerOrStop();
       const title = text(args, "title");
       if (!title) throw new ToolError("Give the task a title.");
-      const [people, projects] = await Promise.all([getWorkPeople(), getWorkProjects()]);
+      const [people, projects] = await Promise.all([
+        getWorkPeople(),
+        getWorkProjects(),
+      ]);
       const result = done(
         await createTask({
           title,
@@ -397,9 +495,9 @@ export const TOOLS: Tool[] = [
           description: text(args, "description", 20000) ?? "",
         }),
       );
-      const number = (result as { data: { number: number } }).data.number;
-      const task = await getTaskByNumber(number);
-      return { created: taskCode(number), ...(task ? row(task, origin) : {}) };
+      const made = (result as { data: { number: number; code: string } }).data;
+      const task = await getTaskByNumber(made.number);
+      return { created: made.code, ...(task ? row(task, origin) : {}) };
     },
   },
   {
@@ -410,14 +508,23 @@ export const TOOLS: Tool[] = [
     inputSchema: {
       type: "object",
       properties: {
-        task: { type: "string", description: "Task number, like T-12 or 12." },
-        status: { type: "string", description: `One of: ${TASK_STATUSES.join(", ")}.` },
+        task: {
+          type: "string",
+          description: "Task ID, like DT-12. T-12 is a task without a project.",
+        },
+        status: {
+          type: "string",
+          description: `One of: ${TASK_STATUSES.join(", ")}.`,
+        },
         title: { type: "string" },
         project: { type: "string" },
         assignee: { type: "string" },
         manager: { type: "string" },
         end_date: { type: "string", description: "YYYY-MM-DD." },
-        description: { type: "string", description: "Replaces the whole description." },
+        description: {
+          type: "string",
+          description: "Replaces the whole description.",
+        },
       },
       required: ["task"],
       additionalProperties: false,
@@ -427,25 +534,43 @@ export const TOOLS: Tool[] = [
       await viewerOrStop();
       const task = await taskOrStop(args);
       const newStatus = status(args);
-      const others = ["title", "project", "assignee", "manager", "end_date", "description"].filter(
-        (key) => args[key] !== undefined,
-      );
-      if (!others.length && !newStatus) throw new ToolError("Say what to change.");
+      const others = [
+        "title",
+        "project",
+        "assignee",
+        "manager",
+        "end_date",
+        "description",
+      ].filter((key) => args[key] !== undefined);
+      if (!others.length && !newStatus)
+        throw new ToolError("Say what to change.");
 
       if (!others.length && newStatus) {
         done(await setTaskStatus(task.id, newStatus));
       } else {
-        const [people, projects] = await Promise.all([getWorkPeople(), getWorkProjects()]);
+        const [people, projects] = await Promise.all([
+          getWorkPeople(),
+          getWorkProjects(),
+        ]);
         const input = inputFrom(task);
         const title = text(args, "title");
-        if (title !== undefined && !title) throw new ToolError("A task needs a title.");
+        if (title !== undefined && !title)
+          throw new ToolError("A task needs a title.");
         done(
           await updateTask(task.id, {
             ...input,
             title: title ?? input.title,
-            projectId: projectId(projects, text(args, "project"), input.projectId),
+            projectId: projectId(
+              projects,
+              text(args, "project"),
+              input.projectId,
+            ),
             personId: personId(people, text(args, "assignee"), input.personId),
-            managerId: personId(people, text(args, "manager"), input.managerId ?? null),
+            managerId: personId(
+              people,
+              text(args, "manager"),
+              input.managerId ?? null,
+            ),
             date: day(args, "end_date") ?? input.date,
             status: newStatus ?? input.status,
             description: text(args, "description", 20000) ?? input.description,
@@ -453,35 +578,53 @@ export const TOOLS: Tool[] = [
         );
       }
       const after = await getTaskByNumber(task.number);
-      return { changed: taskCode(task.number), ...(after ? row(after, origin) : {}) };
+      return {
+        changed: after?.code ?? task.code,
+        ...(after ? row(after, origin) : {}),
+      };
     },
   },
   {
     name: "post_task_message",
     title: "Write in a task chat",
-    description: "Posts a message in a task's chat, as you. The people on the task get an alert.",
+    description:
+      "Posts a message in a task's chat, as you. The people on the task get an alert.",
     inputSchema: {
       type: "object",
       properties: {
-        task: { type: "string", description: "Task number, like T-12 or 12." },
-        text: { type: "string", description: "The message, up to 4000 letters." },
+        task: {
+          type: "string",
+          description: "Task ID, like DT-12. T-12 is a task without a project.",
+        },
+        text: {
+          type: "string",
+          description: "The message, up to 4000 letters.",
+        },
       },
       required: ["task", "text"],
       additionalProperties: false,
     },
-    annotations: { title: "Write in a task chat", ...change, idempotentHint: false },
+    annotations: {
+      title: "Write in a task chat",
+      ...change,
+      idempotentHint: false,
+    },
     async run(args, { origin }) {
       await viewerOrStop();
       const task = await taskOrStop(args);
       const body = text(args, "text", 4000);
       if (!body) throw new ToolError("Write the message first.");
-      const sent = await sendTaskMessage(task.id, { body, files: [], replyTo: null });
+      const sent = await sendTaskMessage(task.id, {
+        body,
+        files: [],
+        replyTo: null,
+      });
       if (!sent.ok && sent.error.startsWith("The message was not sent"))
         throw new ToolError(
           `${sent.error} Only owners and the people on the task (assignee, manager, people added to its chat) can write in its chat.`,
         );
       done(sent);
-      return { posted_in: taskCode(task.number), link: `${origin}/tasks/${task.number}` };
+      return { posted_in: task.code, link: `${origin}/tasks/${task.number}` };
     },
   },
   {
@@ -492,14 +635,21 @@ export const TOOLS: Tool[] = [
     inputSchema: {
       type: "object",
       properties: {
-        task: { type: "string", description: "Task number, like T-12 or 12." },
+        task: {
+          type: "string",
+          description: "Task ID, like DT-12. T-12 is a task without a project.",
+        },
         url: { type: "string" },
         title: { type: "string", description: "A short name for the link." },
       },
       required: ["task", "url"],
       additionalProperties: false,
     },
-    annotations: { title: "Add a link to a task", ...change, idempotentHint: true },
+    annotations: {
+      title: "Add a link to a task",
+      ...change,
+      idempotentHint: true,
+    },
     async run(args, { origin }) {
       await viewerOrStop();
       const task = await taskOrStop(args);
@@ -507,10 +657,14 @@ export const TOOLS: Tool[] = [
       if (!url) throw new ToolError("That is not a web link.");
       const title = (text(args, "title", 120) ?? "").replace(/\s+/g, " ");
       const next = withNewLinks(
-        { videoUrl: task.videoUrl ?? "", links: task.links, linkTitles: task.linkTitles },
+        {
+          videoUrl: task.videoUrl ?? "",
+          links: task.links,
+          linkTitles: task.linkTitles,
+        },
         [{ url, title }],
       );
-      if (!next) throw new ToolError(`${taskCode(task.number)} already has that link.`);
+      if (!next) throw new ToolError(`${task.code} already has that link.`);
       done(
         await updateTask(task.id, {
           ...inputFrom(task),
@@ -519,7 +673,12 @@ export const TOOLS: Tool[] = [
           linkTitles: next.linkTitles,
         }),
       );
-      return { added_to: taskCode(task.number), url, title: title || null, link: `${origin}/tasks/${task.number}` };
+      return {
+        added_to: task.code,
+        url,
+        title: title || null,
+        link: `${origin}/tasks/${task.number}`,
+      };
     },
   },
 ];

@@ -35,7 +35,11 @@ import {
   type MessageActions,
   type Shown,
 } from "@/components/admin/chat/chat-message";
-import { SeenBy, seenPlaces, SentMark } from "@/components/admin/chat/seen-by";
+import {
+  MessageInfo,
+  readUpTo,
+  seenState,
+} from "@/components/admin/chat/seen-by";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -50,7 +54,6 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Spinner } from "@/components/ui/spinner";
 import {
-  CHAT_FILE_MAX,
   CHAT_FILES_MAX,
   opensLarge,
   type ChatDraft,
@@ -61,6 +64,7 @@ import {
 import { mentionPattern, type ChatPerson } from "@/lib/chat/people";
 import { pickFile, putFile, type PickedFile } from "@/lib/chat/upload";
 import { matchedText } from "@/lib/chat/search";
+import { tooBigText, UPLOAD_MAX } from "@/lib/files/limit";
 import type { SearchScope } from "@/lib/hooks/use-search-scope";
 import { useChatPeople } from "@/lib/hooks/use-presence";
 import { cn } from "@/lib/utils";
@@ -86,6 +90,11 @@ const dayFormat = new Intl.DateTimeFormat("en-GB", {
   timeZone: ZONE,
 });
 const dayKeyFormat = new Intl.DateTimeFormat("en-CA", { timeZone: ZONE });
+
+const whenSent = (at?: string) =>
+  at
+    ? `${dayFormat.format(new Date(at))}, ${timeFormat.format(new Date(at))}`
+    : "";
 
 function merge(list: Shown[], incoming: ChatMessage[], older = false) {
   const saved = new Map<string, Shown>();
@@ -207,6 +216,7 @@ export function ChatRoom({
   const [images, setImages] = useState<OpenImages | null>(null);
   const [emojiFor, setEmojiFor] = useState<string | null>(null);
   const [reactionsOf, setReactionsOf] = useState<string | null>(null);
+  const [infoOf, setInfoOf] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<string | null>(null);
   const [flash, setFlash] = useState<string | null>(null);
   const [away, setAway] = useState(false);
@@ -479,6 +489,7 @@ export function ChatRoom({
       },
       moreEmojis: setEmojiFor,
       showReactions: setReactionsOf,
+      info: setInfoOf,
       remove: setDeleting,
       openImages: setImages,
       jumpTo: (id) => {
@@ -520,7 +531,7 @@ export function ChatRoom({
     async (files: File[]) => {
       const right = files.filter((file) => {
         if (!file.size) warn(`${file.name} is empty.`);
-        else if (file.size > CHAT_FILE_MAX) warn(`${file.name} is over 50 MB.`);
+        else if (file.size > UPLOAD_MAX) warn(tooBigText([file.name]));
         else return true;
         return false;
       });
@@ -699,12 +710,7 @@ export function ChatRoom({
 
   const reactions =
     messages.find((item) => item.id === reactionsOf)?.reactions ?? [];
-  const { faces, sentOnly } = seenPlaces(messages, crowd, me);
-  const seenKey = [sentOnly, ...faces.keys()].join();
-  useLayoutEffect(() => {
-    const list = listRef.current;
-    if (list && atBottom.current) list.scrollTop = list.scrollHeight;
-  }, [seenKey]);
+  const upTo = readUpTo(messages, crowd);
   const byId = new Map(messages.map((item) => [item.id, item]));
 
   return (
@@ -917,12 +923,9 @@ export function ChatRoom({
                           canWrite={canChange}
                           flash={flash === message.id || current === message.id}
                           find={words}
+                          seen={mine ? seenState(message, upTo, others) : null}
                           actions={actions}
                         />
-                        {faces.has(message.id) ? (
-                          <SeenBy people={faces.get(message.id) ?? []} />
-                        ) : null}
-                        {sentOnly === message.id ? <SentMark /> : null}
                       </div>
                     </div>
                   );
@@ -1048,6 +1051,19 @@ export function ChatRoom({
               </ul>
             </DialogContent>
           </Dialog>
+          <MessageInfo
+            message={(infoOf && byId.get(infoOf)) || null}
+            upTo={upTo}
+            crowd={crowd}
+            members={
+              memberIds
+                ? crowd.filter((person) => memberIds.includes(person.id))
+                : crowd
+            }
+            me={me}
+            sent={whenSent(infoOf ? byId.get(infoOf)?.createdAt : undefined)}
+            onClose={() => setInfoOf(null)}
+          />
           <AlertDialog
             open={deleting !== null}
             onOpenChange={() => setDeleting(null)}

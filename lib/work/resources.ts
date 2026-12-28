@@ -1,17 +1,19 @@
 // Resources on a task or a project: files and photos, links, keys.
 
-import type { ChatFile } from "@/lib/chat/messages";
+import { fileKind, fileUrl, type ChatFile } from "@/lib/chat/messages";
 import { linkList } from "@/lib/work/tasks";
 
 export const WORK_FILES_BUCKET = "app-work-files";
-export const WORK_FILE_MAX = 50 * 1024 * 1024;
 export const WORK_FILES_AT_ONCE = 20;
 
 export type TaskFile = ChatFile & {
   id: string;
   addedBy: string | null;
   addedByName: string;
+  addedByPhoto?: string | null;
   createdAt: string;
+  // Sent in the chat. It goes away with its message.
+  fromChat?: boolean;
 };
 
 export type TaskKey = {
@@ -21,7 +23,11 @@ export type TaskKey = {
   updatedBy: string | null;
 };
 
-export type ResourceHome = { kind: "task" | "project"; id: string };
+// onboarding: the Onboarding page of a project.
+export type ResourceHome = {
+  kind: "task" | "project" | "onboarding";
+  id: string;
+};
 
 const UUID = /^[0-9a-f-]{36}$/i;
 
@@ -45,6 +51,40 @@ export function workFileUrl(
   const query = new URLSearchParams({ path: file.path });
   if (download) query.set("name", file.name);
   return `/api/tasks/file?${query}`;
+}
+
+// A file from the chat is in the chat's own folder.
+export function resourceUrl(file: ChatFile, download = false) {
+  return "fromChat" in file && file.fromChat
+    ? fileUrl(file, download)
+    : workFileUrl(file, download);
+}
+
+export const RESOURCE_KINDS = [
+  "photo",
+  "video",
+  "document",
+  "link",
+  "key",
+  "chat",
+] as const;
+export type ResourceKind = (typeof RESOURCE_KINDS)[number];
+
+export const RESOURCE_KIND_LABEL: Record<ResourceKind, string> = {
+  photo: "Photos",
+  video: "Videos",
+  document: "Documents",
+  link: "Links",
+  key: "Keys",
+  chat: "From chat",
+};
+
+export function isKind(file: TaskFile, kind: ResourceKind) {
+  if (kind === "chat") return Boolean(file.fromChat);
+  const type = fileKind(file);
+  if (kind === "photo") return type === "image";
+  if (kind === "video") return type === "video";
+  return kind === "document" && type !== "image" && type !== "video";
 }
 
 // Opens in the browser instead of downloading.
@@ -173,7 +213,9 @@ export function withNewLinks(
   entries: NewLink[],
   hasVideo = true,
 ): LinkChange | null {
-  const known = new Set([task.videoUrl.trim(), ...linkList(task.links)].filter(Boolean));
+  const known = new Set(
+    [task.videoUrl.trim(), ...linkList(task.links)].filter(Boolean),
+  );
   const fresh = entries.filter(
     (entry, index) =>
       entry.url &&
@@ -190,9 +232,36 @@ export function withNewLinks(
       rest = fresh.filter((entry) => entry !== video);
     }
   }
-  if (rest.length) next.links = [...linkList(task.links), ...rest.map((entry) => entry.url)].join("\n");
+  if (rest.length)
+    next.links = [
+      ...linkList(task.links),
+      ...rest.map((entry) => entry.url),
+    ].join("\n");
   const titles = { ...task.linkTitles };
-  for (const entry of fresh) if (entry.title.trim()) titles[entry.url] = entry.title.trim();
+  for (const entry of fresh)
+    if (entry.title.trim()) titles[entry.url] = entry.title.trim();
   next.linkTitles = titles;
   return next;
+}
+
+// Keeps a title only for a link that is still there, 120 letters at most.
+export function cleanTitles(
+  titles: Record<string, string>,
+  videoUrl: string | null,
+  links: string,
+) {
+  const present = new Set(
+    [videoUrl ?? "", ...links.split(/\r?\n/)]
+      .map((line) => line.trim())
+      .filter(Boolean),
+  );
+  const clean: Record<string, string> = {};
+  for (const [link, title] of Object.entries(titles ?? {}).slice(0, 200)) {
+    const words =
+      typeof title === "string"
+        ? title.replace(/\s+/g, " ").trim().slice(0, 120)
+        : "";
+    if (words && present.has(link)) clean[link] = words;
+  }
+  return clean;
 }

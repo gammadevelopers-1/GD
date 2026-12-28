@@ -12,10 +12,12 @@ import {
 } from "lucide-react";
 
 import {
+  addCompanyTag,
+  deleteCompanyTag,
+} from "@/app/(admin)/company/tag-actions";
+import {
   addDocuments,
-  addDocumentTag,
   deleteDocument,
-  deleteDocumentTag,
   saveDocument,
 } from "@/app/(admin)/documents/actions";
 import { useCanChange, WriteOnly } from "@/components/admin/can-change";
@@ -57,7 +59,9 @@ import {
   titleOf,
   type CompanyDocument,
 } from "@/lib/company/files";
+import type { Tags } from "@/lib/company/tags";
 import { useQuery } from "@/lib/hooks/use-search-scope";
+import { uploadProblem } from "@/lib/files/limit";
 import { cn } from "@/lib/utils";
 import { opensInBrowser } from "@/lib/work/resources";
 
@@ -72,10 +76,10 @@ type Waiting = PickedFile & { title: string };
 
 export function DocumentsScreen({
   documents,
-  tags,
+  tags: { all: tags, own },
 }: {
   documents: CompanyDocument[];
-  tags: string[];
+  tags: Tags;
 }) {
   const canChange = useCanChange();
   const words = useQuery().trim().toLowerCase();
@@ -215,13 +219,13 @@ export function DocumentsScreen({
         title="Tags"
       >
         <TagList
-          tags={tags}
+          tags={own}
           used={(name) =>
             documents.filter((file) => file.tags.includes(name)).length
           }
           word="document"
-          onAdd={addDocumentTag}
-          onDelete={deleteDocumentTag}
+          onAdd={addCompanyTag}
+          onDelete={deleteCompanyTag}
         />
       </FormDialog>
       <ImageViewer open={viewing} onChange={setViewing} link={companyFileUrl} />
@@ -386,11 +390,7 @@ function AddForm({
         );
         onDone();
       } catch (error) {
-        setProblem(
-          error instanceof Error && /upload|50 MB|empty/.test(error.message)
-            ? error.message
-            : "The upload did not work. Try again.",
-        );
+        setProblem(uploadProblem(error));
       }
     });
 

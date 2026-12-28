@@ -49,6 +49,15 @@ export type ChatMember = {
   photo: string | null;
 };
 
+const newsKey = (message: TaskMessage) =>
+  message.activity
+    ? `${message.id}@${message.changedAt}`
+    : message.deleted
+      ? `${message.id}/gone`
+      : message.files.length
+        ? `${message.id}/files`
+        : null;
+
 export function TaskChat({
   taskId,
   me,
@@ -79,27 +88,19 @@ export function TaskChat({
   className?: string;
 }) {
   const router = useRouter();
-  // Update lines already on screen, by id and time of change.
-  const [seenUpdates] = useState(
-    () =>
-      new Set(
-        initial
-          .filter((message) => message.activity)
-          .map((message) => `${message.id}@${message.changedAt}`),
-      ),
-  );
-  // When someone else changes the task (status, files, links, keys), reload the
-  // page around the chat so it shows the change without a manual refresh.
+  // Update lines and files already on screen.
+  const [seenUpdates] = useState(() => new Set(initial.map(newsKey)));
+  // When someone else changes the task (status, files, links, keys) or a file is
+  // sent here, reload the page around the chat so Resources shows it too.
   const load = useCallback(
     async (since: string | null) => {
       const fresh = await loadTaskMessages(taskId, since);
       let news = false;
       for (const message of fresh) {
-        if (!message.activity) continue;
-        const key = `${message.id}@${message.changedAt}`;
-        if (seenUpdates.has(key)) continue;
+        const key = newsKey(message);
+        if (!key || seenUpdates.has(key)) continue;
         seenUpdates.add(key);
-        if (message.authorId !== me) news = true;
+        if (!message.activity || message.authorId !== me) news = true;
       }
       if (news) router.refresh();
       return fresh;

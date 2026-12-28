@@ -6,6 +6,7 @@ import { TasksScreen } from "@/components/admin/work/tasks-screen";
 import { requireTab } from "@/data/auth";
 import { getChannelUnread, getTaskUnread } from "@/data/notifications";
 import { getClientFiles } from "@/data/client-files";
+import { getPayments } from "@/data/client-payments";
 import { getClientMeetings } from "@/data/client-meetings";
 import { getProjectClients, getProjectSide } from "@/data/project-clients";
 import { getProjectChannel } from "@/data/team-chat";
@@ -59,6 +60,7 @@ export default async function WorkProjectPage({ params, searchParams }: Props) {
     side,
     meetings,
     shared,
+    payments,
   ] = await Promise.all([
     getWorkProject(id),
     getProjectSecrets(id),
@@ -81,6 +83,7 @@ export default async function WorkProjectPage({ params, searchParams }: Props) {
     getProjectSide(id),
     getClientMeetings(id).catch(() => []),
     getClientFiles(id).catch(() => []),
+    owner ? getPayments(id) : null,
   ]);
   if (!project) notFound();
   const today = todayDay();
@@ -108,9 +111,9 @@ export default async function WorkProjectPage({ params, searchParams }: Props) {
                 }
               : null,
           contracts: side.runs,
+          payments,
           resources: {
             me: viewer.id,
-            people,
             files,
             keys,
             links: project.links,

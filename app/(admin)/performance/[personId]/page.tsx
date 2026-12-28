@@ -21,7 +21,6 @@ import {
   dayLabel,
   TASK_STATUS_LABEL,
   TASK_STATUS_TONE,
-  taskCode,
   todayDay,
 } from "@/lib/work/tasks";
 
@@ -180,7 +179,7 @@ function TaskRow({ task }: { task: PerformanceTask }) {
             </>
           ) : null}
           <span className="shrink-0">
-            {taskCode(task.number)}, {dayLabel(task.date)}
+            {task.code}, {dayLabel(task.date)}
           </span>
         </span>
         <span className="mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 lg:hidden">

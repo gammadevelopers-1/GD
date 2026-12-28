@@ -2,17 +2,22 @@
 
 import { useActionState, useEffect, useRef, useState } from "react";
 import { Camera } from "lucide-react";
-import { saveMyAvatar } from "@/app/(admin)/profile/actions";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/sonner";
 import { Spinner } from "@/components/ui/spinner";
 import type { MyProfile } from "@/data/profile";
-import { IDLE_FORM } from "@/lib/projects/form-state";
+import { IDLE_FORM, type SimpleFormState } from "@/lib/projects/form-state";
 import { cn } from "@/lib/utils";
 
-export function ProfileHeader({ profile }: { profile: MyProfile }) {
-  const [state, action, pending] = useActionState(saveMyAvatar, IDLE_FORM);
+export function ProfileHeader({
+  profile,
+  save,
+}: {
+  profile: Omit<MyProfile, "email">;
+  save: (state: SimpleFormState, form: FormData) => Promise<SimpleFormState>;
+}) {
+  const [state, action, pending] = useActionState(save, IDLE_FORM);
   const form = useRef<HTMLFormElement>(null);
   const picker = useRef<HTMLInputElement>(null);
   const [preview, setPreview] = useState<string | null>(null);

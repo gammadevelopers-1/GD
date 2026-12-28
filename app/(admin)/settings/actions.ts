@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireRole, requireViewer } from "@/data/auth";
+import { requireChatter } from "@/data/team-chat";
 import { createClient } from "@/lib/supabase/server";
 import { isPassword } from "@/lib/auth/check-password";
 import { withoutSpaces } from "@/lib/auth/spaces";
@@ -15,11 +16,12 @@ import {
   formSuccess,
 } from "@/lib/projects/form-state";
 
+// Clients use these two on their own profile page as well.
 export async function changeMyPassword(
   _state: SimpleFormState,
   formData: FormData,
 ): Promise<SimpleFormState> {
-  const viewer = await requireViewer();
+  const viewer = await requireChatter();
   const current = withoutSpaces(formData.get("current"));
   const password = withoutSpaces(formData.get("password"));
   const confirmation = withoutSpaces(formData.get("confirmation"));
@@ -47,7 +49,7 @@ export async function changeMyPassword(
 }
 
 export async function emailMyPasswordLink(): Promise<SimpleFormState> {
-  const viewer = await requireViewer();
+  const viewer = await requireChatter();
   const result = await emailPasswordLink(viewer.email);
   return result.sent
     ? formSuccess(`Link sent to ${viewer.email}.`)

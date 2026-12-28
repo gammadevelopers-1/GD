@@ -34,6 +34,7 @@ export function ClientResources({
       projectId={projectId}
       files={shown}
       me={me}
+      team={false}
       runs={false}
       canAdd
       empty={

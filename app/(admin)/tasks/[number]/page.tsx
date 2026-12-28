@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { cache } from "react";
 
 import { ProjectHere } from "@/components/admin/work/project-here";
 import { TaskEditor } from "@/components/admin/work/task-editor";
 import { requireTab } from "@/data/auth";
 import {
   getFiles,
-  getTaskByNumber,
+  getTaskChatFiles,
+  getTaskByCode,
   getTaskExtraPeople,
   getTaskKeys,
   getTaskMessages,
@@ -14,36 +16,30 @@ import {
   getWorkProjects,
 } from "@/data/work";
 import { canChange } from "@/lib/team/tabs";
-import { taskCode } from "@/lib/work/tasks";
+
+const findTask = cache(getTaskByCode);
 
 type Props = { params: Promise<{ number: string }> };
 
-function parseNumber(value: string) {
-  const match = /^(?:t-?)?(\d{1,9})$/i.exec(value);
-  return match ? Number(match[1]) : null;
-}
-
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const number = parseNumber((await params).number);
-  return { title: number ? taskCode(number) : "Task" };
+  const task = await findTask((await params).number);
+  return { title: task?.code ?? "Task" };
 }
 
 export default async function TaskPage({ params }: Props) {
   const viewer = await requireTab("projects");
-  const number = parseNumber((await params).number);
-  if (!number) notFound();
-
   const [task, people, projects] = await Promise.all([
-    getTaskByNumber(number),
+    findTask((await params).number),
     getWorkPeople(),
     getWorkProjects(),
   ]);
   if (!task) notFound();
 
-  const [extraIds, messages, files, taskKeys] = await Promise.all([
+  const [extraIds, messages, files, chatFiles, taskKeys] = await Promise.all([
     getTaskExtraPeople(task.id),
     getTaskMessages(task.id),
     getFiles({ kind: "task", id: task.id }),
+    getTaskChatFiles(task.id),
     getTaskKeys(task.id),
   ]);
   const mine = people.find((person) => person.profileId === viewer.id);
@@ -76,6 +72,7 @@ export default async function TaskPage({ params }: Props) {
           onTask,
           linked: Boolean(mine),
           messages: onTask ? messages : [],
+          files: onTask ? chatFiles : [],
         }}
       />
     </>

@@ -51,6 +51,7 @@ import { fileKind, opensLarge, type ChatFile } from "@/lib/chat/messages";
 import type { PickedFile } from "@/lib/chat/upload";
 import { companyFileUrl, type PortfolioItem } from "@/lib/company/files";
 import { useQuery } from "@/lib/hooks/use-search-scope";
+import { uploadProblem } from "@/lib/files/limit";
 import { cn } from "@/lib/utils";
 
 export function PortfolioScreen({ items }: { items: PortfolioItem[] }) {
@@ -519,11 +520,7 @@ function ProjectForm({
         toast.success("Project saved");
         onDone();
       } catch (error) {
-        setProblem(
-          error instanceof Error && /upload|50 MB|empty/.test(error.message)
-            ? error.message
-            : "The project was not saved. Try again.",
-        );
+        setProblem(uploadProblem(error));
       }
     });
 

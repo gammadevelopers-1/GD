@@ -5,7 +5,9 @@ import { saveEmployee } from "@/app/(admin)/employees/actions";
 import { WorkDays } from "@/components/admin/employees/work-days";
 import { SaveBar } from "@/components/admin/save-bar";
 import { FormDatePicker } from "@/components/common/form-date-picker";
+import { AmountInput } from "@/components/admin/company/amount-input";
 import { Input } from "@/components/ui/input";
+import { typedAmount } from "@/lib/company/money";
 import { toast } from "@/components/ui/sonner";
 import { Switch } from "@/components/ui/switch";
 import type { EmployeeDetail } from "@/data/employees";
@@ -24,7 +26,10 @@ const CONTROL = "h-10 md:h-8";
 
 const asText = (record: EmployeeRecord) =>
   Object.fromEntries(
-    EMPLOYEE_FIELDS.map((name) => [name, String(record[name] ?? "")]),
+    EMPLOYEE_FIELDS.map((name) => {
+      const text = String(record[name] ?? "");
+      return [name, name === "salaryAmount" ? typedAmount(text) : text];
+    }),
   ) as EmployeeValues;
 
 export function EmployeeForm({
@@ -125,9 +130,16 @@ export function EmployeeForm({
         </Group>
 
         <Group title="Salary and bank">
-          {input("salaryAmount", "Salary per month (PKR)", {
-            inputMode: "numeric",
-          })}
+          <Field label="Salary per month (PKR)" error={errors.salaryAmount}>
+            <AmountInput
+              variant="admin"
+              name="salaryAmount"
+              value={values.salaryAmount}
+              aria-invalid={Boolean(errors.salaryAmount)}
+              onChange={(value) => change("salaryAmount", value)}
+              className={cn(CONTROL, "tabular-nums")}
+            />
+          </Field>
           {input("bankName", "Bank")}
           {input("bankAccountTitle", "Name on the account")}
           {input("bankAccountNumber", "Account number or IBAN")}

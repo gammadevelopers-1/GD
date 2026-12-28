@@ -14,7 +14,7 @@ import {
 import {
   addClientFiles,
   deleteClientFile,
-  renameClientFile,
+  saveClientFile,
   startClientUpload,
 } from "@/app/(portal)/portal/file-actions";
 import {
@@ -26,6 +26,7 @@ import {
   pickCompanyFiles,
   sendAll,
 } from "@/components/admin/company/send-files";
+import { TagChip, TagPicker } from "@/components/admin/company/tags";
 import { EmptyState } from "@/components/admin/empty-state";
 import {
   ConfirmDialog,
@@ -33,6 +34,7 @@ import {
   FormField,
 } from "@/components/admin/sales/controls";
 import { Problem } from "@/components/admin/sales/parts";
+import { Face } from "@/components/admin/work/face";
 import { Button } from "@/components/ui/button";
 import { DialogFooter } from "@/components/ui/dialog";
 import {
@@ -42,15 +44,33 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { toast } from "@/components/ui/sonner";
 import { Spinner } from "@/components/ui/spinner";
 import { FOCUS_RING, PANEL } from "@/lib/admin-ui";
 import { fileSize, opensLarge, type ChatFile } from "@/lib/chat/messages";
 import type { PickedFile } from "@/lib/chat/upload";
-import { clientFileUrl, type ClientFile } from "@/lib/clients/files";
+import {
+  clientFileUrl,
+  clientTags,
+  INVOICES,
+  type ClientFile,
+} from "@/lib/clients/files";
 import { titleOf } from "@/lib/company/files";
+import { uploadProblem } from "@/lib/files/limit";
 import { cn } from "@/lib/utils";
-import { opensInBrowser } from "@/lib/work/resources";
+import {
+  isKind,
+  opensInBrowser,
+  RESOURCE_KIND_LABEL,
+  type ResourceKind,
+} from "@/lib/work/resources";
 
 const dateFormat = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
@@ -61,11 +81,14 @@ const dateFormat = new Intl.DateTimeFormat("en-GB", {
 
 type Waiting = PickedFile & { title: string };
 
+const KINDS: ResourceKind[] = ["photo", "video", "document", "chat"];
+
 // Files the team and the client share. Both sides use this list.
 export function SharedFiles({
   projectId,
   files,
   me,
+  team,
   runs,
   canAdd,
   empty,
@@ -76,7 +99,9 @@ export function SharedFiles({
   projectId: string;
   files: ClientFile[];
   me: string;
-  // Whoever runs the project can change every file, others only their own.
+  // Only the team renames and deletes. Whoever runs the project can do it
+  // for every file, others only for their own.
+  team: boolean;
   runs: boolean;
   canAdd: boolean;
   empty: string;
@@ -89,8 +114,19 @@ export function SharedFiles({
   const [renaming, setRenaming] = useState<ClientFile | null>(null);
   const [viewing, setViewing] = useState<OpenImages | null>(null);
   const [gone, setGone] = useState<string[]>([]);
+  const [tag, setTag] = useState<string | null>(null);
+  const [kind, setKind] = useState<ResourceKind | "all">("all");
   const picker = useRef<HTMLInputElement>(null);
-  const shown = files.filter((file) => !gone.includes(file.id));
+  const here = files.filter((file) => !gone.includes(file.id));
+  const tags = clientTags(here);
+  const kinds = KINDS.filter((item) => here.some((file) => isKind(file, item)));
+  const byTag = tag && tags.includes(tag) ? tag : null;
+  const byKind = kinds.find((item) => item === kind) ?? "all";
+  const shown = here.filter(
+    (file) =>
+      (!byTag || file.tags.includes(byTag)) &&
+      (byKind === "all" || isKind(file, byKind)),
+  );
   const large = shown.filter(opensLarge);
 
   async function add(sources: File[]) {
@@ -140,6 +176,43 @@ export function SharedFiles({
         }}
       />
 
+      {here.length ? (
+        <div className="mb-3 flex flex-wrap items-center gap-1.5">
+          <TagChip on={!byTag} onClick={() => setTag(null)}>
+            All
+          </TagChip>
+          {tags.map((name) => (
+            <TagChip
+              key={name}
+              on={byTag === name}
+              onClick={() => setTag(byTag === name ? null : name)}
+            >
+              {name}
+            </TagChip>
+          ))}
+          {kinds.length > 1 ? (
+            <Select
+              value={byKind}
+              onValueChange={(next) => setKind(next as typeof kind)}
+            >
+              <SelectTrigger
+                aria-label="Type of file"
+                className="ml-auto h-10! w-36 bg-white md:h-8!"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent align="end">
+                <SelectItem value="all">All types</SelectItem>
+                {kinds.map((item) => (
+                  <SelectItem key={item} value={item}>
+                    {RESOURCE_KIND_LABEL[item]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          ) : null}
+        </div>
+      ) : null}
       {shown.length ? (
         <ul
           className={cn(
@@ -152,7 +225,12 @@ export function SharedFiles({
               key={file.id}
               file={file}
               mine={file.addedBy === me}
-              canChange={canAdd && (runs || file.addedBy === me)}
+              canChange={
+                team &&
+                canAdd &&
+                !file.fromChat &&
+                (runs || file.addedBy === me)
+              }
               onView={() =>
                 setViewing({ files: large, index: large.indexOf(file) })
               }
@@ -165,7 +243,19 @@ export function SharedFiles({
           ))}
         </ul>
       ) : (
-        <EmptyState icon={Files} title="No files yet" description={empty} />
+        <EmptyState
+          icon={Files}
+          title={
+            byTag === INVOICES && byKind === "all"
+              ? "No invoices yet"
+              : here.length
+                ? "Nothing here"
+                : "No files yet"
+          }
+          description={
+            here.length ? "Pick All to see every file again." : empty
+          }
+        />
       )}
 
       <FormDialog
@@ -177,6 +267,8 @@ export function SharedFiles({
           <AddForm
             projectId={projectId}
             files={adding}
+            tags={tags}
+            tag={byTag}
             onDone={(saved) => {
               setAdding(null);
               if (saved) onChanged();
@@ -187,11 +279,12 @@ export function SharedFiles({
       <FormDialog
         open={renaming !== null}
         onClose={() => setRenaming(null)}
-        title="Rename file"
+        title="Edit file"
       >
         {renaming ? (
-          <RenameForm
+          <EditForm
             file={renaming}
+            tags={tags}
             onDone={(saved) => {
               setRenaming(null);
               if (saved) onChanged();
@@ -257,12 +350,24 @@ function FileRow({
         >
           {file.title}
         </a>
-        <span className="text-muted-foreground block truncate tabular-nums">
-          {mine ? "You" : file.addedByName},{" "}
-          {dateFormat.format(new Date(file.createdAt))}, {fileSize(file.size)}
+        <span className="text-muted-foreground flex min-w-0 items-center gap-1.5 tabular-nums">
+          <Face name={file.addedByName} photo={file.addedByPhoto} />
+          <span className="truncate">
+            {mine ? "You" : file.addedByName},{" "}
+            {dateFormat.format(new Date(file.createdAt))}, {fileSize(file.size)}
+            {file.fromChat ? ", from chat" : null}
+          </span>
         </span>
       </div>
       <div className="flex shrink-0 items-center gap-1.5">
+        {file.tags.map((name) => (
+          <span
+            key={name}
+            className="bg-muted text-muted-foreground max-w-28 truncate rounded-full px-2 py-0.5 text-xs font-medium max-sm:hidden"
+          >
+            {name}
+          </span>
+        ))}
         <Button
           asChild
           variant="outline"
@@ -292,7 +397,7 @@ function FileRow({
             <DropdownMenuContent align="end" className="min-w-36">
               <DropdownMenuItem onSelect={onRename}>
                 <Pencil />
-                Rename
+                Edit
               </DropdownMenuItem>
               <DropdownMenuItem
                 variant="destructive"
@@ -321,13 +426,19 @@ function FileRow({
 function AddForm({
   projectId,
   files,
+  tags,
+  tag,
   onDone,
 }: {
   projectId: string;
   files: Waiting[];
+  tags: string[];
+  // The tag the list is on now.
+  tag: string | null;
   onDone: (saved: boolean) => void;
 }) {
   const [list, setList] = useState(files);
+  const [picked, setPicked] = useState<string[]>(tag ? [tag] : []);
   const [problem, setProblem] = useState("");
   const [percent, setPercent] = useState(0);
   const [saving, start] = useTransition();
@@ -346,6 +457,7 @@ function AddForm({
         const result = await addClientFiles(
           projectId,
           done.map((file, index) => ({ ...file, title: list[index].title })),
+          picked,
         );
         if (!result.ok) return setProblem(result.error);
         toast.success(
@@ -353,11 +465,7 @@ function AddForm({
         );
         onDone(true);
       } catch (error) {
-        setProblem(
-          error instanceof Error && /upload|50 MB|empty/.test(error.message)
-            ? error.message
-            : "The upload did not work. Try again.",
-        );
+        setProblem(uploadProblem(error));
       }
     });
 
@@ -413,6 +521,7 @@ function AddForm({
           </li>
         ))}
       </ul>
+      <TagPicker tags={tags} value={picked} onChange={setPicked} />
       {problem ? <Problem>{problem}</Problem> : null}
       <DialogFooter>
         <Button
@@ -432,22 +541,27 @@ function AddForm({
   );
 }
 
-function RenameForm({
+function EditForm({
   file,
+  tags,
   onDone,
 }: {
   file: ClientFile;
+  tags: string[];
   onDone: (saved: boolean) => void;
 }) {
   const [title, setTitle] = useState(file.title);
+  const [picked, setPicked] = useState(file.tags);
   const [problem, setProblem] = useState("");
   const [saving, start] = useTransition();
 
   const save = () =>
     start(async () => {
-      const result = await renameClientFile(file.id, title).catch(() => null);
+      const result = await saveClientFile(file.id, title, picked).catch(
+        () => null,
+      );
       if (!result?.ok) {
-        setProblem(result?.error ?? "The name was not saved. Try again.");
+        setProblem(result?.error ?? "The file was not saved. Try again.");
         return;
       }
       onDone(true);
@@ -472,6 +586,7 @@ function RenameForm({
           className="h-10 md:h-8"
         />
       </FormField>
+      <TagPicker tags={tags} value={picked} onChange={setPicked} />
       {problem ? <Problem>{problem}</Problem> : null}
       <DialogFooter>
         <Button

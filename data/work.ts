@@ -1,6 +1,8 @@
 import "server-only";
 
+import { withFaces } from "@/data/faces";
 import {
+  isVoice,
   type ChatFile,
   type ChatQuote,
   type ChatReaction,
@@ -16,9 +18,11 @@ import {
 } from "@/lib/work/resources";
 import {
   NO_PROJECT,
+  NO_PROJECT_CODE,
   TASK_MESSAGES_PAGE,
   isTaskPriority,
   isTaskStatus,
+  readTaskCode,
   type Account,
   type TaskMessage,
   type TaskStatus,
@@ -28,7 +32,7 @@ import {
 } from "@/lib/work/tasks";
 
 const TASK_COLUMNS =
-  "id, number, title, project_id, person_id, manager_id, task_date, status, priority, expected_hours, description, video_url, links, link_titles, created_by, updated_at, project:app_work_projects(name, logo_path, logo_dark_path), person:person_id(name), manager:manager_id(name)";
+  "id, number, project_number, title, project_id, person_id, manager_id, task_date, status, priority, expected_hours, description, video_url, links, link_titles, created_by, updated_at, project:app_work_projects(name, code, logo_path, logo_dark_path), person:person_id(name), manager:manager_id(name)";
 
 type Row = Record<string, unknown>;
 
@@ -46,7 +50,15 @@ function logoOf(value: unknown, column: "logo_path" | "logo_dark_path") {
     : null;
 }
 
-function titlesOf(value: unknown): Record<string, string> {
+export function codeOf(row: Row) {
+  const project = Array.isArray(row.project) ? row.project[0] : row.project;
+  const code = (project as Row | null)?.code;
+  return code && row.project_number
+    ? `${code}-${row.project_number}`
+    : `${NO_PROJECT_CODE}-${row.number}`;
+}
+
+export function titlesOf(value: unknown): Record<string, string> {
   if (!value || typeof value !== "object" || Array.isArray(value)) return {};
   const titles: Record<string, string> = {};
   for (const [link, title] of Object.entries(value)) {
@@ -59,6 +71,7 @@ function toTask(row: Row): WorkTask {
   return {
     id: String(row.id),
     number: Number(row.number),
+    code: codeOf(row),
     title: String(row.title ?? ""),
     projectId: row.project_id ? String(row.project_id) : null,
     projectName: nameOf(row.project),
@@ -97,11 +110,12 @@ export async function getWorkProjects(): Promise<WorkProject[]> {
   const supabase = await createClient();
   const { data } = await supabase
     .from("app_work_projects")
-    .select("id, name, logo_path, logo_dark_path")
+    .select("id, name, code, logo_path, logo_dark_path")
     .order("name");
   return (data ?? []).map((row) => ({
     id: String(row.id),
     name: String(row.name),
+    code: String(row.code),
     logo: projectLogoUrl(row.logo_path),
     logoDark: projectLogoUrl(row.logo_dark_path),
   }));
@@ -117,6 +131,32 @@ export type TaskFilters = {
   limit?: number;
   oldestFirst?: boolean;
 };
+
+async function projectOfCode(code: string) {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("app_work_projects")
+    .select("id")
+    .eq("code", code)
+    .maybeSingle();
+  return data ? String(data.id) : null;
+}
+
+// Finds DT-12 by its ID, 12 by its number, and the rest by title.
+async function searchFor(text: string, inProject: boolean) {
+  const like = text.replace(/[%_\\]/g, "\\$&").replace(/[\\"]/g, "\\$&");
+  const title = `title.ilike."%${like}%"`;
+  if (/^\d{1,9}$/.test(text))
+    return `${inProject ? "" : `number.eq.${text},`}project_number.eq.${text},${title}`;
+  const asked = readTaskCode(text);
+  if (!asked) return title;
+  if (asked.code === NO_PROJECT_CODE)
+    return `number.eq.${asked.number},${title}`;
+  const project = await projectOfCode(asked.code);
+  return project
+    ? `and(project_id.eq.${project},project_number.eq.${asked.number}),${title}`
+    : title;
+}
 
 export async function getTasks(filters: TaskFilters): Promise<WorkTask[]> {
   const supabase = await createClient();
@@ -137,9 +177,9 @@ export async function getTasks(filters: TaskFilters): Promise<WorkTask[]> {
 
   const search = filters.search.trim();
   if (search) {
-    const number = /^t-?(\d+)$/i.exec(search) ?? /^(\d+)$/.exec(search);
-    if (number) query = query.eq("number", Number(number[1]));
-    else query = query.ilike("title", `%${search.replace(/[%_\\]/g, "\\$&")}%`);
+    const inProject =
+      filters.projectId !== null && filters.projectId !== NO_PROJECT;
+    query = query.or(await searchFor(search, inProject));
   }
 
   const { data } = await query;
@@ -169,6 +209,24 @@ export async function getTaskByNumber(number: number) {
   return data ? toTask(data as Row) : null;
 }
 
+// The number in its link, T-12, or an ID like DT-12.
+export async function getTaskByCode(text: string) {
+  if (/^\d{1,9}$/.test(text)) return getTaskByNumber(Number(text));
+  const asked = readTaskCode(text);
+  if (!asked) return null;
+  if (asked.code === NO_PROJECT_CODE) return getTaskByNumber(asked.number);
+  const project = await projectOfCode(asked.code);
+  if (!project) return null;
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("app_work_tasks")
+    .select(TASK_COLUMNS)
+    .eq("project_id", project)
+    .eq("project_number", asked.number)
+    .maybeSingle();
+  return data ? toTask(data as Row) : null;
+}
+
 export async function countProjectTasks(projectId: string | null) {
   const supabase = await createClient();
   const tasks = supabase
@@ -184,13 +242,14 @@ export async function getWorkProject(id: string) {
   const supabase = await createClient();
   const { data } = await supabase
     .from("app_work_projects")
-    .select("id, name, logo_path, logo_dark_path, links, link_titles")
+    .select("id, name, code, logo_path, logo_dark_path, links, link_titles")
     .eq("id", id)
     .maybeSingle();
   return data
     ? {
         id: String(data.id),
         name: String(data.name),
+        code: String(data.code),
         logo: projectLogoUrl(data.logo_path),
         logoDark: projectLogoUrl(data.logo_dark_path),
         links: String(data.links ?? ""),
@@ -235,13 +294,46 @@ export async function getFiles({
   id,
 }: ResourceHome): Promise<TaskFile[]> {
   const supabase = await createClient();
-  const { data } = await supabase
-    .from("app_work_task_files")
-    .select(TASK_FILE_COLUMNS)
-    .eq(kind === "task" ? "task_id" : "project_id", id)
+  const files = supabase.from("app_work_task_files").select(TASK_FILE_COLUMNS);
+  const { data } = await (
+    kind === "task"
+      ? files.eq("task_id", id)
+      : files.eq("project_id", id).eq("onboarding", kind === "onboarding")
+  )
     .order("created_at")
     .limit(500);
-  return ((data as Row[] | null) ?? []).map(toTaskFile);
+  return withFaces(((data as Row[] | null) ?? []).map(toTaskFile));
+}
+
+// Files sent in chats, so they can be found with the other Resources.
+export function chatFilesOf(rows: Row[]) {
+  return rows.flatMap((row) =>
+    toFiles(row.files).flatMap((file, index) =>
+      isVoice(file)
+        ? []
+        : {
+            ...file,
+            id: `${row.id}-${index}`,
+            addedBy: row.author_id ? String(row.author_id) : null,
+            addedByName: String(row.author_name ?? ""),
+            createdAt: String(row.created_at),
+            fromChat: true,
+          },
+    ),
+  );
+}
+
+export async function getTaskChatFiles(taskId: string): Promise<TaskFile[]> {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("app_work_task_messages")
+    .select("id, author_id, author_name, files, created_at")
+    .eq("task_id", taskId)
+    .is("deleted_at", null)
+    .neq("files", "[]")
+    .order("created_at")
+    .limit(500);
+  return withFaces(chatFilesOf(data ?? []));
 }
 
 // Only the people on the task (and owners) can list its keys.

@@ -1,10 +1,10 @@
 "use server";
 
-import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { requireViewer } from "@/data/auth";
 import { isPassword } from "@/lib/auth/check-password";
 import { withoutSpaces } from "@/lib/auth/spaces";
+import { saveAvatar } from "@/lib/files/avatar";
 import { adminConfigured, adminRpc, setAuthEmail } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { isEmail, NAME_MAX } from "@/lib/team/records";
@@ -13,10 +13,6 @@ import {
   formError,
   formSuccess,
 } from "@/lib/projects/form-state";
-
-const AVATARS_BUCKET = "app-avatars";
-const AVATAR_MAX_BYTES = 2 * 1024 * 1024;
-const IMAGE_MIME = ["image/png", "image/jpeg", "image/webp"];
 
 function refresh() {
   revalidatePath("/profile");
@@ -88,29 +84,14 @@ export async function saveMyAvatar(
   formData: FormData,
 ): Promise<SimpleFormState> {
   const viewer = await requireViewer();
-  const file = formData.get("avatar");
-  if (!(file instanceof File) || !file.size)
-    return formError("Choose an image first.");
-  if (file.size > AVATAR_MAX_BYTES)
-    return formError("Pictures can be up to 2MB.");
-  if (!IMAGE_MIME.includes(file.type))
-    return formError("Use a PNG, JPEG or WebP image.");
-
-  const extension = file.type.split("/")[1]?.replace("jpeg", "jpg") ?? "png";
-  const path = `${viewer.id}/${randomUUID()}.${extension}`;
   const supabase = await createClient();
-  const { error: uploadError } = await supabase.storage
-    .from(AVATARS_BUCKET)
-    .upload(path, file, { contentType: file.type, upsert: false });
-  if (uploadError) return formError("That picture was not uploaded.");
-
-  const { error } = await supabase.rpc("app_update_my_avatar", {
-    new_avatar_path: path,
-  });
-  if (error) {
-    await supabase.storage.from(AVATARS_BUCKET).remove([path]);
-    return formError(error.message);
-  }
+  const problem = await saveAvatar(
+    supabase,
+    viewer.id,
+    formData.get("avatar"),
+    (path) => supabase.rpc("app_update_my_avatar", { new_avatar_path: path }),
+  );
+  if (problem) return formError(problem);
 
   refresh();
   return formSuccess("Picture updated");

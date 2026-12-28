@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import { Send, Trash2 } from "lucide-react";
 
 import {
@@ -32,102 +32,16 @@ import {
   type Revision,
 } from "@/lib/contracts/contract";
 import { compareDocs, type Diff } from "@/lib/contracts/diff";
+import { DRAFT_STATE, useDraft } from "@/lib/hooks/use-draft";
 import type { IdeaDoc } from "@/lib/projects/idea-doc";
 import { cn } from "@/lib/utils";
-
-const TYPING_PAUSE = 1200;
 
 type Draft = {
   doc: IdeaDoc;
   cameFrom: "team" | "client";
   reason: string;
-  // When it was last saved, so two people cannot overwrite each other.
   seen: string;
 };
-
-// The browser can show an older copy of the page after going back.
-const kept = new Map<string, Draft>();
-
-const snapshot = ({ doc, cameFrom, reason }: Draft) =>
-  JSON.stringify([doc, cameFrom, reason]);
-
-function useDraft(id: string, start: Draft) {
-  const [first] = useState(() => {
-    const mine = kept.get(id);
-    return mine && Date.parse(mine.seen) > Date.parse(start.seen)
-      ? mine
-      : start;
-  });
-  const now = useRef(first);
-  const saved = useRef(snapshot(first));
-  const timer = useRef<number | undefined>(undefined);
-  const line = useRef<Promise<string>>(Promise.resolve(""));
-  const [state, setState] = useState<"saved" | "typing" | "saving">("saved");
-  const [problem, setProblem] = useState("");
-
-  // Gives back what went wrong, or nothing. Saves go one after the other.
-  const save = useCallback(() => {
-    window.clearTimeout(timer.current);
-    line.current = line.current.then(async () => {
-      const sending = now.current;
-      const words = snapshot(sending);
-      if (words === saved.current) {
-        setState("saved");
-        return "";
-      }
-      setState("saving");
-      const done = await saveDraft(id, {
-        doc: JSON.stringify(sending.doc),
-        cameFrom: sending.cameFrom,
-        reason: sending.reason,
-        seen: sending.seen,
-      }).catch(() => null);
-      if (!done?.ok) {
-        const wrong = done?.error ?? "Not saved. Check your internet.";
-        setProblem(wrong);
-        setState("typing");
-        return wrong;
-      }
-      saved.current = words;
-      now.current = { ...now.current, seen: done.data };
-      kept.set(id, { ...sending, seen: done.data });
-      setProblem("");
-      setState(snapshot(now.current) === words ? "saved" : "typing");
-      return "";
-    });
-    return line.current;
-  }, [id]);
-
-  const change = useCallback(
-    (part: Partial<Omit<Draft, "seen">>) => {
-      now.current = { ...now.current, ...part };
-      if (snapshot(now.current) === saved.current) return;
-      setState("typing");
-      window.clearTimeout(timer.current);
-      timer.current = window.setTimeout(() => void save(), TYPING_PAUSE);
-    },
-    [save],
-  );
-
-  useEffect(() => {
-    const leaving = (event: BeforeUnloadEvent) => {
-      if (snapshot(now.current) !== saved.current) event.preventDefault();
-    };
-    window.addEventListener("beforeunload", leaving);
-    return () => {
-      window.removeEventListener("beforeunload", leaving);
-      void save();
-    };
-  }, [save]);
-
-  const drop = useCallback(() => {
-    window.clearTimeout(timer.current);
-    saved.current = snapshot(now.current);
-    kept.delete(id);
-  }, [id]);
-
-  return { first, now, state, problem, change, save, drop };
-}
 
 // Writing the contract, what changed so far, and sending it.
 export function ContractDraft({
@@ -151,12 +65,17 @@ export function ContractDraft({
   const router = useRouter();
   const canChange = useCanChange();
   const label = revisionLabel(revision);
-  const draft = useDraft(revision.id, {
-    doc,
-    cameFrom: revision.cameFrom,
-    reason: revision.reason,
-    seen: revision.savedAt,
-  });
+  const draft = useDraft<Draft>(
+    revision.id,
+    {
+      doc,
+      cameFrom: revision.cameFrom,
+      reason: revision.reason,
+      seen: revision.savedAt,
+    },
+    (sending) =>
+      saveDraft(revision.id, { ...sending, doc: JSON.stringify(sending.doc) }),
+  );
   const [cameFrom, setCameFrom] = useState(draft.first.cameFrom);
   const [reason, setReason] = useState(draft.first.reason);
   const [diff, setDiff] = useState<Diff | null>(null);
@@ -265,10 +184,7 @@ export function ContractDraft({
               draft.problem ? "text-destructive" : "text-muted-foreground",
             )}
           >
-            {draft.problem ||
-              { saved: "Saved", typing: "Saving...", saving: "Saving..." }[
-                draft.state
-              ]}
+            {draft.problem || DRAFT_STATE[draft.state]}
           </p>
           {canChange ? (
             <div className="ml-auto flex items-center gap-2">

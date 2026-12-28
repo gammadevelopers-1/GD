@@ -2,6 +2,7 @@ import "server-only";
 
 import { cache } from "react";
 import { redirect } from "next/navigation";
+import { chatPhotoUrl } from "@/lib/chat/people";
 import { createClient } from "@/lib/supabase/server";
 import { hasSupabaseConfig } from "@/lib/supabase/config";
 import { signStoragePaths } from "@/lib/supabase/admin";
@@ -21,6 +22,7 @@ export type ClientViewer = {
   email: string;
   fullName: string;
   initials: string;
+  photo: string | null;
 };
 
 export type PortalProject = {
@@ -59,7 +61,7 @@ export const getClientViewer = cache(async (): Promise<ClientViewer | null> => {
 
   const { data: account } = await supabase
     .from("app_client_users")
-    .select("id, email, full_name")
+    .select("id, email, full_name, avatar_path")
     .eq("id", claims.sub)
     .is("archived_at", null)
     .maybeSingle();
@@ -74,6 +76,7 @@ export const getClientViewer = cache(async (): Promise<ClientViewer | null> => {
     email,
     fullName: fullName || email,
     initials: initialsOf(fullName, email),
+    photo: chatPhotoUrl(account.avatar_path),
   };
 });
 

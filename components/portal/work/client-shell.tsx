@@ -31,6 +31,7 @@ import {
 import { ShellFrame } from "@/components/admin/theme-toggle";
 import { ChatButton, ThemeButton } from "@/components/admin/top-bar";
 import { ProjectLogo } from "@/components/admin/work/project-logo";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -45,9 +46,11 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import type { ClientViewer } from "@/data/portal";
+import { FOCUS_RING } from "@/lib/admin-ui";
 import { clientPage } from "@/lib/clients/pages";
 import type { ClientProject } from "@/lib/clients/work";
 import type { Theme } from "@/lib/theme";
+import { cn } from "@/lib/utils";
 
 const REFRESH_MS = 60_000;
 
@@ -132,7 +135,7 @@ export function ClientShell({
           footer={
             <>
               <DownloadApp />
-              <Account viewer={viewer} />
+              <Account viewer={viewer} href={page("/profile")} />
             </>
           }
         >
@@ -185,20 +188,32 @@ export function ClientShell({
   );
 }
 
-function Account({ viewer }: { viewer: ClientViewer }) {
+function Account({ viewer, href }: { viewer: ClientViewer; href: string }) {
   return (
     <div className="flex h-11 items-center gap-2.5 rounded-lg px-2 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
-      <span className="bg-brand text-gd-ink grid size-7 shrink-0 place-items-center rounded-full text-[10px] font-semibold group-data-[collapsible=icon]:hidden">
-        {viewer.initials}
-      </span>
-      <span className="min-w-0 flex-1 group-data-[collapsible=icon]:hidden">
-        <span className="text-sidebar-accent-foreground block truncate text-[13px] leading-4.5 font-semibold">
-          {viewer.fullName}
+      <Link
+        href={href}
+        aria-label="Your profile"
+        className={cn(
+          "flex min-w-0 flex-1 items-center gap-2.5 rounded-lg group-data-[collapsible=icon]:hidden",
+          FOCUS_RING,
+        )}
+      >
+        <Avatar className="size-7 shrink-0 rounded-full after:hidden">
+          {viewer.photo ? <AvatarImage src={viewer.photo} alt="" /> : null}
+          <AvatarFallback className="bg-brand text-gd-ink text-[10px] font-semibold">
+            {viewer.initials}
+          </AvatarFallback>
+        </Avatar>
+        <span className="min-w-0 flex-1">
+          <span className="text-sidebar-accent-foreground block truncate text-[13px] leading-4.5 font-semibold">
+            {viewer.fullName}
+          </span>
+          <span className="text-sidebar-foreground block truncate text-[11px] leading-4">
+            {viewer.email}
+          </span>
         </span>
-        <span className="text-sidebar-foreground block truncate text-[11px] leading-4">
-          {viewer.email}
-        </span>
-      </span>
+      </Link>
       <form action={signOutClient} className="shrink-0">
         <Tooltip>
           <TooltipTrigger asChild>

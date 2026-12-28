@@ -22,6 +22,7 @@ import {
 import { useAhead } from "@/components/admin/ahead";
 import { useCanChange } from "@/components/admin/can-change";
 import { EmptyState } from "@/components/admin/empty-state";
+import { IconTool } from "@/components/admin/icon-tool";
 import { UnreadCount } from "@/components/admin/nav-count";
 import { rememberList } from "@/components/admin/work/came-from";
 import { Choose, ConfirmDialog } from "@/components/admin/sales/controls";
@@ -44,11 +45,11 @@ import { cn } from "@/lib/utils";
 import { readTaskFilters } from "@/lib/work/filters";
 import {
   NO_PROJECT,
+  NO_PROJECT_CODE,
   TASK_STATUSES,
   TASK_STATUS_LABEL,
   TASK_STATUS_TONE,
   dayLabel,
-  taskCode,
   weekLabel,
   type TaskStatus,
   type WorkPerson,
@@ -124,7 +125,10 @@ export function TasksScreen({
   today: string;
   filters: FilterValues;
   // null on the page of tasks without a project.
-  header: Omit<React.ComponentProps<typeof ProjectHeader>, "action"> | null;
+  header: Omit<
+    React.ComponentProps<typeof ProjectHeader>,
+    "action" | "stats"
+  > | null;
 }) {
   const router = useRouter();
   const [form, setForm] = useState<TaskFormState | null>(null);
@@ -175,7 +179,7 @@ export function TasksScreen({
         updateTask(task.id, input),
       );
       if (!result?.ok) return failed(result?.error, input, task);
-      toast.success(`${taskCode(task.number)} saved`);
+      toast.success(`${task.code} saved`);
       if (result.data.left) router.refresh();
       return;
     }
@@ -183,6 +187,7 @@ export function TasksScreen({
       ...patch,
       id: crypto.randomUUID(),
       number: 0,
+      code: "New",
       videoUrl: null,
       links: "",
       linkTitles: {},
@@ -192,7 +197,7 @@ export function TasksScreen({
     const result = await run({ kind: "add", task: draft }, () =>
       createTask(input),
     );
-    if (result?.ok) toast.success(`${taskCode(result.data.number)} added`);
+    if (result?.ok) toast.success(`${result.data.code} added`);
     else failed(result?.error, input);
   }
 
@@ -208,7 +213,7 @@ export function TasksScreen({
     const result = await run({ kind: "remove", task }, () =>
       deleteTask(task.id),
     );
-    if (result?.ok) toast.success(`${taskCode(task.number)} deleted`);
+    if (result?.ok) toast.success(`${task.code} deleted`);
     else toast.error(result?.error ?? "The task was not deleted. Try again.");
   }
 
@@ -217,22 +222,32 @@ export function TasksScreen({
     filters.range !== null ||
     Boolean(filters.person || filters.status || filters.q);
   const canChange = useCanChange();
+  const stats = `${tasks.length === 1 ? "1 task" : `${tasks.length} tasks`}, ${done} done`;
   const addButton = canChange ? (
-    <Button type="button" variant="admin-cta" size="admin-lg" onClick={newTask}>
+    <IconTool
+      label="New task"
+      variant="admin-cta"
+      className="px-0 text-white hover:text-white"
+      onClick={newTask}
+    >
       <Plus className="size-4" />
-      New task
-    </Button>
+    </IconTool>
   ) : null;
 
   return (
     <div className="space-y-4">
       {header ? (
-        <ProjectHeader {...header} action={addButton} />
+        <ProjectHeader {...header} stats={stats} action={addButton} />
       ) : (
         <div className="flex items-center justify-between gap-3">
-          <h1 className="font-display text-foreground text-2xl leading-8 font-semibold tracking-[-0.035em]">
-            No project
-          </h1>
+          <div className="min-w-0">
+            <h1 className="font-display text-foreground text-2xl leading-7 font-semibold tracking-[-0.035em]">
+              No project
+            </h1>
+            <p className="text-muted-foreground mt-0.5 text-[13px] tabular-nums">
+              {stats}
+            </p>
+          </div>
           {addButton}
         </div>
       )}
@@ -242,14 +257,10 @@ export function TasksScreen({
         today={today}
         filters={filters}
         place={header?.project.name ?? "No project"}
+        code={header?.project.code ?? NO_PROJECT_CODE}
         pending={loading}
         start={startLoading}
-      >
-        <p className="text-xs text-black/55 max-sm:col-span-2 sm:ml-auto">
-          {tasks.length === 1 ? "1 task" : `${tasks.length} tasks`}
-          {tasks.length ? ` · ${done} done` : ""}
-        </p>
-      </Filters>
+      />
 
       {tasks.length ? (
         <TaskTable
@@ -274,7 +285,7 @@ export function TasksScreen({
               : !me && !viewer.owner
                 ? "You see your own tasks here. Your account is not linked to a name yet, ask the Super Admin."
                 : canChange
-                  ? "Add the first one with New task."
+                  ? "Add the first one with the plus."
                   : "Tasks show here once someone adds them."
           }
         />
@@ -297,18 +308,18 @@ function Filters({
   today,
   filters: loaded,
   place,
+  code,
   pending,
   start,
-  children,
 }: {
   people: WorkPerson[];
   today: string;
   filters: FilterValues;
   // What the search in the top bar searches.
   place: string;
+  code: string;
   pending: boolean;
   start: TransitionStartFunction;
-  children: React.ReactNode;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -345,7 +356,7 @@ function Filters({
 
   useSearchScope({
     label: place,
-    placeholder: "Title or T-12",
+    placeholder: `Title or ${code}-12`,
     value: loaded.q,
     busy: pending,
     search: (text) => go({ q: text || null }),
@@ -408,7 +419,6 @@ function Filters({
           Clear
         </Button>
       ) : null}
-      {children}
     </section>
   );
 }
@@ -416,7 +426,7 @@ function Filters({
 function copyLink(task: WorkTask) {
   navigator.clipboard
     .writeText(`${window.location.origin}/tasks/${task.number}`)
-    .then(() => toast.success(`Link to ${taskCode(task.number)} copied`))
+    .then(() => toast.success(`Link to ${task.code} copied`))
     .catch(() => toast.error("Could not copy the link"));
 }
 
@@ -485,9 +495,7 @@ function TaskTable({
       <ConfirmDialog
         open={target !== null}
         onClose={() => setTarget(null)}
-        question={
-          target ? `Delete ${taskCode(target.number)}?` : "Delete task?"
-        }
+        question={target ? `Delete ${target.code}?` : "Delete task?"}
         note={target?.title}
         confirm="Delete"
         onConfirm={() => {
@@ -539,7 +547,7 @@ function TaskRow({
       )}
     >
       <td className="px-4 py-3 font-mono text-xs whitespace-nowrap text-black/55">
-        {adding ? "New" : taskCode(task.number)}
+        {task.code}
       </td>
       <td className="max-w-[340px] px-3 py-3">
         <div className="flex items-center gap-2">
@@ -600,7 +608,7 @@ function TaskRow({
             type="button"
             variant="outline"
             size="icon-sm"
-            aria-label={`Copy link to ${taskCode(task.number)}`}
+            aria-label={`Copy link to ${task.code}`}
             title="Copy link"
             className="text-black/55"
             onClick={() => copyLink(task)}
@@ -612,7 +620,7 @@ function TaskRow({
               type="button"
               variant="outline"
               size="icon-sm"
-              aria-label={`Edit ${taskCode(task.number)}`}
+              aria-label={`Edit ${task.code}`}
               title="Edit task"
               className="text-black/55"
               onClick={() => onEdit(task)}
@@ -625,7 +633,7 @@ function TaskRow({
               type="button"
               variant="outline"
               size="icon-sm"
-              aria-label={`Delete ${taskCode(task.number)}`}
+              aria-label={`Delete ${task.code}`}
               title="Delete task"
               className="hover:bg-destructive/10 hover:text-destructive text-black/55"
               onClick={() => onDelete(task)}
@@ -652,7 +660,7 @@ function InlineStatus({
   return (
     <div className="relative inline-flex">
       <select
-        aria-label={`Status of ${taskCode(task.number)}`}
+        aria-label={`Status of ${task.code}`}
         value={status}
         disabled={!canChange}
         onChange={(event) => onChange(task, event.target.value as TaskStatus)}

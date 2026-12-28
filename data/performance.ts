@@ -2,7 +2,7 @@ import "server-only";
 
 import { getPeopleSettings } from "@/data/attendance";
 import type { Viewer } from "@/data/auth";
-import { getWorkPeople } from "@/data/work";
+import { codeOf, getWorkPeople } from "@/data/work";
 import { lastDay } from "@/lib/attendance/days";
 import { createClient } from "@/lib/supabase/server";
 import {
@@ -17,6 +17,7 @@ import { isTaskStatus, type WorkPerson } from "@/lib/work/tasks";
 export type PerformanceTask = ReportTask & {
   id: string;
   number: number;
+  code: string;
   title: string;
   date: string;
   project: {
@@ -33,7 +34,7 @@ export type PersonPerformance = {
 };
 
 const COLUMNS =
-  "id, number, title, status, task_date, expected_hours, person_id, person:person_id(name, profile_id), project:project_id(name, logo_path, logo_dark_path), moves:app_work_task_moves(id, from_status, to_status, moved_at)";
+  "id, number, project_number, title, status, task_date, expected_hours, person_id, person:person_id(name, profile_id), project:project_id(name, code, logo_path, logo_dark_path), moves:app_work_task_moves(id, from_status, to_status, moved_at)";
 
 type Row = Record<string, unknown>;
 
@@ -116,6 +117,7 @@ export async function getPerformance(
     entry.tasks.push({
       id: String(row.id),
       number: Number(row.number),
+      code: codeOf(row),
       title: String(row.title),
       date: String(row.task_date),
       status: row.status,

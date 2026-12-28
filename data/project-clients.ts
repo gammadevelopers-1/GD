@@ -2,6 +2,7 @@ import "server-only";
 
 import { cache } from "react";
 
+import { chatPhotoUrl } from "@/lib/chat/people";
 import {
   type ClientProject,
   type ClientWork,
@@ -9,7 +10,7 @@ import {
 } from "@/lib/clients/work";
 import { createClient } from "@/lib/supabase/server";
 import { projectLogoUrl } from "@/lib/work/resources";
-import { isTaskStatus } from "@/lib/work/tasks";
+import { isTaskPriority, isTaskStatus } from "@/lib/work/tasks";
 
 type Row = Record<string, unknown>;
 
@@ -96,6 +97,10 @@ export const getClientWork = cache(async function getClientWork(
             title: String(row.title),
             status: row.status,
             date: String(row.date),
+            code: String(row.code ?? ""),
+            priority: isTaskPriority(row.priority) ? row.priority : "medium",
+            personName: row.person ? String(row.person) : null,
+            photo: chatPhotoUrl(row.photo),
           }
         : [],
     ),

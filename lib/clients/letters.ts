@@ -9,6 +9,9 @@ import {
   zoneLabel,
 } from "@/lib/booking/schedule";
 import { clientPage } from "@/lib/clients/pages";
+import { paymentText, type ClientPayment } from "@/lib/clients/payments";
+import { formatMoney } from "@/lib/company/money";
+import { formatDate } from "@/lib/projects/format";
 
 export type MeetingLetter = {
   kind: "booked" | "moved" | "cancelled" | "day" | "morning";
@@ -131,6 +134,42 @@ export function contractEmail(
       ? {
           label: "Read it",
           href: `${origin}${clientPage(letter.project, `/contract/${letter.contract}`)}`,
+        }
+      : null,
+    links: [],
+    quiet: null,
+  });
+}
+
+export type PaymentLetter = Pick<
+  ClientPayment,
+  "title" | "amount" | "currency" | "dueOn" | "note"
+> & { project: string; projectName: string };
+
+export function paymentEmail(
+  letter: PaymentLetter,
+  name: string,
+  origin: string | null,
+): BuiltEmail {
+  return finish(`Payment reminder: ${letter.title}`, {
+    origin,
+    preheader: `${paymentText(letter)}.`,
+    eyebrow: "Payment",
+    heading: `Payment of ${formatMoney(letter.amount, letter.currency)}`,
+    intro: [
+      `Hi ${firstName(name)},`,
+      `This is a reminder about the payment for ${letter.projectName}. If you already paid, you do not need to do anything.`,
+    ],
+    when: null,
+    rows: [
+      { label: "For", value: letter.title },
+      { label: "Due", value: letter.dueOn ? formatDate(letter.dueOn) : "" },
+      { label: "Note", value: letter.note },
+    ].filter((row) => row.value),
+    button: origin
+      ? {
+          label: "Open your dashboard",
+          href: `${origin}${clientPage(letter.project)}`,
         }
       : null,
     links: [],
