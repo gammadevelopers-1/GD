@@ -292,6 +292,43 @@ check(
   ),
   "refused 23514",
 );
+const sprintCard = await plan(OWNER, "week", "2026-12-28", "Ship it");
+const putOnDay = (user, span = "day") =>
+  one(
+    user,
+    "insert into public.app_plan_cards (title, span, week, from_card) values ('Ship it', $1, '2026-12-28', $2) returning id",
+    [span, sprintCard],
+  );
+const onMyDay = await putOnDay(OWNER);
+check(
+  "a card of the week goes on a day once",
+  await putOnDay(OWNER),
+  "refused 23505",
+);
+check(
+  "each person puts it on their own day",
+  String(await putOnDay(WRITER)).startsWith("refused"),
+  false,
+);
+check(
+  "only a day comes from the week",
+  await putOnDay(OWNER, "week"),
+  "refused 23514",
+);
+await one(
+  OWNER,
+  "delete from public.app_plan_cards where id = $1 returning id",
+  [sprintCard],
+);
+check(
+  "the day stays when the week card is deleted",
+  await as(
+    OWNER,
+    "select title, from_card from public.app_plan_cards where id = $1",
+    [onMyDay],
+  ),
+  [{ title: "Ship it", from_card: null }],
+);
 const nameWeek = (user, span = "week") =>
   one(
     user,
