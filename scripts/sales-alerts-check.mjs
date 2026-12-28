@@ -488,6 +488,91 @@ check(
   "That person does not have access to Sales.",
 );
 
+console.log("\n5. Many leads to a new owner are one alert");
+const camp = async (name) =>
+  (
+    await db.query(
+      "insert into public.app_sales_campaigns (id, name) values (gen_random_uuid(), $1) returning id",
+      [name],
+    )
+  ).rows[0].id;
+const [north, south] = [await camp("North"), await camp("South")];
+const many = [];
+for (const [name, campaignId] of [
+  ["Ida", north],
+  ["Jon", north],
+  ["Kim", north],
+  ["Lea", south],
+  ["Mia", null],
+])
+  many.push(await add(name, { campaignId }, OWNER));
+const [ida, jon, kim, lea, mia] = many;
+const give = async (user, targets, new_owner, more = null) => {
+  await db.query("delete from public.app_notifications where kind = $1", [
+    "sales_step",
+  ]);
+  const owner = { kind: "owner", value: new_owner };
+  const answer = await call(user, "app_sales_bulk", {
+    targets,
+    change: more ? { kind: "many", changes: [...more, owner] } : owner,
+  }).catch((error) => error.message);
+  const { rows } = await db.query(
+    "select title, href from public.app_notifications where kind = $1 and profile_id = $2",
+    ["sales_step", new_owner],
+  );
+  return [answer.changed ?? answer, ...rows.map((r) => [r.title, r.href])];
+};
+check("one alert for three leads", await give(OWNER, [ida, jon, kim], OTHER), [
+  3,
+  ["3 leads are yours now", `/sales/campaigns/${north}?owner=${OTHER}`],
+]);
+check(
+  "leads that were theirs already do not count, one lead is named",
+  await give(OWNER, [ida, jon, lea], OTHER),
+  [3, ["Lea is your lead now", `/sales/people/${lea}`]],
+);
+check("nothing new, no alert", await give(OWNER, many.slice(0, 4), OTHER), [4]);
+check(
+  "leads of two campaigns open the Pipeline",
+  await give(OWNER, [ida, lea], SELLER),
+  [2, ["2 leads are yours now", `/sales/pipeline?owner=${SELLER}`]],
+);
+check(
+  "a new owner and a new stage in one click",
+  await give(OWNER, [jon, kim, mia], SELLER, [
+    { kind: "campaign", value: south },
+    { kind: "stage", value: "request_sent", fields: {} },
+  ]),
+  [3, ["3 leads are yours now", `/sales/campaigns/${south}?owner=${SELLER}`]],
+);
+check(
+  "a lead that keeps its owner because another change failed is not in the alert",
+  await give(OWNER, [jon, crypto.randomUUID()], OTHER, [
+    { kind: "stage", value: "connected", fields: {} },
+  ]),
+  [1, ["Jon is your lead now", `/sales/people/${jon}`]],
+);
+check(
+  "no alert about what you gave yourself",
+  await give(OWNER, many, OWNER),
+  [5],
+);
+check(
+  "someone outside Sales gets no leads and no alert",
+  await give(OWNER, many, STRANGER),
+  [0],
+);
+check(
+  "every lead still has the line in its history",
+  (
+    await db.query(
+      "select count(*)::int n from public.app_sales_events where kind = 'owner' and person_id = $1",
+      [ida],
+    )
+  ).rows[0].n,
+  3,
+);
+
 await db.close();
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

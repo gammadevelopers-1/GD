@@ -109,8 +109,11 @@ async function save<T = null>(fn: string, args: Record<string, unknown>) {
   return result;
 }
 
-async function saveAndTell(fn: string, args: Record<string, unknown>) {
-  const result = await save(fn, args);
+async function saveAndTell<T = null>(
+  fn: string,
+  args: Record<string, unknown>,
+) {
+  const result = await save<T>(fn, args);
   if (result.ok) after(pushNews);
   return result;
 }
@@ -1181,11 +1184,11 @@ export async function changeLeads(
   const targets = ids.filter(isUuid).slice(0, 1000);
   if (!targets.length) return wrong("Pick some leads first.");
   if (change.kind === "remove")
-    return save("app_sales_bulk", { targets, change });
+    return saveAndTell("app_sales_bulk", { targets, change });
   if (change.kind !== "many") {
     const read = readChange(change);
     if (!read.ok) return read;
-    return save("app_sales_bulk", { targets, change: read.data });
+    return saveAndTell("app_sales_bulk", { targets, change: read.data });
   }
   if (!change.changes.length) return wrong("Pick what to change first.");
   const changes: LeadChange[] = [];
@@ -1194,7 +1197,10 @@ export async function changeLeads(
     if (!read.ok) return read;
     changes.push(read.data);
   }
-  return save("app_sales_bulk", { targets, change: { kind: "many", changes } });
+  return saveAndTell("app_sales_bulk", {
+    targets,
+    change: { kind: "many", changes },
+  });
 }
 
 export async function leadIds(
