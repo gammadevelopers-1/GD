@@ -14,11 +14,14 @@
 }
 
 /* Dark mode for the dashboard only. The dark shades are the light ones flipped. */
+/* Written one by one, :is() here makes the browser test every element. */
 body:has(.admin-shell[data-theme="dark"]),
+body:has(.admin-shell[data-theme="dark"]) .admin-shell.admin-shell,
+body:has(.admin-shell[data-theme="dark"]) [data-sales][data-sales],
+body:has(.admin-shell[data-theme="dark"]) [data-sales] [data-slot="card"],
+body:has(.admin-shell[data-theme="dark"]) > [data-slot$="-content"],
 body:has(.admin-shell[data-theme="dark"])
-  :is(.admin-shell, [data-sales], [data-sales] [data-slot="card"]),
-body:has(.admin-shell[data-theme="dark"])
-  > :is([data-slot$="-content"], [data-radix-popper-content-wrapper]) {
+  > [data-radix-popper-content-wrapper] {
   color-scheme: dark;
   --color-dark: #212322;
   --color-dark-row: #282a29;

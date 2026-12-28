@@ -1,6 +1,13 @@
 "use client";
 
-import { memo, useSyncExternalStore } from "react";
+import {
+  memo,
+  startTransition,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { Bell, ExternalLink } from "lucide-react";
 
 import { useCanChange } from "@/components/admin/can-change";
@@ -45,6 +52,56 @@ export function useScreen(): "phone" | "desk" | "both" {
     () => "both",
   );
 }
+
+const FIRST_ROWS = 50;
+const FULL_ROWS = 25;
+
+// The first rows show at once. The rest follows when the page can be used.
+export function useRowsShown(total: number, list: string) {
+  const [full, setFull] = useState<string | null>(null);
+  useEffect(() => {
+    const timer = setTimeout(() => startTransition(() => setFull(list)));
+    return () => clearTimeout(timer);
+  }, [list]);
+  return full === list ? total : Math.min(FIRST_ROWS, total);
+}
+
+const watched = new WeakMap<Element, (near: boolean) => void>();
+let watcher: IntersectionObserver | null = null;
+
+function watchRow(row: Element, tell: (near: boolean) => void) {
+  watcher ??= new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries)
+        watched.get(entry.target)?.(entry.isIntersecting);
+    },
+    { rootMargin: "1200px 0px" },
+  );
+  watched.set(row, tell);
+  watcher.observe(row);
+  return () => {
+    watcher?.unobserve(row);
+    watched.delete(row);
+  };
+}
+
+// Leads far off screen are only a name, they become a full row before anyone gets there.
+function useNear<T extends HTMLElement>(index: number) {
+  const row = useRef<T>(null);
+  const [near, setNear] = useState(index < FULL_ROWS);
+  useEffect(() => {
+    const element = row.current;
+    if (!element) return;
+    return watchRow(element, (now) => {
+      if (!now && element.contains(document.activeElement)) return;
+      startTransition(() => setNear(now));
+    });
+  }, []);
+  return [row, near] as const;
+}
+
+const about = (lead: Person) =>
+  [lead.jobTitle, lead.company].filter(Boolean).join(", ");
 
 type Box = HTMLButtonElement | null;
 
@@ -137,8 +194,10 @@ export const LeadRow = memo(function LeadRow({
   ...cells
 }: RowProps) {
   const canChange = useCanChange();
+  const [row, near] = useNear<HTMLTableRowElement>(cells.index);
   return (
     <TableRow
+      ref={row}
       {...rowOpen}
       data-state={picked ? "selected" : undefined}
       className={cn(
@@ -150,17 +209,25 @@ export const LeadRow = memo(function LeadRow({
         "data-[state=selected]:bg-gd-green/[0.07]",
       )}
     >
-      {canChange ? (
-        <TableCell data-stay className="cursor-default pl-3">
-          <Checkbox
-            checked={picked}
-            aria-label={`Select ${cells.lead.fullName}`}
-            ref={(box) => setBox(cells.index, box)}
-            {...clicks(cells.index, onPick)}
-          />
+      {near ? (
+        <>
+          {canChange ? (
+            <TableCell data-stay className="cursor-default pl-3">
+              <Checkbox
+                checked={picked}
+                aria-label={`Select ${cells.lead.fullName}`}
+                ref={(box) => setBox(cells.index, box)}
+                {...clicks(cells.index, onPick)}
+              />
+            </TableCell>
+          ) : null}
+          <RowCells {...cells} />
+        </>
+      ) : (
+        <TableCell colSpan={canChange ? 7 : 6} className="h-[60px] py-0">
+          {cells.lead.fullName} {about(cells.lead)}
         </TableCell>
-      ) : null}
-      <RowCells {...cells} />
+      )}
     </TableRow>
   );
 });
@@ -177,8 +244,16 @@ export const LeadItem = memo(function LeadItem({
   onStar,
 }: RowProps) {
   const canChange = useCanChange();
+  const [row, near] = useNear<HTMLLIElement>(index);
+  if (!near)
+    return (
+      <li ref={row} className="h-[100px] truncate py-3.5">
+        {lead.fullName} {about(lead)}
+      </li>
+    );
   return (
     <li
+      ref={row}
       {...rowOpen}
       className={cn(
         "flex cursor-pointer gap-3 py-3.5",
@@ -269,7 +344,7 @@ export function PersonLink({ lead }: { lead: Person }) {
         ) : null}
       </span>
       <span className="text-muted-foreground block truncate text-xs">
-        {[lead.jobTitle, lead.company].filter(Boolean).join(", ")}
+        {about(lead)}
       </span>
     </>
   );

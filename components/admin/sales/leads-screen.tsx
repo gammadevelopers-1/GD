@@ -39,6 +39,7 @@ import {
   LeadRow,
   ROW_LINE,
   type RowTools,
+  useRowsShown,
   useScreen,
 } from "@/components/admin/sales/lead-rows";
 import { useMoveLead } from "@/components/admin/sales/use-move-lead";
@@ -429,6 +430,16 @@ export function LeadsScreen({
   }, [ids, back, start, total, onward]);
 
   const screen = useScreen();
+  const shown = useRowsShown(
+    leads.length,
+    link({ page: String(page), size: "" }),
+  );
+  const ready = shown < leads.length ? leads.slice(0, shown) : leads;
+  // Keeps the page as long as the full list, so going back lands on the same lead.
+  const rest = (row: number) =>
+    ready === leads ? null : (
+      <div aria-hidden style={{ height: (leads.length - shown) * row }} />
+    );
   const tools: RowTools = {
     quick: useSteady(quick),
     onMove: useSteady(move),
@@ -627,7 +638,7 @@ export function LeadsScreen({
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {leads.map((lead, index) => (
+                    {ready.map((lead, index) => (
                       <LeadRow
                         key={lead.id}
                         lead={lead}
@@ -640,23 +651,27 @@ export function LeadsScreen({
                     ))}
                   </TableBody>
                 </Table>
+                {rest(60)}
               </div>
             ) : null}
 
             {screen !== "desk" ? (
-              <ul className="divide-border divide-y md:hidden">
-                {leads.map((lead, index) => (
-                  <LeadItem
-                    key={lead.id}
-                    lead={lead}
-                    index={index}
-                    picked={picked.has(lead.id)}
-                    starred={stars.has(lead.id)}
-                    options={options}
-                    {...tools}
-                  />
-                ))}
-              </ul>
+              <div className="md:hidden">
+                <ul className="divide-border divide-y">
+                  {ready.map((lead, index) => (
+                    <LeadItem
+                      key={lead.id}
+                      lead={lead}
+                      index={index}
+                      picked={picked.has(lead.id)}
+                      starred={stars.has(lead.id)}
+                      options={options}
+                      {...tools}
+                    />
+                  ))}
+                </ul>
+                {rest(100)}
+              </div>
             ) : null}
 
             {total > PAGE_SIZE ? (

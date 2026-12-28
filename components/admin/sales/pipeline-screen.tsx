@@ -5,6 +5,7 @@ import { Bell, FileUp, MoreHorizontal } from "lucide-react";
 
 import { useCanChange } from "@/components/admin/can-change";
 import { HoverLink, WaitIcon } from "@/components/admin/link-wait";
+import { LazyMenu } from "@/components/admin/sales/lazy-menu";
 import { ask } from "@/components/admin/sales/ask";
 import { FilterBar } from "@/components/admin/sales/filter-bar";
 import { WaitArea } from "@/components/admin/sales/nav";
@@ -18,11 +19,9 @@ import { BoardSkeleton } from "@/components/admin/sales/skeletons";
 import { useMoveLead } from "@/components/admin/sales/use-move-lead";
 import { Button } from "@/components/ui/button";
 import {
-  DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
-  DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { TONE_INK } from "@/lib/admin-ui";
@@ -327,8 +326,8 @@ function MoveMenu({
   onMove: (lead: LeadCard, stage: Stage) => void;
 }) {
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
+    <LazyMenu
+      button={
         <Button
           type="button"
           variant="ghost"
@@ -338,7 +337,8 @@ function MoveMenu({
         >
           <MoreHorizontal />
         </Button>
-      </DropdownMenuTrigger>
+      }
+    >
       <DropdownMenuContent className="max-h-(--radix-dropdown-menu-content-available-height) min-w-44 overflow-y-auto">
         <DropdownMenuItem
           onSelect={() =>
@@ -359,6 +359,6 @@ function MoveMenu({
           </DropdownMenuItem>
         ))}
       </DropdownMenuContent>
-    </DropdownMenu>
+    </LazyMenu>
   );
 }

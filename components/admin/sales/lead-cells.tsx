@@ -18,13 +18,12 @@ import {
   STAGE_LOOK,
 } from "@/components/admin/sales/parts";
 import { HoverLink } from "@/components/admin/link-wait";
+import { LazyMenu } from "@/components/admin/sales/lazy-menu";
 import { Button } from "@/components/ui/button";
 import {
-  DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
-  DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Toggle } from "@/components/ui/toggle";
 import type { SalesResult } from "@/data/sales";
@@ -73,8 +72,8 @@ function CellMenu({
       </span>
     );
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
+    <LazyMenu
+      button={
         <Button
           type="button"
           variant="ghost"
@@ -95,14 +94,15 @@ function CellMenu({
             )}
           />
         </Button>
-      </DropdownMenuTrigger>
+      }
+    >
       <DropdownMenuContent
         align="start"
         className="max-h-(--radix-dropdown-menu-content-available-height) min-w-44 overflow-y-auto"
       >
         {children}
       </DropdownMenuContent>
-    </DropdownMenu>
+    </LazyMenu>
   );
 }
 
