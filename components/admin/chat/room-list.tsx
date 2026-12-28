@@ -102,7 +102,7 @@ function RoomLinks({ rooms, onPick }: { rooms: Rooms; onPick?: () => void }) {
             accounts ? (
               <Button
                 type="button"
-                variant="ghost"
+                variant="outline"
                 size="icon"
                 aria-label="New channel"
                 title="New channel"

@@ -102,7 +102,7 @@ export function MoneyScreen({
       ) : null}
 
       <section aria-label="Month" className="mt-6">
-        <div className="mb-3 -ml-2 flex">{monthNav}</div>
+        <div className="mb-3 flex">{monthNav}</div>
         <dl className={cn(PANEL, "mb-3 grid grid-cols-3 bg-white")}>
           <Figure label="Earned" value={rupees(totals.earned)} />
           <Figure label="Spent" value={rupees(totals.spent)} />
@@ -248,10 +248,10 @@ function Entry({ entry, onEdit }: { entry: MoneyEntry; onEdit: () => void }) {
           <DropdownMenuTrigger asChild>
             <Button
               type="button"
-              variant="ghost"
+              variant="outline"
               size="icon"
               aria-label={`Options for ${entry.title}`}
-              className="text-muted-foreground -mr-2 size-10 md:size-8"
+              className="text-muted-foreground size-10 md:size-8"
             >
               <MoreHorizontal />
             </Button>

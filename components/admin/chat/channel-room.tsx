@@ -126,7 +126,7 @@ export function ChannelRoom({
           {inChat ? (
             <Button
               type="button"
-              variant="ghost"
+              variant="outline"
               size="icon"
               aria-label="Search messages"
               aria-expanded={finding}

@@ -1,148 +1,177 @@
-import { Hammer, MessageCircle, Moon, type LucideIcon } from "lucide-react";
+"use client";
 
-import { AheadLink } from "@/components/admin/ahead";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect } from "react";
+
+import { useAhead } from "@/components/admin/ahead";
+import { UnreadCount } from "@/components/admin/nav-count";
+import { rememberList } from "@/components/admin/work/came-from";
+import { PersonName, PriorityMark } from "@/components/admin/work/pickers";
 import { ProjectLogo } from "@/components/admin/work/project-logo";
-import { Button } from "@/components/ui/button";
-import type { BusyTask } from "@/data/work";
-import { FOCUS_RING, PANEL, TONE_SOFT } from "@/lib/admin-ui";
-import { timeAgo } from "@/lib/projects/format";
+import { PANEL, TONE_SOFT } from "@/lib/admin-ui";
 import { cn } from "@/lib/utils";
 import {
   TASK_STATUS_LABEL,
   TASK_STATUS_TONE,
+  dayLabel,
   taskCode,
+  type WorkPerson,
+  type WorkTask,
 } from "@/lib/work/tasks";
 
-const ALL = "/tasks?dates=all";
-const SHOWN = 6;
+const HEAD = "px-3 py-3 font-medium";
 
 export function DashboardTasks({
-  working,
-  chatOnly,
-  quiet,
+  tasks,
+  unread,
+  people,
 }: {
-  working: BusyTask[];
-  chatOnly: BusyTask[];
-  quiet: BusyTask[];
+  tasks: WorkTask[];
+  // New chat messages by task id.
+  unread: Record<string, number>;
+  people: WorkPerson[];
 }) {
+  useEffect(rememberList);
+  const news = (task: WorkTask) => (unread[task.id] ? 1 : 0);
+  const rows = [...tasks].sort((a, b) => news(b) - news(a));
+
   return (
-    <section
-      aria-labelledby="open-tasks"
-      className={cn(PANEL, "min-w-0 rounded-2xl p-5")}
-    >
-      <div className="flex items-center justify-between gap-3">
-        <h2
-          id="open-tasks"
-          className="text-base font-semibold tracking-[-0.01em]"
-        >
-          Tasks
-        </h2>
-        <Button asChild variant="ghost" size="sm">
-          <AheadLink href={ALL} aria-label="See all tasks">
-            See all
-          </AheadLink>
-        </Button>
+    <section aria-labelledby="open-tasks" className="min-w-0">
+      <h2
+        id="open-tasks"
+        className="mb-3 px-1 text-base font-semibold tracking-[-0.01em]"
+      >
+        Tasks
+        <span className="text-muted-foreground ml-2 text-sm font-normal tabular-nums">
+          {rows.length || null}
+        </span>
+      </h2>
+      <div className={cn(PANEL, "overflow-hidden bg-white")}>
+        {rows.length ? (
+          <table className="w-full text-left text-sm">
+            <thead>
+              <tr className="border-b border-black/[0.07] font-mono text-[9px] tracking-[0.16em] text-black/55 uppercase">
+                <th className="w-16 py-3 pr-3 pl-4 font-medium">#</th>
+                <th className={HEAD}>Title</th>
+                <th className={cn(HEAD, "max-md:hidden")}>Project</th>
+                <th className={cn(HEAD, "max-md:hidden")}>Person</th>
+                <th className={cn(HEAD, "max-lg:hidden")}>Priority</th>
+                <th className={cn(HEAD, "max-lg:hidden")}>Date</th>
+                <th className="py-3 pr-4 pl-3 font-medium">Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((task) => (
+                <Row
+                  key={task.id}
+                  task={task}
+                  unread={unread[task.id] ?? 0}
+                  person={people.find((item) => item.id === task.personId)}
+                />
+              ))}
+            </tbody>
+          </table>
+        ) : (
+          <p className="text-muted-foreground px-5 py-8 text-center text-sm">
+            Nothing is in progress or in review.
+          </p>
+        )}
       </div>
-      {working.length + chatOnly.length + quiet.length ? (
-        <>
-          <Group label="Being worked on" icon={Hammer} list={working} />
-          <Group label="Only chat" icon={MessageCircle} list={chatOnly} chat />
-          <Group label="No activity" icon={Moon} list={quiet} />
-        </>
-      ) : (
-        <p className="text-muted-foreground py-1 text-sm">No open tasks.</p>
-      )}
     </section>
   );
 }
 
-function Group({
-  label,
-  icon: Icon,
-  list,
-  chat = false,
+function Row({
+  task,
+  unread,
+  person,
 }: {
-  label: string;
-  icon: LucideIcon;
-  list: BusyTask[];
-  chat?: boolean;
+  task: WorkTask;
+  unread: number;
+  person?: WorkPerson;
 }) {
-  if (!list.length) return null;
-  const more = list.length - SHOWN;
+  const router = useRouter();
+  const href = `/tasks/${task.number}`;
+  const { prefetch, opening, ...hover } = useAhead(href);
+
   return (
-    <div className="mt-4 first-of-type:mt-3">
-      <h3 className="text-muted-foreground flex items-center gap-1.5 text-xs font-medium">
-        <Icon className="size-3.5" />
-        {label}
-        <span className="tabular-nums">{list.length}</span>
-      </h3>
-      <ul className="-mx-2 mt-1">
-        {list.slice(0, SHOWN).map((item) => (
-          <li key={item.task.id}>
-            <Row {...item} chat={chat} />
-          </li>
-        ))}
-      </ul>
-      {more > 0 ? (
-        <AheadLink
-          href={ALL}
+    <tr
+      {...hover}
+      onClick={() => {
+        opening();
+        router.push(href);
+      }}
+      className="cursor-pointer border-b border-black/[0.05] transition-colors duration-150 last:border-0 hover:bg-black/[0.025]"
+    >
+      <td className="py-3 pr-3 pl-4 font-mono text-xs whitespace-nowrap text-black/55">
+        {taskCode(task.number)}
+      </td>
+      <td className="px-3 py-3">
+        <div className="flex items-center gap-2">
+          <Link
+            href={href}
+            prefetch={prefetch}
+            onClick={(event) => {
+              event.stopPropagation();
+              opening();
+            }}
+            className="text-foreground line-clamp-2 font-medium [overflow-wrap:anywhere] hover:underline"
+          >
+            {task.title}
+          </Link>
+          <UnreadCount count={unread} className="shrink-0" />
+        </div>
+        <span className="text-muted-foreground mt-0.5 block text-[13px] md:hidden">
+          {[task.projectName, task.personName].filter(Boolean).join(", ")}
+        </span>
+      </td>
+      <td className="px-3 py-3 whitespace-nowrap text-black/70 max-md:hidden">
+        {task.projectName ? (
+          <span className="flex items-center gap-1.5">
+            <ProjectLogo
+              name={task.projectName}
+              logo={task.projectLogo}
+              logoDark={task.projectLogoDark}
+              size="sm"
+            />
+            {task.projectName}
+          </span>
+        ) : (
+          <span className="text-black/55">No project</span>
+        )}
+      </td>
+      <td className="px-3 py-3 whitespace-nowrap text-black/70 max-md:hidden">
+        {task.personId && task.personName ? (
+          <PersonName
+            person={
+              person ?? {
+                id: task.personId,
+                name: task.personName,
+                profileId: null,
+              }
+            }
+          />
+        ) : (
+          <span className="text-black/55">No one</span>
+        )}
+      </td>
+      <td className="px-3 py-3 text-black/70 max-lg:hidden">
+        <PriorityMark priority={task.priority} />
+      </td>
+      <td className="px-3 py-3 whitespace-nowrap text-black/70 max-lg:hidden">
+        {dayLabel(task.date)}
+      </td>
+      <td className="py-3 pr-4 pl-3">
+        <span
           className={cn(
-            "text-muted-foreground hover:text-foreground inline-flex min-h-8 items-center rounded-md text-xs",
-            FOCUS_RING,
+            "inline-block rounded-full border px-2 py-0.5 text-[11px] font-medium whitespace-nowrap",
+            TONE_SOFT[TASK_STATUS_TONE[task.status]],
           )}
         >
-          {more} more
-        </AheadLink>
-      ) : null}
-    </div>
-  );
-}
-
-function Row({ task, news, chat }: BusyTask & { chat: boolean }) {
-  const who = news?.mine ? "You" : news?.authorName;
-  const place = [task.projectName, task.personName].filter(Boolean).join(", ");
-  return (
-    <AheadLink
-      href={`/tasks/${task.number}`}
-      className={cn(
-        "flex items-center gap-3 rounded-lg px-2 py-2 transition-colors duration-150 hover:bg-black/[0.04]",
-        FOCUS_RING,
-      )}
-    >
-      <ProjectLogo
-        name={task.projectName ?? task.title}
-        logo={task.projectLogo}
-        logoDark={task.projectLogoDark}
-        size="sm"
-      />
-      <span className="min-w-0 flex-1">
-        <span className="flex items-baseline gap-2">
-          <span className="text-muted-foreground shrink-0 text-xs tabular-nums">
-            {taskCode(task.number)}
-          </span>
-          <span className="truncate text-sm font-medium">{task.title}</span>
+          {TASK_STATUS_LABEL[task.status]}
         </span>
-        <span className="text-muted-foreground flex gap-2 text-[13px]">
-          <span className="truncate">
-            {news
-              ? `${who}${chat ? ":" : ""} ${news.text}`
-              : place || "No one yet"}
-          </span>
-          {news ? (
-            <span className="shrink-0 tabular-nums">
-              {timeAgo(news.createdAt)}
-            </span>
-          ) : null}
-        </span>
-      </span>
-      <span
-        className={cn(
-          "shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-medium",
-          TONE_SOFT[TASK_STATUS_TONE[task.status]],
-        )}
-      >
-        {TASK_STATUS_LABEL[task.status]}
-      </span>
-    </AheadLink>
+      </td>
+    </tr>
   );
 }

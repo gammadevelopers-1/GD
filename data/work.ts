@@ -1,7 +1,6 @@
 import "server-only";
 
 import {
-  previewText,
   type ChatFile,
   type ChatQuote,
   type ChatReaction,
@@ -16,6 +15,7 @@ import {
   type TaskKey,
 } from "@/lib/work/resources";
 import {
+  NO_PROJECT,
   TASK_MESSAGES_PAGE,
   isTaskPriority,
   isTaskStatus,
@@ -110,6 +110,7 @@ export async function getWorkProjects(): Promise<WorkProject[]> {
 export type TaskFilters = {
   range: { from: string; to: string } | null;
   personId: string | null;
+  // NO_PROJECT gives the tasks without one.
   projectId: string | null;
   status: TaskStatus | null;
   search: string;
@@ -130,7 +131,8 @@ export async function getTasks(filters: TaskFilters): Promise<WorkTask[]> {
       .gte("task_date", filters.range.from)
       .lte("task_date", filters.range.to);
   if (filters.personId) query = query.eq("person_id", filters.personId);
-  if (filters.projectId) query = query.eq("project_id", filters.projectId);
+  if (filters.projectId === NO_PROJECT) query = query.is("project_id", null);
+  else if (filters.projectId) query = query.eq("project_id", filters.projectId);
   if (filters.status) query = query.eq("status", filters.status);
 
   const search = filters.search.trim();
@@ -145,90 +147,16 @@ export async function getTasks(filters: TaskFilters): Promise<WorkTask[]> {
   return filters.oldestFirst ? tasks.reverse() : tasks;
 }
 
-export const BUSY_DAYS = 7;
-
-// Updates that are work on the task. A new date or person is only planning.
-const WORK_UPDATES = [
-  "status",
-  "description",
-  "video",
-  "links",
-  "files",
-  "keys",
-];
-
-export type TaskNews = {
-  mine: boolean;
-  authorName: string;
-  text: string;
-  createdAt: string;
-};
-export type BusyTask = { task: WorkTask; news: TaskNews | null };
-
-// Open tasks by what happened on them lately, newest first.
-export async function getBusyTasks(viewerId: string) {
+// In progress and in review, the last changed first.
+export async function getActiveTasks(): Promise<WorkTask[]> {
   const supabase = await createClient();
-  const since = new Date(Date.now() - BUSY_DAYS * 86_400_000).toISOString();
-  const lately = () =>
-    supabase
-      .from("app_work_task_messages")
-      .select("task_id, author_id, author_name, body, files, created_at")
-      .is("deleted_at", null)
-      .gte("created_at", since)
-      .order("created_at", { ascending: false })
-      .limit(500);
-  const [{ data: rows }, { data: updates }, { data: messages }] =
-    await Promise.all([
-      supabase
-        .from("app_work_tasks")
-        .select(TASK_COLUMNS)
-        .neq("status", "done")
-        .order("number", { ascending: false })
-        .limit(500),
-      lately().in("activity", WORK_UPDATES),
-      lately().is("activity", null),
-    ]);
-
-  const newest = (list: Row[] | null) => {
-    const byTask = new Map<string, TaskNews>();
-    for (const row of list ?? []) {
-      const id = String(row.task_id);
-      if (byTask.has(id)) continue;
-      byTask.set(id, {
-        mine: row.author_id === viewerId,
-        authorName: String(row.author_name || "Someone"),
-        text: previewText({
-          body: String(row.body ?? ""),
-          files: toFiles(row.files),
-        }),
-        createdAt: String(row.created_at),
-      });
-    }
-    return byTask;
-  };
-  const worked = newest(updates);
-  const chatted = newest(messages);
-
-  const working: BusyTask[] = [];
-  const chatOnly: BusyTask[] = [];
-  const quiet: BusyTask[] = [];
-  for (const row of rows ?? []) {
-    const task = toTask(row as Row);
-    const work = worked.get(task.id);
-    const chat = chatted.get(task.id);
-    if (work || task.status === "in_progress" || task.status === "in_review")
-      working.push({ task, news: work ?? null });
-    else if (chat) chatOnly.push({ task, news: chat });
-    else quiet.push({ task, news: null });
-  }
-  const byNews = (a: BusyTask, b: BusyTask) =>
-    Date.parse(b.news?.createdAt ?? "1970-01-01") -
-    Date.parse(a.news?.createdAt ?? "1970-01-01");
-  return {
-    working: working.sort(byNews),
-    chatOnly: chatOnly.sort(byNews),
-    quiet,
-  };
+  const { data } = await supabase
+    .from("app_work_tasks")
+    .select(TASK_COLUMNS)
+    .in("status", ["in_progress", "in_review"])
+    .order("updated_at", { ascending: false })
+    .limit(500);
+  return (data ?? []).map((row) => toTask(row as Row));
 }
 
 export async function getTaskByNumber(number: number) {
@@ -241,12 +169,14 @@ export async function getTaskByNumber(number: number) {
   return data ? toTask(data as Row) : null;
 }
 
-export async function countProjectTasks(projectId: string) {
+export async function countProjectTasks(projectId: string | null) {
   const supabase = await createClient();
-  const { count } = await supabase
+  const tasks = supabase
     .from("app_work_tasks")
-    .select("id", { count: "exact", head: true })
-    .eq("project_id", projectId);
+    .select("id", { count: "exact", head: true });
+  const { count } = await (projectId
+    ? tasks.eq("project_id", projectId)
+    : tasks.is("project_id", null));
   return count ?? 0;
 }
 
@@ -365,7 +295,9 @@ export async function getProjectNav(
   });
 }
 
-// unread: new messages by task id. The ones on tasks without a project are loose.
+type Counts = { open: number; done: number; unread: number };
+
+// unread: new messages by task id. loose: the tasks without a project.
 export async function getProjectCounts(unread: Record<string, number>) {
   const supabase = await createClient();
   const [{ data: tasks }, projects] = await Promise.all([
@@ -375,34 +307,22 @@ export async function getProjectCounts(unread: Record<string, number>) {
       .limit(5000),
     getWorkProjects(),
   ]);
-  const counts = new Map<
-    string,
-    { open: number; done: number; unread: number }
-  >();
-  let loose = 0;
+  const counts = new Map<string | null, Counts>();
+  const countsOf = (id: string | null) =>
+    counts.get(id) ?? { open: 0, done: 0, unread: 0 };
   for (const row of tasks ?? []) {
-    const news = unread[String(row.id)] ?? 0;
-    if (!row.project_id) {
-      loose += news;
-      continue;
-    }
-    const entry = counts.get(String(row.project_id)) ?? {
-      open: 0,
-      done: 0,
-      unread: 0,
-    };
-    entry.unread += news;
+    const id = row.project_id ? String(row.project_id) : null;
+    const entry = countsOf(id);
+    entry.unread += unread[String(row.id)] ?? 0;
     if (row.status === "done") entry.done += 1;
     else entry.open += 1;
-    counts.set(String(row.project_id), entry);
+    counts.set(id, entry);
   }
   return {
-    loose,
+    loose: countsOf(null),
     projects: projects.map((project) => ({
       ...project,
-      open: counts.get(project.id)?.open ?? 0,
-      done: counts.get(project.id)?.done ?? 0,
-      unread: counts.get(project.id)?.unread ?? 0,
+      ...countsOf(project.id),
     })),
   };
 }

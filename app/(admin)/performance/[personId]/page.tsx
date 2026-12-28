@@ -62,7 +62,7 @@ export default async function PersonPerformancePage({
         </h1>
         <HowItWorks />
       </div>
-      <div className="mb-3 -ml-2 flex">
+      <div className="mb-3 flex">
         <MonthNav
           path={`/performance/${personId}`}
           month={month}

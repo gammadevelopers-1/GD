@@ -5,6 +5,7 @@ import { Plus } from "lucide-react";
 import { toast } from "sonner";
 
 import { createProject } from "@/app/(admin)/tasks/actions";
+import { Button } from "@/components/ui/button";
 import { BUTTON_SECONDARY, INPUT } from "@/lib/admin-ui";
 import { cn } from "@/lib/utils";
 import type { WorkProject } from "@/lib/work/tasks";
@@ -82,14 +83,15 @@ export function AddProjectButton({
 
   if (!open) {
     return (
-      <button
+      <Button
         type="button"
-        className={cn(BUTTON_SECONDARY, "h-10 md:h-8")}
+        variant="admin-cta"
+        size="admin-lg"
         onClick={() => setOpen(true)}
       >
         <Plus className="size-4" />
         New project
-      </button>
+      </Button>
     );
   }
 

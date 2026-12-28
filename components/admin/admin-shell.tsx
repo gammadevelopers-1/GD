@@ -2,13 +2,7 @@
 
 import { Fragment, useMemo, useState } from "react";
 import { usePathname } from "next/navigation";
-import {
-  ChevronDown,
-  Eye,
-  ListChecks,
-  Settings,
-  UserRound,
-} from "lucide-react";
+import { ChevronDown, Eye, Settings, UserRound } from "lucide-react";
 import { CanChangeProvider } from "@/components/admin/can-change";
 import { WaitIcon } from "@/components/admin/link-wait";
 import { GlobalSearch } from "@/components/admin/global-search";
@@ -111,9 +105,6 @@ export function AdminShell({
   })).filter((group) => group.tabs.length);
   const pages = [
     ...mine,
-    ...(canSee(viewer, "projects")
-      ? [{ label: "All tasks", href: "/tasks", icon: ListChecks }]
-      : []),
     { label: "Profile", href: "/profile", icon: UserRound },
     { label: "Settings", href: "/settings", icon: Settings },
   ];

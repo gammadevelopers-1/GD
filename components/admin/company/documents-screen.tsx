@@ -290,10 +290,10 @@ function DocumentRow({
           </span>
         ) : null}
       </div>
-      <div className="-mr-2 flex shrink-0 items-center">
+      <div className="flex shrink-0 items-center gap-1.5">
         <Button
           asChild
-          variant="ghost"
+          variant="outline"
           size="icon"
           className="text-muted-foreground size-10 md:size-8"
         >
@@ -309,7 +309,7 @@ function DocumentRow({
             <DropdownMenuTrigger asChild>
               <Button
                 type="button"
-                variant="ghost"
+                variant="outline"
                 size="icon"
                 aria-label={`Options for ${file.title}`}
                 className="text-muted-foreground size-10 md:size-8"
@@ -432,7 +432,7 @@ function AddForm({
             {list.length > 1 ? (
               <Button
                 type="button"
-                variant="ghost"
+                variant="outline"
                 size="icon"
                 aria-label={`Leave out ${item.file.name}`}
                 className="size-9 md:size-8"

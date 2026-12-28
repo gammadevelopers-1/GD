@@ -39,6 +39,7 @@ export function ProjectHeader({
   resources,
   clients,
   chat,
+  action,
 }: {
   project: WorkProject;
   taskCount: number;
@@ -48,6 +49,8 @@ export function ProjectHeader({
   clients: ProjectClient[] | null;
   // The chat with the client, once there is one.
   chat: { id: string; unread: number } | null;
+  // The main button of the page.
+  action: React.ReactNode;
 }) {
   const [renamed, setRenamed] = useState<string | null>(null);
   const project = { ...saved, name: renamed ?? saved.name };
@@ -58,7 +61,7 @@ export function ProjectHeader({
     setOpen(on ? name : null);
 
   return (
-    <div className="flex items-center gap-3">
+    <div className="flex flex-wrap items-center gap-3">
       <ProjectLogo
         name={project.name}
         logo={project.logo}
@@ -66,16 +69,16 @@ export function ProjectHeader({
         size="lg"
         className="max-sm:size-10"
       />
-      <h1 className="font-display text-foreground line-clamp-2 min-w-0 flex-1 text-2xl leading-8 font-semibold tracking-[-0.035em] max-sm:text-xl max-sm:leading-7">
+      <h1 className="font-display text-foreground line-clamp-2 min-w-0 flex-1 text-2xl leading-8 font-semibold tracking-[-0.035em] [overflow-wrap:anywhere] max-sm:text-xl max-sm:leading-7">
         {project.name}
       </h1>
-      <div className="flex shrink-0 items-center gap-1">
+      <div className="flex shrink-0 items-center gap-2 max-sm:w-full [&>[data-variant=admin-cta]]:max-sm:ml-auto">
         <WriteOnly>
           <Tooltip>
             <TooltipTrigger asChild>
               <Button
                 type="button"
-                variant="ghost"
+                variant="outline"
                 size="icon"
                 aria-label="Edit project"
                 className="size-10 md:size-8"
@@ -92,7 +95,7 @@ export function ProjectHeader({
             <TooltipTrigger asChild>
               <Button
                 type="button"
-                variant="ghost"
+                variant="outline"
                 size="icon"
                 aria-label="Delete project"
                 className="hover:bg-destructive/10 hover:text-destructive size-10 md:size-8"
@@ -108,7 +111,7 @@ export function ProjectHeader({
           type="button"
           variant="outline"
           aria-label="Resources"
-          className="ml-1 h-10 md:h-8"
+          className="h-10 md:h-8"
           onClick={() => setOpen("resources")}
         >
           <FolderOpen />
@@ -137,6 +140,7 @@ export function ProjectHeader({
             </span>
           </Button>
         ) : null}
+        {action}
       </div>
 
       <EditProjectDialog

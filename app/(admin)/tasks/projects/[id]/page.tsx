@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { ProjectHere } from "@/components/admin/work/project-here";
-import { ProjectHeader } from "@/components/admin/work/project-header";
 import { TasksScreen } from "@/components/admin/work/tasks-screen";
 import { requireTab } from "@/data/auth";
 import { getChannelUnread, getTaskUnread } from "@/data/notifications";
@@ -37,7 +36,7 @@ export default async function WorkProjectPage({ params, searchParams }: Props) {
   const { id } = await params;
   if (!isUuid(id)) notFound();
   const filters = {
-    ...readTaskFilters(await searchParams, null),
+    ...readTaskFilters(await searchParams),
     project: id,
   };
 
@@ -78,38 +77,35 @@ export default async function WorkProjectPage({ params, searchParams }: Props) {
   if (!project) notFound();
 
   return (
-    <div className="space-y-4">
+    <>
       <ProjectHere id={id} />
-      <ProjectHeader
-        project={project}
-        taskCount={total}
-        canDelete={owner}
-        clients={clients}
-        chat={
-          channel ? { id: channel, unread: channelUnread[channel] ?? 0 } : null
-        }
-        resources={{
-          me: viewer.id,
-          people,
-          files,
-          keys,
-          links: project.links,
-          linkTitles: project.linkTitles,
-        }}
-      />
       <TasksScreen
-        inProject
+        header={{
+          project,
+          taskCount: total,
+          canDelete: owner,
+          clients,
+          chat: channel
+            ? { id: channel, unread: channelUnread[channel] ?? 0 }
+            : null,
+          resources: {
+            me: viewer.id,
+            people,
+            files,
+            keys,
+            links: project.links,
+            linkTitles: project.linkTitles,
+          },
+        }}
         tasks={tasks}
         unread={unread}
         people={people}
         projects={projects}
         today={todayDay()}
-        usual={null}
         filters={filters}
         me={people.find((item) => item.profileId === viewer.id)?.id ?? null}
         viewer={{ id: viewer.id, owner }}
-        accounts={null}
       />
-    </div>
+    </>
   );
 }

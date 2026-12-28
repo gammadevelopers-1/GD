@@ -1,56 +1,59 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 
 import { TasksScreen } from "@/components/admin/work/tasks-screen";
 import { requireTab } from "@/data/auth";
 import { getTaskUnread } from "@/data/notifications";
 import {
-  getAccounts,
+  countProjectTasks,
   getTasks,
   getWorkPeople,
   getWorkProjects,
 } from "@/data/work";
 import { readTaskFilters, type TaskParams } from "@/lib/work/filters";
-import { todayDay, weekKey, weekRange } from "@/lib/work/tasks";
+import { NO_PROJECT, todayDay } from "@/lib/work/tasks";
 
-export const metadata: Metadata = { title: "Tasks" };
+export const metadata: Metadata = { title: "No project" };
 
-export default async function TasksPage({
+// Tasks that are in no project, like the ones a deleted project leaves behind.
+export default async function LooseTasksPage({
   searchParams,
 }: {
   searchParams: Promise<TaskParams>;
 }) {
   const viewer = await requireTab("projects");
-  const today = todayDay();
-  const usual = weekRange(weekKey(today));
-  const filters = readTaskFilters(await searchParams, usual);
+  const filters = {
+    ...readTaskFilters(await searchParams),
+    project: NO_PROJECT,
+  };
 
-  const [tasks, people, projects, accounts, unread] = await Promise.all([
+  const [tasks, total, people, projects, unread] = await Promise.all([
     getTasks({
       range: filters.range,
       personId: filters.person || null,
-      projectId: filters.project || null,
+      projectId: NO_PROJECT,
       status: filters.status || null,
       search: filters.q,
       oldestFirst: true,
     }),
+    countProjectTasks(null),
     getWorkPeople(),
     getWorkProjects(),
-    viewer.role === "owner" ? getAccounts() : null,
     getTaskUnread(),
   ]);
+  if (!total) redirect("/tasks/projects");
 
   return (
     <TasksScreen
+      header={null}
       tasks={tasks}
       unread={unread}
       people={people}
       projects={projects}
-      today={today}
-      usual={usual}
+      today={todayDay()}
       filters={filters}
       me={people.find((item) => item.profileId === viewer.id)?.id ?? null}
       viewer={{ id: viewer.id, owner: viewer.role === "owner" }}
-      accounts={accounts}
     />
   );
 }

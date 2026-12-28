@@ -1,16 +1,17 @@
 import { Suspense } from "react";
 import { LayoutDashboard } from "lucide-react";
 import { DashboardBodySkeleton } from "@/components/admin/dashboard-skeleton";
+import { DashboardNotes } from "@/components/admin/dashboard-notes";
 import { DashboardTasks } from "@/components/admin/dashboard-tasks";
 import { EmptyState } from "@/components/admin/empty-state";
 import { HoverLink } from "@/components/admin/link-wait";
-import { MessageInbox } from "@/components/admin/message-inbox";
 import { PageHeading } from "@/components/admin/page-heading";
 import { Button } from "@/components/ui/button";
 import { requireViewer, type Viewer } from "@/data/auth";
-import { getMessageInbox } from "@/data/notifications";
+import { getTaskUnread } from "@/data/notifications";
 import { getNextMeetings, MEETING_DAYS } from "@/data/overview";
-import { getBusyTasks } from "@/data/work";
+import { getPrivateNotes } from "@/data/private-notes";
+import { getActiveTasks, getWorkPeople } from "@/data/work";
 import { FOCUS_RING, PANEL } from "@/lib/admin-ui";
 import { formatShortDay, formatTime } from "@/lib/booking/schedule";
 import type { Call } from "@/lib/sales/types";
@@ -49,32 +50,29 @@ export default async function DashboardPage() {
 
 async function DashboardBody({ viewer }: { viewer: Viewer }) {
   const seesTasks = canSee(viewer, "projects");
-  const chats = seesTasks || canSee(viewer, "chat");
-  const [next, inbox, tasks] = await Promise.all([
+  const [next, notes, tasks, unread, people] = await Promise.all([
     getNextMeetings(viewer),
-    chats ? getMessageInbox() : null,
-    seesTasks ? getBusyTasks(viewer.id) : null,
+    getPrivateNotes(),
+    seesTasks ? getActiveTasks() : null,
+    seesTasks ? getTaskUnread() : {},
+    seesTasks ? getWorkPeople() : [],
   ]);
-
-  if (!next && !inbox)
-    return (
-      <EmptyState
-        icon={LayoutDashboard}
-        title="Nothing is open for you yet"
-        description="Ask the Super Admin to turn on your tabs."
-      />
-    );
 
   return (
     <div className="space-y-5">
-      {next ? <Meetings {...next} /> : null}
-      {inbox ? (
-        <div
-          className={cn("grid items-start gap-5", tasks && "lg:grid-cols-2")}
-        >
-          <MessageInbox chats={inbox.chats} />
-          {tasks ? <DashboardTasks {...tasks} /> : null}
-        </div>
+      {next || tasks || canSee(viewer, "chat") ? null : (
+        <EmptyState
+          icon={LayoutDashboard}
+          title="Nothing is open for you yet"
+          description="Ask the Super Admin to turn on your tabs."
+        />
+      )}
+      <div className={cn("grid gap-5", next && "lg:grid-cols-2")}>
+        {next ? <Meetings {...next} /> : null}
+        <DashboardNotes notes={notes} />
+      </div>
+      {tasks ? (
+        <DashboardTasks tasks={tasks} unread={unread} people={people} />
       ) : null}
     </div>
   );
@@ -82,7 +80,7 @@ async function DashboardBody({ viewer }: { viewer: Viewer }) {
 
 function Meetings({ meetings, now }: { meetings: Call[]; now: number }) {
   return (
-    <section className={cn(PANEL, "rounded-2xl p-5")}>
+    <section className={cn(PANEL, "min-w-0 rounded-2xl bg-white p-5")}>
       <div className="mb-2 flex items-center justify-between gap-3">
         <h2 className="text-base font-semibold tracking-[-0.01em]">
           Next meetings
@@ -94,7 +92,7 @@ function Meetings({ meetings, now }: { meetings: Call[]; now: number }) {
         </Button>
       </div>
       {meetings.length ? (
-        <ul className="-mx-2 grid sm:grid-cols-2 lg:grid-cols-3">
+        <ul className="-mx-2 grid sm:grid-cols-2">
           {meetings.map((call) => (
             <li key={call.id}>
               <HoverLink

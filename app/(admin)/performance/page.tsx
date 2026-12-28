@@ -33,7 +33,7 @@ export default async function PerformancePage({
   return (
     <div className="mx-auto max-w-6xl">
       <PageHeading title="Performance" action={<HowItWorks />} />
-      <div className="mb-3 -ml-2 flex">
+      <div className="mb-3 flex">
         <MonthNav path="/performance" month={month} today={today} />
       </div>
       {people.length ? (

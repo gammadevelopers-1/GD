@@ -70,6 +70,9 @@ export type WorkProject = {
   logoDark?: string | null;
 };
 
+// Stands for "no project" where a project id is expected.
+export const NO_PROJECT = "none";
+
 export type WorkTask = {
   id: string;
   number: number;

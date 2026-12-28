@@ -19,16 +19,14 @@ import {
   updateTask,
   type TaskInput,
 } from "@/app/(admin)/tasks/actions";
-import { AheadLink, useAhead } from "@/components/admin/ahead";
+import { useAhead } from "@/components/admin/ahead";
 import { useCanChange } from "@/components/admin/can-change";
 import { EmptyState } from "@/components/admin/empty-state";
 import { UnreadCount } from "@/components/admin/nav-count";
 import { rememberList } from "@/components/admin/work/came-from";
-import { PushPrompt } from "@/components/admin/push-prompt";
 import { Choose, ConfirmDialog } from "@/components/admin/sales/controls";
 import {
   DateRangePicker,
-  same,
   type DayRange,
 } from "@/components/admin/work/date-range";
 import {
@@ -36,8 +34,7 @@ import {
   type TaskFormState,
   type TaskStart,
 } from "@/components/admin/work/task-dialog";
-import { PeopleAccounts } from "@/components/admin/work/people-accounts";
-import { ProjectLogo } from "@/components/admin/work/project-logo";
+import { ProjectHeader } from "@/components/admin/work/project-header";
 import { PersonName, PriorityMark } from "@/components/admin/work/pickers";
 import { Button } from "@/components/ui/button";
 import { PANEL, TONE_SOFT } from "@/lib/admin-ui";
@@ -46,13 +43,13 @@ import { useTaskChanges } from "@/lib/hooks/use-task-changes";
 import { cn } from "@/lib/utils";
 import { readTaskFilters } from "@/lib/work/filters";
 import {
+  NO_PROJECT,
   TASK_STATUSES,
   TASK_STATUS_LABEL,
   TASK_STATUS_TONE,
   dayLabel,
   taskCode,
   weekLabel,
-  type Account,
   type TaskStatus,
   type WorkPerson,
   type WorkProject,
@@ -62,6 +59,7 @@ import {
 type FilterValues = {
   range: DayRange;
   person: string;
+  // The project of this page, or NO_PROJECT.
   project: string;
   status: string;
   q: string;
@@ -100,7 +98,7 @@ function fits(task: WorkTask, filters: FilterValues) {
   return (
     (!range || (task.date >= range.from && task.date <= range.to)) &&
     (!person || task.personId === person) &&
-    (!project || task.projectId === project) &&
+    (task.projectId ?? NO_PROJECT) === project &&
     (!status || task.status === status)
   );
 }
@@ -114,9 +112,7 @@ export function TasksScreen({
   filters,
   me,
   viewer,
-  accounts,
-  usual,
-  inProject = false,
+  header,
 }: {
   tasks: WorkTask[];
   // New chat messages by task id.
@@ -125,11 +121,10 @@ export function TasksScreen({
   projects: WorkProject[];
   me: string | null;
   viewer: { id: string; owner: boolean };
-  accounts: Account[] | null;
   today: string;
-  usual: DayRange;
   filters: FilterValues;
-  inProject?: boolean;
+  // null on the page of tasks without a project.
+  header: Omit<React.ComponentProps<typeof ProjectHeader>, "action"> | null;
 }) {
   const router = useRouter();
   const [form, setForm] = useState<TaskFormState | null>(null);
@@ -148,7 +143,7 @@ export function TasksScreen({
     openForm({
       title: "",
       description: "",
-      projectId: filters.project || null,
+      projectId: filters.project === NO_PROJECT ? null : filters.project,
       personId: filters.person || null,
       managerId: me,
       date: today,
@@ -220,12 +215,7 @@ export function TasksScreen({
   const done = tasks.filter((task) => task.status === "done").length;
   const filtered =
     filters.range !== null ||
-    Boolean(
-      filters.person ||
-      (filters.project && !inProject) ||
-      filters.status ||
-      filters.q,
-    );
+    Boolean(filters.person || filters.status || filters.q);
   const canChange = useCanChange();
   const addButton = canChange ? (
     <Button type="button" variant="admin-cta" size="admin-lg" onClick={newTask}>
@@ -236,44 +226,30 @@ export function TasksScreen({
 
   return (
     <div className="space-y-4">
-      {inProject ? null : (
-        <>
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-            <h1 className="font-display text-foreground text-2xl leading-8 font-semibold tracking-[-0.035em]">
-              All tasks
-            </h1>
-            <div className="flex gap-2">
-              {accounts ? (
-                <PeopleAccounts people={people} accounts={accounts} />
-              ) : null}
-              {addButton}
-            </div>
-          </div>
-
-          <div data-sales className="*:mb-0 empty:hidden">
-            <PushPrompt place="page" />
-          </div>
-        </>
+      {header ? (
+        <ProjectHeader {...header} action={addButton} />
+      ) : (
+        <div className="flex items-center justify-between gap-3">
+          <h1 className="font-display text-foreground text-2xl leading-8 font-semibold tracking-[-0.035em]">
+            No project
+          </h1>
+          {addButton}
+        </div>
       )}
 
       <Filters
         people={people}
-        projects={projects}
         today={today}
-        usual={usual}
         filters={filters}
-        inProject={inProject}
+        place={header?.project.name ?? "No project"}
         pending={loading}
         start={startLoading}
-      />
-
-      <div className="flex items-end justify-between gap-3">
-        <p className="px-1 text-xs text-black/55">
+      >
+        <p className="text-xs text-black/55 max-sm:col-span-2 sm:ml-auto">
           {tasks.length === 1 ? "1 task" : `${tasks.length} tasks`}
           {tasks.length ? ` · ${done} done` : ""}
         </p>
-        {inProject ? addButton : null}
-      </div>
+      </Filters>
 
       {tasks.length ? (
         <TaskTable
@@ -283,7 +259,6 @@ export function TasksScreen({
           canDelete={(task) =>
             viewer.owner || (canChange && task.createdBy === viewer.id)
           }
-          inProject={inProject}
           loading={loading}
           onEdit={(task) => openForm(task, task)}
           onStatus={changeStatus}
@@ -319,22 +294,21 @@ export function TasksScreen({
 
 function Filters({
   people,
-  projects,
   today,
-  usual,
   filters: loaded,
-  inProject,
+  place,
   pending,
   start,
+  children,
 }: {
   people: WorkPerson[];
-  projects: WorkProject[];
   today: string;
-  usual: DayRange;
   filters: FilterValues;
-  inProject: boolean;
+  // What the search in the top bar searches.
+  place: string;
   pending: boolean;
   start: TransitionStartFunction;
+  children: React.ReactNode;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -345,11 +319,8 @@ function Filters({
     picked === current
       ? loaded
       : {
-          ...readTaskFilters(
-            Object.fromEntries(new URLSearchParams(picked)),
-            usual,
-          ),
-          ...(inProject ? { project: loaded.project } : null),
+          ...readTaskFilters(Object.fromEntries(new URLSearchParams(picked))),
+          project: loaded.project,
         };
 
   function go(change: Record<string, string | null>) {
@@ -369,19 +340,11 @@ function Filters({
   }
 
   function setRange(range: DayRange) {
-    const plain = same(range, usual);
-    go({
-      dates: range || plain ? null : "all",
-      from: range && !plain ? range.from : null,
-      to: range && !plain ? range.to : null,
-    });
+    go({ from: range?.from ?? null, to: range?.to ?? null });
   }
 
   useSearchScope({
-    label: inProject
-      ? (projects.find((item) => item.id === filters.project)?.name ??
-        "this project")
-      : "Tasks",
+    label: place,
     placeholder: "Title or T-12",
     value: loaded.q,
     busy: pending,
@@ -389,13 +352,8 @@ function Filters({
   });
 
   const active =
-    !same(filters.range, usual) ||
-    Boolean(
-      filters.person ||
-      (filters.project && !inProject) ||
-      filters.status ||
-      filters.q,
-    );
+    filters.range !== null ||
+    Boolean(filters.person || filters.status || filters.q);
 
   return (
     <section
@@ -423,21 +381,6 @@ function Filters({
           })),
         ]}
       />
-      {inProject ? null : (
-        <Choose
-          label="Project"
-          className="sm:w-auto"
-          value={filters.project}
-          onChange={(project) => go({ project: project || null })}
-          options={[
-            { value: "", label: "All projects" },
-            ...projects.map((project) => ({
-              value: project.id,
-              label: project.name,
-            })),
-          ]}
-        />
-      )}
       <Choose
         label="Status"
         className="sm:w-auto"
@@ -458,21 +401,14 @@ function Filters({
           size="lg"
           className="max-sm:justify-self-start"
           onClick={() => {
-            go({
-              dates: null,
-              from: null,
-              to: null,
-              person: null,
-              project: null,
-              status: null,
-              q: null,
-            });
+            go({ from: null, to: null, person: null, status: null, q: null });
           }}
         >
           <X className="size-3.5" />
           Clear
         </Button>
       ) : null}
+      {children}
     </section>
   );
 }
@@ -489,7 +425,6 @@ function TaskTable({
   unread,
   people,
   canDelete,
-  inProject,
   loading,
   onEdit,
   onStatus,
@@ -499,7 +434,6 @@ function TaskTable({
   unread: Record<string, number>;
   people: WorkPerson[];
   canDelete: (task: WorkTask) => boolean;
-  inProject: boolean;
   loading: boolean;
   onEdit: (task: WorkTask) => void;
   onStatus: (task: WorkTask, status: TaskStatus) => void;
@@ -516,23 +450,18 @@ function TaskTable({
       )}
     >
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[1060px] text-left text-sm">
+        <table className="w-full min-w-[980px] text-left text-sm">
           <thead>
             <tr className="border-b border-black/[0.07] font-mono text-[9px] tracking-[0.16em] text-black/55 uppercase">
               <th className="w-20 px-4 py-3 font-medium">#</th>
               <th className="min-w-52 px-3 py-3 font-medium">Title</th>
-              {inProject ? null : (
-                <th className="px-3 py-3 font-medium">Project</th>
-              )}
               <th className="px-3 py-3 font-medium">Person</th>
               <th className="px-3 py-3 font-medium">Priority</th>
-              <th className="px-3 py-3 font-medium whitespace-nowrap">
-                Expected hours
-              </th>
+              <th className="w-24 px-3 py-3 font-medium">Expected hours</th>
               <th className="px-3 py-3 font-medium">Date</th>
               <th className="px-3 py-3 font-medium">Week</th>
               <th className="px-4 py-3 font-medium">Status</th>
-              <th className="w-28 py-3 pr-3">
+              <th className="w-32 py-3 pr-3">
                 <span className="sr-only">Actions</span>
               </th>
             </tr>
@@ -545,7 +474,6 @@ function TaskTable({
                 unread={unread[task.id] ?? 0}
                 person={people.find((person) => person.id === task.personId)}
                 canDelete={canDelete(task)}
-                inProject={inProject}
                 onEdit={onEdit}
                 onStatus={onStatus}
                 onDelete={setTarget}
@@ -576,7 +504,6 @@ function TaskRow({
   unread,
   person,
   canDelete,
-  inProject,
   onEdit,
   onStatus,
   onDelete,
@@ -585,7 +512,6 @@ function TaskRow({
   unread: number;
   person?: WorkPerson;
   canDelete: boolean;
-  inProject: boolean;
   onEdit: (task: WorkTask) => void;
   onStatus: (task: WorkTask, status: TaskStatus) => void;
   onDelete: (task: WorkTask) => void;
@@ -631,29 +557,6 @@ function TaskRow({
           <UnreadCount count={unread} className="shrink-0" />
         </div>
       </td>
-      {inProject ? null : (
-        <td className="px-3 py-3 whitespace-nowrap">
-          {task.projectId ? (
-            <AheadLink
-              href={`/tasks/projects/${task.projectId}`}
-              onClick={(event) => event.stopPropagation()}
-              className="group/project inline-flex items-center gap-1.5 text-black/70 hover:text-black"
-            >
-              <ProjectLogo
-                name={task.projectName ?? ""}
-                logo={task.projectLogo}
-                logoDark={task.projectLogoDark}
-                size="sm"
-              />
-              <span className="underline decoration-black/20 underline-offset-2 group-hover/project:decoration-black/50">
-                {task.projectName}
-              </span>
-            </AheadLink>
-          ) : (
-            <span className="text-black/55">-</span>
-          )}
-        </td>
-      )}
       <td className="px-3 py-3 whitespace-nowrap text-black/70">
         {task.personId && task.personName ? (
           <PersonName
@@ -692,10 +595,10 @@ function TaskRow({
         className="py-2.5 pr-3 text-right"
         onClick={(event) => event.stopPropagation()}
       >
-        <div className="flex justify-end">
+        <div className="flex justify-end gap-1.5">
           <Button
             type="button"
-            variant="ghost"
+            variant="outline"
             size="icon-sm"
             aria-label={`Copy link to ${taskCode(task.number)}`}
             title="Copy link"
@@ -707,7 +610,7 @@ function TaskRow({
           {canChange ? (
             <Button
               type="button"
-              variant="ghost"
+              variant="outline"
               size="icon-sm"
               aria-label={`Edit ${taskCode(task.number)}`}
               title="Edit task"
@@ -720,7 +623,7 @@ function TaskRow({
           {canDelete ? (
             <Button
               type="button"
-              variant="ghost"
+              variant="outline"
               size="icon-sm"
               aria-label={`Delete ${taskCode(task.number)}`}
               title="Delete task"

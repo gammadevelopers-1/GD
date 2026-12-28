@@ -282,11 +282,11 @@ function ClientRow({
         <DropdownMenuTrigger asChild>
           <Button
             type="button"
-            variant="ghost"
+            variant="outline"
             size="icon"
             disabled={busy}
             aria-label={`Options for ${client.name}`}
-            className="-mr-1 size-10 md:size-8"
+            className="size-10 md:size-8"
           >
             {busy ? <Spinner /> : <MoreHorizontal />}
           </Button>

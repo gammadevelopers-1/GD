@@ -619,7 +619,7 @@ export function TaskResources({
                               </span>
                             </span>
                           ) : null}
-                          <Button asChild variant="ghost" size="icon-sm">
+                          <Button asChild variant="outline" size="icon-sm">
                             <a
                               href={workFileUrl(file, true)}
                               aria-label={`Download ${file.name}`}
@@ -630,7 +630,7 @@ export function TaskResources({
                           {canRemove(file) ? (
                             <Button
                               type="button"
-                              variant="ghost"
+                              variant="outline"
                               size="icon-sm"
                               aria-label={`Remove ${file.name}`}
                               onClick={() => setRemoving(file)}
@@ -919,7 +919,7 @@ function LinkRow({
           <TooltipTrigger asChild>
             <Button
               type="button"
-              variant="ghost"
+              variant="outline"
               size="icon-xs"
               aria-label={`Rename ${name}`}
               className={HOVER_TOOL}
@@ -938,7 +938,7 @@ function LinkRow({
           <TooltipTrigger asChild>
             <Button
               type="button"
-              variant="ghost"
+              variant="outline"
               size="icon-xs"
               aria-label={`Copy ${name} link`}
               className={HOVER_TOOL}
@@ -961,7 +961,7 @@ function LinkRow({
       {!editing && canChange ? (
         <Button
           type="button"
-          variant="ghost"
+          variant="outline"
           size="icon-xs"
           aria-label={`Remove ${name}`}
           className={HOVER_TOOL}

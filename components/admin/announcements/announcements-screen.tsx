@@ -209,10 +209,10 @@ function Post({ item, owner }: { item: Announcement; owner: boolean }) {
       {owner ? (
         <Button
           type="button"
-          variant="ghost"
+          variant="outline"
           size="icon"
           aria-label="Delete announcement"
-          className="text-muted-foreground -mr-2 size-10 shrink-0 max-md:-mt-0.5 md:mt-0.5 md:size-8"
+          className="text-muted-foreground size-10 shrink-0 max-md:-mt-0.5 md:mt-0.5 md:size-8"
           onClick={() => setAsking(true)}
         >
           <Trash2 />

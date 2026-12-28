@@ -18,7 +18,12 @@ export function MonthNav({
     const shown = next <= today.slice(0, 7);
     const Icon = count < 0 ? ChevronLeft : ChevronRight;
     return shown ? (
-      <Button asChild variant="ghost" size="icon" className="size-10 md:size-8">
+      <Button
+        asChild
+        variant="outline"
+        size="icon"
+        className="size-10 md:size-8"
+      >
         <HoverLink
           href={`${path}?month=${next}`}
           mark={false}

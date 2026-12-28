@@ -287,10 +287,10 @@ function Row({
           </span>
         ) : null}
       </div>
-      <div className="text-muted-foreground -mr-2 flex shrink-0 items-center md:pt-1">
+      <div className="text-muted-foreground flex shrink-0 items-center gap-1.5 md:pt-1">
         <Button
           type="button"
-          variant="ghost"
+          variant="outline"
           size="icon"
           disabled={busy}
           aria-label={`${value === null ? "Show" : "Hide"} ${item.title}`}
@@ -302,7 +302,7 @@ function Row({
         </Button>
         <Button
           type="button"
-          variant="ghost"
+          variant="outline"
           size="icon"
           disabled={busy}
           aria-label={`Copy ${item.title}`}
@@ -316,7 +316,7 @@ function Row({
           <DropdownMenuTrigger asChild>
             <Button
               type="button"
-              variant="ghost"
+              variant="outline"
               size="icon"
               aria-label={`Options for ${item.title}`}
               className="size-10 md:size-8"

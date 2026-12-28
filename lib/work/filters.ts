@@ -20,23 +20,22 @@ function day(value: string) {
     : null;
 }
 
-function readRange(params: TaskParams, usual: Range): Range {
+function readRange(params: TaskParams): Range {
   if (one(params.dates) === "all" || one(params.week) === "all") return null;
   const from = day(one(params.from));
   const to = day(one(params.to)) ?? from;
   if (from && to) return from <= to ? { from, to } : { from: to, to: from };
   const week = one(params.week);
   if (week && parseWeekKey(week)) return weekRange(week);
-  return usual;
+  return null;
 }
 
-export function readTaskFilters(params: TaskParams, usual: Range) {
+export function readTaskFilters(params: TaskParams) {
   const id = (value: string) => (isUuid(value) ? value : "");
   const status = one(params.status);
   return {
-    range: readRange(params, usual),
+    range: readRange(params),
     person: id(one(params.person)),
-    project: id(one(params.project)),
     status: (isTaskStatus(status) ? status : "") as TaskStatus | "",
     q: one(params.q).slice(0, 100),
   };

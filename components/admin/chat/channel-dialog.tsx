@@ -195,7 +195,7 @@ export function ChannelMenu({
         <DropdownMenuTrigger asChild>
           <Button
             type="button"
-            variant="ghost"
+            variant="outline"
             size="icon"
             aria-label={`Options for ${channel.name}`}
             className="size-10 md:size-8"

@@ -57,7 +57,7 @@ export function ProjectListSkeleton() {
         <h1 className="font-display text-foreground text-2xl leading-8 font-semibold tracking-[-0.035em]">
           Projects
         </h1>
-        <Shimmer className="h-10 w-56 rounded-lg md:h-8" />
+        <Shimmer className="h-10 w-32 rounded-lg md:h-8" />
       </div>
       <div className={cn(PANEL, "overflow-hidden bg-white")}>
         {TITLES.slice(0, 4).map((width) => (
@@ -81,10 +81,9 @@ export function ProjectSkeleton() {
       <div className="flex items-center gap-3">
         <Shimmer className="size-10 rounded-xl sm:size-12" />
         <Shimmer className="h-6 w-44 rounded-lg" />
-        <Shimmer className="ml-auto h-10 w-28 rounded-lg md:h-8" />
+        <Shimmer className="ml-auto h-10 w-64 rounded-lg max-sm:w-28 md:h-8" />
       </div>
       <FilterRow />
-      <Shimmer className="h-10 w-20 rounded-lg opacity-0" />
       <TaskRows />
     </Loading>
   );
@@ -95,12 +94,11 @@ export function TaskListSkeleton() {
     <Loading label="Loading tasks" className="space-y-4">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <h1 className="font-display text-foreground text-2xl leading-8 font-semibold tracking-[-0.035em]">
-          All tasks
+          No project
         </h1>
-        <Shimmer className="h-10 w-56 rounded-lg md:h-8" />
+        <Shimmer className="h-10 w-28 rounded-lg md:h-8" />
       </div>
       <FilterRow />
-      <Shimmer className="h-3 w-24" />
       <TaskRows />
     </Loading>
   );

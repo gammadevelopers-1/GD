@@ -123,11 +123,11 @@ export function PeopleList({
                 {canRemove(person.id) ? (
                   <Button
                     type="button"
-                    variant="ghost"
+                    variant="outline"
                     size="icon"
                     aria-label={`Remove ${person.name}`}
                     title="Remove"
-                    className="hover:bg-destructive/10 hover:text-destructive -mr-1 size-10 md:size-8"
+                    className="hover:bg-destructive/10 hover:text-destructive size-10 md:size-8"
                     onClick={() => {
                       setOpen(false);
                       setLeaving(person);

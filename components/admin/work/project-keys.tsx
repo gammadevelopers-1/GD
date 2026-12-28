@@ -196,7 +196,7 @@ function SecretRow({ scope, secret }: { scope: ResourceHome; secret: Secret }) {
         )}
       </div>
 
-      <div className="flex items-center gap-0.5 sm:justify-end">
+      <div className="flex items-center gap-1.5 sm:justify-end">
         <button
           type="button"
           className={ICON_BUTTON}

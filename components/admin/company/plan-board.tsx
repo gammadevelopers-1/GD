@@ -138,7 +138,7 @@ export function PlanBoard({
           <div className="flex items-center gap-1 max-sm:justify-between">
             <Button
               asChild
-              variant="ghost"
+              variant="outline"
               size="icon"
               className="size-10 md:size-8"
             >
@@ -168,7 +168,7 @@ export function PlanBoard({
             </Button>
             <Button
               asChild
-              variant="ghost"
+              variant="outline"
               size="icon"
               className="size-10 md:size-8"
             >
@@ -362,10 +362,10 @@ function Card({
             <DropdownMenuTrigger asChild>
               <Button
                 type="button"
-                variant="ghost"
+                variant="outline"
                 size="icon-sm"
                 aria-label={`Options for ${card.title.slice(0, 60)}`}
-                className="text-muted-foreground -mt-1 -mr-1.5 max-md:size-9"
+                className="text-muted-foreground -mt-1 -mr-1 max-md:size-9"
               >
                 <MoreHorizontal />
               </Button>

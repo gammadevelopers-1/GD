@@ -32,9 +32,9 @@ export const CARD_HOVER =
 
 export const ROW_HOVER = "transition-colors duration-150 hover:bg-white/70";
 
-export const ICON_BUTTON = `grid size-7 place-items-center rounded-lg text-black/55 transition duration-150 hover:bg-black/[0.05] hover:text-black active:scale-95 ${FOCUS_RING}`;
+export const ICON_BUTTON = `grid size-7 place-items-center rounded-lg border border-black/[0.1] bg-white text-black/55 transition duration-150 hover:bg-black/[0.05] hover:text-black active:scale-95 ${FOCUS_RING}`;
 
-export const ICON_BUTTON_DANGER = `grid size-7 place-items-center rounded-lg text-black/55 transition duration-150 hover:bg-red-50 hover:text-red-700 active:scale-95 ${FOCUS_RING}`;
+export const ICON_BUTTON_DANGER = `grid size-7 place-items-center rounded-lg border border-black/[0.1] bg-white text-black/55 transition duration-150 hover:bg-red-50 hover:text-red-700 active:scale-95 ${FOCUS_RING}`;
 
 export const BUTTON_PRIMARY = `inline-flex items-center justify-center gap-2 rounded-lg bg-gd-panel-dark px-3.5 text-[13px] font-semibold text-white transition duration-200 hover:bg-black hover:shadow-[0_10px_24px_rgba(20,23,26,0.18)] active:scale-[0.98] disabled:pointer-events-none disabled:opacity-60 ${FOCUS_RING}`;
 

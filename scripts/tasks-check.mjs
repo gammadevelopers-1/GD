@@ -811,6 +811,71 @@ check(
   "refused 42501",
 );
 
+console.log("\n13. Private notes");
+const NOTE = "a0000000-0000-4000-8000-000000000001";
+const saveNote = (user, body, note = NOTE) =>
+  as(
+    user,
+    "insert into public.app_private_notes (id, body) values ($1, $2) on conflict (id) do update set id = excluded.id, body = excluded.body returning body",
+    [note, body],
+  );
+const notes = async (user) =>
+  as(user, "select body from public.app_private_notes order by body");
+check("a member writes one", await saveNote(HARIS, "Call the bank"), [
+  { body: "Call the bank" },
+]);
+check("saving again changes the same note", await saveNote(HARIS, "Call mum"), [
+  { body: "Call mum" },
+]);
+check("they read it", await notes(HARIS), [{ body: "Call mum" }]);
+check("another member does not", await notes(HAMZA), []);
+check("not even the Super Admin", await notes(GHULAM), []);
+check(
+  "the Super Admin can not write over it",
+  await saveNote(GHULAM, "Changed"),
+  "refused 42501",
+);
+check(
+  "nor delete it",
+  await as(
+    GHULAM,
+    "delete from public.app_private_notes where id = $1 returning id",
+    [NOTE],
+  ),
+  [],
+);
+check(
+  "a note can not be written for someone else",
+  await as(
+    HAMZA,
+    "insert into public.app_private_notes (profile_id, body) values ($1, 'From you')",
+    [HARIS],
+  ),
+  "refused 42501",
+);
+check(
+  "an empty note is refused",
+  await saveNote(HAMZA, "  ", "a0000000-0000-4000-8000-000000000002"),
+  "refused 23514",
+);
+check(
+  "a person who can only read tabs still has notes",
+  await saveNote(WAHEED, "Mine", "a0000000-0000-4000-8000-000000000003"),
+  [{ body: "Mine" }],
+);
+check(
+  "they delete their own",
+  (
+    await as(
+      HARIS,
+      "delete from public.app_private_notes where id = $1 returning id",
+      [NOTE],
+    )
+  ).length,
+  1,
+);
+check("and it is gone", await notes(HARIS), []);
+
 console.log(`\n${pass} passed, ${fail} failed`);
 await db.close();
 process.exit(fail ? 1 : 0);

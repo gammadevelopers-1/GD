@@ -221,7 +221,7 @@ function IconLink({
   return (
     <Button
       asChild
-      variant="ghost"
+      variant="outline"
       size="icon"
       className="text-muted-foreground relative z-1 -my-1 size-10 md:size-8"
     >
@@ -409,13 +409,13 @@ function Login({ id }: { id: string }) {
     });
 
   return (
-    <div className="bg-muted flex items-start gap-1 rounded-xl py-1.5 pr-1.5 pl-3">
+    <div className="bg-muted flex items-start gap-1.5 rounded-xl py-1.5 pr-1.5 pl-3">
       <pre className="min-w-0 flex-1 self-center font-mono text-[13px] break-all whitespace-pre-wrap">
         {shown && login !== null ? login : "••••••••••••"}
       </pre>
       <Button
         type="button"
-        variant="ghost"
+        variant="outline"
         size="icon"
         aria-label={shown ? "Hide the login" : "Show the login"}
         disabled={busy}
@@ -426,7 +426,7 @@ function Login({ id }: { id: string }) {
       </Button>
       <Button
         type="button"
-        variant="ghost"
+        variant="outline"
         size="icon"
         aria-label="Copy the login"
         disabled={busy}

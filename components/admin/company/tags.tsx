@@ -242,7 +242,7 @@ export function TagList({
                   {onRename ? (
                     <Button
                       type="button"
-                      variant="ghost"
+                      variant="outline"
                       size="icon"
                       aria-label={`Rename the tag ${name}`}
                       className="text-muted-foreground size-10 md:size-8"
@@ -252,7 +252,7 @@ export function TagList({
                     </Button>
                   ) : null}
                   <ConfirmButton
-                    variant="ghost"
+                    variant="outline"
                     size="icon"
                     aria-label={`Delete the tag ${name}`}
                     className="text-muted-foreground size-10 md:size-8"

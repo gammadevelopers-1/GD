@@ -1,23 +1,20 @@
 import type { Metadata } from "next";
-import { FolderKanban, ListChecks } from "lucide-react";
+import { FolderKanban } from "lucide-react";
 
-import { AheadLink } from "@/components/admin/ahead";
 import { WriteOnly } from "@/components/admin/can-change";
 import { EmptyState } from "@/components/admin/empty-state";
-import { UnreadCount } from "@/components/admin/nav-count";
 import { PageSearch } from "@/components/admin/page-search";
+import { PushPrompt } from "@/components/admin/push-prompt";
 import { NewProjectInline } from "@/components/admin/work/new-project-inline";
 import { ProjectList } from "@/components/admin/work/project-list";
 import { requireTab } from "@/data/auth";
 import { getTaskUnread } from "@/data/notifications";
 import { getProjectCounts } from "@/data/work";
-import { BUTTON_SECONDARY } from "@/lib/admin-ui";
-import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Projects" };
 
 export default async function WorkProjectsPage() {
-  await requireTab("projects");
+  const viewer = await requireTab("projects");
   const { projects, loose } = await getProjectCounts(await getTaskUnread());
 
   return (
@@ -27,23 +24,19 @@ export default async function WorkProjectsPage() {
         <h1 className="font-display text-foreground text-2xl leading-8 font-semibold tracking-[-0.035em]">
           Projects
         </h1>
-        <div className="flex gap-2">
-          <AheadLink
-            href={loose ? "/tasks?dates=all" : "/tasks"}
-            className={cn(BUTTON_SECONDARY, "h-10 md:h-8")}
-          >
-            <ListChecks className="size-4" />
-            All tasks
-            <UnreadCount count={loose} />
-          </AheadLink>
-          <WriteOnly>
-            <NewProjectInline />
-          </WriteOnly>
-        </div>
+        <WriteOnly>
+          <NewProjectInline />
+        </WriteOnly>
       </div>
 
-      {projects.length ? (
-        <ProjectList projects={projects} />
+      <PushPrompt place="page" />
+
+      {projects.length || loose.open + loose.done ? (
+        <ProjectList
+          projects={projects}
+          loose={loose}
+          canDelete={viewer.role === "owner"}
+        />
       ) : (
         <EmptyState
           icon={FolderKanban}

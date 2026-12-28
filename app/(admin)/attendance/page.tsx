@@ -106,7 +106,7 @@ async function Team({
 
   return (
     <>
-      <div className="mb-3 -ml-2 flex">
+      <div className="mb-3 flex">
         <MonthNav path={PATH} month={month} today={today} />
       </div>
       {people.length ? (

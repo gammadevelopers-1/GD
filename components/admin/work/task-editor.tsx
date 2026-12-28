@@ -165,8 +165,10 @@ export function TaskEditor({
   const home = projects.find((item) => item.id === saved.projectId);
   const cameFrom = useCameFrom();
   const lists = [
-    ...(home ? [{ href: `/tasks/projects/${home.id}`, label: home.name }] : []),
-    { href: "/tasks", label: "All tasks" },
+    home
+      ? { href: `/tasks/projects/${home.id}`, label: home.name }
+      : { href: "/tasks", label: "No project" },
+    { href: "/dashboard", label: "Dashboard" },
   ];
   const list = lists.find((item) => cameFrom?.split("?")[0] === item.href);
   const back = list && cameFrom ? { ...list, href: cameFrom } : lists[0];
@@ -201,7 +203,7 @@ export function TaskEditor({
       setState("saved");
       if (result.data.left) {
         toast.success(`You left ${taskCode(task.number)}`);
-        router.push("/tasks");
+        router.push("/tasks/projects");
         return;
       }
       if (peopleKey(before) !== peopleKey(snapshot)) router.refresh();
@@ -263,7 +265,7 @@ export function TaskEditor({
   for (const id of saved.extraIds) addMember(id, null);
 
   const tools = (
-    <div className="flex items-center gap-1">
+    <div className="flex items-center gap-1.5">
       <SaveNote
         state={state}
         dirty={dirty}
@@ -273,7 +275,7 @@ export function TaskEditor({
         <TooltipTrigger asChild>
           <Button
             type="button"
-            variant="ghost"
+            variant="outline"
             size="icon-lg"
             aria-label={canChange ? "Edit task" : "Task details"}
             onClick={edit}
@@ -289,7 +291,7 @@ export function TaskEditor({
         <TooltipTrigger asChild>
           <Button
             type="button"
-            variant="ghost"
+            variant="outline"
             size="icon-lg"
             aria-label="Copy link"
             onClick={() =>
@@ -309,7 +311,7 @@ export function TaskEditor({
           <TooltipTrigger asChild>
             <Button
               type="button"
-              variant="ghost"
+              variant="outline"
               size="icon-lg"
               aria-label="Delete task"
               className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"

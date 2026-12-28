@@ -20,7 +20,7 @@
   ],
   "shortcuts": [
     { "name": "Team chat", "url": "/chat" },
-    { "name": "Tasks", "url": "/tasks" },
+    { "name": "Projects", "url": "/tasks/projects" },
     { "name": "Today", "url": "/sales" },
     { "name": "Calendar", "url": "/sales/calendar" }
   ]

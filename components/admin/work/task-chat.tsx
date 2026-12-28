@@ -234,7 +234,7 @@ function ChatPeople({
       <PopoverTrigger asChild>
         <Button
           type="button"
-          variant="ghost"
+          variant="outline"
           size="icon-sm"
           aria-label="People in this chat"
         >

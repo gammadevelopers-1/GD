@@ -47,21 +47,21 @@ export function MemberMenu({
       {off && !isSelf ? (
         <Button
           type="button"
-          variant="admin-icon-danger"
-          size="none"
+          variant="outline"
+          size="icon"
           aria-label={`Delete ${member.fullName}`}
           title="Delete"
           onClick={() => setOpen("delete")}
-          className="size-10 md:size-8"
+          className="hover:bg-destructive/10 hover:text-destructive size-10 md:size-8"
         >
-          <Trash2 className="size-4" />
+          <Trash2 />
         </Button>
       ) : null}
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button
             type="button"
-            variant="ghost"
+            variant="outline"
             size="icon"
             disabled={pending}
             aria-label={`Options for ${member.fullName}`}
@@ -106,11 +106,7 @@ export function MemberMenu({
         <InviteComposer draft={draft} onDone={close} />
       </Modal>
 
-      <DeleteMember
-        open={open === "delete"}
-        onClose={close}
-        member={member}
-      />
+      <DeleteMember open={open === "delete"} onClose={close} member={member} />
 
       <Modal open={open === "switch"} onClose={close} title={word}>
         <p className="text-muted-foreground text-sm leading-6">
