@@ -11,6 +11,7 @@ import {
   writeFileSync,
 } from "node:fs";
 
+import { LOCAL_SIGN_SECRET } from "./portal-local/boldsign.mjs";
 import { openPortalDb, serveRest } from "./portal-local/database.mjs";
 import {
   PUBLISHABLE_KEY,
@@ -75,7 +76,7 @@ if (running) {
 }
 
 if (process.argv.includes("--reset")) {
-  for (const part of ["db", "files", "outbox", "google.json"])
+  for (const part of ["db", "files", "outbox", "google.json", "boldsign.json"])
     rmSync(`${FOLDER}/${part}`, { recursive: true, force: true });
   console.log("Local data cleared.");
 }
@@ -126,6 +127,7 @@ const gateway = await startGateway({
   restPort: PORT + 2,
   folder: FOLDER,
   realEmail,
+  site: `http://localhost:${SITE_PORT}`,
 });
 
 console.log(`
@@ -136,6 +138,7 @@ Sign in at   http://localhost:${SITE_PORT}/login
 
 Emails       http://localhost:${PORT}/outbox
 ${realEmail ? `  Really sent to ${realEmail.to.join(", ")}\n` : ""}Calendar     ${realGoogle ? "the real Google Calendar, with no made up leads" : `http://localhost:${PORT}/google`}
+BoldSign     http://localhost:${PORT}/boldsign
 `);
 
 const siteCommand = ["next", "dev", "-p", String(SITE_PORT)];
@@ -165,6 +168,9 @@ const site = serverOnly
         CREDENTIAL_ENCRYPTION_KEYS: JSON.stringify({
           1: Buffer.alloc(32, "local").toString("base64"),
         }),
+        BOLDSIGN_API_KEY: "local",
+        BOLDSIGN_WEBHOOK_SECRET: LOCAL_SIGN_SECRET,
+        BOLDSIGN_API_URL: `http://localhost:${PORT}/boldsign`,
         ...(realGoogle ? null : fakeGoogle),
       },
     });

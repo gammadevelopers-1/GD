@@ -1,5 +1,6 @@
 import "server-only";
 
+import { redirect } from "next/navigation";
 import { cache } from "react";
 
 import { getViewer } from "@/data/auth";
@@ -21,6 +22,12 @@ const PAGE = 100;
 // Whoever is using the chat: someone on the team, or a client in their own chat.
 export async function getChatter() {
   return (await getViewer()) ?? (await getClientViewer());
+}
+
+export async function requireChatter() {
+  const chatter = await getChatter();
+  if (!chatter) redirect("/login?reason=access");
+  return chatter;
 }
 
 // null is Team chat.
@@ -85,10 +92,12 @@ function toChannel(row: Record<string, unknown>): ChatChannel {
   const project = row.project as Record<string, unknown> | null;
   return {
     id: String(row.id),
-    name: String(project?.name ?? row.name),
+    name: String(row.name || project?.name),
+    ownList: Boolean(row.name),
     project: project
       ? {
           id: String(project.id),
+          name: String(project.name),
           logo: projectLogoUrl(project.logo_path),
           logoDark: projectLogoUrl(project.logo_dark_path),
         }
@@ -108,17 +117,38 @@ export const getChannels = cache(async (): Promise<ChatChannel[]> => {
   if (error) throw new Error("The channels could not be loaded.");
   return data
     .map((row) => toChannel(row))
-    .sort((a, b) => a.name.localeCompare(b.name));
+    .sort(
+      (a, b) =>
+        // The rooms of one client stay together, the main one first.
+        (a.project?.name ?? a.name).localeCompare(b.project?.name ?? b.name) ||
+        Number(a.ownList) - Number(b.ownList) ||
+        a.name.localeCompare(b.name),
+    );
 });
 
+// The chat everyone on the project has with the client. Its name is empty.
 export async function getProjectChannel(projectId: string) {
   const supabase = await createClient();
   const { data } = await supabase
     .from("app_channels")
     .select("id")
     .eq("project_id", projectId)
+    .eq("name", "")
     .maybeSingle();
   return data ? String(data.id) : null;
+}
+
+// Every file in every chat room of a project, for when it is deleted.
+export async function projectChatFiles(projectId: string) {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("app_channels")
+    .select("id")
+    .eq("project_id", projectId);
+  const files = await Promise.all(
+    (data ?? []).map((row) => channelFiles(String(row.id))),
+  );
+  return files.flat();
 }
 
 export async function getChatPeople(

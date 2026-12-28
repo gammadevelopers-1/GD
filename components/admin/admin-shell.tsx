@@ -9,6 +9,12 @@ import { GlobalSearch } from "@/components/admin/global-search";
 import { DownloadApp } from "@/components/admin/install-app";
 import { KeyFocus } from "@/components/admin/key-focus";
 import { SidebarLink } from "@/components/admin/sidebar-link";
+import {
+  MainNav,
+  NavLink,
+  PageFrame,
+  SideBar,
+} from "@/components/admin/shell-parts";
 import { ShellFrame } from "@/components/admin/theme-toggle";
 import { ThemeButton } from "@/components/admin/top-bar";
 import {
@@ -18,20 +24,14 @@ import {
 } from "@/components/ui/collapsible";
 import type { Theme } from "@/lib/theme";
 import {
-  Sidebar,
-  SidebarContent,
   SidebarGroup,
   SidebarGroupContent,
   SidebarGroupLabel,
-  SidebarFooter,
-  SidebarInset,
   SidebarMenu,
   SidebarMenuAction,
   SidebarMenuButton,
   SidebarMenuItem,
-  SidebarRail,
   SidebarSeparator,
-  SidebarTrigger,
 } from "@/components/ui/sidebar";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import type { Viewer } from "@/data/auth";
@@ -114,77 +114,68 @@ export function AdminShell({
       <KeyFocus />
       <ShellFrame defaultTheme={defaultTheme} defaultOpen={defaultSidebarOpen}>
         {notice}
-        <Sidebar
-          collapsible="icon"
-          className="border-r-0! group-data-[collapsible=icon]:[&_[data-sidebar=sidebar]]:overflow-hidden md:[&_[data-sidebar=sidebar]]:bg-transparent"
+        <SideBar
+          footer={
+            <>
+              <DownloadApp />
+              {account}
+            </>
+          }
         >
-          <SidebarContent className="pt-2">
-            <SidebarGroup className="group-data-[collapsible=icon]:p-1">
-              <SidebarGroupContent>
-                <SidebarMenu className="gap-0.5">
-                  {main.map((tab) =>
-                    tab.key === "projects" ? (
-                      <ProjectsLink
-                        key={tab.key}
-                        tab={tab}
-                        pathname={pathname}
-                        count={counts[tab.key]}
-                        defaultOpen={!closedGroups.includes("projects_nav")}
-                      >
-                        {projects}
-                      </ProjectsLink>
-                    ) : (
-                      <NavLink
-                        key={tab.key}
-                        tab={tab}
-                        pathname={pathname}
-                        count={counts[tab.key]}
-                      />
-                    ),
-                  )}
-                </SidebarMenu>
-              </SidebarGroupContent>
-            </SidebarGroup>
-
-            {groups.map((group) => (
-              <Fragment key={group.cookie}>
-                <SidebarSeparator className="mx-4.5 my-1 h-px group-data-[collapsible=icon]:mx-1" />
-                <NavGroup
-                  label={group.label}
-                  cookie={group.cookie}
-                  defaultOpen={!closedGroups.includes(group.cookie)}
-                  light={lights[group.label]}
+          <MainNav>
+            {main.map((tab) =>
+              tab.key === "projects" ? (
+                <ProjectsLink
+                  key={tab.key}
+                  tab={tab}
+                  pathname={pathname}
+                  count={counts[tab.key]}
+                  defaultOpen={!closedGroups.includes("projects_nav")}
                 >
-                  {group.tabs.map((tab) => (
-                    <NavLink
-                      key={tab.key}
-                      tab={tab}
-                      pathname={pathname}
-                      count={counts[tab.key]}
-                    />
-                  ))}
-                </NavGroup>
-              </Fragment>
-            ))}
-          </SidebarContent>
+                  {projects}
+                </ProjectsLink>
+              ) : (
+                <NavLink
+                  key={tab.key}
+                  href={tab.href}
+                  label={tab.label}
+                  icon={tab.icon}
+                  active={isTabPath(tab, pathname)}
+                  count={counts[tab.key]}
+                />
+              ),
+            )}
+          </MainNav>
 
-          <SidebarFooter className="pb-3 group-data-[collapsible=icon]:p-1">
-            <DownloadApp />
-            {account}
-          </SidebarFooter>
+          {groups.map((group) => (
+            <Fragment key={group.cookie}>
+              <SidebarSeparator className="mx-4.5 my-1 h-px group-data-[collapsible=icon]:mx-1" />
+              <NavGroup
+                label={group.label}
+                cookie={group.cookie}
+                defaultOpen={!closedGroups.includes(group.cookie)}
+                light={lights[group.label]}
+              >
+                {group.tabs.map((tab) => (
+                  <NavLink
+                    key={tab.key}
+                    href={tab.href}
+                    label={tab.label}
+                    icon={tab.icon}
+                    active={isTabPath(tab, pathname)}
+                    count={counts[tab.key]}
+                  />
+                ))}
+              </NavGroup>
+            </Fragment>
+          ))}
+        </SideBar>
 
-          <SidebarRail />
-        </Sidebar>
-
-        {/* With the sidebar closed the page uses the room it leaves. */}
-        <SidebarInset className="text-foreground min-w-0 overflow-x-clip bg-transparent [--side:1rem] sm:[--side:1.5rem] lg:[--side:2rem] lg:peer-data-[state=collapsed]:[--container-6xl:100rem] lg:peer-data-[state=collapsed]:[--side:1.25rem] xl:[--side:2.5rem]">
-          <header className="sticky top-(--notice) z-30 flex h-14 items-center gap-2 px-(--side) backdrop-blur-xl transition-[padding] duration-200 ease-linear">
-            <span className="relative -ml-2 shrink-0">
-              <SidebarTrigger className="size-10 text-black/60 hover:text-black md:size-8" />
-              {lights.menu}
-            </span>
-            <GlobalSearch pages={pages} />
-            <div className="-mr-2 ml-auto flex shrink-0 items-center md:mr-0 md:gap-1.5">
+        <PageFrame
+          light={lights.menu}
+          start={<GlobalSearch pages={pages} />}
+          icons={
+            <>
               {canChange ? null : (
                 <span className="bg-muted text-muted-foreground mr-1 flex h-7 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium max-sm:hidden">
                   <Eye className="size-3.5" />
@@ -194,12 +185,11 @@ export function AdminShell({
               <ThemeButton />
               {chat}
               {bell}
-            </div>
-          </header>
-          <div className="min-w-0 px-(--side) pt-2 pb-8 transition-[padding] duration-200 ease-linear sm:pb-10 md:pt-3">
-            <CanChangeProvider value={access}>{children}</CanChangeProvider>
-          </div>
-        </SidebarInset>
+            </>
+          }
+        >
+          <CanChangeProvider value={access}>{children}</CanChangeProvider>
+        </PageFrame>
       </ShellFrame>
     </TooltipProvider>
   );
@@ -322,35 +312,5 @@ function NavGroup({
         </CollapsibleContent>
       </SidebarGroup>
     </Collapsible>
-  );
-}
-
-function NavLink({
-  tab,
-  pathname,
-  count,
-}: {
-  tab: Tab;
-  pathname: string;
-  count?: React.ReactNode;
-}) {
-  return (
-    <SidebarMenuItem>
-      <SidebarMenuButton
-        asChild
-        size="lg"
-        isActive={isTabPath(tab, pathname)}
-        tooltip={tab.label}
-        className={SIDEBAR_ITEM}
-      >
-        <SidebarLink href={tab.href}>
-          <WaitIcon icon={tab.icon} />
-          <span className="group-data-[collapsible=icon]:hidden">
-            {tab.label}
-          </span>
-          {count}
-        </SidebarLink>
-      </SidebarMenuButton>
-    </SidebarMenuItem>
   );
 }

@@ -1,6 +1,7 @@
 import { after, NextResponse } from "next/server";
 
-import { getLoginId, getViewer } from "@/data/auth";
+import { getLoginId } from "@/data/auth";
+import { getChatter } from "@/data/team-chat";
 import { pushRead } from "@/lib/notifications/push";
 import { isUuid } from "@/lib/projects/validation";
 import { createClient } from "@/lib/supabase/server";
@@ -13,7 +14,7 @@ export async function POST(request: Request) {
   if (typeof id !== "string" || !isUuid(id))
     return NextResponse.json({ ok: false }, { status: 400 });
 
-  const viewer = await getViewer();
+  const viewer = await getChatter();
   if (!viewer) return NextResponse.json({ ok: false }, { status: 401 });
   const supabase = await createClient();
   const { error } = await supabase.rpc("app_mark_notifications_read", {

@@ -24,9 +24,17 @@ export async function pickCompanyFiles(sources: File[], have = 0) {
   return Promise.all(good.map(pickFile));
 }
 
+type StartUpload = (file: {
+  name: string;
+  size: number;
+}) => Promise<
+  | { ok: true; data: { path: string; url: string } }
+  | { ok: false; error: string }
+>;
+
 // Files in sent are already uploaded, so trying again does not send them twice.
-export async function sendFiles(
-  folder: CompanyFolder,
+export async function sendAll(
+  startUpload: StartUpload,
   files: PickedFile[],
   sent: Map<string, ChatFile>,
   onPercent: (percent: number) => void,
@@ -37,10 +45,7 @@ export async function sendFiles(
   await Promise.all(
     waiting.map(async (item) => {
       const { file } = item;
-      const start = await startCompanyUpload(folder, {
-        name: file.name,
-        size: file.size,
-      });
+      const start = await startUpload({ name: file.name, size: file.size });
       if (!start.ok) throw new Error(start.error);
       await putFile(start.data.url, file, (bytes) => {
         progress.set(item.key, bytes);
@@ -62,3 +67,11 @@ export async function sendFiles(
   );
   return files.map((item) => sent.get(item.key)!);
 }
+
+export const sendFiles = (
+  folder: CompanyFolder,
+  files: PickedFile[],
+  sent: Map<string, ChatFile>,
+  onPercent: (percent: number) => void,
+) =>
+  sendAll((file) => startCompanyUpload(folder, file), files, sent, onPercent);

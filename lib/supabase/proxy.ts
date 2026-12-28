@@ -93,6 +93,7 @@ export async function updateSession(request: NextRequest) {
     const url = request.nextUrl.clone();
     url.pathname = "/portal/sign-in";
     url.search = "?reason=access";
+    if (pathname !== "/portal") url.searchParams.set("next", pathname);
     return NextResponse.redirect(url);
   }
 

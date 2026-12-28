@@ -14,7 +14,7 @@ export function projectInviteEmail(
     body: [
       hello(fullName),
       "",
-      `You can now follow ${projectName} week by week: what we are doing this week, what is done and what is blocked. You can also chat with the team there.`,
+      `${projectName} has its own page now. You see what we are working on, your next meeting, your contract and shared files, and you can chat with the team there.`,
       "",
       "Choose a password to open it:",
       link,

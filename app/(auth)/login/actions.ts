@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { recordSignIn, signInWait, waitMessage } from "@/lib/clients/sign-in";
 import { createClient } from "@/lib/supabase/server";
 import { hasSupabaseConfig } from "@/lib/supabase/config";
+import { clientHome } from "@/lib/clients/pages";
 import { withoutSpaces } from "@/lib/auth/spaces";
 
 export type LoginState = { error?: string };
@@ -57,7 +58,7 @@ export async function login(
     if (client && wait === 0) {
       await recordSignIn(email, true);
       await supabase.rpc("app_client_signed_in");
-      redirect("/portal");
+      redirect(clientHome(next));
     }
     await supabase.auth.signOut({ scope: "local" });
     if (client)

@@ -8,6 +8,9 @@ export const BELL_KINDS = [
   "task_people",
   "channel_people",
   "announcement",
+  "contract",
+  "client_meeting",
+  "client_file",
 ] as const;
 
 // Team chat and channels show a count on the chat button, so they stay out of the bell list.
@@ -17,11 +20,14 @@ export const NEEDED_KINDS = [
   "channel_chat",
 ] as const;
 
-// Everyone can get these, whatever tabs they have.
+// Everyone can get these, whatever tabs they have. Clients get only these.
 export const OPEN_KINDS: readonly string[] = [
   "channel_chat",
   "channel_people",
   "announcement",
+  "contract",
+  "client_meeting",
+  "client_file",
 ];
 
 export type NotificationKind = (typeof NEEDED_KINDS)[number];

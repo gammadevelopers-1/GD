@@ -51,8 +51,15 @@ export function ThemeButton() {
   );
 }
 
-export function ChatButton({ unread }: { unread: number }) {
-  const active = /^\/chat(\/|$)/.test(usePathname());
+export function ChatButton({
+  unread,
+  href = "/chat",
+}: {
+  unread: number;
+  href?: string;
+}) {
+  const here = usePathname();
+  const active = here === href || here.startsWith(`${href}/`);
   return (
     <Tooltip>
       <TooltipTrigger asChild>
@@ -67,7 +74,7 @@ export function ChatButton({ unread }: { unread: number }) {
           )}
         >
           <Link
-            href="/chat"
+            href={href}
             aria-current={active ? "page" : undefined}
             aria-label={unread ? `Chat, ${unread} unread` : "Chat"}
           >

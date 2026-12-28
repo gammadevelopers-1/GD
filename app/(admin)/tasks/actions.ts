@@ -10,7 +10,8 @@ import {
   requireViewer,
   VIEW_ONLY,
 } from "@/data/auth";
-import { channelFiles, getProjectChannel } from "@/data/team-chat";
+import { getClientFiles } from "@/data/client-files";
+import { projectChatFiles } from "@/data/team-chat";
 import {
   getTaskMessages,
   TASK_MESSAGE_COLUMNS,
@@ -25,6 +26,7 @@ import {
   type ChatDraft,
   type ChatFile,
 } from "@/lib/chat/messages";
+import { CLIENT_FILES_BUCKET } from "@/lib/clients/files";
 import { pushNews } from "@/lib/notifications/push";
 import { removeStoragePaths } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -469,10 +471,10 @@ export async function deleteProject(id: string): Promise<ActionResult> {
   if (!isUuid(id)) return fail("That project was not found.");
 
   const supabase = await createClient();
-  const channel = await getProjectChannel(id);
-  const [files, chatFiles] = await Promise.all([
+  const [files, chatFiles, shared] = await Promise.all([
     getFiles({ kind: "project", id }),
-    channel ? channelFiles(channel) : [],
+    projectChatFiles(id),
+    getClientFiles(id),
   ]);
   const { data, error } = await supabase
     .from("app_work_projects")
@@ -480,6 +482,7 @@ export async function deleteProject(id: string): Promise<ActionResult> {
     .eq("id", id)
     .select("id, logo_path, logo_dark_path");
 
+  if (error?.code === "P0001") return fail(error.message);
   if (error || !data?.length) return fail("The project could not be deleted.");
   const logos = [data[0].logo_path, data[0].logo_dark_path]
     .filter(Boolean)
@@ -488,6 +491,12 @@ export async function deleteProject(id: string): Promise<ActionResult> {
   const paths = files.map((file) => file.path);
   after(() => removeStoragePaths(WORK_FILES_BUCKET, paths));
   after(() => removeStoragePaths(CHAT_BUCKET, chatFiles));
+  after(() =>
+    removeStoragePaths(
+      CLIENT_FILES_BUCKET,
+      shared.map((file) => file.path),
+    ),
+  );
   refresh();
   return { ok: true };
 }

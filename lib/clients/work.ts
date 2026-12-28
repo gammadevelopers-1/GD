@@ -23,16 +23,33 @@ export type ClientProject = {
   logoDark: string | null;
 };
 
+export type ClientRoom = { id: string; name: string; unread: number };
+
 export type ClientWork = {
   projects: ClientProject[];
   project: ClientProject | null;
   channelId: string | null;
+  // The chat everyone on the project is in has no name and comes first.
+  rooms: ClientRoom[];
+  // Where the client's browser said it is, once they opened the page.
+  timezone: string | null;
   // Messages from the team this client has not opened yet.
   unread: number;
   tasks: ClientTask[];
 };
 
+export const roomName = (room: Pick<ClientRoom, "name">) =>
+  room.name || "Project team";
+
 const ORDER: TaskStatus[] = ["in_progress", "in_review", "todo", "done"];
+
+export const CLIENT_TASK_ORDER: TaskStatus[] = [
+  "in_progress",
+  "in_review",
+  "blocked",
+  "todo",
+  "done",
+];
 const STILL_ON: TaskStatus[] = ["in_progress", "in_review", "blocked"];
 
 // One week of a project. Older work that is still going on belongs to this week too.

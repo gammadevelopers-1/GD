@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 
 import { badRequest } from "@/lib/booking/http";
 import { bookingOrigin } from "@/lib/booking/notify";
+import { remindClients } from "@/lib/clients/meeting-sync";
+import { checkWaiting } from "@/lib/contracts/signing";
 import { cronAllowed } from "@/lib/notifications/cron";
 import { pushNews } from "@/lib/notifications/push";
 import {
@@ -44,6 +46,12 @@ export async function POST(request: Request) {
   }
 
   const { soon, results, hot, digest, timezone } = result.data as Due;
+  // Contracts first, so their alerts go out with the rest.
+  const contracts = await checkWaiting().catch((error) => {
+    console.error("[contracts] waiting", error);
+    return 0;
+  });
+  const clients = await remindClients(origin);
   const pushing = pushNews();
   const sent = await Promise.all([
     ...soon.map((call) =>
@@ -64,6 +72,8 @@ export async function POST(request: Request) {
     results: results.length,
     hot: hot.length,
     digests: digest.length,
+    clients,
+    contracts,
     sent: sent.filter(Boolean).length,
     failed: sent.filter((done) => !done).length,
     pushed: await pushing,

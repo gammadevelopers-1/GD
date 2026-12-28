@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { LayoutDashboard } from "lucide-react";
+import { LayoutDashboard, Video } from "lucide-react";
 import { DashboardBodySkeleton } from "@/components/admin/dashboard-skeleton";
 import { DashboardNotes } from "@/components/admin/dashboard-notes";
 import { DashboardTasks } from "@/components/admin/dashboard-tasks";
@@ -9,12 +9,15 @@ import { PageHeading } from "@/components/admin/page-heading";
 import { Button } from "@/components/ui/button";
 import { requireViewer, type Viewer } from "@/data/auth";
 import { getTaskUnread } from "@/data/notifications";
-import { getNextMeetings, MEETING_DAYS } from "@/data/overview";
+import {
+  getNextMeetings,
+  MEETING_DAYS,
+  type NextMeeting,
+} from "@/data/overview";
 import { getPrivateNotes } from "@/data/private-notes";
 import { getActiveTasks, getWorkPeople } from "@/data/work";
 import { FOCUS_RING, PANEL } from "@/lib/admin-ui";
 import { formatShortDay, formatTime } from "@/lib/booking/schedule";
-import type { Call } from "@/lib/sales/types";
 import { canSee } from "@/lib/team/tabs";
 import { cn } from "@/lib/utils";
 
@@ -78,41 +81,69 @@ async function DashboardBody({ viewer }: { viewer: Viewer }) {
   );
 }
 
-function Meetings({ meetings, now }: { meetings: Call[]; now: number }) {
+function Meetings({
+  meetings,
+  now,
+  calendar,
+}: {
+  meetings: NextMeeting[];
+  now: number;
+  calendar: boolean;
+}) {
   return (
     <section className={cn(PANEL, "min-w-0 rounded-2xl bg-white p-5")}>
       <div className="mb-2 flex items-center justify-between gap-3">
         <h2 className="text-base font-semibold tracking-[-0.01em]">
           Next meetings
         </h2>
-        <Button asChild variant="ghost" size="sm">
-          <HoverLink href="/sales/calendar" aria-label="See all meetings">
-            See all
-          </HoverLink>
-        </Button>
+        {calendar ? (
+          <Button asChild variant="ghost" size="sm">
+            <HoverLink href="/sales/calendar" aria-label="See all meetings">
+              See all
+            </HoverLink>
+          </Button>
+        ) : null}
       </div>
       {meetings.length ? (
         <ul className="-mx-2 grid sm:grid-cols-2">
-          {meetings.map((call) => (
-            <li key={call.id}>
+          {meetings.map((meeting) => (
+            <li key={meeting.id} className="flex min-w-0 items-center gap-1">
               <HoverLink
-                href={`/sales/meetings/${call.id}`}
+                href={meeting.href}
                 mark={false}
                 className={cn(
-                  "block rounded-lg px-2 py-2 transition-colors duration-150 hover:bg-black/[0.04]",
+                  "block min-w-0 flex-1 rounded-lg px-2 py-2 transition-colors duration-150 hover:bg-black/[0.04]",
                   FOCUS_RING,
                 )}
               >
                 <span className="block truncate text-sm font-medium">
-                  {call.name || "No name"}
+                  {meeting.title}
                 </span>
                 <span className="text-muted-foreground block truncate text-[13px] tabular-nums">
-                  {new Date(call.startsAt).getTime() <= now
+                  {new Date(meeting.startsAt).getTime() <= now
                     ? "Now"
-                    : `${formatShortDay(call.startsAt, ZONE)}, ${formatTime(call.startsAt, ZONE)}`}
-                  {call.company ? `, ${call.company}` : ""}
+                    : `${formatShortDay(meeting.startsAt, ZONE)}, ${formatTime(meeting.startsAt, ZONE)}`}
+                  {meeting.about ? `, ${meeting.about}` : ""}
                 </span>
               </HoverLink>
+              {meeting.link ? (
+                <Button
+                  asChild
+                  variant="outline"
+                  size="icon"
+                  className="mr-2 size-10 shrink-0 md:size-8"
+                >
+                  <a
+                    href={meeting.link}
+                    target="_blank"
+                    rel="noreferrer"
+                    aria-label={`Join the meeting for ${meeting.title}`}
+                    title="Join"
+                  >
+                    <Video />
+                  </a>
+                </Button>
+              ) : null}
             </li>
           ))}
         </ul>

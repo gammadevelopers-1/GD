@@ -140,12 +140,16 @@ function RoomLinks({ rooms, onPick }: { rooms: Rooms; onPick?: () => void }) {
             <RoomLink
               key={channel.id}
               href={roomHref(channel.id)}
-              label={channel.name}
+              label={
+                channel.ownList
+                  ? `${channel.project?.name} / ${channel.name}`
+                  : channel.name
+              }
               unread={rooms.unread[channel.id]}
               onPick={onPick}
             >
               <ProjectLogo
-                name={channel.name}
+                name={channel.project?.name ?? channel.name}
                 logo={channel.project?.logo}
                 logoDark={channel.project?.logoDark}
                 size="xs"
@@ -161,13 +165,16 @@ function RoomLinks({ rooms, onPick }: { rooms: Rooms; onPick?: () => void }) {
           onClose={() => setAdding(false)}
           accounts={accounts}
           me={rooms.me}
+          clients={clients.flatMap((channel) =>
+            channel.project && !channel.ownList ? [channel.project] : [],
+          )}
         />
       ) : null}
     </>
   );
 }
 
-function Group({
+export function Group({
   label,
   action,
   children,
@@ -187,7 +194,7 @@ function Group({
   );
 }
 
-function RoomLink({
+export function RoomLink({
   href,
   label,
   unread = 0,

@@ -190,3 +190,29 @@ export async function removeStoragePaths(bucket: string, paths: string[]) {
   });
   if (!result.ok) console.error("[storage] remove", result.message);
 }
+
+export async function putStorageFile(
+  bucket: string,
+  path: string,
+  bytes: Uint8Array,
+  type: string,
+) {
+  const settings = config();
+  if (!settings) return false;
+  const response = await fetch(
+    `${settings.url}/storage/v1/object/${bucket}/${path}`,
+    {
+      method: "POST",
+      headers: {
+        apikey: settings.key,
+        Authorization: `Bearer ${settings.key}`,
+        "Content-Type": type,
+        "x-upsert": "true",
+      },
+      body: new Blob([new Uint8Array(bytes)], { type }),
+    },
+  ).catch(() => null);
+  if (!response?.ok)
+    console.error("[storage] put", response?.status ?? "no answer");
+  return Boolean(response?.ok);
+}

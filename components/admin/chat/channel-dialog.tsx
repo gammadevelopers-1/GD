@@ -7,6 +7,7 @@ import { toast } from "sonner";
 
 import { deleteChannel, saveChannel } from "@/app/(admin)/chat/actions";
 import {
+  Choose,
   ConfirmDialog,
   FormDialog,
   FormField,
@@ -32,18 +33,23 @@ import {
 import { roomHref } from "@/lib/chat/messages";
 import { cn } from "@/lib/utils";
 
+type ClientHome = { id: string; name: string };
+
 export function ChannelDialog({
   open,
   onClose,
   accounts,
   me,
   channel,
+  clients = [],
 }: {
   open: boolean;
   onClose: () => void;
   accounts: ChannelPerson[];
   me: string;
   channel?: ChatChannel;
+  // Projects with a client, who can be in a new channel too.
+  clients?: ClientHome[];
 }) {
   return (
     <FormDialog
@@ -55,6 +61,7 @@ export function ChannelDialog({
         accounts={accounts}
         me={me}
         channel={channel}
+        clients={clients}
         onDone={onClose}
       />
     </FormDialog>
@@ -65,25 +72,31 @@ function ChannelForm({
   accounts,
   me,
   channel,
+  clients,
   onDone,
 }: {
   accounts: ChannelPerson[];
   me: string;
   channel?: ChatChannel;
+  clients: ClientHome[];
   onDone: () => void;
 }) {
   const router = useRouter();
   const [name, setName] = useState(channel?.name ?? "");
   const [people, setPeople] = useState(channel?.people ?? [me]);
+  const [home, setHome] = useState("");
   const [problem, setProblem] = useState("");
   const [saving, start] = useTransition();
 
   const save = () =>
     start(async () => {
       setProblem("");
-      const result = await saveChannel(channel?.id ?? null, name, people).catch(
-        () => null,
-      );
+      const result = await saveChannel(
+        channel?.id ?? null,
+        name,
+        people,
+        home || null,
+      ).catch(() => null);
       if (!result?.ok) {
         setProblem(result?.error ?? "The channel was not saved. Try again.");
         return;
@@ -114,8 +127,26 @@ function ChannelForm({
           className="h-10 md:h-8"
         />
       </FormField>
+      {clients.length ? (
+        <FormField label="Client">
+          <Choose
+            label="Client"
+            value={home}
+            onChange={setHome}
+            options={[
+              { value: "", label: "No client, only the team" },
+              ...clients.map((project) => ({
+                value: project.id,
+                label: `${project.name} client`,
+              })),
+            ]}
+          />
+        </FormField>
+      ) : null}
       <fieldset>
-        <legend className="mb-2 text-sm font-medium">Who is in it</legend>
+        <legend className="mb-2 text-sm font-medium">
+          {home || channel?.project ? "Who from the team" : "Who is in it"}
+        </legend>
         <ul className="-mx-2 max-h-72 overflow-y-auto">
           {accounts.map((person) => (
             <li key={person.id}>

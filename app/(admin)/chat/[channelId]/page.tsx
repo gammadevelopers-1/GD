@@ -37,37 +37,51 @@ export default async function ChannelPage({ params }: Props) {
     getChatPeople(channelRoom(channelId)),
     getRooms(viewer),
   ]);
-  const { project } = channel;
-  const manage = await getChatManage(channelRoom(channelId), rooms, !project);
+  const { project, ownList } = channel;
+  const manage = await getChatManage(
+    channelRoom(channelId),
+    rooms,
+    ownList,
+    Boolean(project),
+  );
 
   return (
     <CanChangeHere on={canChange(viewer, project ? "projects" : "chat")}>
       <ChannelRoom
         key={channelId}
         channelId={channelId}
-        title={project ? `${channel.name} client chat` : channel.name}
+        title={
+          !project
+            ? channel.name
+            : ownList
+              ? `${project.name}, ${channel.name}`
+              : `${project.name} client chat`
+        }
         before={<RoomPicker rooms={rooms} />}
         actions={
-          project ? (
-            <Button
-              asChild
-              variant="ghost"
-              size="sm"
-              className="max-md:h-10"
-              aria-label="Open the project"
-            >
-              <AheadLink href={`/tasks/projects/${project.id}`}>
-                <FolderKanban />
-                <span className="max-sm:hidden">Project</span>
-              </AheadLink>
-            </Button>
-          ) : rooms.accounts ? (
-            <ChannelMenu
-              channel={channel}
-              accounts={rooms.accounts}
-              me={viewer.id}
-            />
-          ) : null
+          <>
+            {project ? (
+              <Button
+                asChild
+                variant="ghost"
+                size="sm"
+                className="max-md:h-10"
+                aria-label="Open the project"
+              >
+                <AheadLink href={`/tasks/projects/${project.id}`}>
+                  <FolderKanban />
+                  <span className="max-sm:hidden">Project</span>
+                </AheadLink>
+              </Button>
+            ) : null}
+            {ownList && rooms.accounts ? (
+              <ChannelMenu
+                channel={channel}
+                accounts={rooms.accounts}
+                me={viewer.id}
+              />
+            ) : null}
+          </>
         }
         me={viewer.id}
         owner={viewer.role === "owner"}

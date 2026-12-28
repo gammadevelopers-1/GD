@@ -6,10 +6,12 @@ import { createClient } from "@/lib/supabase/server";
 import { adminConfigured } from "@/lib/supabase/admin";
 import { hasSupabaseConfig } from "@/lib/supabase/config";
 import { withoutSpaces } from "@/lib/auth/spaces";
+import { clientHome } from "@/lib/clients/pages";
 
 export type PortalAuthState = { error?: string };
 
 export async function signIn(
+  next: string,
   _state: PortalAuthState,
   formData: FormData,
 ): Promise<PortalAuthState> {
@@ -55,7 +57,7 @@ export async function signIn(
   await recordSignIn(email, true);
   await supabase.rpc("app_client_signed_in");
 
-  redirect("/portal");
+  redirect(clientHome(next));
 }
 
 export async function signOutClient() {

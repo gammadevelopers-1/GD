@@ -5,7 +5,9 @@ import { ProjectHere } from "@/components/admin/work/project-here";
 import { TasksScreen } from "@/components/admin/work/tasks-screen";
 import { requireTab } from "@/data/auth";
 import { getChannelUnread, getTaskUnread } from "@/data/notifications";
-import { getProjectClients } from "@/data/project-clients";
+import { getClientFiles } from "@/data/client-files";
+import { getClientMeetings } from "@/data/client-meetings";
+import { getProjectClients, getProjectSide } from "@/data/project-clients";
 import { getProjectChannel } from "@/data/team-chat";
 import {
   countProjectTasks,
@@ -54,6 +56,9 @@ export default async function WorkProjectPage({ params, searchParams }: Props) {
     clients,
     channel,
     channelUnread,
+    side,
+    meetings,
+    shared,
   ] = await Promise.all([
     getWorkProject(id),
     getProjectSecrets(id),
@@ -73,8 +78,12 @@ export default async function WorkProjectPage({ params, searchParams }: Props) {
     owner ? getProjectClients(id) : null,
     getProjectChannel(id),
     getChannelUnread(),
+    getProjectSide(id),
+    getClientMeetings(id).catch(() => []),
+    getClientFiles(id).catch(() => []),
   ]);
   if (!project) notFound();
+  const today = todayDay();
 
   return (
     <>
@@ -88,6 +97,17 @@ export default async function WorkProjectPage({ params, searchParams }: Props) {
           chat: channel
             ? { id: channel, unread: channelUnread[channel] ?? 0 }
             : null,
+          meetings:
+            side.runs && side.clients.length
+              ? {
+                  list: meetings,
+                  guests: side.clients,
+                  people,
+                  me: viewer.id,
+                  today,
+                }
+              : null,
+          contracts: side.runs,
           resources: {
             me: viewer.id,
             people,
@@ -95,13 +115,16 @@ export default async function WorkProjectPage({ params, searchParams }: Props) {
             keys,
             links: project.links,
             linkTitles: project.linkTitles,
+            shared: side.clients.length
+              ? { files: shared, runs: side.runs }
+              : null,
           },
         }}
         tasks={tasks}
         unread={unread}
         people={people}
         projects={projects}
-        today={todayDay()}
+        today={today}
         filters={filters}
         me={people.find((item) => item.profileId === viewer.id)?.id ?? null}
         viewer={{ id: viewer.id, owner }}

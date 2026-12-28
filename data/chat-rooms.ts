@@ -45,6 +45,8 @@ export async function getChatManage(
   room: ChatRoomId,
   rooms: Rooms,
   ownList = false,
+  // A client who was taken out is kept on the removed list, also of a channel with its own list.
+  withClient = false,
 ): Promise<ChatManage | null> {
   if (!rooms.accounts) return null;
   return {
@@ -52,6 +54,6 @@ export async function getChatManage(
     superAdmins: rooms.accounts
       .filter((person) => person.superAdmin)
       .map((person) => person.id),
-    removed: ownList ? [] : await getRemovedPeople(room),
+    removed: ownList && !withClient ? [] : await getRemovedPeople(room),
   };
 }

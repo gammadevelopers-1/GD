@@ -13,6 +13,7 @@ import { createClient } from "@/lib/supabase/server";
 import { canSee, canSeeSales } from "@/lib/team/tabs";
 import { projectLogoUrl } from "@/lib/work/resources";
 import type { Viewer } from "@/data/auth";
+import type { ClientViewer } from "@/data/portal";
 
 export type Notification = {
   id: string;
@@ -58,14 +59,18 @@ export type InboxChat = {
 
 const INBOX_LIMIT = 30;
 
-const kindsFor = (viewer: Viewer) => (kind: NotificationKind) => {
+// Someone on the team, or a client.
+export type Reader = Viewer | ClientViewer;
+
+const kindsFor = (viewer: Reader) => (kind: NotificationKind) => {
   if (OPEN_KINDS.includes(kind)) return true;
+  if (!("role" in viewer)) return false;
   if (kind === "team_chat") return canSee(viewer, "chat");
   if (kind.startsWith("task_")) return canSee(viewer, "projects");
   return canSeeSales(viewer);
 };
 
-export async function getNewsStamp(viewer: Viewer): Promise<string | null> {
+export async function getNewsStamp(viewer: Reader): Promise<string | null> {
   const supabase = await createClient();
   const kinds = NEEDED_KINDS.filter(kindsFor(viewer));
   const mine = (options?: { count: "exact"; head: true }) =>
@@ -137,7 +142,7 @@ export async function getChannelUnread() {
 }
 
 export const getMyNotifications = cache(
-  async (viewer: Viewer): Promise<Inbox> => {
+  async (viewer: Reader): Promise<Inbox> => {
     const supabase = await createClient();
     const bellKinds = BELL_KINDS.filter(kindsFor(viewer));
 

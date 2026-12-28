@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { ChevronLeft, ChevronRight, OctagonAlert } from "lucide-react";
 
+import { ClientTaskRows } from "@/components/portal/work/task-rows";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { PANEL, TONE_FILL } from "@/lib/admin-ui";
@@ -36,9 +37,11 @@ function weekTitle(week: string, now: string) {
 export function WeekView({
   tasks,
   today,
+  heading: Heading = "h1",
 }: {
   tasks: ClientTask[];
   today: string;
+  heading?: "h1" | "h2";
 }) {
   const now = weekKey(today);
   const [week, setWeek] = useState(now);
@@ -50,9 +53,9 @@ export function WeekView({
     <div className="space-y-5">
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="font-display text-2xl leading-8 font-semibold tracking-[-0.035em]">
+          <Heading className="font-display text-lg leading-7 font-semibold tracking-[-0.02em]">
             {weekTitle(week, now)}
-          </h1>
+          </Heading>
           {range ? (
             <p className="text-muted-foreground text-[13px] tabular-nums">
               {dayLabel(range.from)} to {dayLabel(range.to)}
@@ -122,7 +125,7 @@ export function WeekView({
                 <OctagonAlert className="size-4" />
                 Blocked
               </h2>
-              <TaskRows tasks={blocked} />
+              <ClientTaskRows tasks={blocked} />
             </section>
           ) : null}
 
@@ -143,7 +146,7 @@ export function WeekView({
                   {rows.length}
                 </span>
               </h2>
-              <TaskRows tasks={rows} />
+              <ClientTaskRows tasks={rows} />
             </section>
           ))}
         </>
@@ -153,23 +156,5 @@ export function WeekView({
         </p>
       )}
     </div>
-  );
-}
-
-function TaskRows({ tasks }: { tasks: ClientTask[] }) {
-  return (
-    <ul className="divide-y divide-black/[0.06]">
-      {tasks.map((task) => (
-        <li
-          key={task.id}
-          className="flex items-baseline justify-between gap-4 py-2 text-sm last:pb-0"
-        >
-          <span className="min-w-0 [overflow-wrap:anywhere]">{task.title}</span>
-          <span className="text-muted-foreground shrink-0 text-xs tabular-nums">
-            {dayLabel(task.date)}
-          </span>
-        </li>
-      ))}
-    </ul>
   );
 }

@@ -9,10 +9,12 @@ import {
   renameProject,
   saveProjectLinks,
 } from "@/app/(admin)/tasks/actions";
+import { useCanChange } from "@/components/admin/can-change";
 import { ConfirmDialog } from "@/components/admin/sales/controls";
 import { Field } from "@/components/admin/work/fields";
 import { ProjectLogoPicker } from "@/components/admin/work/project-logo";
 import { TaskResources } from "@/components/admin/work/task-resources";
+import { SharedFiles } from "@/components/clients/shared-files";
 import {
   Dialog,
   DialogContent,
@@ -21,7 +23,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { BUTTON_PRIMARY, BUTTON_SECONDARY, INPUT } from "@/lib/admin-ui";
+import type { ClientFile } from "@/lib/clients/files";
 import { cn } from "@/lib/utils";
 import type { LinkChange, TaskFile, TaskKey } from "@/lib/work/resources";
 import type { WorkPerson, WorkProject } from "@/lib/work/tasks";
@@ -170,6 +174,8 @@ export function DeleteProjectDialog({
   );
 }
 
+export type ResourcesTab = "team" | "client";
+
 export type ProjectResources = {
   me: string;
   people: WorkPerson[];
@@ -177,21 +183,29 @@ export type ProjectResources = {
   keys: TaskKey[];
   links: string;
   linkTitles: Record<string, string>;
+  // Files the client sees too. null without a client.
+  shared: { files: ClientFile[]; runs: boolean } | null;
 };
 
 export function ProjectResourcesDialog({
   project,
   resources,
+  tab,
+  onTab,
   open,
   onOpenChange,
 }: {
   project: WorkProject;
   resources: ProjectResources;
+  tab: ResourcesTab;
+  onTab: (tab: ResourcesTab) => void;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
   const router = useRouter();
+  const canChange = useCanChange();
   const [saved, setSaved] = useState(resources);
+  const { shared } = resources;
   const [links, setLinks] = useState(resources.links);
   const [linkTitles, setLinkTitles] = useState(resources.linkTitles);
 
@@ -238,22 +252,50 @@ export function ProjectResourcesDialog({
         <DialogHeader className="shrink-0 px-4 pt-4 pr-12 pb-1 sm:px-5">
           <DialogTitle>{project.name} resources</DialogTitle>
         </DialogHeader>
-        <div data-sales className="flex min-h-0 flex-1 flex-col">
-          <TaskResources
-            home={{ kind: "project", id: project.id }}
-            heading={false}
+        {shared ? (
+          <Tabs
+            value={tab}
+            onValueChange={(next) => onTab(next as ResourcesTab)}
+            className="shrink-0 px-4 pt-2 pb-1 sm:px-5"
+          >
+            <TabsList className="max-md:h-11!">
+              <TabsTrigger value="team">Only the team</TabsTrigger>
+              <TabsTrigger value="client">Shared with client</TabsTrigger>
+            </TabsList>
+          </Tabs>
+        ) : null}
+        {shared && tab === "client" ? (
+          <SharedFiles
+            projectId={project.id}
+            files={shared.files}
             me={resources.me}
-            onTask
-            people={resources.people}
-            files={resources.files}
-            keys={resources.keys}
-            videoUrl=""
-            links={links}
-            linkTitles={linkTitles}
-            onLinks={(next) => void change(next)}
-            className="min-h-0 flex-1 rounded-none border-0 bg-transparent shadow-none [&>div]:overflow-y-auto"
+            runs={shared.runs}
+            canAdd={canChange}
+            empty="Upload one, or drop files here. The client sees them on their Resources page."
+            heading={(upload) => (
+              <div className="mb-3 flex justify-end">{upload}</div>
+            )}
+            onChanged={() => router.refresh()}
+            className="min-h-0 flex-1 overflow-y-auto px-4 pt-2 pb-5 sm:px-5"
           />
-        </div>
+        ) : (
+          <div data-sales className="flex min-h-0 flex-1 flex-col">
+            <TaskResources
+              home={{ kind: "project", id: project.id }}
+              heading={false}
+              me={resources.me}
+              onTask
+              people={resources.people}
+              files={resources.files}
+              keys={resources.keys}
+              videoUrl=""
+              links={links}
+              linkTitles={linkTitles}
+              onLinks={(next) => void change(next)}
+              className="min-h-0 flex-1 rounded-none border-0 bg-transparent shadow-none [&>div]:overflow-y-auto"
+            />
+          </div>
+        )}
       </DialogContent>
     </Dialog>
   );

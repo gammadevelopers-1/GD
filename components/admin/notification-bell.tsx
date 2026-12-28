@@ -9,6 +9,8 @@ import {
   BellRing,
   CalendarCheck,
   CheckCheck,
+  FileSignature,
+  FolderDown,
   ListChecks,
   MessageCircle,
   NotebookPen,
@@ -45,6 +47,9 @@ const ICONS: Record<NotificationKind, typeof Bell> = {
   channel_chat: MessageCircle,
   channel_people: UsersRound,
   announcement: BellRing,
+  contract: FileSignature,
+  client_meeting: CalendarCheck,
+  client_file: FolderDown,
 };
 
 export function NotificationBell({ inbox }: { inbox: Inbox }) {

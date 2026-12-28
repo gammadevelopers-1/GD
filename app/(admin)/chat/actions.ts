@@ -224,9 +224,13 @@ export async function saveChannel(
   id: string | null,
   name: string,
   people: string[],
+  // The project whose client is in it. Only for a new channel.
+  projectId: string | null = null,
 ): Promise<Result<{ id: string }>> {
   await requireRole(["owner"]);
   if (id !== null && !isUuid(id)) return fail("That channel was not found.");
+  if (projectId !== null && !isUuid(projectId))
+    return fail("That project was not found.");
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("app_channel_save", {
     target: id,
@@ -234,6 +238,7 @@ export async function saveChannel(
     people: (Array.isArray(people) ? people : []).filter((item) =>
       isUuid(String(item)),
     ),
+    home: projectId,
   });
   if (error)
     return fail(

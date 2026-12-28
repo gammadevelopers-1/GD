@@ -1,5 +1,7 @@
 import "server-only";
 
+import { cache } from "react";
+
 import {
   type ClientProject,
   type ClientWork,
@@ -38,6 +40,18 @@ export async function getProjectClients(
   });
 }
 
+export type ProjectSide = {
+  // Books meetings and writes contracts: a Super Admin, whoever made it, or a manager in it.
+  runs: boolean;
+  clients: { name: string; timezone: string | null }[];
+};
+
+export async function getProjectSide(projectId: string): Promise<ProjectSide> {
+  const supabase = await createClient();
+  const { data } = await supabase.rpc("app_project_side", { home: projectId });
+  return (data as ProjectSide | null) ?? { runs: false, clients: [] };
+}
+
 const toProject = (row: Row): ClientProject => ({
   id: String(row.id),
   name: String(row.name),
@@ -46,7 +60,7 @@ const toProject = (row: Row): ClientProject => ({
 });
 
 // What the client sees. The database only gives a client their own projects.
-export async function getClientWork(
+export const getClientWork = cache(async function getClientWork(
   projectId: string | null,
 ): Promise<ClientWork> {
   const supabase = await createClient();
@@ -59,6 +73,8 @@ export async function getClientWork(
     project: string | null;
     channel: string | null;
     unread: number;
+    rooms: Row[];
+    timezone: string | null;
     tasks: Row[];
   };
   const projects = work.projects.map(toProject);
@@ -67,6 +83,12 @@ export async function getClientWork(
     project: projects.find((item) => item.id === work.project) ?? null,
     channelId: work.channel,
     unread: Number(work.unread) || 0,
+    rooms: work.rooms.map((row) => ({
+      id: String(row.id),
+      name: String(row.name),
+      unread: Number(row.unread) || 0,
+    })),
+    timezone: work.timezone || null,
     tasks: work.tasks.flatMap((row) =>
       isTaskStatus(row.status)
         ? {
@@ -78,4 +100,4 @@ export async function getClientWork(
         : [],
     ),
   };
-}
+});
