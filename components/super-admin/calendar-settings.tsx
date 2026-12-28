@@ -6,7 +6,7 @@ import { toast } from "sonner";
 
 import { saveSettings } from "@/app/(super-admin)/super-admin/actions";
 import { TimezonePicker } from "@/components/booking/timezone-picker";
-import { DatePicker } from "@/components/admin/sales/controls";
+import { DatePicker, TimePicker } from "@/components/admin/sales/controls";
 import { FormSelect } from "@/components/common/form-select";
 import { QuestionsEditor } from "@/components/super-admin/questions-editor";
 import { Field, PanelTitle, TabBar } from "@/components/super-admin/parts";
@@ -553,28 +553,16 @@ function IconAction({
   );
 }
 
-function TimeInput({
-  label,
-  value,
-  onChange,
-}: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-}) {
-  return (
-    <Input
-      type="time"
-      variant="admin"
-      aria-label={label}
-      step={300}
-      required
-      value={value}
-      onChange={(event) => onChange(event.target.value)}
-      className="h-9 w-[122px] tabular-nums max-sm:w-[106px] max-sm:px-2 md:h-8"
-    />
-  );
-}
+const TimeInput = (
+  props: Pick<
+    React.ComponentProps<typeof TimePicker>,
+    "label" | "value" | "onChange"
+  >,
+) => (
+  <div className="w-32 max-sm:w-28">
+    <TimePicker step={5} {...props} />
+  </div>
+);
 
 const SELECT =
   "h-10 md:h-8 w-full rounded-xl border-black/[0.09] bg-white px-3";
@@ -769,18 +757,11 @@ function MeetingPanel({ draft, set }: { draft: SettingsDraft; set: SetField }) {
 
       <section className={cn(PANEL, "p-5")}>
         <PanelTitle title="Reminder on the meeting day" />
-        <Field
-          label="Send it at this time, in the guest's time zone"
-          htmlFor="reminder-time"
-        >
-          <Input
-            id="reminder-time"
-            type="time"
-            variant="admin"
-            required
+        <Field label="Send it at this time, in the guest's time zone">
+          <TimeInput
+            label="Reminder on the meeting day"
             value={draft.reminderTime}
-            onChange={(event) => set("reminderTime", event.target.value)}
-            className="h-10 w-[140px] tabular-nums md:h-8"
+            onChange={(value) => set("reminderTime", value)}
           />
         </Field>
       </section>

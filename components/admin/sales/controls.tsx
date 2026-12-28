@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { format } from "date-fns";
 import { CalendarDays, Clock } from "lucide-react";
 
@@ -18,14 +18,6 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
-import {
-  Command,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-} from "@/components/ui/command";
 import {
   Dialog,
   DialogContent,
@@ -195,19 +187,27 @@ export function DatePicker({
   );
 }
 
-const CLOCKS = Array.from({ length: 96 }, (_, index) => clockAt(index * 15));
+const HOURS = Array.from({ length: 12 }, (_, index) => index + 1);
+const HALVES = ["AM", "PM"] as const;
+type Half = (typeof HALVES)[number];
+
+const TIME_BUTTON =
+  "h-10 w-full min-w-0 rounded-lg px-0 text-sm font-normal tabular-nums data-[state=on]:bg-gd-green data-[state=on]:font-semibold data-[state=on]:text-white md:h-8";
 
 export function TimePicker({
   label,
   value,
   onChange,
   empty,
+  step = 15,
 }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
   // The words for no time. Without it a time is always picked.
   empty?: string;
+  // Minutes between the choices.
+  step?: 5 | 15;
 }) {
   const [open, setOpen] = useState(false);
   const shown = value || !empty ? clockLabel(value) : empty;
@@ -225,70 +225,136 @@ export function TimePicker({
           <span className="truncate">{shown}</span>
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="start" collisionPadding={12} className="w-44 p-0">
-        <TimeList
-          value={value}
-          empty={empty}
-          onPick={(next) => {
-            onChange(next);
-            setOpen(false);
-          }}
-        />
+      <PopoverContent align="start" collisionPadding={12} className="w-64 p-3">
+        <TimeButtons value={value} onChange={onChange} step={step} />
+        <div className="mt-3 flex justify-end gap-2">
+          {empty && value ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="lg"
+              className="text-muted-foreground mr-auto"
+              onClick={() => {
+                onChange("");
+                setOpen(false);
+              }}
+            >
+              {empty}
+            </Button>
+          ) : null}
+          <Button type="button" size="lg" onClick={() => setOpen(false)}>
+            Done
+          </Button>
+        </div>
       </PopoverContent>
     </Popover>
   );
 }
 
-function TimeList({
+// AM or PM, the hour, the minutes. Every tap counts at once.
+function TimeButtons({
   value,
-  empty,
-  onPick,
+  onChange,
+  step,
 }: {
   value: string;
-  empty?: string;
+  onChange: (value: string) => void;
+  step: number;
+}) {
+  const [hours, minute] = value ? value.split(":").map(Number) : [null, null];
+  const [half, setHalf] = useState<Half>(
+    hours !== null && hours >= 12 ? "PM" : "AM",
+  );
+  const hour = hours === null ? null : hours % 12 || 12;
+  const minutes = Array.from({ length: 60 / step }, (_, index) => index * step);
+  // A time from before that is not one of the choices stays there.
+  if (minute !== null && !minutes.includes(minute))
+    minutes.splice(Math.ceil(minute / step), 0, minute);
+
+  const set = (nextHour: number, nextMinute: number, nextHalf: Half) =>
+    onChange(
+      clockAt(
+        ((nextHour % 12) + (nextHalf === "PM" ? 12 : 0)) * 60 + nextMinute,
+      ),
+    );
+
+  return (
+    <div className="grid gap-3">
+      <TimeGroup
+        label="AM or PM"
+        hidden
+        className="bg-muted grid-cols-2 rounded-lg p-0.5"
+        value={half}
+        options={HALVES.map((item) => ({ value: item, label: item }))}
+        onPick={(next) => {
+          setHalf(next as Half);
+          if (hour !== null) set(hour, minute ?? 0, next as Half);
+        }}
+      />
+      <TimeGroup
+        label="Hour"
+        className="grid-cols-6"
+        value={String(hour ?? "")}
+        options={HOURS.map((item) => ({
+          value: String(item),
+          label: String(item),
+        }))}
+        onPick={(next) => set(Number(next), minute ?? 0, half)}
+      />
+      <TimeGroup
+        label="Minutes"
+        className={step === 15 ? "grid-cols-4" : "grid-cols-6"}
+        value={String(minute ?? "")}
+        options={minutes.map((item) => ({
+          value: String(item),
+          label: String(item).padStart(2, "0"),
+        }))}
+        onPick={(next) => set(hour ?? 9, Number(next), half)}
+      />
+    </div>
+  );
+}
+
+function TimeGroup({
+  label,
+  hidden = false,
+  className,
+  value,
+  options,
+  onPick,
+}: {
+  label: string;
+  hidden?: boolean;
+  className: string;
+  value: string;
+  options: Option[];
   onPick: (value: string) => void;
 }) {
-  const list = useRef<HTMLDivElement>(null);
-  const clocks =
-    !value || CLOCKS.includes(value) ? CLOCKS : [...CLOCKS, value].sort();
-
-  useEffect(() => {
-    list.current
-      ?.querySelector('[aria-selected="true"]')
-      ?.scrollIntoView({ block: "center" });
-  }, []);
-
-  // With no time yet, the list starts in the morning.
-  const start = value || "09:00";
   return (
-    <Command defaultValue={`${clockLabel(start)} ${start}`}>
-      <CommandInput placeholder="Find a time" className="outline-none!" />
-      <CommandList ref={list} className="max-h-60">
-        <CommandEmpty>No such time.</CommandEmpty>
-        <CommandGroup>
-          {empty ? (
-            <CommandItem
-              value={empty}
-              data-checked={!value}
-              onSelect={() => onPick("")}
-            >
-              {empty}
-            </CommandItem>
-          ) : null}
-          {clocks.map((clock) => (
-            <CommandItem
-              key={clock}
-              value={`${clockLabel(clock)} ${clock}`}
-              data-checked={clock === value}
-              onSelect={() => onPick(clock)}
-              className="tabular-nums"
-            >
-              {clockLabel(clock)}
-            </CommandItem>
-          ))}
-        </CommandGroup>
-      </CommandList>
-    </Command>
+    <div className="grid gap-1">
+      {hidden ? null : (
+        <span aria-hidden className="text-muted-foreground text-xs">
+          {label}
+        </span>
+      )}
+      <ToggleGroup
+        type="single"
+        aria-label={label}
+        value={value}
+        onValueChange={(next) => next && onPick(next)}
+        className={cn("grid w-full gap-1", className)}
+      >
+        {options.map((option) => (
+          <ToggleGroupItem
+            key={option.value}
+            value={option.value}
+            className={cn(TIME_BUTTON, !hidden && "bg-black/[0.04]")}
+          >
+            {option.label}
+          </ToggleGroupItem>
+        ))}
+      </ToggleGroup>
+    </div>
   );
 }
 
