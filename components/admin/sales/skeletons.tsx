@@ -94,7 +94,12 @@ export function LeadsSkeleton() {
   return (
     <div className="mx-auto max-w-6xl">
       <Skeleton className="mb-2 h-8 w-64 max-w-full" />
-      <Bar className="mb-7 w-20" />
+      <Bar className="mb-7 w-56" />
+      <div className="mb-3 flex flex-wrap gap-1.5">
+        {times(5).map((item) => (
+          <Skeleton key={item} className="h-9 w-28 md:h-8" />
+        ))}
+      </div>
       <div className="mb-5 flex flex-wrap gap-2">
         <Skeleton className="h-9 w-56 max-sm:w-full md:h-8" />
         {times(3).map((item) => (

@@ -1032,6 +1032,91 @@ check(
   { failed: 0, changed: 1, problem: null },
 );
 
+await call(SELLER, "app_sales_save_campaign", {
+  target: null,
+  payload: { name: "Many", profileName: "" },
+});
+const manyCampaign = (await call(SELLER, "app_sales_campaign_list")).find(
+  (item) => item.name === "Many",
+).id;
+const manyIds = [];
+for (const n of [1, 2, 3])
+  manyIds.push(
+    await call(SELLER, "app_sales_save_person", {
+      target: null,
+      payload: {
+        fullName: `Many ${n}`,
+        linkedinUrl: `https://www.linkedin.com/in/many-${n}`,
+      },
+    }),
+  );
+await db.query(
+  "update public.app_sales_people set campaign_id = $1, profile_id = null where id = any($2)",
+  [manyCampaign, manyIds],
+);
+const manyProfile = await call(SELLER, "app_sales_add_profile", {
+  profile_name: "Second profile",
+});
+const many = (ids, changes) =>
+  call(SELLER, "app_sales_bulk", {
+    targets: `{${ids.join()}}`,
+    change: JSON.stringify({ kind: "many", changes }),
+  });
+const manyList = (filters = {}) =>
+  call(SELLER, "app_sales_leads", {
+    filters: JSON.stringify({ campaign: manyCampaign, ...filters }),
+  });
+check(
+  "stage and profile change in one go",
+  await many(manyIds.slice(0, 2), [
+    { kind: "stage", value: "request_sent", fields: {} },
+    { kind: "profile", value: manyProfile },
+    { kind: "temperature", value: "hot" },
+  ]),
+  { failed: 0, changed: 2, problem: null },
+);
+const both = await manyList({ stage: "request_sent" });
+check(
+  "both leads have all of it",
+  both.rows.map((row) => [row.stage, row.profileId, row.temperature]),
+  Array(2).fill(["request_sent", manyProfile, "hot"]),
+);
+check(
+  "each stage is counted, also behind a stage filter",
+  [both.total, both.stages, (await manyList()).total],
+  [2, { sourced: 1, request_sent: 2 }, 3],
+);
+check(
+  "the counts follow the profile filter",
+  (await manyList({ profile: manyProfile })).stages,
+  { request_sent: 2 },
+);
+const half = await many(
+  [manyIds[2]],
+  [
+    { kind: "profile", value: manyProfile },
+    { kind: "owner", value: "d0f00000-0000-4000-8000-0000000000ff" },
+  ],
+);
+check(
+  "a lead that refuses one change keeps none",
+  [half.changed, half.failed, (await manyList()).stages.sourced],
+  [0, 1, 1],
+);
+check(
+  "its profile did not change",
+  (await manyList({ stage: "sourced" })).rows[0].profileId ?? null,
+  null,
+);
+check(
+  "remove cannot hide in a list of changes",
+  (await refused(SELLER, "app_sales_bulk", {
+    targets: `{${manyIds[2]}}`,
+    change: JSON.stringify({ kind: "many", changes: [{ kind: "remove" }] }),
+  })) !== "allowed",
+  true,
+);
+
 console.log("\n15. Repeats with another LinkedIn link");
 const waalaxyId = "ACwAAAtestRepeat123";
 await call(SELLER, "app_sales_import", {
