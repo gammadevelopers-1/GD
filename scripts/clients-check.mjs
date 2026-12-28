@@ -260,9 +260,9 @@ check(
   1,
 );
 check(
-  "the client can open their chat",
+  "opening the chat clears the client's alert too",
   await one(CLIENT, "select public.app_chat_read($1)", [`channel/${hall}`]),
-  0,
+  1,
 );
 check(
   "and it is kept as read",
