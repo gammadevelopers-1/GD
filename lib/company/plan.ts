@@ -21,6 +21,8 @@ export type PlanCard = {
   week: string | null;
   position: number;
   priority: PlanPriority;
+  // The card of the week it was made from, when it was put on a day.
+  from: string | null;
 };
 
 // What a quarter or a week is called.
@@ -29,7 +31,8 @@ export type PlanName = { starts: string; name: string };
 export const PLAN_TITLE_MAX = 500;
 export const PLAN_NAME_MAX = 80;
 
-const COLUMNS: Record<PlanSpan, number> = { quarter: 4, week: 4, day: 4 };
+// Last year to next year, 16 weeks, 3 weeks of days. The board scrolls sideways.
+const COLUMNS: Record<PlanSpan, number> = { quarter: 12, week: 16, day: 21 };
 
 const at = (day: string) => new Date(`${day}T12:00:00Z`);
 const key = (date: Date) => date.toISOString().slice(0, 10);
@@ -75,14 +78,19 @@ export function readBoard(query: PlanQuery, today: string) {
       : span === "week" && query.week
         ? weekRange(query.week)?.from
         : undefined;
-  // Quarters always show a whole year.
-  const first =
-    span === "quarter" ? `${(asked ?? now).slice(0, 4)}-01-01` : (asked ?? now);
+  const first = asked ?? now;
+  // There is always something before the first one, to scroll back to.
+  const start = {
+    quarter: `${Number(first.slice(0, 4)) - 1}-01-01`,
+    week: shift("week", first, -4),
+    day: shift("week", startOf("week", first), -1),
+  }[span];
   return {
     span,
     now,
+    first,
     columns: Array.from({ length: COLUMNS[span] }, (_, index) =>
-      shift(span, first, index),
+      shift(span, start, index),
     ),
   };
 }
@@ -115,6 +123,12 @@ export function columnDays(span: PlanSpan, start: string) {
   );
   return `${first} to ${text(last, { day: "numeric", month: "short" })}`;
 }
+
+// "Tuesday, 29 Dec", "Week 1, 4 to 10 Jan", "Q1, Jan to Mar 2027"
+export const placeName = (span: PlanSpan, start: string | null) =>
+  start
+    ? `${columnName(span, start)}, ${columnDays(span, start)}`
+    : columnName(span, start);
 
 export const inOrder = (cards: PlanCard[]) =>
   [...cards].sort((a, b) => a.position - b.position);

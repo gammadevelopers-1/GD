@@ -26,34 +26,42 @@ function rowsOf(
   return (data ?? []) as Row[];
 }
 
-// The ideas and the columns on the board, what they are called, and with the days
-// also the cards of that week.
+// The ideas and the columns on the board, and what they are called. With the days
+// also the cards of their weeks, and which of those are on a day already.
 export async function getPlan(
   span: PlanSpan,
   columns: string[],
-  sprint: string | null,
+  weeks: string[],
 ): Promise<{
   cards: PlanCard[];
-  sprintCards: PlanCard[];
+  placed: string[];
   names: PlanName[];
 }> {
   const supabase = await createClient();
   const cards = () =>
     supabase
       .from("app_plan_cards")
-      .select("id, title, span, week, position, priority")
+      .select("id, title, span, week, position, priority, from_card")
       .order("position")
       .order("created_at");
-  const [mine, week, names] = await Promise.all([
+  const days = weeks.length > 0;
+  const [mine, week, placed, names] = await Promise.all([
     cards()
       .eq("span", span)
       .or(`week.is.null,week.in.(${columns.join(",")})`),
-    sprint ? cards().eq("span", "week").eq("week", sprint) : null,
+    days ? cards().eq("span", "week").in("week", weeks) : null,
+    days
+      ? supabase
+          .from("app_plan_cards")
+          .select("from_card")
+          .not("from_card", "is", null)
+          .or(`week.lt.${columns[0]},week.gt.${columns[columns.length - 1]}`)
+      : null,
     supabase
       .from("app_plan_names")
       .select("starts, name")
-      .eq("span", sprint ? "week" : span)
-      .in("starts", sprint ? [sprint] : columns),
+      .eq("span", days ? "week" : span)
+      .in("starts", days ? weeks : columns),
   ]);
   const toCard = (row: Row): PlanCard => ({
     id: text(row.id),
@@ -62,10 +70,15 @@ export async function getPlan(
     week: row.week ? text(row.week) : null,
     position: Number(row.position),
     priority: row.priority as PlanCard["priority"],
+    from: row.from_card ? text(row.from_card) : null,
   });
   return {
-    cards: rowsOf("Planning", mine).map(toCard),
-    sprintCards: week ? rowsOf("Planning", week).map(toCard) : [],
+    cards: [mine, ...(week ? [week] : [])].flatMap((part) =>
+      rowsOf("Planning", part).map(toCard),
+    ),
+    placed: placed
+      ? rowsOf("Planning", placed).map((row) => text(row.from_card))
+      : [],
     names: rowsOf("Planning", names).map((row) => ({
       starts: text(row.starts),
       name: text(row.name),

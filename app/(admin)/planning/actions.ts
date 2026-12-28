@@ -48,6 +48,8 @@ export async function addPlanCard(card: PlanCard): Promise<ActionResult> {
     title,
     span: card.span,
     priority: isPriority(card.priority) ? card.priority : "",
+    from_card:
+      card.span === "day" && isUuid(card.from ?? "") ? card.from : null,
     ...place,
   });
   return error ? fail("The card was not added. Try again.") : { ok: true };

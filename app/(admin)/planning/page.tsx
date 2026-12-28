@@ -14,17 +14,18 @@ export default async function PlanningPage({
 }) {
   await requireTab("planning");
   const board = readBoard(await searchParams, todayDay());
-  const sprint =
-    board.span === "day" ? startOf("week", board.columns[0]) : null;
+  const weeks =
+    board.span === "day"
+      ? board.columns.filter((day) => startOf("week", day) === day)
+      : [];
 
   return (
     <div className="mx-auto max-w-6xl">
       <PageSearch label="Planning" placeholder="Search the board" />
       <PlanBoard
-        key={`${board.span}-${board.columns[0]}`}
+        key={`${board.span}-${board.first}`}
         {...board}
-        {...await getPlan(board.span, board.columns, sprint)}
-        sprint={sprint}
+        {...await getPlan(board.span, board.columns, weeks)}
       />
     </div>
   );
