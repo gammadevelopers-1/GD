@@ -88,6 +88,32 @@ export function rangeLabel(range: DayRange, today: string, any = ALL) {
 type Side = "from" | "to";
 type Picking = Record<Side, string | null>;
 
+// What the two dates become when this day is clicked.
+function withDay(picking: Picking, side: Side, day: string): Picking {
+  const next = { ...picking, [side]: day };
+  if (next.from && next.to && next.from > next.to) {
+    // An end before the start becomes the start. A start after the end asks for a new end.
+    if (side === "to") next.to = next.from;
+    else next.to = null;
+    next.from = day;
+  }
+  return next;
+}
+
+// Also over the grey of today.
+const BAND = "bg-gd-green/20! rounded-none";
+
+// The start and end day are solid green, the days between are light green.
+const RANGE_LOOK = cn(
+  "[&_[data-selected-single=true]]:bg-gd-green! [&_[data-selected-single=true]]:text-white! [&_[data-selected-single=true]]:font-semibold",
+  "[&_[data-range-start=true]]:bg-gd-green! [&_[data-range-start=true]]:text-white! [&_[data-range-start=true]]:font-semibold",
+  "[&_[data-range-end=true]]:bg-gd-green! [&_[data-range-end=true]]:text-white! [&_[data-range-end=true]]:font-semibold",
+  "[&_[data-range-middle=true]]:text-gd-green-ink! [&_[data-range-middle=true]]:bg-transparent!",
+);
+// The day under the mouse, not clicked yet.
+const NEAR_LOOK =
+  "[&>button[data-day]]:bg-gd-green/45! [&>button[data-day]]:text-foreground! [&>button[data-day]]:rounded-(--cell-radius)! [&>button[data-day]]:ring-gd-green [&>button[data-day]]:ring-1 [&>button[data-day]]:ring-inset";
+
 export function DateRangePicker({
   range,
   today,
@@ -129,7 +155,7 @@ export function DateRangePicker({
         collisionPadding={12}
         className="flex w-auto flex-col gap-0 p-0 sm:flex-row"
       >
-        <div className="grid grid-cols-3 gap-0.5 border-b p-2 sm:flex sm:flex-col sm:border-r sm:border-b-0">
+        <div className="border-border grid grid-cols-3 gap-0.5 border-b p-2 sm:flex sm:flex-col sm:border-r sm:border-b-0">
           {presets(today).map((item) => (
             <Button
               key={item.label}
@@ -145,9 +171,9 @@ export function DateRangePicker({
         </div>
         <Tabs
           defaultValue={wholeWeek(range) ? "week" : "dates"}
-          className="w-68 gap-2 p-2 max-sm:mx-auto"
+          className="w-68 flex-col gap-2 p-2 max-sm:mx-auto"
         >
-          <TabsList className="w-full max-md:h-10!">
+          <TabsList className="h-8 w-full max-md:h-10!">
             <TabsTrigger value="dates">Dates</TabsTrigger>
             <TabsTrigger value="week">Week number</TabsTrigger>
           </TabsList>
@@ -186,16 +212,14 @@ function Days({
   });
   const [side, setSide] = useState<Side>("from");
   const [month, setMonth] = useState(parseDate(range?.from ?? today));
-  const { from, to } = picking;
+  // The day under the mouse, so the dates show before the click.
+  const [near, setNear] = useState<string | null>(null);
+  const shown = near ? withDay(picking, side, near) : picking;
+  const { from, to } = shown;
 
   function pick(day: string) {
-    const next = { ...picking, [side]: day };
-    if (next.from && next.to && next.from > next.to) {
-      // An end before the start becomes the start. A start after the end asks for a new end.
-      if (side === "to") next.to = next.from;
-      else next.to = null;
-      next.from = day;
-    }
+    const next = withDay(picking, side, day);
+    setNear(null);
     setPicking(next);
     const other = side === "from" ? "to" : "from";
     if (next.from && next.to) onChange({ from: next.from, to: next.to });
@@ -207,26 +231,40 @@ function Days({
     <div className="grid gap-2">
       <div className="grid grid-cols-2 gap-2">
         {(["from", "to"] as const).map((name) => {
-          const day = picking[name];
+          const day = shown[name];
           const label = name === "from" ? "Start date" : "End date";
+          const active = side === name;
           return (
             <button
               key={name}
               type="button"
-              aria-pressed={side === name}
+              aria-pressed={active}
               onClick={() => {
                 setSide(name);
                 if (day) setMonth(parseDate(day));
               }}
-              className="border-input aria-pressed:border-foreground/60 rounded-lg border px-2.5 py-1.5 text-left transition-colors duration-150"
+              className={cn(
+                "rounded-lg border px-2.5 py-1.5 text-left transition-colors duration-150",
+                active
+                  ? "border-gd-green bg-gd-green/14 ring-gd-green/30 ring-2"
+                  : "border-input hover:bg-black/[0.03]",
+              )}
             >
-              <span className="text-muted-foreground block text-[11px] leading-4">
+              <span
+                className={cn(
+                  "block text-[11px] leading-4",
+                  active
+                    ? "text-gd-green-ink font-medium"
+                    : "text-muted-foreground",
+                )}
+              >
                 {label}
               </span>
               <span
                 className={cn(
                   "block text-[13px] leading-5 whitespace-nowrap",
-                  !day && "text-muted-foreground",
+                  day ? "font-medium" : "text-muted-foreground",
+                  day !== picking[name] && "text-gd-green-ink",
                 )}
               >
                 {day ? `${dayLabel(day)} ${day.slice(2, 4)}` : "Pick a day"}
@@ -249,8 +287,19 @@ function Days({
         onMonthChange={setMonth}
         weekStartsOn={1}
         onSelect={(_, day) => pick(serialiseDate(day))}
-        className="w-full p-0"
-        classNames={{ root: "w-full" }}
+        onDayMouseEnter={(day) => setNear(serialiseDate(day))}
+        onDayMouseLeave={() => setNear(null)}
+        onDayFocus={(day) => setNear(serialiseDate(day))}
+        onDayBlur={() => setNear(null)}
+        modifiers={near ? { near: parseDate(near)! } : undefined}
+        modifiersClassNames={{ near: NEAR_LOOK }}
+        className={cn("w-full p-0", RANGE_LOOK)}
+        classNames={{
+          root: "w-full",
+          range_start: cn(BAND, "rounded-l-(--cell-radius)"),
+          range_middle: BAND,
+          range_end: cn(BAND, "rounded-r-(--cell-radius)"),
+        }}
       />
     </div>
   );
