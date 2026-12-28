@@ -300,11 +300,6 @@ function WriteForm({
           />
         </div>
       </FormField>
-      <p className="text-muted-foreground text-[13px]">
-        {item
-          ? "Only people you add now get an alert and an email."
-          : "Everyone you pick gets an alert and an email right away."}
-      </p>
       {problem ? <Problem>{problem}</Problem> : null}
       <DialogFooter>
         <Button type="button" variant="ghost" size="lg" onClick={onDone}>
