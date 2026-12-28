@@ -941,11 +941,31 @@ const drop = async (user, title) =>
     )
   ).length;
 check(
-  "a client deletes only their own",
+  "a client deletes no file, not even their own",
   [await drop(CLIENT, "plan.pdf"), await drop(CLIENT, "logo.png")],
-  [0, 1],
+  [0, 0],
 );
-check("the manager can delete any", await drop(MANAGER, "plan.pdf"), 1);
+const retag = (user, title, tags) =>
+  one(
+    user,
+    "update public.app_client_files set tags = $2 where title = $1 returning tags",
+    [title, tags],
+  );
+check(
+  "the team tags a file, twice the same is one",
+  await retag(MANAGER, "logo.png", [" Brand ", "brand", "Invoices"]),
+  ["Brand", "Invoices"],
+);
+check(
+  "a client cannot change tags",
+  (await retag(CLIENT, "logo.png", ["x"])) ?? null,
+  null,
+);
+check(
+  "the manager deletes any",
+  [await drop(MANAGER, "plan.pdf"), await drop(MANAGER, "logo.png")],
+  [1, 1],
+);
 check(
   "a file from the client opens the shared files of the team",
   await row(
@@ -953,6 +973,110 @@ check(
     [OWNER],
   ),
   `/tasks/projects/${shop}?open=files`,
+);
+
+console.log("\n8b. Payments");
+await clearAlerts();
+const pay = (user, home = shop) =>
+  one(
+    user,
+    "insert into public.app_client_payments (project_id, title, amount, currency, due_on) values ($1, 'Second half', 500000, 'USD', '2027-01-05') returning id",
+    [home],
+  );
+check(
+  "only the Super Admin adds one",
+  [await pay(MANAGER), await pay(CLIENT)],
+  ["refused 42501", "refused 42501"],
+);
+const payment = await pay(OWNER);
+check(
+  "the client is told, with commas in the amount",
+  (await alerts(CLIENT)).map((item) => [item.kind, item.title, item.body]),
+  [
+    [
+      "client_payment",
+      "Payment reminder: Second half",
+      "$5,00,000, due 5 Jan 2027",
+    ],
+  ],
+);
+const payments = async (user) =>
+  (await as(user, "select id from public.app_client_payments")).length;
+check(
+  "the client and the Super Admin see it, nobody else",
+  [
+    await payments(CLIENT),
+    await payments(OWNER),
+    await payments(MANAGER),
+    await payments(RIVAL),
+  ],
+  [1, 1, 0, 0],
+);
+check(
+  "a client cannot mark it paid or delete it",
+  [
+    await as(
+      CLIENT,
+      "update public.app_client_payments set paid_at = now() where id = $1 returning id",
+      [payment],
+    ),
+    await as(
+      CLIENT,
+      "delete from public.app_client_payments where id = $1 returning id",
+      [payment],
+    ),
+  ],
+  [[], []],
+);
+const remind = (user) =>
+  one(user, "select public.app_client_payment_remind($1)", [payment]);
+check(
+  "not twice in a row",
+  await remind(OWNER),
+  "says You just sent this one. Wait a few minutes.",
+);
+await db.query(
+  "update public.app_client_payments set reminded_at = now() - interval '1 day' where id = $1",
+  [payment],
+);
+check("a manager cannot remind", await remind(MANAGER), "refused 42501");
+await remind(OWNER);
+check("a reminder tells the client again", (await alerts(CLIENT)).length, 2);
+await as(
+  OWNER,
+  "update public.app_client_payments set paid_at = now() where id = $1",
+  [payment],
+);
+await db.query(
+  "update public.app_client_payments set reminded_at = now() - interval '1 day' where id = $1",
+  [payment],
+);
+check(
+  "a paid one gets no reminder",
+  await remind(OWNER),
+  "says That payment was not found, or it is paid.",
+);
+
+console.log("\n8c. The client's own profile");
+const rename = (user, name, photo = null) =>
+  one(user, "select public.app_client_profile_save($1, $2)", [name, photo]);
+await rename(CLIENT, "Carla C");
+check(
+  "a new name",
+  await row("select full_name from public.app_client_users where id = $1", [
+    CLIENT,
+  ]),
+  "Carla C",
+);
+check(
+  "not someone else's photo",
+  await rename(CLIENT, "Carla C", `${DEV}/a.png`),
+  "refused 42501",
+);
+check(
+  "not without a name",
+  String(await rename(CLIENT, "  ")).slice(0, 4),
+  "says",
 );
 
 console.log("\n9. A client who is taken off the project");

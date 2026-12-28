@@ -132,9 +132,9 @@ check(
   ["Shop"],
 );
 check(
-  "its tasks, with the title, status and date only",
-  seen.tasks.map((task) => Object.keys(task).sort().join()),
-  ["date,id,status,title", "date,id,status,title"],
+  "its tasks, without hours, notes or who manages them",
+  [...new Set(seen.tasks.map((task) => Object.keys(task).sort().join()))],
+  ["code,date,id,person,photo,priority,status,title"],
 );
 check(
   "asking for another project gives their own",
@@ -356,7 +356,11 @@ const edit = (user, message) =>
     "select public.app_chat_edit('channel', $1, 'Hello all') is not null",
     [message],
   );
-check("the client edits their own", await edit(CLIENT, mine), true);
+check(
+  "the client cannot edit, only delete",
+  await edit(CLIENT, mine),
+  "refused P0001",
+);
 check("not someone else's", await edit(CLIENT, theirs), "refused P0001");
 const remove = (user, message) =>
   as(user, "select public.app_chat_delete('channel', $1)", [message]);

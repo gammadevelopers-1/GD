@@ -876,6 +876,82 @@ check(
 );
 check("and it is gone", await notes(HARIS), []);
 
+console.log("\n14. Task IDs");
+const codeOf = async (task) =>
+  (
+    await db.query(
+      "select private.work_code(project_id, project_number, number) as code from public.app_work_tasks where id = $1",
+      [task],
+    )
+  ).rows[0].code;
+const setCode = (user, project, code) =>
+  one(
+    user,
+    "update public.app_work_projects set code = $2 where id = $1 returning code",
+    [project, code],
+  );
+const alpha = await addProject(GHULAM, "Zebra");
+const alphaTwin = await addProject(GHULAM, "Zebra two");
+check(
+  "two projects that sound the same get their own ID",
+  (
+    await db.query(
+      "select code from public.app_work_projects where id = any ($1) order by created_at, name",
+      [[alpha, alphaTwin]],
+    )
+  ).rows.map((row) => row.code),
+  ["ZT", "ZET"],
+);
+const zebra = await addTask(GHULAM, "Z one", alpha, people.Haris);
+const zebraTwo = await addTask(GHULAM, "Z two", alpha, people.Haris);
+const twin = await addTask(GHULAM, "Twin one", alphaTwin, people.Haris);
+check(
+  "each project counts on its own",
+  [await codeOf(zebra), await codeOf(zebraTwo), await codeOf(twin)],
+  ["ZT-1", "ZT-2", "ZET-1"],
+);
+check("a task without a project", (await codeOf(loose)).slice(0, 2), "T-");
+check("the ID can be changed", await setCode(GHULAM, alphaTwin, "zbr"), "ZBR");
+check("its tasks follow", await codeOf(twin), "ZBR-1");
+check(
+  "not to one that is taken",
+  await setCode(GHULAM, alphaTwin, "ZT"),
+  "refused 23505",
+);
+await db.query("delete from public.app_work_tasks where id = $1", [zebraTwo]);
+check(
+  "a number is never used again",
+  await codeOf(await addTask(GHULAM, "Z three", alpha, people.Haris)),
+  "ZT-3",
+);
+
+console.log("\n15. Onboarding");
+const guide = (user, seen, text) =>
+  one(user, "select public.app_work_onboarding_guide($1, $2, $3)", [
+    alpha,
+    JSON.stringify({ type: "doc", content: [{ type: "paragraph", text }] }),
+    seen,
+  ]);
+const firstSave = await guide(GHULAM, null, "Rules");
+check("the Super Admin writes the guide", firstSave !== null, true);
+const readsGuide = async (user) =>
+  (await as(user, "select project_id from public.app_work_onboarding")).length;
+check(
+  "people on the project read it, others do not",
+  [await readsGuide(HARIS), await readsGuide(HAMNA)],
+  [1, 0],
+);
+check(
+  "someone who is not on the project cannot write it",
+  await guide(HAMNA, null, "x"),
+  "refused 42501",
+);
+check(
+  "an old copy does not replace a newer one",
+  await guide(GHULAM, "2020-01-01", "x"),
+  null,
+);
+
 console.log(`\n${pass} passed, ${fail} failed`);
 await db.close();
 process.exit(fail ? 1 : 0);

@@ -112,10 +112,14 @@ check(
   (await as(DEV, "select * from public.app_announcement_reads")).length,
   1,
 );
+await as(CLIENT, "select public.app_announcement_read($1)", [first.id]);
 check(
-  "a client cannot mark them",
-  await as(CLIENT, "select public.app_announcement_read()"),
-  "refused 42501",
+  "a client cannot mark one that is not theirs",
+  await one(
+    "select 1 from public.app_announcement_reads where profile_id = $1",
+    [CLIENT],
+  ),
+  [],
 );
 await as(DEV, "select public.app_announcement_read()");
 check("read all", await as(DEV, waiting), []);
@@ -146,6 +150,153 @@ await db.query(
 );
 await db.query("delete from public.app_announcement_reads where true");
 check("someone new does not get old ones", await as(DEV, waiting), []);
+
+console.log("\n1b. Who gets it and for how long\n");
+await db.query("delete from public.app_announcements where true");
+await db.query("delete from public.app_notifications where true");
+await db.query(
+  "update public.app_profiles set created_at = now() - interval '1 year' where id = $1",
+  [DEV],
+);
+const [{ id: shop }] = await one(
+  "insert into public.app_work_projects (name) values ('Shop') returning id",
+);
+const NEWCOMER = id(5);
+await db.query("select dev.add_account($1)", [
+  JSON.stringify({
+    id: NEWCOMER,
+    email: "second@check.test",
+    password: "x".repeat(12),
+    app_metadata: { role: "client" },
+    user_metadata: { full_name: "Second Client" },
+  }),
+]);
+await as(
+  OWNER,
+  "insert into public.app_work_project_clients (project_id, client_id) values ($1, $2)",
+  [shop, CLIENT],
+);
+await db.query("delete from public.app_notifications where true");
+const day = async (days) =>
+  (await one("select (private.today() + $1::int)::text as day", [days]))[0].day;
+const send = async (
+  user,
+  { target = null, body, team = false, clients = false, people = [], days },
+) =>
+  as(
+    user,
+    "select * from public.app_announcement_save($1, $2, $3, $4, $5, $6, $7)",
+    [
+      target,
+      body,
+      team,
+      clients,
+      people,
+      await day(days ? days[0] : 0),
+      days ? await day(days[1]) : null,
+    ],
+  );
+const mine = async (user) =>
+  (
+    await as(
+      user,
+      "select body from public.app_announcements order by created_at",
+    )
+  ).map((row) => row.body);
+const idOf = async (body) =>
+  (
+    await one("select id from public.app_announcements where body = $1", [body])
+  )[0].id;
+const told = async () =>
+  (
+    await one(
+      "select profile_id, href from public.app_notifications where kind = 'announcement'",
+    )
+  ).map((row) => [row.profile_id, row.href.split("#")[0]]);
+
+check(
+  "a member cannot send one",
+  await send(DEV, { body: "x", team: true }),
+  "refused 42501",
+);
+check(
+  "somebody has to get it",
+  await send(OWNER, { body: "x" }),
+  "refused P0001",
+);
+check(
+  "the last day is not before the first",
+  await send(OWNER, { body: "x", team: true, days: [2, 1] }),
+  "refused P0001",
+);
+check(
+  "all clients: the one on a project gets the email",
+  await send(OWNER, { body: "Eid holidays", clients: true, days: [0, 3] }),
+  [{ email: "client@check.test", client: true }],
+);
+check("and the alert", await told(), [[CLIENT, "/portal"]]);
+check(
+  "only the client sees it, not the team or a client without a project",
+  [await mine(CLIENT), await mine(DEV), await mine(NEWCOMER)],
+  [["Eid holidays"], [], []],
+);
+check("it is not waiting for the team", await as(DEV, waiting), []);
+await as(CLIENT, "select public.app_announcement_read()");
+check(
+  "the client has read it",
+  await one(
+    "select profile_id from public.app_announcement_reads where profile_id = $1",
+    [CLIENT],
+  ),
+  [{ profile_id: CLIENT }],
+);
+await send(OWNER, { body: "Later", clients: true, days: [2, 4] });
+await send(OWNER, { body: "Over", clients: true, days: [-3, -1] });
+check("only between its days", await mine(CLIENT), ["Eid holidays"]);
+check(
+  "one person picked by name",
+  await send(OWNER, { body: "Only Dev", people: [DEV], days: [0, 0] }),
+  [{ email: "dev@check.test", client: false }],
+);
+check("they see it", await as(DEV, waiting), [{ body: "Only Dev" }]);
+const today = "select body from public.app_announcements_today()";
+await as(DEV, "select public.app_announcement_read()");
+check(
+  "after reading it stays on the dashboard until its last day",
+  [await as(DEV, waiting), await as(DEV, today)],
+  [[], [{ body: "Only Dev" }]],
+);
+check(
+  "the dashboard shows only what is for you, today",
+  [await as(CLIENT, today), await as(OWNER, today), await as(GONE, today)],
+  [[{ body: "Eid holidays" }], [], []],
+);
+check(
+  "an edit emails only the people added",
+  await send(OWNER, {
+    target: await idOf("Only Dev"),
+    body: "Dev and client",
+    people: [DEV, CLIENT],
+    days: [0, 1],
+  }),
+  [{ email: "client@check.test", client: true }],
+);
+check(
+  "the new words show for both",
+  [await mine(DEV), await mine(CLIENT)],
+  [["Dev and client"], ["Eid holidays", "Dev and client"]],
+);
+await send(OWNER, {
+  target: await idOf("Dev and client"),
+  body: "Dev and client",
+  people: [CLIENT],
+});
+check("someone taken off sees nothing", await mine(DEV), []);
+check(
+  "and their alert is gone",
+  (await told()).filter(([who]) => who === DEV),
+  [],
+);
 
 console.log("\n2. Confidential\n");
 const save = "select public.app_confidential_save($1, $2, $3, $4) as id";

@@ -176,6 +176,132 @@ check(
   "refused 23514",
 );
 
+console.log("\n3b. Dollars and rupees");
+const addMoney = (user, kind, amount, currency, day, tags = []) =>
+  one(
+    user,
+    "insert into public.app_money (kind, title, amount, currency, day, tags) values ($1, 'c', $2, $3, $4, $5) returning amount::text",
+    [kind, amount, currency, day, tags],
+  );
+check(
+  "dollars with cents",
+  await addMoney(WRITER, "income", 1200.5, "USD", "2026-12-06", ["Shop"]),
+  "1200.50",
+);
+check(
+  "only dollars and rupees",
+  await addMoney(WRITER, "income", 5, "EUR", "2026-12-06"),
+  "refused 23514",
+);
+const sums = async (user, first, last, tag = null) =>
+  (
+    await as(
+      user,
+      "select kind, currency, in_range, total::float from public.app_money_sums($1, $2, $3) order by 1, 2, 3",
+      [first, last, tag],
+    )
+  ).map((row) => Object.values(row).join(" "));
+check(
+  "added up by currency, inside and outside the days",
+  await sums(READER, "2026-12-01", "2026-12-30"),
+  [
+    "expense PKR false 1250000",
+    "income PKR false 500000",
+    "income PKR true 1000100",
+    "income USD true 1200.5",
+    "pending PKR true 300000",
+  ],
+);
+check("one tag on its own", await sums(READER, null, null, "Shop"), [
+  "income USD true 1200.5",
+]);
+check("nothing for someone without the tab", await sums(NONE, null, null), []);
+const setRate = (user) =>
+  as(
+    user,
+    "update public.app_money_settings set rate = 280, start_usd = 500 where only_row returning rate::float, start_usd::float",
+  );
+check("write changes the rate and the start", await setRate(WRITER), [
+  { rate: 280, start_usd: 500 },
+]);
+check("read only does not", await setRate(READER), []);
+check(
+  "no tab does not even see it",
+  await as(NONE, "select * from public.app_money_settings"),
+  [],
+);
+
+console.log("\n3c. Quarters, weeks and days");
+const plan = (user, span, week, title = span) =>
+  one(
+    user,
+    "insert into public.app_plan_cards (title, span, week, priority) values ($1, $2, $3, 'red') returning id",
+    [title, span, week],
+  );
+const planned = async (user, span) =>
+  (
+    await as(
+      user,
+      "select title from public.app_plan_cards where span = $1 order by title",
+      [span],
+    )
+  ).map((row) => row.title);
+await plan(OWNER, "quarter", "2027-01-01");
+check(
+  "a quarter starts on its first day",
+  await plan(OWNER, "quarter", "2027-02-01"),
+  "refused 23514",
+);
+check(
+  "everyone with the tab sees the quarters",
+  await planned(READER, "quarter"),
+  ["quarter"],
+);
+const bossDay = await plan(OWNER, "day", "2026-12-30", "Call the bank");
+await plan(WRITER, "day", "2026-12-30", "Fix the build");
+check(
+  "a day is only for the one who wrote it",
+  [
+    await planned(OWNER, "day"),
+    await planned(WRITER, "day"),
+    await planned(READER, "day"),
+  ],
+  [["Call the bank"], ["Fix the build"], []],
+);
+check(
+  "nobody else changes or deletes it",
+  [
+    await as(
+      WRITER,
+      "update public.app_plan_cards set title = 'x' where id = $1 returning id",
+      [bossDay],
+    ),
+    await as(
+      WRITER,
+      "delete from public.app_plan_cards where id = $1 returning id",
+      [bossDay],
+    ),
+  ],
+  [[], []],
+);
+check(
+  "only red, yellow or nothing",
+  await one(
+    OWNER,
+    "insert into public.app_plan_cards (title, priority) values ('x', 'blue')",
+  ),
+  "refused 23514",
+);
+const nameWeek = (user, span = "week") =>
+  one(
+    user,
+    "insert into public.app_plan_names (span, starts, name) values ($1, '2026-12-28', 'Launch week') on conflict (span, starts) do update set name = excluded.name returning name",
+    [span],
+  );
+check("a week gets a name", await nameWeek(WRITER), "Launch week");
+check("read only cannot name one", await nameWeek(READER), "refused 42501");
+check("a day has no name", await nameWeek(OWNER, "day"), "refused 23514");
+
 console.log("\n4. The demo login");
 const site = made.app_portfolio;
 const saveLogin = (user, text) =>
@@ -303,6 +429,43 @@ await db.query(
   [WRITER],
 );
 check("Portfolio alone does not open Documents", await files(WRITER), 0);
+
+console.log("\n7. Projects are tags");
+const projectTags = async (user) =>
+  (await as(user, "select * from public.app_project_tags()")).map(
+    (row) => row.app_project_tags,
+  );
+const [{ id: shop }] = (
+  await db.query(
+    "insert into public.app_work_projects (name) values ('Shop'), ('Bank app') returning id",
+  )
+).rows;
+check("every project is one", await projectTags(READER), ["Bank app", "Shop"]);
+check("not for someone without the tabs", await projectTags(NONE), []);
+await db.query(
+  "update public.app_work_projects set name = 'Store' where id = $1",
+  [shop],
+);
+check(
+  "a renamed project keeps its amounts",
+  [
+    await sums(OWNER, null, null, "Store"),
+    await sums(OWNER, null, null, "Shop"),
+  ],
+  [["income USD true 1200.5"], []],
+);
+await db.query("delete from public.app_work_projects where id = $1", [shop]);
+check(
+  "a deleted one stays as a tag where it is used",
+  [await projectTags(OWNER), (await names()).includes("Store")],
+  [["Bank app"], true],
+);
+await as(OWNER, "select public.app_company_tag_delete('Store')");
+check(
+  "deleting a tag takes it off the amounts",
+  [await sums(OWNER, null, null, "Store"), (await names()).includes("Store")],
+  [[], false],
+);
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
