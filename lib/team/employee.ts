@@ -31,7 +31,13 @@ export type EmployeeRecord = {
   bankAccountNumber: string | null;
 };
 
-export const FILE_KINDS = ["cnic", "agreement", "salary", "other"] as const;
+export const FILE_KINDS = [
+  "cnic_front",
+  "cnic_back",
+  "agreement",
+  "salary",
+  "other",
+] as const;
 export type FileKind = (typeof FILE_KINDS)[number];
 
 const PHONE = /^[+0-9][0-9\s\-()]{4,31}$/;

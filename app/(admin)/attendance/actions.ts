@@ -1,16 +1,24 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { getMarkedOn } from "@/data/attendance";
-import { requireViewer } from "@/data/auth";
-import { lateText } from "@/lib/attendance/days";
+import { getMarkedOn, getPersonMonth } from "@/data/attendance";
+import { requireTab, requireViewer } from "@/data/auth";
+import { lateText, readMonth } from "@/lib/attendance/days";
 import {
   type SimpleFormState,
   formError,
   formSuccess,
 } from "@/lib/projects/form-state";
+import { isUuid } from "@/lib/projects/validation";
 import { createClient } from "@/lib/supabase/server";
 import { todayDay } from "@/lib/work/tasks";
+
+// One month of a person, for the dialog.
+export async function loadPersonMonth(profileId: string, month: string) {
+  await requireTab("employees");
+  if (!isUuid(profileId)) return null;
+  return getPersonMonth(profileId, readMonth(month, todayDay()));
+}
 
 export async function markToday(
   day: string,

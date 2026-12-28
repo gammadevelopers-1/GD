@@ -33,7 +33,7 @@ import {
   formError,
   formSuccess,
 } from "@/lib/projects/form-state";
-import { readTabAccess } from "@/lib/team/tabs";
+import { readTabAccess, type TabAccess } from "@/lib/team/tabs";
 import { isUuid } from "@/lib/projects/validation";
 
 export type InviteDraft = {
@@ -52,10 +52,7 @@ function refresh(profileId?: string) {
   revalidatePath("/team");
   revalidatePath("/employees");
   revalidatePath("/attendance");
-  if (profileId) {
-    revalidatePath(`/team/${profileId}`);
-    revalidatePath(`/employees/${profileId}`);
-  }
+  if (profileId) revalidatePath(`/employees/${profileId}`);
 }
 
 function joinNames(names: string[]) {
@@ -312,6 +309,35 @@ export async function updateTeamMember(
 
   refresh(profileId);
   return teamFormSuccess("Saved.");
+}
+
+// Only what they can open. The name and role are saved with updateTeamMember.
+export async function saveTeamAccess(
+  profileId: string,
+  access: TabAccess,
+): Promise<SimpleFormState> {
+  await requireAccounts();
+  if (!isUuid(profileId)) return formError("That person was not found.");
+  const supabase = await createClient();
+  const { data: current } = await supabase
+    .from("app_profiles")
+    .select("role, member_type")
+    .eq("id", profileId)
+    .maybeSingle();
+  if (!current) return formError("That person was not found.");
+  const { data, error } = await supabase
+    .from("app_profiles")
+    .update({
+      tab_access: readTabAccess(
+        toTeamRole(current.role, current.member_type),
+        access,
+      ),
+    })
+    .eq("id", profileId)
+    .select("id");
+  if (error || !data.length) return formError("The access was not saved.");
+  refresh(profileId);
+  return formSuccess("Saved.");
 }
 
 export async function sendInvite(

@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 import { FormSelect } from "@/components/common/form-select";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import type { InviteDraft } from "@/app/(admin)/team/actions";
@@ -11,9 +10,10 @@ import {
   MemberActions,
   type MemberState,
 } from "@/components/admin/team/member-actions";
+import { EditMember } from "@/components/admin/team/member-dialogs";
 import type { TeamAccountState, TeamMember } from "@/data/team";
 import { FOCUS_RING, INPUT, PANEL, TONE_SOFT, type Tone } from "@/lib/admin-ui";
-import { initials } from "@/lib/projects/format";
+import { formatDate, initials } from "@/lib/projects/format";
 import { ROLE_LABELS } from "@/lib/team/records";
 import { useQuery } from "@/lib/hooks/use-search-scope";
 import { cn } from "@/lib/utils";
@@ -33,7 +33,10 @@ const STATE_TONES: Record<TeamAccountState, Tone> = {
 };
 
 const COLUMNS =
-  "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 pr-16 pl-4 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1.4fr)_7rem_7.5rem] md:pr-36";
+  "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 pr-16 pl-4 md:pr-56 lg:grid-cols-[minmax(0,1fr)_6rem_6.5rem_7rem_7rem]";
+
+const day = (value: string | null) =>
+  value ? formatDate(value.slice(0, 10)) : null;
 
 export function TeamList({
   members,
@@ -47,6 +50,7 @@ export function TeamList({
   const query = useQuery();
   const [role, setRole] = useState("");
   const [state, setState] = useState<MemberState>("active");
+  const [editing, setEditing] = useState<TeamMember | null>(null);
   const needle = query.trim().toLowerCase();
   const shown = members.filter(
     (member) =>
@@ -88,22 +92,24 @@ export function TeamList({
           <div
             className={cn(
               COLUMNS,
-              "text-muted-foreground hidden border-b border-black/[0.07] py-2.5 text-xs md:grid",
+              "text-muted-foreground hidden border-b border-black/[0.07] py-2.5 text-xs lg:grid",
             )}
           >
             <span>Name</span>
-            <span>Email</span>
             <span>Role</span>
+            <span>Invited</span>
+            <span>First signed in</span>
             <span>Account</span>
           </div>
           <ul className="divide-y divide-black/[0.06]">
             {shown.map((member) => (
               <li key={member.id} className="relative">
-                <Link
-                  href={`/team/${member.id}`}
+                <button
+                  type="button"
+                  onClick={() => setEditing(member)}
                   className={cn(
                     COLUMNS,
-                    "py-3 transition-colors duration-150 hover:bg-black/[0.025]",
+                    "w-full py-3 text-left transition-colors duration-150 hover:bg-black/[0.025]",
                     FOCUS_RING,
                     "focus-visible:ring-inset",
                   )}
@@ -114,30 +120,35 @@ export function TeamList({
                       <span className="block truncate text-sm font-medium">
                         {member.fullName}
                       </span>
-                      <span className="text-muted-foreground block truncate text-[13px] md:hidden">
+                      <span className="text-muted-foreground block truncate text-[13px]">
                         {member.email}
                       </span>
-                      <span className="text-muted-foreground block text-[13px] md:hidden">
+                      <span className="text-muted-foreground block text-[13px] tabular-nums lg:hidden">
                         {ROLE_LABELS[member.role]}
+                        {member.activatedAt
+                          ? `, first signed in ${day(member.activatedAt)}`
+                          : member.invitedAt
+                            ? `, invited ${day(member.invitedAt)}`
+                            : ""}
                       </span>
                     </span>
                   </span>
-                  <span className="text-muted-foreground hidden truncate text-[13px] md:block">
-                    {member.email}
-                  </span>
-                  <span className="hidden text-[13px] md:block">
+                  <span className="hidden text-[13px] lg:block">
                     {ROLE_LABELS[member.role]}
                   </span>
+                  <When at={member.invitedAt} />
+                  <When at={member.activatedAt} />
                   <span>
                     <StateBadge state={member.state} />
                   </span>
-                </Link>
+                </button>
                 <div className="absolute inset-y-0 right-3 flex items-center">
                   <MemberActions
                     member={member}
                     draft={drafts[member.id]}
                     isSelf={member.id === selfId}
                     page="/team"
+                    onEdit={() => setEditing(member)}
                   />
                 </div>
               </li>
@@ -149,7 +160,27 @@ export function TeamList({
           Nobody matches.
         </p>
       )}
+      {editing ? (
+        <EditMember
+          member={editing}
+          isSelf={editing.id === selfId}
+          onClose={() => setEditing(null)}
+        />
+      ) : null}
     </>
+  );
+}
+
+function When({ at }: { at: string | null }) {
+  return (
+    <span
+      className={cn(
+        "hidden text-[13px] tabular-nums lg:block",
+        !at && "text-muted-foreground",
+      )}
+    >
+      {day(at) ?? "Not yet"}
+    </span>
   );
 }
 

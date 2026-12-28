@@ -103,12 +103,12 @@ function TabRow({
           onCheckedChange={(on) => onLevel(on ? "read" : null)}
         />
         <Icon className="size-4 shrink-0" />
-        <span className="truncate">{tab.label}</span>
+        <span className="truncate">{tab.team ?? tab.label}</span>
       </label>
       {level && !tab.fixed ? (
         <ToggleGroup
           type="single"
-          aria-label={`${tab.label} access`}
+          aria-label={`${tab.team ?? tab.label} access`}
           value={level}
           onValueChange={(next) => {
             if (next) onLevel(next as TabLevel);

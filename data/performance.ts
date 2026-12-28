@@ -1,9 +1,11 @@
 import "server-only";
 
+import { cache } from "react";
+
 import { getPeopleSettings } from "@/data/attendance";
-import type { Viewer } from "@/data/auth";
-import { codeOf, getWorkPeople } from "@/data/work";
-import { lastDay } from "@/lib/attendance/days";
+import { codeOf } from "@/data/work";
+import { shiftDay } from "@/lib/attendance/days";
+import { chatPhotoUrl } from "@/lib/chat/people";
 import { createClient } from "@/lib/supabase/server";
 import {
   summary,
@@ -11,6 +13,7 @@ import {
   type ReportTask,
   type TaskMove,
 } from "@/lib/work/report";
+import type { ReportTime } from "@/lib/work/report-week";
 import { projectLogoUrl } from "@/lib/work/resources";
 import { isTaskStatus, type WorkPerson } from "@/lib/work/tasks";
 
@@ -33,94 +36,86 @@ export type PersonPerformance = {
   total: ReturnType<typeof summary>;
 };
 
-const COLUMNS =
-  "id, number, project_number, title, status, task_date, expected_hours, person_id, person:person_id(name, profile_id), project:project_id(name, code, logo_path, logo_dark_path), moves:app_work_task_moves(id, from_status, to_status, moved_at)";
-
 type Row = Record<string, unknown>;
 
-function toMoves(rows: Row[]): TaskMove[] {
-  return [...rows]
-    .sort((a, b) => Number(a.id) - Number(b.id))
+const toMoves = (rows: Row[]): TaskMove[] =>
+  rows.flatMap((row) =>
+    isTaskStatus(row.to_status)
+      ? {
+          from: isTaskStatus(row.from_status) ? row.from_status : null,
+          to: row.to_status,
+          at: String(row.moved_at),
+        }
+      : [],
+  );
+
+// Each person with the tasks dated in the week that starts on this Monday.
+// The database only gives the whole team to who may see it, others get themselves.
+export async function getPerformance(
+  week: string,
+  personId?: string,
+): Promise<PersonPerformance[]> {
+  const supabase = await createClient();
+  const [{ data, error }, settings] = await Promise.all([
+    supabase.rpc("app_performance", {
+      from_day: week,
+      to_day: shiftDay(week, 6),
+      target: personId ?? null,
+    }),
+    getPeopleSettings(),
+  ]);
+  if (error) throw new Error("The report could not be loaded.");
+  const { tasks, people } = data as { tasks: Row[]; people: Row[] };
+  const now = new Date().toISOString();
+  const byPerson = Map.groupBy(tasks, (row) => String(row.person_id));
+
+  return people
+    .map((row): PersonPerformance => {
+      const id = String(row.id);
+      const hours = {
+        starts: settings.dayStarts,
+        ends: settings.dayEnds,
+        workDays: (row.work_days as number[] | null) ?? settings.workDays,
+        daysOff: new Set(row.off as string[]),
+      };
+      const done = (byPerson.get(id) ?? []).flatMap((task) =>
+        toTask(task, hours, now),
+      );
+      return {
+        person: {
+          id,
+          name: String(row.name),
+          profileId: row.profile_id ? String(row.profile_id) : null,
+          photo: chatPhotoUrl(row.avatar_path),
+        },
+        tasks: done,
+        total: summary(done),
+      };
+    })
     .sort(
-      (a, b) => Date.parse(String(a.moved_at)) - Date.parse(String(b.moved_at)),
-    )
-    .flatMap((row) =>
-      isTaskStatus(row.to_status)
-        ? {
-            from: isTaskStatus(row.from_status) ? row.from_status : null,
-            to: row.to_status,
-            at: String(row.moved_at),
-          }
-        : [],
+      (a, b) =>
+        (b.total.score ?? -1) - (a.total.score ?? -1) ||
+        a.person.name.localeCompare(b.person.name),
     );
 }
 
-// Each person with the tasks dated in that month.
-export async function getPerformance(
-  viewer: Viewer,
-  month: string,
-  personId?: string,
-): Promise<PersonPerformance[]> {
-  if (viewer.role !== "owner") return [];
-  const supabase = await createClient();
-  let query = supabase
-    .from("app_work_tasks")
-    .select(COLUMNS)
-    .not("person_id", "is", null)
-    .gte("task_date", `${month}-01`)
-    .lte("task_date", lastDay(month))
-    .order("task_date", { ascending: false })
-    .order("number", { ascending: false });
-  if (personId) query = query.eq("person_id", personId);
-  const [tasks, off, own, settings, people] = await Promise.all([
-    query,
-    supabase
-      .from("app_attendance")
-      .select("profile_id, day")
-      .eq("status", "off"),
-    supabase
-      .from("app_employment_private")
-      .select("profile_id, work_days")
-      .not("work_days", "is", null),
-    getPeopleSettings(),
-    getWorkPeople(),
-  ]);
-  if (tasks.error || off.error || own.error)
-    throw new Error("The report could not be loaded.");
-
-  const daysOff = Map.groupBy(off.data, (row) => String(row.profile_id));
-  const workDays = new Map(
-    own.data.map((row) => [
-      String(row.profile_id),
-      (row.work_days as number[]).map(Number),
-    ]),
-  );
-  const now = new Date().toISOString();
-  const found = new Map<string, PersonPerformance>();
-
-  for (const row of tasks.data as unknown as Row[]) {
-    if (!isTaskStatus(row.status)) continue;
-    const id = String(row.person_id);
-    const own = row.person as Row | null;
-    const profileId = own?.profile_id ? String(own.profile_id) : "";
-    const given = row.expected_hours ? Number(row.expected_hours) : null;
-    const project = row.project as Row | null;
-    const entry = found.get(id) ?? {
-      person: people.find((person) => person.id === id) ?? {
-        id,
-        name: String(own?.name ?? ""),
-        profileId: profileId || null,
-      },
-      tasks: [],
-      total: summary([]),
-    };
-    entry.tasks.push({
+function toTask(
+  row: Row,
+  hours: Parameters<typeof taskTimes>[1]["hours"],
+  now: string,
+): PerformanceTask[] {
+  const { status } = row;
+  if (!isTaskStatus(status)) return [];
+  const given = row.expected_hours ? Number(row.expected_hours) : null;
+  const project = row.project as Row | null;
+  return [
+    {
       id: String(row.id),
       number: Number(row.number),
       code: codeOf(row),
       title: String(row.title),
       date: String(row.task_date),
-      status: row.status,
+      status,
       given,
       project: project
         ? {
@@ -129,28 +124,34 @@ export async function getPerformance(
             logoDark: projectLogoUrl(project.logo_dark_path),
           }
         : null,
-      ...taskTimes(toMoves(row.moves as Row[]), {
-        status: row.status,
-        given,
-        now,
-        hours: {
-          starts: settings.dayStarts,
-          ends: settings.dayEnds,
-          workDays: workDays.get(profileId) ?? settings.workDays,
-          daysOff: new Set(
-            daysOff.get(profileId)?.map((item) => String(item.day)),
-          ),
-        },
-      }),
-    });
-    found.set(id, entry);
-  }
+      ...taskTimes(toMoves(row.moves as Row[]), { status, given, now, hours }),
+    },
+  ];
+}
 
-  return [...found.values()]
-    .map((entry) => ({ ...entry, total: summary(entry.tasks) }))
-    .sort(
-      (a, b) =>
-        (b.total.score ?? -1) - (a.total.score ?? -1) ||
-        a.person.name.localeCompare(b.person.name),
-    );
+export const getReportTime = cache(async (): Promise<ReportTime> => {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("app_people_settings")
+    .select("report_day, report_time")
+    .single();
+  if (error) throw new Error("The report settings could not be loaded.");
+  return {
+    day: Number(data.report_day),
+    time: String(data.report_time).slice(0, 5),
+  };
+});
+
+// The newest report of this person, while it was not opened yet.
+export async function getNewReport() {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("app_weekly_reports")
+    .select("week, whole, seen_at")
+    .order("week", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  return data && !data.seen_at
+    ? { week: String(data.week), whole: Boolean(data.whole) }
+    : null;
 }

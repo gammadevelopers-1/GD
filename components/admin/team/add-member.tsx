@@ -7,6 +7,7 @@ import {
   type CreateTeamState,
 } from "@/app/(admin)/team/actions";
 import { Modal } from "@/components/admin/projects/modal";
+import { ModalFooter } from "@/components/admin/projects/modal-footer";
 import { AccessPicker } from "@/components/admin/team/access-picker";
 import { InviteComposer } from "@/components/admin/team/invite-composer";
 import { MemberFields } from "@/components/admin/team/member-fields";
@@ -127,14 +128,14 @@ export function AddMember() {
             access={access}
             onChange={setAccess}
           />
-          {alert}
-          <div className="flex justify-between gap-2">
+          <ModalFooter>
+            {alert}
             <Button
               type="button"
               variant="ghost"
               disabled={pending}
               onClick={() => setStep("form")}
-              className="h-10 md:h-8"
+              className="ml-auto h-10 md:h-8"
             >
               Back
             </Button>
@@ -147,7 +148,7 @@ export function AddMember() {
               {pending ? <Spinner data-icon="inline-start" /> : null}
               Create account
             </Button>
-          </div>
+          </ModalFooter>
         </div>
       </Modal>
 

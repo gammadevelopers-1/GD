@@ -12,6 +12,7 @@ export const BELL_KINDS = [
   "client_meeting",
   "client_file",
   "client_payment",
+  "performance",
 ] as const;
 
 // Team chat and channels show a count on the chat button, so they stay out of the bell list.
@@ -30,6 +31,7 @@ export const OPEN_KINDS: readonly string[] = [
   "client_meeting",
   "client_file",
   "client_payment",
+  "performance",
 ];
 
 export type NotificationKind = (typeof NEEDED_KINDS)[number];

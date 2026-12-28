@@ -1,5 +1,6 @@
 import { CalendarCheck } from "lucide-react";
 import { DayNav } from "@/components/admin/attendance/day-nav";
+import { MarkToday } from "@/components/admin/attendance/mark-today";
 import { PersonMonthView } from "@/components/admin/attendance/person-month";
 import { TeamDay, type DayRow } from "@/components/admin/attendance/team-day";
 import { EmptyState } from "@/components/admin/empty-state";
@@ -29,26 +30,47 @@ export default async function AttendancePage({
   const query = await searchParams;
   const today = todayDay();
   const month = readMonth(query.month, today);
-  const mine = await getPersonMonth(viewer.id, month);
+  const [mine, now] = await Promise.all([
+    getPersonMonth(viewer.id, month),
+    getMarkedOn(today),
+  ]);
   const team = canSee(viewer, "employees");
+  const day = readDay(query.day, today);
+  const days = <DayNav path={PATH} day={day} today={today} />;
 
   return (
     <div className="mx-auto max-w-6xl">
-      <PageHeading title="Attendance" />
+      <PageHeading
+        title="Attendance"
+        action={
+          mine ? (
+            <MarkToday
+              today={today}
+              marked={now.get(viewer.id)}
+              workDay={mine.workDays.includes(isoWeekday(today))}
+            />
+          ) : team ? (
+            days
+          ) : null
+        }
+      />
       {mine ? (
-        <div className="mb-8">
-          <PersonMonthView
-            path={PATH}
-            month={month}
-            today={today}
-            record={mine}
-            canMark
-          />
+        <PersonMonthView
+          month={month}
+          today={today}
+          record={mine}
+          step={{ path: PATH }}
+        />
+      ) : null}
+      {mine && team ? (
+        <div className="mt-8 mb-4 flex flex-wrap items-center justify-between gap-3">
+          <h2 className="font-display text-lg font-semibold tracking-[-0.025em]">
+            Team
+          </h2>
+          {days}
         </div>
       ) : null}
-      {team ? (
-        <Team {...{ viewer, today }} day={readDay(query.day, today)} />
-      ) : null}
+      {team ? <Team {...{ viewer, today, day }} /> : null}
       {!mine && !team ? (
         <EmptyState
           icon={CalendarCheck}
@@ -110,24 +132,17 @@ async function Team({
     ];
   });
 
-  return (
-    <>
-      <div className="mb-4">
-        <DayNav path={PATH} day={day} today={today} />
-      </div>
-      {rows.length ? (
-        <TeamDay rows={rows} today={day === today} />
-      ) : (
-        <EmptyState
-          icon={CalendarCheck}
-          title="Nobody to show"
-          description={
-            day === today
-              ? "Turn on attendance for a person in Employees."
-              : "Nobody marked on this day."
-          }
-        />
-      )}
-    </>
+  return rows.length ? (
+    <TeamDay rows={rows} day={day} today={today} />
+  ) : (
+    <EmptyState
+      icon={CalendarCheck}
+      title="Nobody to show"
+      description={
+        day === today
+          ? "Turn on attendance for a person in Employees."
+          : "Nobody marked on this day."
+      }
+    />
   );
 }

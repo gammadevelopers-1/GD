@@ -11,6 +11,10 @@ import { Modal } from "@/components/admin/projects/modal";
 import { RowActions, type RowAction } from "@/components/admin/row-actions";
 import { DeleteMember } from "@/components/admin/team/delete-member";
 import { InviteComposer } from "@/components/admin/team/invite-composer";
+import {
+  AccessMember,
+  EditMember,
+} from "@/components/admin/team/member-dialogs";
 import { Button } from "@/components/ui/button";
 import type { TeamMember } from "@/data/team";
 
@@ -25,32 +29,50 @@ export const MEMBER_STATES: { value: MemberState; label: string }[] = [
 export const inState = (member: TeamMember, state: MemberState) =>
   !state || (state === "archived") === (member.state === "archived");
 
-// The same actions on Team and on Employees.
+type Open = "edit" | "access" | "email" | "switch" | "delete";
+
+// The same actions on Team, on Employees and on the page of an employee.
 export function MemberActions({
   member,
   draft,
   isSelf,
   page,
+  onEdit,
+  head = false,
 }: {
   member: TeamMember;
   // null for an Admin, who can only open the person.
   draft: InviteDraft | null;
   isSelf: boolean;
   page: "/team" | "/employees";
+  // Without it Edit goes to the page of the employee.
+  onEdit?: () => void;
+  // At the top of their own page, where Access is a button with its name.
+  head?: boolean;
 }) {
-  const [open, setOpen] = useState<"email" | "switch" | "delete" | null>(null);
+  const [open, setOpen] = useState<Open | null>(null);
   const [pending, start] = useTransition();
   const close = () => setOpen(null);
   const off = member.state === "archived";
   const word = off ? "Activate" : "Deactivate";
-  const actions: RowAction[] = [
-    { label: "Edit", icon: Pencil, href: `${page}/${member.id}` },
-  ];
-  if (draft && page === "/employees")
+  // The Super Admin opens everything, so there is nothing to give.
+  const access = draft && member.role !== "owner";
+  const actions: RowAction[] = [];
+  if (draft || !head)
     actions.push({
-      label: "Role and access",
+      label: "Edit",
+      icon: Pencil,
+      ...(head
+        ? { run: () => setOpen("edit") }
+        : onEdit
+          ? { run: onEdit }
+          : { href: `/employees/${member.id}` }),
+    });
+  if (access && !head)
+    actions.push({
+      label: "Access",
       icon: KeyRound,
-      href: `${page}/${member.id}?tab=access`,
+      run: () => setOpen("access"),
     });
   if (draft && member.email && !off)
     actions.push({
@@ -64,7 +86,7 @@ export function MemberActions({
       icon: off ? CircleCheck : Ban,
       run: () => setOpen("switch"),
     });
-  if (draft && !isSelf && off)
+  if (draft && !isSelf)
     actions.push({
       label: "Delete",
       icon: Trash2,
@@ -74,6 +96,17 @@ export function MemberActions({
 
   return (
     <>
+      {access && head ? (
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => setOpen("access")}
+          className="h-10 md:h-8"
+        >
+          <KeyRound />
+          Access
+        </Button>
+      ) : null}
       <RowActions
         name={member.fullName}
         actions={actions}
@@ -81,6 +114,13 @@ export function MemberActions({
         keep={actions.length > 1 ? 0 : 1}
         busy={pending}
       />
+
+      {open === "edit" ? (
+        <EditMember member={member} isSelf={isSelf} onClose={close} />
+      ) : null}
+      {open === "access" ? (
+        <AccessMember member={member} onClose={close} />
+      ) : null}
 
       <Modal
         open={open === "email"}

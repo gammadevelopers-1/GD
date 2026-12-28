@@ -11,7 +11,8 @@ export type Setting = {
     | "meeting-emails"
     | "follow-ups"
     | "people"
-    | "employees";
+    | "employees"
+    | "report";
   href?: string;
   // A tab they must have. "sales" also needs the setup right.
   needs?: "team" | "employees" | "sales";
@@ -75,6 +76,13 @@ export const SETTINGS: Setting[] = [
     text: "Leaves for everyone, the salary date and working days.",
     tab: "employees",
     needs: "employees",
+  },
+  {
+    group: "Team",
+    title: "Weekly report",
+    text: "The day and time the performance report goes out.",
+    tab: "report",
+    needs: "team",
   },
   {
     group: "Team",

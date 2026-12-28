@@ -32,6 +32,7 @@ export function Score({ value }: { value: number | null }) {
 }
 
 const RULES = [
+  "A report has the tasks dated in that week, Monday to Sunday.",
   "Work time is the time a task is In progress. Nights, days off and leaves do not count.",
   "Done within the given hours is 100. Twice the hours is 50.",
   `Each review after the first takes ${REVIEW_COST} off.`,

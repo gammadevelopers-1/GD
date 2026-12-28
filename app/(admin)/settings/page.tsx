@@ -14,9 +14,11 @@ import { FollowDays } from "@/components/admin/sales/follow-days";
 import { GoogleSettings } from "@/components/admin/sales/google-panel";
 import { MeetingEmails } from "@/components/admin/sales/meeting-emails";
 import { PageHeading } from "@/components/admin/page-heading";
+import { ReportTimeForm } from "@/components/admin/performance/report-time";
 import { PanelSkeleton } from "@/components/admin/skeletons";
 import { getPeopleSettings } from "@/data/attendance";
 import { requireViewer } from "@/data/auth";
+import { getReportTime } from "@/data/performance";
 import { getAllSessions, getMySessions } from "@/data/sessions";
 import { getSalesAccess, getSalesOptions } from "@/data/sales";
 import { PANEL } from "@/lib/admin-ui";
@@ -24,6 +26,7 @@ import { CONNECT_MESSAGES, type ConnectMessage } from "@/lib/sales/connect";
 import { SETTINGS, type Setting } from "@/lib/settings/pages";
 import { canSee } from "@/lib/team/tabs";
 import { cn } from "@/lib/utils";
+import { todayDay } from "@/lib/work/tasks";
 
 export const metadata = { title: "Settings" };
 
@@ -98,6 +101,17 @@ async function SettingBody({
     const settings = await getPeopleSettings();
     return (
       <PeopleSettingsForm key={JSON.stringify(settings)} settings={settings} />
+    );
+  }
+
+  if (tab === "report") {
+    const saved = await getReportTime();
+    return (
+      <ReportTimeForm
+        key={`${saved.day} ${saved.time}`}
+        saved={saved}
+        today={todayDay()}
+      />
     );
   }
 

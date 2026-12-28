@@ -3,6 +3,8 @@ import { Megaphone } from "lucide-react";
 import { getAnnouncementsToday } from "@/data/office";
 import { cn } from "@/lib/utils";
 
+export const NEWS_BOX = "border-brand/40 bg-brand/12 rounded-2xl border px-4";
+
 // Stays on the dashboard until the last day, also after it is read.
 export async function AnnouncementsToday({
   className,
@@ -14,10 +16,7 @@ export async function AnnouncementsToday({
   return (
     <section
       aria-label="Announcements"
-      className={cn(
-        "border-brand/40 bg-brand/12 divide-y divide-black/[0.06] rounded-2xl border px-4",
-        className,
-      )}
+      className={cn(NEWS_BOX, "divide-y divide-black/[0.06]", className)}
     >
       {news.map((item) => (
         <p

@@ -122,6 +122,15 @@ export function checkDoc(raw: unknown, long = false): Doc | string {
   }
 }
 
+// The same, from the text the editor sends.
+export function checkDocText(text: string): Doc | string {
+  try {
+    return checkDoc(JSON.parse(text));
+  } catch {
+    return "This could not be saved.";
+  }
+}
+
 export function readLongDoc(raw: unknown): Doc {
   try {
     return parseIdeaDoc(raw, LONG);

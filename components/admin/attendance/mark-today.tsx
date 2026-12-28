@@ -8,58 +8,108 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "@/components/ui/sonner";
 import { Spinner } from "@/components/ui/spinner";
-import type { MarkedDay } from "@/lib/attendance/days";
-import { formatDateKey } from "@/lib/booking/schedule";
+import { TONE_SOFT } from "@/lib/admin-ui";
+import { lateText, TEAM_ZONE, type MarkedDay } from "@/lib/attendance/days";
+import { formatTime } from "@/lib/booking/schedule";
+import { cn } from "@/lib/utils";
 
+// The one button a person presses each day.
 export function MarkToday({
   today,
   marked,
   workDay,
-  className,
-  children,
 }: {
   today: string;
   marked: MarkedDay | undefined;
   workDay: boolean;
-  className?: string;
-  children: React.ReactNode;
 }) {
-  const [open, setOpen] = useState(false);
-  const [off, setOff] = useState(false);
+  const [asking, setAsking] = useState(false);
   const [note, setNote] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
   const [pending, start] = useTransition();
 
   const save = (status: "present" | "off") =>
     start(async () => {
-      const result = await markToday(today, status, note);
-      if (result.status === "error") return setProblem(result.message);
-      toast.success(result.message);
-      setOpen(false);
+      const result = await markToday(
+        today,
+        status,
+        status === "off" ? note : "",
+      ).catch(() => null);
+      if (result?.status === "success") {
+        toast.success(result.message);
+        setAsking(false);
+        return;
+      }
+      const wrong = result?.message ?? "That could not be saved. Try again.";
+      setProblem(wrong);
+      if (status === "present") toast.error(wrong);
     });
 
   return (
-    <>
-      <Button
-        type="button"
-        variant="bare"
-        size="none"
-        aria-label="Mark today"
-        className={className}
-        onClick={() => {
-          setOff(marked?.status === "off");
-          setNote(marked?.note ?? "");
-          setProblem(null);
-          setOpen(true);
-        }}
-      >
-        {children}
-      </Button>
+    <div className="flex flex-wrap items-center gap-2">
+      {marked ? (
+        <span
+          className={cn(
+            "inline-flex h-10 items-center gap-1.5 rounded-lg border px-3 text-[13px] font-medium tabular-nums md:h-8",
+            TONE_SOFT[
+              marked.status === "off"
+                ? "info"
+                : marked.lateBy
+                  ? "warning"
+                  : "ok"
+            ],
+          )}
+        >
+          {marked.status === "off" ? (
+            <Palmtree className="size-4" />
+          ) : (
+            <CircleCheck className="size-4" />
+          )}
+          {marked.status === "off" || !marked.cameAt
+            ? "You are off today"
+            : `Present since ${formatTime(marked.cameAt, TEAM_ZONE)}${
+                marked.lateBy ? `, ${lateText(marked.lateBy)} late` : ""
+              }`}
+        </span>
+      ) : null}
+      {workDay && marked?.status !== "off" ? (
+        <Button
+          type="button"
+          variant="outline"
+          disabled={pending}
+          onClick={() => {
+            setNote("");
+            setProblem(null);
+            setAsking(true);
+          }}
+          className="h-10 md:h-8"
+        >
+          <Palmtree />I am off
+        </Button>
+      ) : null}
+      {marked?.status === "present" ? null : (
+        <Button
+          type="button"
+          variant="admin-cta"
+          size="none"
+          data-button-fill
+          disabled={pending}
+          onClick={() => save("present")}
+          className="h-10 max-sm:flex-1 md:h-8"
+        >
+          {pending && !asking ? (
+            <Spinner />
+          ) : (
+            <CircleCheck className="size-4" />
+          )}
+          <span className="button-fill-fx__label">Mark me present</span>
+        </Button>
+      )}
 
       <Modal
-        open={open}
-        onClose={() => setOpen(false)}
-        title={formatDateKey(today)}
+        open={asking}
+        onClose={() => setAsking(false)}
+        title="I am off today"
       >
         <form
           className="space-y-4"
@@ -68,56 +118,37 @@ export function MarkToday({
             save("off");
           }}
         >
-          <div className="grid grid-cols-2 gap-2">
-            <Button
-              type="button"
-              disabled={pending || marked?.status === "present"}
-              onClick={() => save("present")}
-              className="h-12"
-            >
-              {pending && !off ? <Spinner /> : <CircleCheck />}
-              {marked?.status === "present" ? "Present" : "I am present"}
-            </Button>
-            {workDay ? (
-              <Button
-                type="button"
-                variant="outline"
-                aria-pressed={off}
-                disabled={pending}
-                onClick={() => setOff(true)}
-                className="h-12"
-              >
-                <Palmtree />I am off
-              </Button>
-            ) : null}
-          </div>
-
-          {off ? (
-            <div className="flex gap-2">
-              <Input
-                variant="admin"
-                autoFocus
-                aria-label="Reason"
-                placeholder="Reason (optional)"
-                maxLength={200}
-                value={note}
-                onChange={(event) => setNote(event.target.value)}
-                className="h-10 md:h-8"
-              />
-              <Button type="submit" disabled={pending} className="h-10 md:h-8">
-                {pending ? <Spinner /> : null}
-                Save day off
-              </Button>
-            </div>
-          ) : null}
-
+          <Input
+            variant="admin"
+            autoFocus
+            aria-label="Reason"
+            placeholder="Reason (optional)"
+            maxLength={200}
+            value={note}
+            onChange={(event) => setNote(event.target.value)}
+            className="h-10 md:h-8"
+          />
           {problem ? (
             <p role="alert" className="text-destructive text-[13px]">
               {problem}
             </p>
           ) : null}
+          <div className="flex justify-end gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setAsking(false)}
+              className="h-10 md:h-8"
+            >
+              Cancel
+            </Button>
+            <Button type="submit" disabled={pending} className="h-10 md:h-8">
+              {pending ? <Spinner /> : null}
+              Save day off
+            </Button>
+          </div>
         </form>
       </Modal>
-    </>
+    </div>
   );
 }

@@ -8,6 +8,7 @@ import {
   Banknote,
   Bell,
   CalendarCheck,
+  ChartNoAxesColumn,
   CheckCheck,
   FileSignature,
   FolderDown,
@@ -52,6 +53,7 @@ const ICONS: Record<NotificationKind, typeof Bell> = {
   client_meeting: CalendarCheck,
   client_file: FolderDown,
   client_payment: Banknote,
+  performance: ChartNoAxesColumn,
 };
 
 export function NotificationBell({ inbox }: { inbox: Inbox }) {

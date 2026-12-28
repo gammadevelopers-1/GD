@@ -1,4 +1,8 @@
-import { HoverLink } from "@/components/admin/link-wait";
+"use client";
+
+import { useState } from "react";
+
+import { AttendanceDialog } from "@/components/admin/attendance/attendance-dialog";
 import { Face } from "@/components/admin/team/team-list";
 import {
   FOCUS_RING,
@@ -37,8 +41,17 @@ const TONE: Record<DayRow["state"], Tone> = {
   rest: "muted",
 };
 
-// The whole team on one day.
-export function TeamDay({ rows, today }: { rows: DayRow[]; today: boolean }) {
+// The whole team on one day. A row opens the calendar of that person.
+export function TeamDay({
+  rows,
+  day,
+  today,
+}: {
+  rows: DayRow[];
+  day: string;
+  today: string;
+}) {
+  const [open, setOpen] = useState<DayRow | null>(null);
   const count = (state: DayRow["state"]) =>
     rows.filter((row) => row.state === state).length;
   const facts = [
@@ -49,7 +62,7 @@ export function TeamDay({ rows, today }: { rows: DayRow[]; today: boolean }) {
     },
     { label: "Late", value: count("late"), tone: "warning" as Tone },
     { label: "Off", value: count("off"), tone: "info" as Tone },
-    today
+    day === today
       ? { label: "Not marked", value: count("waiting"), tone: null }
       : { label: "Absent", value: count("absent"), tone: "danger" as Tone },
   ];
@@ -94,12 +107,12 @@ export function TeamDay({ rows, today }: { rows: DayRow[]; today: boolean }) {
                 : null;
             return (
               <li key={row.id}>
-                <HoverLink
-                  href={`/employees/${row.id}?tab=attendance`}
-                  mark={false}
+                <button
+                  type="button"
+                  onClick={() => setOpen(row)}
                   className={cn(
                     COLUMNS,
-                    "py-3 text-[13px] tabular-nums transition-colors duration-150 hover:bg-black/[0.025]",
+                    "w-full py-3 text-left text-[13px] tabular-nums transition-colors duration-150 hover:bg-black/[0.025]",
                     FOCUS_RING,
                     "focus-visible:ring-inset",
                   )}
@@ -135,12 +148,19 @@ export function TeamDay({ rows, today }: { rows: DayRow[]; today: boolean }) {
                   </span>
                   <span className="hidden md:block">{came}</span>
                   <Status row={row} />
-                </HoverLink>
+                </button>
               </li>
             );
           })}
         </ul>
       </div>
+      {open ? (
+        <AttendanceDialog
+          person={open}
+          today={today}
+          onClose={() => setOpen(null)}
+        />
+      ) : null}
     </>
   );
 }

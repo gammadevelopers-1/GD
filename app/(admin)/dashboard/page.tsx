@@ -7,6 +7,7 @@ import { DashboardTasks } from "@/components/admin/dashboard-tasks";
 import { EmptyState } from "@/components/admin/empty-state";
 import { HoverLink } from "@/components/admin/link-wait";
 import { PageHeading } from "@/components/admin/page-heading";
+import { ReportReady } from "@/components/admin/performance/ready";
 import { Button } from "@/components/ui/button";
 import { requireViewer, type Viewer } from "@/data/auth";
 import { getTaskUnread } from "@/data/notifications";
@@ -64,6 +65,7 @@ async function DashboardBody({ viewer }: { viewer: Viewer }) {
 
   return (
     <div className="space-y-5">
+      <ReportReady />
       <AnnouncementsToday />
       {next || tasks || canSee(viewer, "chat") ? null : (
         <EmptyState

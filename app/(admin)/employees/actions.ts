@@ -24,7 +24,8 @@ import { toTeamRole } from "@/lib/team/records";
 const FILE_MAX = 10 * 1024 * 1024;
 const PICTURES = ["image/png", "image/jpeg", "image/webp"];
 const TYPE_OF: Record<FileKind, string> = {
-  cnic: "id",
+  cnic_front: "id",
+  cnic_back: "id",
   agreement: "contract",
   salary: "other",
   other: "other",
@@ -142,12 +143,15 @@ export async function addEmployeeFile(
     ...(kind === "salary"
       ? { salary_month: `${month}-01`, salary_paid: paid }
       : null),
+    ...(kind === "cnic_front" || kind === "cnic_back"
+      ? { cnic_side: kind === "cnic_front" ? "front" : "back" }
+      : null),
   });
   if (error) {
     await supabase.storage.from(DOCUMENTS_BUCKET).remove([path]);
     return formError(
       error.code === "23505"
-        ? "That month already has a screenshot. Remove it first."
+        ? `That ${kind === "salary" ? "month" : "side"} already has a picture. Remove it first.`
         : "The file could not be saved.",
     );
   }

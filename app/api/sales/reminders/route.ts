@@ -18,6 +18,7 @@ import { syncCalls } from "@/lib/sales/google";
 import { mailTeam, tellSynced } from "@/lib/sales/notify";
 import type { Call } from "@/lib/sales/types";
 import { adminRpc } from "@/lib/supabase/admin";
+import { dueReports, mailReports } from "@/lib/work/report-mail";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -52,6 +53,7 @@ export async function POST(request: Request) {
     return 0;
   });
   const clients = await remindClients(origin);
+  const reports = await dueReports();
   const pushing = pushNews();
   const sent = await Promise.all([
     ...soon.map((call) =>
@@ -66,6 +68,8 @@ export async function POST(request: Request) {
     ),
   ]);
 
+  const reported = await mailReports(reports, origin);
+
   return NextResponse.json({
     ok: true,
     calls: soon.length,
@@ -74,6 +78,7 @@ export async function POST(request: Request) {
     digests: digest.length,
     clients,
     contracts,
+    reports: reported,
     sent: sent.filter(Boolean).length,
     failed: sent.filter((done) => !done).length,
     pushed: await pushing,

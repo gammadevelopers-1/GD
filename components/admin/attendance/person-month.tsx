@@ -1,13 +1,9 @@
-import { MarkToday } from "@/components/admin/attendance/mark-today";
-import { MonthNav } from "@/components/admin/attendance/month-nav";
-import type { PersonMonth } from "@/data/attendance";
 import {
-  FOCUS_RING,
-  PANEL,
-  TONE_INK,
-  TONE_SOFT,
-  type Tone,
-} from "@/lib/admin-ui";
+  MonthNav,
+  type MonthStep,
+} from "@/components/admin/attendance/month-nav";
+import type { PersonMonth } from "@/data/attendance";
+import { PANEL, TONE_INK, TONE_SOFT, type Tone } from "@/lib/admin-ui";
 import {
   dayStatus,
   daysOf,
@@ -34,17 +30,15 @@ export const DAY_LABEL: Record<DayStatus, string> = {
 };
 
 export function PersonMonthView({
-  path,
   month,
   today,
   record,
-  canMark = false,
+  step,
 }: {
-  path: string;
   month: string;
   today: string;
   record: PersonMonth;
-  canMark?: boolean;
+  step: MonthStep;
 }) {
   const days = daysOf(month);
   const marks = new Map(record.days.map((item) => [item.day, item]));
@@ -93,7 +87,7 @@ export function PersonMonthView({
 
       <section className={cn(PANEL, "p-3 sm:p-5")}>
         <div className="mb-3 flex flex-col items-center gap-1">
-          <MonthNav path={path} month={month} today={today} />
+          <MonthNav month={month} today={today} step={step} />
           {record.month.availableFrom ? (
             <p className="text-muted-foreground text-[13px] tabular-nums">
               Available from {clockLabel(record.month.availableFrom)}
@@ -129,9 +123,9 @@ export function PersonMonthView({
                       ? formatTime(mark.cameAt, TEAM_ZONE)
                       : DAY_LABEL[status]}
                   </span>
-                ) : isToday && canMark ? (
+                ) : isToday ? (
                   <span className="text-gd-green-ink block w-full text-[10px] leading-3 font-medium sm:truncate sm:text-xs sm:leading-4">
-                    Mark
+                    Today
                   </span>
                 ) : null}
                 {mark?.lateBy ? (
@@ -164,22 +158,7 @@ export function PersonMonthView({
                 title={mark?.note ?? undefined}
                 style={index ? undefined : { gridColumnStart: isoWeekday(day) }}
               >
-                {isToday && canMark ? (
-                  <MarkToday
-                    today={today}
-                    marked={mark}
-                    workDay={workDay}
-                    className={cn(
-                      look,
-                      "hover:bg-gd-green/14 w-full transition-colors duration-150",
-                      FOCUS_RING,
-                    )}
-                  >
-                    {inside}
-                  </MarkToday>
-                ) : (
-                  <div className={look}>{inside}</div>
-                )}
+                <div className={look}>{inside}</div>
               </div>
             );
           })}

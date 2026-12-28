@@ -37,10 +37,16 @@ export function EmployeeForm({
   employee,
   usualLeaves,
   teamDays,
+  salary,
+  files,
 }: {
   employee: EmployeeDetail;
   usualLeaves: number;
   teamDays: number[];
+  // In the title of the salary box.
+  salary: React.ReactNode;
+  // Above the attendance box.
+  files: React.ReactNode;
 }) {
   const saved = asText(employee.record);
   const [values, setValues] = useState(saved);
@@ -108,80 +114,88 @@ export function EmployeeForm({
         if (changed && !saving) save();
       }}
     >
-      <div className="space-y-5">
-        <Group title="Details">
-          {input("jobTitle", "Job title")}
-          {input("phone", "Phone", {
-            type: "tel",
-            placeholder: "+92 300 0000000",
-          })}
-          {input("cnic", "CNIC number", {
-            inputMode: "numeric",
-            placeholder: "00000-0000000-0",
-          })}
-          <Field label="Joining date" error={errors.startDate}>
-            <FormDatePicker
-              name="startDate"
-              ariaLabel="Joining date"
-              value={values.startDate}
-              onValueChange={(value) => change("startDate", value)}
-              triggerClassName={cn(INPUT, CONTROL)}
-            />
-          </Field>
-        </Group>
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+        <div className="space-y-5">
+          <Group title="Details">
+            {input("jobTitle", "Job title")}
+            {input("phone", "Phone", {
+              type: "tel",
+              placeholder: "+92 300 0000000",
+            })}
+            {input("cnic", "CNIC number", {
+              inputMode: "numeric",
+              placeholder: "00000-0000000-0",
+            })}
+            <Field label="Joining date" error={errors.startDate}>
+              <FormDatePicker
+                name="startDate"
+                ariaLabel="Joining date"
+                value={values.startDate}
+                onValueChange={(value) => change("startDate", value)}
+                triggerClassName={cn(INPUT, CONTROL)}
+              />
+            </Field>
+          </Group>
 
-        <Group title="Salary and bank">
-          <Field label="Salary per month (PKR)" error={errors.salaryAmount}>
-            <AmountInput
-              variant="admin"
-              name="salaryAmount"
-              value={values.salaryAmount}
-              aria-invalid={Boolean(errors.salaryAmount)}
-              onChange={(value) => change("salaryAmount", value)}
-              className={cn(CONTROL, "tabular-nums")}
-            />
-          </Field>
-          {input("bankName", "Bank")}
-          {input("bankAccountTitle", "Name on the account")}
-          {input("bankAccountNumber", "Account number or IBAN")}
-        </Group>
-
-        <Group title="Attendance">
-          {input("leavesPerYear", "Leaves per year", {
-            inputMode: "numeric",
-            placeholder: String(usualLeaves),
-          })}
-          <label className="flex min-h-10 items-center justify-between gap-3 sm:mt-6 sm:min-h-8">
-            <span className="text-[13px] font-medium">Keep attendance</span>
-            <Switch checked={keeps} onCheckedChange={setKeeps} />
-          </label>
-          {keeps ? (
-            <>
-              <div className="space-y-1.5">
-                <span className="block text-[13px] font-medium">
-                  Available from
-                </span>
-                <TimePicker
-                  label="Available from"
-                  empty="Not set"
-                  value={values.availableFrom}
-                  onChange={(value) => change("availableFrom", value)}
-                />
-                {errors.availableFrom ? (
-                  <span className="text-destructive block text-[13px]">
-                    {errors.availableFrom}
+          <Group title="Salary and bank" side={salary}>
+            <Field label="Salary per month (PKR)" error={errors.salaryAmount}>
+              <AmountInput
+                variant="admin"
+                name="salaryAmount"
+                value={values.salaryAmount}
+                aria-invalid={Boolean(errors.salaryAmount)}
+                onChange={(value) => change("salaryAmount", value)}
+                className={cn(CONTROL, "tabular-nums")}
+              />
+            </Field>
+            {input("bankName", "Bank")}
+            {input("bankAccountTitle", "Name on the account")}
+            {input("bankAccountNumber", "Account number or IBAN")}
+          </Group>
+        </div>
+        <div className="space-y-5">
+          {files}
+          <Group
+            title="Attendance"
+            side={
+              <label className="flex min-h-10 items-center gap-2.5 text-[13px] md:min-h-8">
+                Has to mark attendance
+                <Switch checked={keeps} onCheckedChange={setKeeps} />
+              </label>
+            }
+          >
+            {keeps ? (
+              <>
+                {input("leavesPerYear", "Leaves per year", {
+                  inputMode: "numeric",
+                  placeholder: String(usualLeaves),
+                })}
+                <div className="min-w-0 space-y-1.5">
+                  <span className="block text-[13px] font-medium">
+                    Available from
                   </span>
-                ) : null}
-              </div>
-              <div className="space-y-1.5 sm:col-span-2">
-                <span className="block text-[13px] font-medium">
-                  Working days
-                </span>
-                <WorkDays value={days} onChange={setDays} />
-              </div>
-            </>
-          ) : null}
-        </Group>
+                  <TimePicker
+                    label="Available from"
+                    empty="Not set"
+                    value={values.availableFrom}
+                    onChange={(value) => change("availableFrom", value)}
+                  />
+                  {errors.availableFrom ? (
+                    <span className="text-destructive block text-[13px]">
+                      {errors.availableFrom}
+                    </span>
+                  ) : null}
+                </div>
+                <div className="col-span-full space-y-1.5">
+                  <span className="block text-[13px] font-medium">
+                    Working days
+                  </span>
+                  <WorkDays value={days} onChange={setDays} />
+                </div>
+              </>
+            ) : null}
+          </Group>
+        </div>
       </div>
       <button type="submit" hidden />
 
@@ -204,15 +218,22 @@ export function EmployeeForm({
 
 function Group({
   title,
+  side,
   children,
 }: {
   title: string;
+  side?: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
     <section className={cn(PANEL, "p-5")}>
-      <h2 className="mb-4 text-sm font-semibold">{title}</h2>
-      <div className="grid gap-4 sm:grid-cols-2">{children}</div>
+      <div className="flex min-h-8 flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <h2 className="text-sm font-semibold">{title}</h2>
+        {side}
+      </div>
+      {children ? (
+        <div className="mt-3 grid gap-4 sm:grid-cols-2">{children}</div>
+      ) : null}
     </section>
   );
 }
@@ -228,7 +249,7 @@ function Field({
 }) {
   return (
     <label className="block min-w-0 space-y-1.5">
-      <span className="text-[13px] font-medium">{label}</span>
+      <span className="block text-[13px] font-medium">{label}</span>
       {children}
       {error ? (
         <span className="text-destructive block text-[13px]">{error}</span>

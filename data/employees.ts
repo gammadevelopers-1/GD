@@ -56,7 +56,8 @@ function toEmployee(profile: Row, details: Row): Employee {
 
 function kindOf(row: Row): FileKind {
   if (row.salary_month) return "salary";
-  if (row.document_type === "id") return "cnic";
+  if (row.cnic_side)
+    return row.cnic_side === "front" ? "cnic_front" : "cnic_back";
   return row.document_type === "contract" ? "agreement" : "other";
 }
 
@@ -80,7 +81,7 @@ export async function getEmployee(
     supabase
       .from("app_documents")
       .select(
-        "id, document_type, file_name, storage_path, mime_type, salary_month, salary_paid",
+        "id, document_type, file_name, storage_path, mime_type, salary_month, salary_paid, cnic_side",
       )
       .eq("profile_id", profileId)
       .is("archived_at", null)

@@ -16,6 +16,7 @@ import {
   LockKeyhole,
   Megaphone,
   MessagesSquare,
+  ScrollText,
   Siren,
   UsersRound,
   Wallet,
@@ -37,6 +38,8 @@ export type Tab = {
   also?: string;
   // open: everyone has it. owner: the Super Admin, and an Admin who is given it.
   fixed?: "open" | "owner";
+  // Everyone opens it for themselves. An Admin can be given it for the whole team, under this name.
+  team?: string;
   // Shown in the top bar instead of the sidebar.
   topBar?: boolean;
   // Shown in the account menu at the bottom instead of the sidebar.
@@ -73,6 +76,14 @@ export const TABS: Tab[] = [
     label: "Announcements",
     href: "/announcements",
     icon: BellRing,
+    group: "Company",
+    fixed: "open",
+  },
+  {
+    key: "rules",
+    label: "Rule book",
+    href: "/rules",
+    icon: ScrollText,
     group: "Company",
     fixed: "open",
   },
@@ -134,7 +145,8 @@ export const TABS: Tab[] = [
     href: "/performance",
     icon: ChartNoAxesColumn,
     group: "Employees",
-    fixed: "owner",
+    fixed: "open",
+    team: "Performance of the team",
   },
   {
     key: "chat",
@@ -200,7 +212,7 @@ export const GIVEN_TABS = TABS.filter((tab) => !tab.fixed);
 
 // Accounts stay with the Super Admin, so Team is not in here.
 const ADMIN_TABS = TABS.filter(
-  (tab) => tab.fixed !== "open" && tab.key !== "team",
+  (tab) => tab.team || (tab.fixed !== "open" && tab.key !== "team"),
 );
 
 // The tabs that can be ticked for someone with this role.
@@ -235,6 +247,10 @@ export function canSee(person: Person, key: string) {
     Boolean(person.tabs[key])
   );
 }
+
+// Someone with only their own part of a tab does not see the whole team in it.
+export const seesTeam = (person: Person, key: string) =>
+  Boolean(person.tabs[key]);
 
 export function canChange(person: Person, key: string) {
   return person.tabs[key] === "write";

@@ -35,9 +35,7 @@ export function DayNav({
     const Icon = count < 0 ? ChevronLeft : ChevronRight;
     const next = shiftDay(day, count);
     const label = count < 0 ? "Day before" : "Day after";
-    return next > today ? (
-      <span className="size-10 md:size-8" />
-    ) : (
+    return next > today ? null : (
       <Button
         asChild
         variant="outline"
@@ -64,7 +62,7 @@ export function DayNav({
           <Button
             type="button"
             variant="outline"
-            className="h-10 min-w-0 justify-start font-medium tabular-nums md:h-8"
+            className="h-10 min-w-0 font-medium tabular-nums max-sm:flex-1 md:h-8"
           >
             {going ? <Spinner /> : <CalendarDays />}
             {day === today ? "Today, " : ""}
@@ -77,7 +75,11 @@ export function DayNav({
             })}
           </Button>
         </PopoverTrigger>
-        <PopoverContent align="start" className="w-auto p-0">
+        <PopoverContent
+          align="end"
+          collisionPadding={12}
+          className="w-auto p-0"
+        >
           <Calendar
             mode="single"
             required

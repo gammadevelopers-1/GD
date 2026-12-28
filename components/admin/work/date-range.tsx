@@ -256,14 +256,17 @@ function Days({
   );
 }
 
-function Weeks({
+export function Weeks({
   range,
   today,
   onPick,
+  past = false,
 }: {
   range: DayRange;
   today: string;
-  onPick: (range: DayRange) => void;
+  onPick: (range: { from: string; to: string }) => void;
+  // Only weeks that have started.
+  past?: boolean;
 }) {
   const chosen = wholeWeek(range);
   const now = weekKey(today);
@@ -293,6 +296,7 @@ function Weeks({
           variant="ghost"
           size="icon-sm"
           aria-label="Year after"
+          disabled={past && year >= isoWeek(today).year}
           onClick={() => setYear(year + 1)}
         >
           <ChevronRight />
@@ -315,6 +319,7 @@ function Weeks({
               size="icon-sm"
               aria-label={`Week ${index + 1}, ${dayLabel(week.from)} to ${dayLabel(week.to)}`}
               aria-pressed={key === chosen}
+              disabled={past && week.from > today}
               className="h-7 w-full font-normal tabular-nums max-md:h-9"
               onPointerEnter={() => setNear(key)}
               onFocus={() => setNear(key)}

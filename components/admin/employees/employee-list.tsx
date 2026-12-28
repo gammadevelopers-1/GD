@@ -19,7 +19,7 @@ import { ROLE_LABELS } from "@/lib/team/records";
 import { cn } from "@/lib/utils";
 
 const COLUMNS =
-  "grid items-center gap-x-4 pr-16 pl-4 md:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] md:pr-44";
+  "grid items-center gap-x-4 pr-16 pl-4 md:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] md:pr-56";
 
 export function EmployeeList({
   people,

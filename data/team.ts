@@ -30,8 +30,6 @@ export type TeamMember = {
   state: TeamAccountState;
 };
 
-export type TeamPerson = TeamMember;
-
 export const MEMBER_COLUMNS =
   "id, first_name, last_name, full_name, email, role, member_type, job_title, avatar_path, tab_access, is_active, archived_at, invited_at, activated_at, created_at";
 
@@ -108,19 +106,3 @@ export async function getInviteDrafts(viewer: Viewer, members: TeamMember[]) {
     ]),
   );
 }
-
-export const getTeamPerson = cache(
-  async (profileId: string, viewer: Viewer): Promise<TeamPerson | null> => {
-    if (viewer.role !== "owner") return null;
-
-    const supabase = await createClient();
-
-    const { data: profile } = await supabase
-      .from("app_profiles")
-      .select(MEMBER_COLUMNS)
-      .eq("id", profileId)
-      .maybeSingle();
-
-    return profile ? toMember(profile) : null;
-  },
-);

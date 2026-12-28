@@ -12,6 +12,7 @@ import type {
   AnnouncementPerson,
   ConfidentialItem,
 } from "@/lib/company/office";
+import { readLongDoc } from "@/lib/sales/brief";
 import { createClient } from "@/lib/supabase/server";
 
 export const getNewAnnouncements = cache(async () => {
@@ -145,4 +146,18 @@ export async function searchConfidential(
   return (
     data as { id: string; title: string; tags: string[]; in_value: boolean }[]
   ).map(({ in_value: inValue, ...item }) => ({ ...item, inValue }));
+}
+
+// savedAt: null while nobody wrote it.
+export async function getRuleBook() {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("app_rule_book")
+    .select("body, updated_at")
+    .maybeSingle();
+  if (error) throw new Error("The rule book could not be loaded.");
+  return {
+    body: readLongDoc(data?.body),
+    savedAt: data ? String(data.updated_at) : null,
+  };
 }

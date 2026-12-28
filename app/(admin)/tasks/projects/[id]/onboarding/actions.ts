@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 
 import { mayChange, VIEW_ONLY } from "@/data/auth";
 import { isUuid } from "@/lib/projects/validation";
-import { checkDoc } from "@/lib/sales/brief";
+import { checkDocText } from "@/lib/sales/brief";
 import { createClient } from "@/lib/supabase/server";
 import { cleanTitles } from "@/lib/work/resources";
 
@@ -19,13 +19,7 @@ export async function saveGuide(
 ): Promise<{ ok: true; data: string } | { ok: false; error: string }> {
   if (!(await mayChange("projects"))) return fail(VIEW_ONLY);
   if (!isUuid(projectId)) return fail("That project was not found.");
-  let raw: unknown;
-  try {
-    raw = JSON.parse(doc);
-  } catch {
-    return fail("This could not be saved.");
-  }
-  const guide = checkDoc(raw);
+  const guide = checkDocText(doc);
   if (typeof guide === "string") return fail(guide);
   if (seen !== null && Number.isNaN(Date.parse(seen)))
     return fail("This could not be saved.");
