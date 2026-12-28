@@ -13,8 +13,9 @@ import {
   teamForm,
   validateTeamRecord,
   type TeamFieldErrors,
+  type TeamRole,
 } from "@/lib/team/records";
-import { GIVEN_TABS } from "@/lib/team/tabs";
+import { ADMIN_START, readTabAccess, TABS } from "@/lib/team/tabs";
 import { cn } from "@/lib/utils";
 
 export function PersonEditor({
@@ -29,6 +30,7 @@ export function PersonEditor({
     lastName: person.lastName,
     email: person.email ?? "",
     role: person.role as string,
+    jobTitle: person.jobTitle ?? "",
   };
   const [values, setValues] = useState(saved);
   const [access, setAccess] = useState(person.tabs);
@@ -37,7 +39,8 @@ export function PersonEditor({
   const [saving, start] = useTransition();
   const changed =
     TEAM_FIELDS.some((name) => values[name].trim() !== saved[name]) ||
-    GIVEN_TABS.some(({ key }) => access[key] !== person.tabs[key]);
+    TABS.some(({ key }) => access[key] !== person.tabs[key]);
+  const role = values.role as TeamRole;
 
   const save = () => {
     const found = validateTeamRecord(values).errors;
@@ -71,6 +74,12 @@ export function PersonEditor({
           onChange={(name, value) => {
             setValues({ ...values, [name]: value });
             setErrors({ ...errors, [name]: undefined });
+            if (name !== "role") return;
+            // A new Admin starts with everything on.
+            const next = value as TeamRole;
+            if (next === person.role) setAccess(person.tabs);
+            else if (next === "admin") setAccess(ADMIN_START);
+            else if (next !== "owner") setAccess(readTabAccess(next, access));
           }}
           lockEmail
           lockRole={isSelf}
@@ -78,12 +87,12 @@ export function PersonEditor({
         <button type="submit" hidden />
       </form>
 
-      {values.role === "owner" ? null : (
+      {role === "owner" ? null : (
         <section className={cn(PANEL, "mt-5 p-5")}>
           <h2 className="mb-3 text-sm font-semibold">
             What {person.firstName} can open
           </h2>
-          <AccessPicker access={access} onChange={setAccess} />
+          <AccessPicker role={role} access={access} onChange={setAccess} />
         </section>
       )}
 

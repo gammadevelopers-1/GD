@@ -2,28 +2,32 @@
 
 import { Checkbox } from "@/components/ui/checkbox";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import type { TeamRole } from "@/lib/team/records";
 import {
-  GIVEN_TABS,
+  tabsToGive,
   type Tab,
   type TabAccess,
   type TabLevel,
 } from "@/lib/team/tabs";
 import { cn } from "@/lib/utils";
 
-const MAIN = GIVEN_TABS.filter((tab) => !tab.group);
-const GROUPS = [...new Set(GIVEN_TABS.flatMap((tab) => tab.group ?? []))];
-
 export function AccessPicker({
+  role,
   access,
   onChange,
 }: {
+  role: TeamRole;
   access: TabAccess;
   onChange: (access: TabAccess) => void;
 }) {
+  const given = tabsToGive(role);
+  const main = given.filter((tab) => !tab.group);
+  const groups = [...new Set(given.flatMap((tab) => tab.group ?? []))];
   const set = (tabs: Tab[], level: TabLevel | null) => {
     const next = { ...access };
-    for (const { key } of tabs)
-      if (level) next[key] = level;
+    // Tabs only an Admin can have are on or off, there is no read only.
+    for (const { key, fixed } of tabs)
+      if (level) next[key] = fixed ? "write" : level;
       else delete next[key];
     onChange(next);
   };
@@ -38,9 +42,9 @@ export function AccessPicker({
 
   return (
     <div className="bg-muted rounded-2xl p-2">
-      <ul className="space-y-0.5">{MAIN.map(row)}</ul>
-      {GROUPS.map((group) => {
-        const tabs = GIVEN_TABS.filter((tab) => tab.group === group);
+      <ul className="space-y-0.5">{main.map(row)}</ul>
+      {groups.map((group) => {
+        const tabs = given.filter((tab) => tab.group === group);
         const on = tabs.filter((tab) => access[tab.key]).length;
         return (
           <section
@@ -101,7 +105,7 @@ function TabRow({
         <Icon className="size-4 shrink-0" />
         <span className="truncate">{tab.label}</span>
       </label>
-      {level ? (
+      {level && !tab.fixed ? (
         <ToggleGroup
           type="single"
           aria-label={`${tab.label} access`}

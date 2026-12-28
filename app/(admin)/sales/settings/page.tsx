@@ -11,11 +11,11 @@ export default async function SalesSettingsPage({
 }: {
   searchParams: Promise<{ tab?: string }>;
 }) {
-  const { access } = await requireSales("setup");
+  const { viewer } = await requireSales("setup");
   const [params, options, rows] = await Promise.all([
     searchParams,
     getSalesOptions(),
-    access.owner ? getAccessRows() : null,
+    viewer.superAdmin ? getAccessRows() : null,
   ]);
   const tab = SETTINGS_TABS.includes(params.tab as SettingsTab)
     ? (params.tab as SettingsTab)

@@ -29,7 +29,7 @@ export type SearchResults = {
 
 const LIMIT = 6;
 
-async function findTeam(query: string): Promise<SearchHit[]> {
+async function findTeam(query: string, page: string): Promise<SearchHit[]> {
   const supabase = await createClient();
   const { data } = await supabase
     .from("app_profiles")
@@ -42,7 +42,7 @@ async function findTeam(query: string): Promise<SearchHit[]> {
     id: String(row.id),
     title: String(row.full_name),
     note: String(row.email ?? ""),
-    href: `/team/${row.id}`,
+    href: `${page}/${row.id}`,
   }));
 }
 
@@ -75,12 +75,14 @@ export async function searchPortal(input: string): Promise<SearchResults> {
         })
       : [],
     access.use ? findPeople(query, null, 0, 8).catch(() => []) : [],
-    viewer.role === "owner" ? findTeam(query) : [],
+    canSee(viewer, "employees") ? findTeam(query, "/employees") : [],
     searchCompany(query, {
       portfolio: canSee(viewer, "portfolio"),
       documents: canSee(viewer, "documents"),
     }).catch(() => ({ portfolio: [], documents: [] })),
-    viewer.role === "owner" ? searchConfidential(query).catch(() => []) : [],
+    canSee(viewer, "confidential")
+      ? searchConfidential(query).catch(() => [])
+      : [],
   ]);
 
   return {
@@ -118,7 +120,7 @@ export async function searchPortal(input: string): Promise<SearchResults> {
       id: item.id,
       title: item.name,
       note: "",
-      href: `/portfolio?open=${item.id}`,
+      href: `/portfolio/${item.id}`,
     })),
     // The link has the title, never the words that were typed.
     confidential: secret.slice(0, LIMIT).map((item) => ({

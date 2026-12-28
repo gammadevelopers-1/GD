@@ -3,9 +3,12 @@ import "server-only";
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 import type { Viewer } from "@/data/auth";
+import type { InviteDraft } from "@/app/(admin)/team/actions";
 import { photoUrl } from "@/data/profile";
+import { resolveLinkBase } from "@/lib/invites/base-url";
+import { buildInviteEmail } from "@/lib/team/invite-email";
 import { toTeamRole, type TeamRole } from "@/lib/team/records";
-import { readTabAccess, type TabAccess } from "@/lib/team/tabs";
+import { tabsOf, type TabAccess } from "@/lib/team/tabs";
 
 export type TeamAccountState = "active" | "invited" | "created" | "archived";
 
@@ -16,6 +19,7 @@ export type TeamMember = {
   fullName: string;
   email: string | null;
   role: TeamRole;
+  jobTitle: string | null;
   photo: string | null;
   tabs: TabAccess;
   isActive: boolean;
@@ -29,7 +33,7 @@ export type TeamMember = {
 export type TeamPerson = TeamMember;
 
 export const MEMBER_COLUMNS =
-  "id, first_name, last_name, full_name, email, role, member_type, avatar_path, tab_access, is_active, archived_at, invited_at, activated_at, created_at";
+  "id, first_name, last_name, full_name, email, role, member_type, job_title, avatar_path, tab_access, is_active, archived_at, invited_at, activated_at, created_at";
 
 function accountState(row: {
   archived_at: unknown;
@@ -44,15 +48,17 @@ function accountState(row: {
 }
 
 export function toMember(row: Record<string, unknown>): TeamMember {
+  const role = toTeamRole(row.role, row.member_type);
   return {
     id: String(row.id),
     firstName: String(row.first_name ?? ""),
     lastName: String(row.last_name ?? ""),
     fullName: String(row.full_name),
     email: row.email ? String(row.email) : null,
-    role: toTeamRole(row.role, row.member_type),
+    role,
+    jobTitle: row.job_title ? String(row.job_title) : null,
     photo: row.avatar_path ? photoUrl(String(row.avatar_path)) : null,
-    tabs: readTabAccess(row.tab_access),
+    tabs: tabsOf(role, row.tab_access),
     isActive: Boolean(row.is_active),
     archivedAt: row.archived_at ? String(row.archived_at) : null,
     invitedAt: row.invited_at ? String(row.invited_at) : null,
@@ -81,6 +87,27 @@ export const getTeamDirectory = cache(
     return (data ?? []).map(toMember);
   },
 );
+
+// The email with the password link, ready to send, for each person.
+export async function getInviteDrafts(viewer: Viewer, members: TeamMember[]) {
+  const base = await resolveLinkBase();
+  return Object.fromEntries(
+    members.map(({ id, fullName, email, role }): [string, InviteDraft] => [
+      id,
+      {
+        profileId: id,
+        fullName,
+        email: email ?? "",
+        ...buildInviteEmail({
+          fullName,
+          role,
+          invitedBy: viewer.fullName,
+          origin: base.ok ? base.origin : null,
+        }),
+      },
+    ]),
+  );
+}
 
 export const getTeamPerson = cache(
   async (profileId: string, viewer: Viewer): Promise<TeamPerson | null> => {

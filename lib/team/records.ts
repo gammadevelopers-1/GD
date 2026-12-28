@@ -1,13 +1,17 @@
 import type { TabAccess } from "@/lib/team/tabs";
 
-export const TEAM_ROLES = ["user", "developer", "sales", "owner"] as const;
+// The roles that can be given. There is one Super Admin.
+export const TEAM_ROLES = ["user", "developer", "sales", "admin"] as const;
+export const ONE_OWNER = "There can only be one Super Admin.";
 // Finance is an older role. It stays for people who already have it.
-export type TeamRole = (typeof TEAM_ROLES)[number] | "finance";
+export type TeamRole = (typeof TEAM_ROLES)[number] | "finance" | "owner";
 export type AccessRole = "owner" | "member" | "finance";
-export type MemberType = "user" | "developer" | "sales";
+export type MemberType = "user" | "developer" | "sales" | "admin";
 
+// An Admin is saved as an owner of the type admin.
 export function toTeamRole(role: unknown, memberType: unknown): TeamRole {
-  if (role === "owner" || role === "finance") return role;
+  if (role === "owner") return memberType === "admin" ? "admin" : "owner";
+  if (role === "finance") return role;
   return memberType === "developer" || memberType === "sales"
     ? memberType
     : "user";
@@ -17,6 +21,7 @@ export function fromTeamRole(role: TeamRole): {
   role: AccessRole;
   memberType: MemberType;
 } {
+  if (role === "admin") return { role: "owner", memberType: "admin" };
   return role === "owner" || role === "finance"
     ? { role, memberType: "user" }
     : { role: "member", memberType: role };
@@ -24,13 +29,24 @@ export function fromTeamRole(role: TeamRole): {
 
 export const ROLE_LABELS: Record<TeamRole, string> = {
   owner: "Super Admin",
+  admin: "Admin",
   user: "User",
   developer: "Developer",
   sales: "Sales",
   finance: "Finance",
 };
 
-export const TEAM_FIELDS = ["firstName", "lastName", "email", "role"] as const;
+// Sees everything in the tabs they have.
+export const runsThings = (role: TeamRole) =>
+  role === "owner" || role === "admin";
+
+export const TEAM_FIELDS = [
+  "firstName",
+  "lastName",
+  "email",
+  "role",
+  "jobTitle",
+] as const;
 
 export type TeamField = (typeof TEAM_FIELDS)[number];
 export type TeamFieldErrors = Partial<Record<TeamField, string>>;
@@ -68,6 +84,7 @@ export type ParsedTeamRecord = {
   fullName: string;
   email: string;
   role: TeamRole;
+  jobTitle: string | null;
 };
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -75,10 +92,24 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export const NAME_MAX = 60;
 export const PASSWORD_MIN = 8;
 
+export const JOB_TITLE_MAX = 120;
+
+// Everyone has a job title, except the Super Admin.
+export function jobTitleProblem(role: TeamRole, title: string) {
+  if (!title) return role === "owner" ? null : "Enter their job title.";
+  return title.length < 2 || title.length > JOB_TITLE_MAX
+    ? `Use 2 to ${JOB_TITLE_MAX} letters.`
+    : null;
+}
+
 export const isEmail = (value: string) => EMAIL.test(value);
 
 export function isTeamRole(value: string): value is TeamRole {
-  return value === "finance" || TEAM_ROLES.some((role) => role === value);
+  return (
+    value === "finance" ||
+    value === "owner" ||
+    TEAM_ROLES.some((role) => role === value)
+  );
 }
 
 export function teamForm(values: TeamFormValues, access: TabAccess) {
@@ -101,7 +132,7 @@ export function validateTeamRecord(values: TeamFormValues): {
   parsed: ParsedTeamRecord | null;
 } {
   const errors: TeamFieldErrors = {};
-  const { firstName, lastName, role } = values;
+  const { firstName, lastName, role, jobTitle } = values;
   const email = values.email.toLowerCase();
 
   if (!firstName) errors.firstName = "Enter their first name.";
@@ -112,10 +143,23 @@ export function validateTeamRecord(values: TeamFormValues): {
     errors.lastName = `Keep it under ${NAME_MAX} letters.`;
   if (!email) errors.email = "Enter their email.";
   else if (!isEmail(email)) errors.email = "That email is not right.";
-  if (!isTeamRole(role)) errors.role = "Choose a role.";
-
-  if (Object.keys(errors).length || !isTeamRole(role))
+  if (!isTeamRole(role)) {
+    errors.role = "Choose a role.";
     return { errors, parsed: null };
-  const fullName = `${firstName} ${lastName}`;
-  return { errors, parsed: { firstName, lastName, fullName, email, role } };
+  }
+  const title = jobTitleProblem(role, jobTitle);
+  if (title) errors.jobTitle = title;
+
+  if (Object.keys(errors).length) return { errors, parsed: null };
+  return {
+    errors,
+    parsed: {
+      firstName,
+      lastName,
+      fullName: `${firstName} ${lastName}`,
+      email,
+      role,
+      jobTitle: jobTitle || null,
+    },
+  };
 }

@@ -4,6 +4,7 @@ import type { Viewer } from "@/data/auth";
 import { MEMBER_COLUMNS, toMember, type TeamMember } from "@/data/team";
 import { createClient } from "@/lib/supabase/server";
 import type { EmployeeRecord, FileKind } from "@/lib/team/employee";
+import { runsThings } from "@/lib/team/records";
 
 export type Employee = TeamMember & { record: EmployeeRecord };
 
@@ -25,9 +26,9 @@ export type EmployeeDetail = Employee & {
 
 export const DOCUMENTS_BUCKET = "app-private-documents";
 
-const PROFILE_COLUMNS = `${MEMBER_COLUMNS}, job_title, phone`;
+const PROFILE_COLUMNS = `${MEMBER_COLUMNS}, phone`;
 const PRIVATE_COLUMNS =
-  "profile_id, start_date, salary_amount, cnic, bank_account_title, bank_account_number, bank_name, leaves_per_year, keeps_attendance, work_days";
+  "profile_id, start_date, salary_amount, cnic, bank_account_title, bank_account_number, bank_name, leaves_per_year, keeps_attendance, work_days, available_from";
 
 type Row = Record<string, unknown>;
 
@@ -45,6 +46,7 @@ function toEmployee(profile: Row, details: Row): Employee {
       startDate: text(details.start_date),
       salaryAmount: number(details.salary_amount),
       leavesPerYear: number(details.leaves_per_year),
+      availableFrom: text(details.available_from)?.slice(0, 5) ?? null,
       bankAccountTitle: text(details.bank_account_title),
       bankName: text(details.bank_name),
       bankAccountNumber: text(details.bank_account_number),
@@ -56,23 +58,6 @@ function kindOf(row: Row): FileKind {
   if (row.salary_month) return "salary";
   if (row.document_type === "id") return "cnic";
   return row.document_type === "contract" ? "agreement" : "other";
-}
-
-export async function getEmployees(viewer: Viewer): Promise<Employee[]> {
-  if (viewer.role !== "owner") return [];
-  const supabase = await createClient();
-  const [profiles, details] = await Promise.all([
-    supabase.from("app_profiles").select(PROFILE_COLUMNS).order("full_name"),
-    supabase.from("app_employment_private").select(PRIVATE_COLUMNS),
-  ]);
-  if (profiles.error || details.error)
-    throw new Error("The employees could not be loaded.");
-  const byId = new Map(
-    details.data.map((row) => [String(row.profile_id), row as Row]),
-  );
-  return profiles.data.map((row) =>
-    toEmployee(row, byId.get(String(row.id)) ?? {}),
-  );
 }
 
 export async function getEmployee(
@@ -120,7 +105,7 @@ export async function getEmployee(
     ...person,
     keepsAttendance:
       (details.data?.keeps_attendance as boolean | null | undefined) ??
-      person.role !== "owner",
+      !runsThings(person.role),
     workDays: (details.data?.work_days as number[] | null | undefined) ?? null,
     files: documents.data.map((row) => ({
       id: String(row.id),

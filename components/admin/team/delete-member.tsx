@@ -12,10 +12,13 @@ export function DeleteMember({
   open,
   onClose,
   member,
+  back = "/team",
 }: {
   open: boolean;
   onClose: () => void;
   member: Pick<TeamMember, "id" | "fullName">;
+  // The list to go back to.
+  back?: "/team" | "/employees";
 }) {
   const [state, remove, removing] = useActionState(deleteTeamMember, IDLE_FORM);
 
@@ -24,6 +27,7 @@ export function DeleteMember({
       <form action={remove}>
         <input type="hidden" name="profileId" value={member.id} />
         <input type="hidden" name="force" value="1" />
+        <input type="hidden" name="back" value={back} />
         <p className="text-muted-foreground text-sm leading-6">
           Delete {member.fullName}? This cannot be undone.
         </p>

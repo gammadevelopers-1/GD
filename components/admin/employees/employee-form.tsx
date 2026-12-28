@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { saveEmployee } from "@/app/(admin)/employees/actions";
 import { WorkDays } from "@/components/admin/employees/work-days";
+import { TimePicker } from "@/components/admin/sales/controls";
 import { SaveBar } from "@/components/admin/save-bar";
 import { FormDatePicker } from "@/components/common/form-date-picker";
 import { AmountInput } from "@/components/admin/company/amount-input";
@@ -61,7 +62,7 @@ export function EmployeeForm({
   };
 
   const save = () => {
-    const { errors: found, record } = checkEmployee(values);
+    const { errors: found, record } = checkEmployee(employee.role, values);
     setErrors(found);
     setProblem(null);
     if (Object.keys(found).length) return;
@@ -155,12 +156,30 @@ export function EmployeeForm({
             <Switch checked={keeps} onCheckedChange={setKeeps} />
           </label>
           {keeps ? (
-            <div className="space-y-1.5 sm:col-span-2">
-              <span className="block text-[13px] font-medium">
-                Working days
-              </span>
-              <WorkDays value={days} onChange={setDays} />
-            </div>
+            <>
+              <div className="space-y-1.5">
+                <span className="block text-[13px] font-medium">
+                  Available from
+                </span>
+                <TimePicker
+                  label="Available from"
+                  empty="Not set"
+                  value={values.availableFrom}
+                  onChange={(value) => change("availableFrom", value)}
+                />
+                {errors.availableFrom ? (
+                  <span className="text-destructive block text-[13px]">
+                    {errors.availableFrom}
+                  </span>
+                ) : null}
+              </div>
+              <div className="space-y-1.5 sm:col-span-2">
+                <span className="block text-[13px] font-medium">
+                  Working days
+                </span>
+                <WorkDays value={days} onChange={setDays} />
+              </div>
+            </>
           ) : null}
         </Group>
       </div>

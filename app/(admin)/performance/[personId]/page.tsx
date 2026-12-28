@@ -9,7 +9,7 @@ import { HoverLink } from "@/components/admin/link-wait";
 import { HowItWorks, Score } from "@/components/admin/performance/parts";
 import { Face } from "@/components/admin/work/face";
 import { ProjectLogo } from "@/components/admin/work/project-logo";
-import { requireRole } from "@/data/auth";
+import { requireTab } from "@/data/auth";
 import { getPerformance, type PerformanceTask } from "@/data/performance";
 import { getWorkPeople } from "@/data/work";
 import { FOCUS_RING, PANEL, TONE_SOFT } from "@/lib/admin-ui";
@@ -36,7 +36,7 @@ export default async function PersonPerformancePage({
   params: Promise<{ personId: string }>;
   searchParams: Promise<{ month?: string }>;
 }) {
-  const viewer = await requireRole(["owner"]);
+  const viewer = await requireTab("performance");
   const { personId } = await params;
   if (!isUuid(personId)) notFound();
   const today = todayDay();

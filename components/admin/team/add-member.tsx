@@ -17,14 +17,16 @@ import {
   validateTeamRecord,
   type TeamFieldErrors,
   type TeamFormValues,
+  type TeamRole,
 } from "@/lib/team/records";
-import type { TabAccess } from "@/lib/team/tabs";
+import { ADMIN_START, type TabAccess } from "@/lib/team/tabs";
 
 const EMPTY: TeamFormValues = {
   firstName: "",
   lastName: "",
   email: "",
   role: "user",
+  jobTitle: "",
 };
 
 export function AddMember() {
@@ -36,7 +38,6 @@ export function AddMember() {
   const [draft, setDraft] = useState<CreateTeamState["draft"]>();
   const [pending, start] = useTransition();
   const close = () => setStep(null);
-  const owner = values.role === "owner";
 
   const create = () =>
     start(async () => {
@@ -56,8 +57,7 @@ export function AddMember() {
     setErrors(found);
     setProblem(null);
     if (Object.keys(found).length) return;
-    if (owner) create();
-    else setStep("access");
+    setStep("access");
   };
 
   const alert = problem ? (
@@ -102,13 +102,15 @@ export function AddMember() {
             onChange={(name, value) => {
               setValues({ ...values, [name]: value });
               setErrors({ ...errors, [name]: undefined });
+              if (name === "role")
+                setAccess(value === "admin" ? ADMIN_START : {});
             }}
           />
           {alert}
           <div className="flex justify-end">
             <Button type="submit" disabled={pending} className="h-10 md:h-8">
               {pending ? <Spinner data-icon="inline-start" /> : null}
-              {owner ? "Create account" : "Next"}
+              Next
             </Button>
           </div>
         </form>
@@ -120,7 +122,11 @@ export function AddMember() {
         title={`What can ${values.firstName} open?`}
       >
         <div className="space-y-5">
-          <AccessPicker access={access} onChange={setAccess} />
+          <AccessPicker
+            role={values.role as TeamRole}
+            access={access}
+            onChange={setAccess}
+          />
           {alert}
           <div className="flex justify-between gap-2">
             <Button

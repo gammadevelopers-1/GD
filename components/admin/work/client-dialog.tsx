@@ -1,14 +1,8 @@
 "use client";
 
+import { RowActions } from "@/components/admin/row-actions";
 import { useState, useTransition } from "react";
-import {
-  Copy,
-  KeyRound,
-  MoreHorizontal,
-  Plus,
-  Send,
-  UserMinus,
-} from "lucide-react";
+import { Copy, KeyRound, Plus, Send, UserMinus } from "lucide-react";
 import { toast } from "sonner";
 
 import {
@@ -26,12 +20,6 @@ import { Problem } from "@/components/admin/sales/parts";
 import { Face } from "@/components/admin/work/face";
 import { Button } from "@/components/ui/button";
 import { DialogFooter } from "@/components/ui/dialog";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import type { ProjectClient } from "@/lib/clients/work";
@@ -278,35 +266,26 @@ function ClientRow({
               : "No link sent"}
         </span>
       </span>
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button
-            type="button"
-            variant="outline"
-            size="icon"
-            disabled={busy}
-            aria-label={`Options for ${client.name}`}
-            className="size-10 md:size-8"
-          >
-            {busy ? <Spinner /> : <MoreHorizontal />}
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="min-w-56">
-          <DropdownMenuItem onSelect={resend}>
-            <KeyRound />
-            {client.passwordSet
+      <RowActions
+        name={client.name}
+        keep={0}
+        busy={busy}
+        actions={[
+          {
+            label: client.passwordSet
               ? "Send a new password link"
-              : "Send the link again"}
-          </DropdownMenuItem>
-          <DropdownMenuItem
-            variant="destructive"
-            onSelect={() => setAsking(true)}
-          >
-            <UserMinus />
-            Remove
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
+              : "Send the link again",
+            icon: KeyRound,
+            run: resend,
+          },
+          {
+            label: "Remove",
+            icon: UserMinus,
+            danger: true,
+            run: () => setAsking(true),
+          },
+        ]}
+      />
       <ConfirmDialog
         open={asking}
         onClose={() => setAsking(false)}

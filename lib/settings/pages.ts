@@ -13,7 +13,8 @@ export type Setting = {
     | "people"
     | "employees";
   href?: string;
-  needs?: "owner" | "sales";
+  // A tab they must have. "sales" also needs the setup right.
+  needs?: "team" | "employees" | "sales";
 };
 
 export const SETTINGS: Setting[] = [
@@ -73,13 +74,13 @@ export const SETTINGS: Setting[] = [
     title: "Leaves and salary date",
     text: "Leaves for everyone, the salary date and working days.",
     tab: "employees",
-    needs: "owner",
+    needs: "employees",
   },
   {
     group: "Team",
     title: "Signed in people",
     text: "Every device the team is signed in on.",
     tab: "people",
-    needs: "owner",
+    needs: "team",
   },
 ];

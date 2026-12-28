@@ -1,6 +1,8 @@
 import "server-only";
 
 import type { CompanyDocument, PortfolioItem } from "@/lib/company/files";
+import { withFaces } from "@/data/faces";
+import { toTaskFile } from "@/data/work";
 import type {
   Currency,
   MoneyEntry,
@@ -15,7 +17,6 @@ import { createClient } from "@/lib/supabase/server";
 type Row = Record<string, unknown>;
 
 const text = (value: unknown) => String(value ?? "");
-const size = (value: unknown) => (value === null ? null : Number(value));
 
 function rowsOf(
   what: string,
@@ -148,15 +149,19 @@ export async function getMoney(
   };
 }
 
-export async function getPortfolio(): Promise<PortfolioItem[]> {
+const PORTFOLIO_FILES =
+  "id, path, name, type, size, width, height, added_by, added_by_name, created_at";
+
+export async function getPortfolio(id?: string): Promise<PortfolioItem[]> {
   const supabase = await createClient();
+  const query = supabase
+    .from("app_portfolio")
+    .select(
+      `id, name, live_url, repo_url, notes, login_id, links, link_titles, app_portfolio_shots(${PORTFOLIO_FILES})`,
+    );
   const rows = rowsOf(
     "Portfolio",
-    await supabase
-      .from("app_portfolio")
-      .select(
-        "id, name, live_url, repo_url, notes, login_id, app_portfolio_shots(id, path, name, type, size, width, height, created_at)",
-      )
+    await (id ? query.eq("id", id) : query)
       .order("name")
       .order("created_at", { referencedTable: "app_portfolio_shots" }),
   );
@@ -167,16 +172,20 @@ export async function getPortfolio(): Promise<PortfolioItem[]> {
     repoUrl: text(row.repo_url),
     notes: text(row.notes),
     hasLogin: Boolean(row.login_id),
-    shots: ((row.app_portfolio_shots ?? []) as Row[]).map((shot) => ({
-      id: text(shot.id),
-      path: text(shot.path),
-      name: text(shot.name),
-      type: text(shot.type),
-      size: Number(shot.size),
-      width: size(shot.width),
-      height: size(shot.height),
-    })),
+    links: text(row.links),
+    linkTitles: (row.link_titles ?? {}) as Record<string, string>,
+    files: ((row.app_portfolio_shots ?? []) as Row[]).map(toTaskFile),
   }));
+}
+
+export async function getPortfolioFiles(id: string) {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("app_portfolio_shots")
+    .select(PORTFOLIO_FILES)
+    .eq("item_id", id)
+    .order("created_at");
+  return withFaces(((data ?? []) as Row[]).map(toTaskFile));
 }
 
 export async function getCompanyDocuments(): Promise<CompanyDocument[]> {
@@ -236,7 +245,9 @@ export async function searchCompany(
   ]);
   return {
     portfolio: items
-      .filter((item) => has(item.name, item.notes))
+      .filter((item) =>
+        has(item.name, item.notes, ...Object.values(item.linkTitles)),
+      )
       .slice(0, SEARCH_LIMIT),
     documents: files
       .filter((file) => has(file.title, file.name, ...file.tags))

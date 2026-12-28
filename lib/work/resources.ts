@@ -1,6 +1,7 @@
 // Resources on a task or a project: files and photos, links, keys.
 
 import { fileKind, fileUrl, type ChatFile } from "@/lib/chat/messages";
+import { companyFileUrl, companyFolder } from "@/lib/company/files";
 import { linkList } from "@/lib/work/tasks";
 
 export const WORK_FILES_BUCKET = "app-work-files";
@@ -25,7 +26,7 @@ export type TaskKey = {
 
 // onboarding: the Onboarding page of a project.
 export type ResourceHome = {
-  kind: "task" | "project" | "onboarding";
+  kind: "task" | "project" | "onboarding" | "portfolio";
   id: string;
 };
 
@@ -57,7 +58,9 @@ export function workFileUrl(
 export function resourceUrl(file: ChatFile, download = false) {
   return "fromChat" in file && file.fromChat
     ? fileUrl(file, download)
-    : workFileUrl(file, download);
+    : companyFolder(file.path)
+      ? companyFileUrl(file, download)
+      : workFileUrl(file, download);
 }
 
 export const RESOURCE_KINDS = [

@@ -5,7 +5,12 @@ import Link from "next/link";
 import { FormSelect } from "@/components/common/form-select";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import type { InviteDraft } from "@/app/(admin)/team/actions";
-import { MemberMenu } from "@/components/admin/team/member-menu";
+import {
+  inState,
+  MEMBER_STATES,
+  MemberActions,
+  type MemberState,
+} from "@/components/admin/team/member-actions";
 import type { TeamAccountState, TeamMember } from "@/data/team";
 import { FOCUS_RING, INPUT, PANEL, TONE_SOFT, type Tone } from "@/lib/admin-ui";
 import { initials } from "@/lib/projects/format";
@@ -28,7 +33,7 @@ const STATE_TONES: Record<TeamAccountState, Tone> = {
 };
 
 const COLUMNS =
-  "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 pr-24 pl-4 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1.4fr)_8rem_8rem]";
+  "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 pr-16 pl-4 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1.4fr)_7rem_7.5rem] md:pr-36";
 
 export function TeamList({
   members,
@@ -41,9 +46,11 @@ export function TeamList({
 }) {
   const query = useQuery();
   const [role, setRole] = useState("");
+  const [state, setState] = useState<MemberState>("active");
   const needle = query.trim().toLowerCase();
   const shown = members.filter(
     (member) =>
+      inState(member, state) &&
       (!role || member.role === role) &&
       `${member.fullName} ${member.email ?? ""} ${ROLE_LABELS[member.role]}`
         .toLowerCase()
@@ -54,6 +61,13 @@ export function TeamList({
   return (
     <>
       <div className="mb-4 flex flex-wrap gap-2">
+        <FormSelect
+          ariaLabel="Who to show"
+          value={state}
+          onValueChange={(next) => setState(next as MemberState)}
+          triggerClassName={cn(INPUT, "h-10! w-36 md:h-8!")}
+          options={MEMBER_STATES}
+        />
         <FormSelect
           ariaLabel="Role"
           value={role}
@@ -118,11 +132,12 @@ export function TeamList({
                     <StateBadge state={member.state} />
                   </span>
                 </Link>
-                <div className="absolute inset-y-0 right-2 flex items-center">
-                  <MemberMenu
+                <div className="absolute inset-y-0 right-3 flex items-center">
+                  <MemberActions
                     member={member}
                     draft={drafts[member.id]}
                     isSelf={member.id === selfId}
+                    page="/team"
                   />
                 </div>
               </li>

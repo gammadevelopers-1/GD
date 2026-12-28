@@ -7,12 +7,12 @@ import {
   ChevronRight,
   Flame,
   Link2,
-  MoreHorizontal,
   Pencil,
   Trash2,
 } from "lucide-react";
 
 import { useCanChange, useTab, WriteOnly } from "@/components/admin/can-change";
+import { RowActions } from "@/components/admin/row-actions";
 import {
   removePerson,
   saveNotes,
@@ -49,12 +49,6 @@ import { useMoveLead } from "@/components/admin/sales/use-move-lead";
 import { useSave } from "@/components/admin/sales/use-save";
 import { HoverLink } from "@/components/admin/link-wait";
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { dayKey, formatShortDay, formatTime } from "@/lib/booking/schedule";
 import { notesOf } from "@/lib/sales/brief";
@@ -135,44 +129,39 @@ export function PersonScreen({
           token={person.shareToken ?? null}
         />
         {canRemove || canChange ? (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                type="button"
-                variant="outline"
-                size="icon-lg"
-                aria-label="More"
-              >
-                <MoreHorizontal />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="min-w-44">
-              {canChange ? (
-                <DropdownMenuItem
-                  onSelect={() =>
-                    quick(
-                      () => setWarm(person.id, !person.warm),
-                      person.warm
-                        ? "Removed from Warm leads"
-                        : "Added to Warm leads",
-                    )
-                  }
-                >
-                  <Flame />
-                  {person.warm ? "Remove from Warm leads" : "Add to Warm leads"}
-                </DropdownMenuItem>
-              ) : null}
-              {canRemove ? (
-                <DropdownMenuItem
-                  variant="destructive"
-                  onSelect={() => setRemoving(true)}
-                >
-                  <Trash2 />
-                  Remove from Sales
-                </DropdownMenuItem>
-              ) : null}
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <RowActions
+            name={person.fullName}
+            keep={0}
+            actions={[
+              ...(canChange
+                ? [
+                    {
+                      label: person.warm
+                        ? "Remove from Warm leads"
+                        : "Add to Warm leads",
+                      icon: Flame,
+                      run: () =>
+                        quick(
+                          () => setWarm(person.id, !person.warm),
+                          person.warm
+                            ? "Removed from Warm leads"
+                            : "Added to Warm leads",
+                        ),
+                    },
+                  ]
+                : []),
+              ...(canRemove
+                ? [
+                    {
+                      label: "Remove from Sales",
+                      icon: Trash2,
+                      danger: true,
+                      run: () => setRemoving(true),
+                    },
+                  ]
+                : []),
+            ]}
+          />
         ) : null}
       </LeadWalk>
 

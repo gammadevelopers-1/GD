@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { requireRole, requireViewer } from "@/data/auth";
+import { requireAccounts, requireViewer } from "@/data/auth";
 import { requireChatter } from "@/data/team-chat";
 import { createClient } from "@/lib/supabase/server";
 import { isPassword } from "@/lib/auth/check-password";
@@ -78,7 +78,7 @@ export async function endUserSession(
   _state: SimpleFormState,
   formData: FormData,
 ): Promise<SimpleFormState> {
-  await requireRole(["owner"]);
+  await requireAccounts();
 
   const sessionId = String(formData.get("sessionId") ?? "");
   if (!isUuid(sessionId)) return formError("That session could not be found.");
@@ -98,7 +98,7 @@ export async function endEveryUserSession(
   _state: SimpleFormState,
   formData: FormData,
 ): Promise<SimpleFormState> {
-  await requireRole(["owner"]);
+  await requireAccounts();
 
   const profileId = String(formData.get("profileId") ?? "");
   if (!isUuid(profileId)) return formError("That person could not be found.");

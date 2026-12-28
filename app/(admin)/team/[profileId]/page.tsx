@@ -4,10 +4,8 @@ import { AccountPanel } from "@/components/admin/team/account-panel";
 import { PersonEditor } from "@/components/admin/team/person-editor";
 import { Face } from "@/components/admin/team/team-list";
 import { PageHeading } from "@/components/admin/page-heading";
-import { requireRole } from "@/data/auth";
-import { getTeamPerson } from "@/data/team";
-import { resolveLinkBase } from "@/lib/invites/base-url";
-import { buildInviteEmail } from "@/lib/team/invite-email";
+import { requireAccounts } from "@/data/auth";
+import { getInviteDrafts, getTeamPerson } from "@/data/team";
 import { isUuid } from "@/lib/projects/validation";
 
 export default async function TeamPersonPage({
@@ -18,22 +16,11 @@ export default async function TeamPersonPage({
   const { profileId } = await params;
   if (!isUuid(profileId)) notFound();
 
-  const viewer = await requireRole(["owner"]);
+  const viewer = await requireAccounts();
   const person = await getTeamPerson(profileId, viewer);
   if (!person) notFound();
 
-  const base = await resolveLinkBase();
-  const draft = {
-    profileId: person.id,
-    fullName: person.fullName,
-    email: person.email ?? "",
-    ...buildInviteEmail({
-      fullName: person.fullName,
-      role: person.role,
-      invitedBy: viewer.fullName,
-      origin: base.ok ? base.origin : null,
-    }),
-  };
+  const drafts = await getInviteDrafts(viewer, [person]);
 
   return (
     <div className="mx-auto max-w-6xl">
@@ -50,7 +37,12 @@ export default async function TeamPersonPage({
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         <PersonEditor
-          key={`${person.fullName} ${person.role} ${JSON.stringify(person.tabs)}`}
+          key={JSON.stringify([
+            person.fullName,
+            person.role,
+            person.jobTitle,
+            person.tabs,
+          ])}
           person={person}
           isSelf={person.id === viewer.id}
         />
@@ -58,7 +50,7 @@ export default async function TeamPersonPage({
         <div className="space-y-5">
           <AccountPanel
             person={person}
-            draft={draft}
+            draft={drafts[person.id]}
             isSelf={person.id === viewer.id}
           />
         </div>

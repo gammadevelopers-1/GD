@@ -6,7 +6,6 @@ import {
   BellRing,
   Check,
   FileText,
-  MoreHorizontal,
   Paperclip,
   Pencil,
   Plus,
@@ -31,6 +30,7 @@ import {
   pickCompanyFiles,
   sendAll,
 } from "@/components/admin/company/send-files";
+import { RowActions } from "@/components/admin/row-actions";
 import {
   Choose,
   ConfirmDialog,
@@ -41,12 +41,6 @@ import {
 import { Problem } from "@/components/admin/sales/parts";
 import { Button } from "@/components/ui/button";
 import { DialogFooter } from "@/components/ui/dialog";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { toast } from "@/components/ui/sonner";
 import { Spinner } from "@/components/ui/spinner";
@@ -277,56 +271,41 @@ function PaymentRow({
             Paid
           </Button>
         )}
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              type="button"
-              variant="outline"
-              size="icon"
-              disabled={busy}
-              aria-label={`Options for ${payment.title}`}
-              className="text-muted-foreground size-10 md:size-8"
-            >
-              {busy ? <Spinner /> : <MoreHorizontal />}
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="min-w-40">
-            {paidAt ? (
-              <DropdownMenuItem
-                onSelect={() =>
-                  run(() => markPaid(payment.id, false), "Back to waiting")
-                }
-              >
-                <Undo2 />
-                Not paid yet
-              </DropdownMenuItem>
-            ) : (
-              <>
-                <DropdownMenuItem
-                  onSelect={() =>
-                    run(() => remindPayment(payment.id), "Reminder sent")
-                  }
-                >
-                  <BellRing />
-                  Remind again
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  onSelect={() => onBox({ kind: "form", payment })}
-                >
-                  <Pencil />
-                  Edit
-                </DropdownMenuItem>
-              </>
-            )}
-            <DropdownMenuItem
-              variant="destructive"
-              onSelect={() => onBox({ kind: "delete", payment })}
-            >
-              <Trash2 />
-              Delete
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <RowActions
+          name={payment.title}
+          keep={0}
+          busy={busy}
+          actions={[
+            ...(paidAt
+              ? [
+                  {
+                    label: "Not paid yet",
+                    icon: Undo2,
+                    run: () =>
+                      run(() => markPaid(payment.id, false), "Back to waiting"),
+                  },
+                ]
+              : [
+                  {
+                    label: "Remind again",
+                    icon: BellRing,
+                    run: () =>
+                      run(() => remindPayment(payment.id), "Reminder sent"),
+                  },
+                  {
+                    label: "Edit",
+                    icon: Pencil,
+                    run: () => onBox({ kind: "form" as const, payment }),
+                  },
+                ]),
+            {
+              label: "Delete",
+              icon: Trash2,
+              danger: true,
+              run: () => onBox({ kind: "delete", payment }),
+            },
+          ]}
+        />
       </div>
     </li>
   );

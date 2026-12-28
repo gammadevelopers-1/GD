@@ -5,7 +5,6 @@ import {
   CalendarClock,
   CalendarPlus,
   ChevronDown,
-  MoreHorizontal,
   Pencil,
   Plus,
   Repeat,
@@ -14,6 +13,7 @@ import {
 } from "lucide-react";
 
 import { useCanChange, useTab, WriteOnly } from "@/components/admin/can-change";
+import { RowActions } from "@/components/admin/row-actions";
 import { moveStep, removeStep, saveStep } from "@/app/(admin)/sales/actions";
 import { ask } from "@/components/admin/sales/ask";
 import {
@@ -39,12 +39,6 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import {
   Popover,
@@ -371,72 +365,78 @@ export function StepRow({
         onCheckedChange={() => (done ? reopen() : finish())}
         className="mt-0.5"
       />
-      <div className="min-w-0 flex-1">
-        <div className="text-sm leading-5">
-          <StepTitle step={step} done={done} />
-        </div>
-        <StepMeta step={step} today={today} showPerson={showPerson} />
-      </div>
-      <WriteOnly>
-        {done ? null : step.kind === "send" ? (
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="-my-0.5 bg-white"
-            onClick={() => ask({ kind: "send", step })}
-          >
-            Send
-          </Button>
-        ) : step.kind === "rebook" && calendar.change ? (
-          <Button
-            asChild
-            variant="outline"
-            size="sm"
-            className="-my-0.5 bg-white"
-          >
-            <HoverLink href={`/sales/calendar?person=${step.personId}`}>
-              New time
-            </HoverLink>
-          </Button>
-        ) : null}
-        {done ? null : (
-          <MoveDay step={step} today={today} disabled={pending} onMove={move} />
+      <div
+        className={cn(
+          "flex min-w-0 flex-1 gap-x-3 gap-y-2",
+          // On the page of a lead the panel is narrow, so the buttons go below.
+          !showPerson && "flex-col",
         )}
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              type="button"
-              aria-label={`Options for ${step.title}`}
-              className="-my-1 -ml-2"
-            >
-              <MoreHorizontal />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem onSelect={() => setEditing(true)}>
-              <Pencil />
-              Edit
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              variant="destructive"
-              onSelect={() =>
-                save(() => removeStep(step.id), {
-                  notice: follow
-                    ? "Follow ups stopped"
-                    : `${labelOf(step)} deleted`,
-                  loud: true,
-                })
-              }
-            >
-              <Trash2 />
-              {follow && !done ? "Stop follow ups" : "Delete"}
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </WriteOnly>
+      >
+        <div className="min-w-0 flex-1">
+          <div className="text-sm leading-5">
+            <StepTitle step={step} done={done} />
+          </div>
+          <StepMeta step={step} today={today} showPerson={showPerson} />
+        </div>
+        <WriteOnly>
+          <div
+            className={cn(
+              "flex shrink-0 items-center gap-1.5 self-start",
+              showPerson && "-my-1",
+            )}
+          >
+            {done ? null : step.kind === "send" ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-10 bg-white md:h-8"
+                onClick={() => ask({ kind: "send", step })}
+              >
+                Send
+              </Button>
+            ) : step.kind === "rebook" && calendar.change ? (
+              <Button
+                asChild
+                variant="outline"
+                size="sm"
+                className="h-10 bg-white md:h-8"
+              >
+                <HoverLink href={`/sales/calendar?person=${step.personId}`}>
+                  New time
+                </HoverLink>
+              </Button>
+            ) : null}
+            {done ? null : (
+              <MoveDay
+                step={step}
+                today={today}
+                disabled={pending}
+                onMove={move}
+              />
+            )}
+            <RowActions
+              name={step.title}
+              keep={showPerson ? 0 : 2}
+              actions={[
+                { label: "Edit", icon: Pencil, run: () => setEditing(true) },
+                {
+                  label: follow && !done ? "Stop follow ups" : "Delete",
+                  icon: Trash2,
+                  danger: true,
+                  run: () =>
+                    save(() => removeStep(step.id), {
+                      notice: follow
+                        ? "Follow ups stopped"
+                        : `${labelOf(step)} deleted`,
+                      loud: true,
+                    }),
+                },
+              ]}
+            />
+          </div>
+        </WriteOnly>
+      </div>
       <FormDialog
         open={editing}
         onClose={() => setEditing(false)}
@@ -470,12 +470,12 @@ function MoveDay({
       <PopoverTrigger asChild>
         <Button
           type="button"
-          variant="ghost"
-          size="icon-sm"
+          variant="outline"
+          size="icon"
           disabled={disabled}
           aria-label={`Move ${step.title} to another day`}
           title="Move to another day"
-          className="-my-1"
+          className="text-muted-foreground size-10 md:size-8"
         >
           <CalendarClock />
         </Button>

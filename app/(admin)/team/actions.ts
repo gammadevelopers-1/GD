@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { requireRole } from "@/data/auth";
+import { requireAccounts } from "@/data/auth";
 import { DOCUMENTS_BUCKET } from "@/data/employees";
 import { linkBaseMessage, resolveLinkBase } from "@/lib/invites/base-url";
 import { createClient } from "@/lib/supabase/server";
@@ -18,9 +18,12 @@ import { passwordLink } from "@/lib/team/password-link";
 import { buildInviteEmail } from "@/lib/team/invite-email";
 import { withInviteLink } from "@/lib/invites/email";
 import {
+  ONE_OWNER,
   type TeamFormState,
+  type TeamRole,
   fromTeamRole,
   readTeamForm,
+  toTeamRole,
   teamFormError,
   teamFormSuccess,
   validateTeamRecord,
@@ -49,7 +52,10 @@ function refresh(profileId?: string) {
   revalidatePath("/team");
   revalidatePath("/employees");
   revalidatePath("/attendance");
-  if (profileId) revalidatePath(`/team/${profileId}`);
+  if (profileId) {
+    revalidatePath(`/team/${profileId}`);
+    revalidatePath(`/employees/${profileId}`);
+  }
 }
 
 function joinNames(names: string[]) {
@@ -134,9 +140,12 @@ async function addressIsTaken(email: string) {
   return null;
 }
 
-function readAccess(formData: FormData) {
+function readAccess(role: TeamRole, formData: FormData) {
   try {
-    return readTabAccess(JSON.parse(String(formData.get("access") ?? "{}")));
+    return readTabAccess(
+      role,
+      JSON.parse(String(formData.get("access") ?? "{}")),
+    );
   } catch {
     return {};
   }
@@ -145,7 +154,7 @@ function readAccess(formData: FormData) {
 export async function createTeamMember(
   formData: FormData,
 ): Promise<CreateTeamState> {
-  const viewer = await requireRole(["owner"]);
+  const viewer = await requireAccounts();
   const values = readTeamForm(formData);
   const { errors, parsed } = validateTeamRecord(values);
 
@@ -161,6 +170,9 @@ export async function createTeamMember(
     );
   }
 
+  if (parsed.role === "owner")
+    return teamFormError(ONE_OWNER, { role: ONE_OWNER }, values);
+
   const taken = await addressIsTaken(parsed.email);
   if (taken) return teamFormError(taken, { email: taken }, values);
 
@@ -168,7 +180,8 @@ export async function createTeamMember(
   const created = await createInternalAuthUser({
     email: parsed.email,
     fullName: parsed.fullName,
-    role: access.role,
+    // An Admin starts as a member, so nobody is a Super Admin even for a moment.
+    role: parsed.role === "admin" ? "member" : access.role,
     password: generatePassword(),
   });
 
@@ -206,7 +219,8 @@ export async function createTeamMember(
       email: parsed.email,
       role: access.role,
       member_type: access.memberType,
-      tab_access: readAccess(formData),
+      job_title: parsed.jobTitle,
+      tab_access: readAccess(parsed.role, formData),
       created_by: viewer.id,
     })
     .eq("id", created.id)
@@ -248,7 +262,7 @@ export async function updateTeamMember(
   profileId: string,
   formData: FormData,
 ): Promise<TeamFormState> {
-  const viewer = await requireRole(["owner"]);
+  const viewer = await requireAccounts();
   if (!isUuid(profileId)) return teamFormError("That person was not found.");
 
   const values = readTeamForm(formData);
@@ -261,7 +275,7 @@ export async function updateTeamMember(
   const supabase = await createClient();
   const { data: current } = await supabase
     .from("app_profiles")
-    .select("id, email, role")
+    .select("id, email, role, member_type")
     .eq("id", profileId)
     .maybeSingle();
 
@@ -273,7 +287,10 @@ export async function updateTeamMember(
   }
 
   const access = fromTeamRole(parsed.role);
-  if (profileId === viewer.id && access.role !== current.role) {
+  const before = toTeamRole(current.role, current.member_type);
+  if (parsed.role === "owner" && before !== "owner")
+    return teamFormError(ONE_OWNER, { role: ONE_OWNER }, values);
+  if (profileId === viewer.id && parsed.role !== before) {
     const message = "You cannot change your own role.";
     return teamFormError(message, { role: message }, values);
   }
@@ -286,7 +303,8 @@ export async function updateTeamMember(
       display_name: null,
       role: access.role,
       member_type: access.memberType,
-      tab_access: readAccess(formData),
+      job_title: parsed.jobTitle,
+      tab_access: readAccess(parsed.role, formData),
     })
     .eq("id", profileId);
 
@@ -300,7 +318,7 @@ export async function sendInvite(
   _state: InviteState,
   formData: FormData,
 ): Promise<InviteState> {
-  await requireRole(["owner"]);
+  await requireAccounts();
   const profileId = String(formData.get("profileId") ?? "");
   const subject = String(formData.get("subject") ?? "").trim();
   const body = String(formData.get("body") ?? "").trim();
@@ -377,7 +395,7 @@ export async function sendInvite(
 }
 
 export async function setTeamMemberArchived(formData: FormData) {
-  const viewer = await requireRole(["owner"]);
+  const viewer = await requireAccounts();
   const profileId = String(formData.get("profileId") ?? "");
   const archived = String(formData.get("archived") ?? "") === "1";
   if (!isUuid(profileId) || profileId === viewer.id) return;
@@ -402,7 +420,7 @@ export async function deleteTeamMember(
   _state: SimpleFormState,
   formData: FormData,
 ): Promise<SimpleFormState> {
-  const viewer = await requireRole(["owner"]);
+  const viewer = await requireAccounts();
   const profileId = String(formData.get("profileId") ?? "");
 
   if (!isUuid(profileId)) return formError("That person was not found.");
@@ -426,6 +444,6 @@ export async function deleteTeamMember(
 
   if (adminConfigured()) await deleteAuthUser(profileId);
 
-  revalidatePath("/team");
-  redirect("/team");
+  refresh();
+  redirect(formData.get("back") === "/employees" ? "/employees" : "/team");
 }

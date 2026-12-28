@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 
 import type { ActionResult } from "@/app/(admin)/tasks/actions";
-import { requireRole } from "@/data/auth";
+import { requireTab } from "@/data/auth";
 import { searchConfidential } from "@/data/office";
 import { isUuid } from "@/lib/projects/validation";
 import { createClient } from "@/lib/supabase/server";
@@ -17,7 +17,7 @@ const reason = (error: { code: string; message: string }, other: string) =>
 export async function openConfidential(
   id: string,
 ): Promise<ActionResult<{ value: string }>> {
-  await requireRole(["owner"]);
+  await requireTab("confidential");
   if (!isUuid(id)) return fail("That was not found.");
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("app_confidential_open", {
@@ -33,7 +33,7 @@ export async function saveConfidential(
   id: string | null,
   input: { title: string; tags: string[]; value: string | null },
 ): Promise<ActionResult> {
-  await requireRole(["owner"]);
+  await requireTab("confidential");
   if (id !== null && !isUuid(id)) return fail("That was not found.");
   const supabase = await createClient();
   const { error } = await supabase.rpc("app_confidential_save", {
@@ -48,7 +48,7 @@ export async function saveConfidential(
 }
 
 export async function deleteConfidential(id: string): Promise<ActionResult> {
-  await requireRole(["owner"]);
+  await requireTab("confidential");
   if (!isUuid(id)) return fail("That was not found.");
   const supabase = await createClient();
   const { data, error } = await supabase
@@ -63,7 +63,7 @@ export async function deleteConfidential(id: string): Promise<ActionResult> {
 
 // A null old name adds a new tag.
 async function saveTag(old: string | null, name: string) {
-  await requireRole(["owner"]);
+  await requireTab("confidential");
   const supabase = await createClient();
   const { error } = await supabase.rpc("app_confidential_tag_save", {
     old_name: old,
@@ -88,7 +88,7 @@ export async function renameConfidentialTag(
 export async function deleteConfidentialTag(
   tag: string,
 ): Promise<ActionResult> {
-  await requireRole(["owner"]);
+  await requireTab("confidential");
   const supabase = await createClient();
   const { error } = await supabase.rpc("app_confidential_tag_delete", {
     tag: String(tag),
@@ -102,7 +102,7 @@ export async function deleteConfidentialTag(
 export async function findInValues(
   text: string,
 ): Promise<ActionResult<{ ids: string[] }>> {
-  await requireRole(["owner"]);
+  await requireTab("confidential");
   const query = String(text ?? "")
     .trim()
     .slice(0, 80);

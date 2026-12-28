@@ -2,32 +2,16 @@
 
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import {
-  Check,
-  Code2,
-  Copy,
   Download,
-  FileText,
   ImagePlus,
-  Link2,
   Lock,
-  Palette,
-  Pencil,
   Plus,
-  Presentation,
   Search,
-  Sheet,
-  Type,
   Upload,
-  Video,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
 
-import {
-  addWorkFiles,
-  removeWorkFile,
-  startWorkFileUpload,
-} from "@/app/(admin)/tasks/actions";
 import {
   FileIcon,
   ImageViewer,
@@ -37,19 +21,20 @@ import { useCanChange } from "@/components/admin/can-change";
 import { TagChip } from "@/components/admin/company/tags";
 import { ConfirmDialog } from "@/components/admin/sales/controls";
 import { Face } from "@/components/admin/work/face";
+import {
+  AddLink,
+  HOVER_TOOL,
+  LinkRows,
+  useLinks,
+} from "@/components/admin/work/link-box";
 import { KeyList } from "@/components/admin/work/project-keys";
+import { resourceStore } from "@/components/admin/work/resource-store";
 import { Button } from "@/components/ui/button";
 import {
   InputGroup,
   InputGroupAddon,
-  InputGroupButton,
   InputGroupInput,
 } from "@/components/ui/input-group";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
 import {
   fileKind,
   fileSize,
@@ -68,20 +53,15 @@ import {
   isKind,
   opensInBrowser,
   resourceUrl,
-  withNewLinks,
   type LinkChange,
-  type LinkKind,
-  type NewLink,
   type ResourceHome,
   type ResourceKind,
   type TaskFile,
   type TaskKey,
 } from "@/lib/work/resources";
-import { linkList, safeHref } from "@/lib/work/tasks";
+import { linkList } from "@/lib/work/tasks";
 
 type Upload = PickedFile & { sent: number };
-
-type LinkItem = { value: string; video: boolean; title: string };
 
 const dayFormat = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
@@ -94,19 +74,6 @@ const stampFormat = new Intl.DateTimeFormat("en-GB", {
   hour: "2-digit",
   minute: "2-digit",
 });
-
-const LINK_ICON: Record<LinkKind, typeof Link2> = {
-  video: Video,
-  doc: FileText,
-  sheet: Sheet,
-  slides: Presentation,
-  design: Palette,
-  code: Code2,
-  link: Link2,
-};
-
-const HOVER_TOOL =
-  "opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100";
 
 const hasFiles = (event: React.DragEvent) =>
   event.dataTransfer.types.includes("Files");
@@ -127,13 +94,6 @@ function nameScreenshot(file: File) {
     .format(new Date())
     .replace(/[,:]/g, (c) => (c === ":" ? "." : ""));
   return new File([file], `Screenshot ${stamp}.${ext}`, { type: file.type });
-}
-
-// Each line is a link; a line with links and words keeps just the links.
-function linksIn(text: string) {
-  return linkList(text).flatMap(
-    (line) => line.match(/https?:\/\/\S+/gi) ?? [line],
-  );
 }
 
 const NO_FILES: TaskFile[] = [];
@@ -180,13 +140,20 @@ export function TaskResources({
   const [removingNow, setRemovingNow] = useState(false);
   const [addingKey, setAddingKey] = useState(false);
   const [picker, setPicker] = useState<HTMLInputElement | null>(null);
-  const [newLink, setNewLink] = useState<NewLink>({ url: "", title: "" });
   // View-only people can open everything here but add or remove nothing.
   const canChange = useCanChange();
-  const [askTitle, setAskTitle] = useState(0);
   const [typed, setSearch] = useState("");
   const [picked, setPicked] = useState<ResourceKind | null>(null);
   const search = find ?? typed;
+  const store = resourceStore(home);
+  const box = useLinks({
+    videoUrl,
+    links,
+    linkTitles,
+    onLinks,
+    hasVideo: home.kind === "task",
+  });
+  const { items, takeLinks } = box;
   const section = useRef<HTMLElement>(null);
 
   if (seenFiles !== initialFiles) {
@@ -254,10 +221,12 @@ export function TaskResources({
     const done: ChatFile[] = [];
     await Promise.all(
       picked.map(async (item) => {
-        const start = await startWorkFileUpload(home, {
-          name: item.file.name,
-          size: item.file.size,
-        }).catch(() => null);
+        const start = await store
+          .start({
+            name: item.file.name,
+            size: item.file.size,
+          })
+          .catch(() => null);
         if (!start?.ok) {
           toast.error(
             start?.error ?? `${item.file.name} did not upload. Try again.`,
@@ -294,7 +263,7 @@ export function TaskResources({
     );
 
     if (done.length) {
-      const result = await addWorkFiles(home, done).catch(() => null);
+      const result = await store.add(done).catch(() => null);
       if (!result?.ok)
         toast.error(result?.error ?? "The files were not added. Try again.");
       else {
@@ -312,11 +281,6 @@ export function TaskResources({
     for (const item of picked) URL.revokeObjectURL(item.url);
   }
 
-  const items: LinkItem[] = [
-    ...(videoUrl.trim() ? [{ value: videoUrl.trim(), video: true }] : []),
-    ...linkList(links).map((value) => ({ value, video: false })),
-  ].map((item) => ({ ...item, title: linkTitles[item.value] ?? "" }));
-
   const shownLinks = items.filter((item) =>
     matches(item.title, item.value, describeLink(item.value).label),
   );
@@ -327,73 +291,15 @@ export function TaskResources({
     (showsLinks ? shownLinks.length : 0) +
     (showsKeys ? (shownKeys?.length ?? 0) : 0);
 
-  // The first video link becomes the task's video; the rest go in the links.
-  function addLinks(entries: NewLink[]) {
-    const next = withNewLinks(
-      { videoUrl, links, linkTitles },
-      entries,
-      home.kind === "task",
-    );
-    if (!next) return false;
-    onLinks(next);
-    return true;
-  }
-
-  function removeLink(item: LinkItem) {
-    const titles = { ...linkTitles };
-    delete titles[item.value];
-    onLinks(
-      item.video
-        ? { videoUrl: "", linkTitles: titles }
-        : {
-            links: linkList(links)
-              .filter((value) => value !== item.value)
-              .join("\n"),
-            linkTitles: titles,
-          },
-    );
-  }
-
-  function renameLink(item: LinkItem, title: string) {
-    const words = title.replace(/\s+/g, " ").trim().slice(0, 120);
-    if (words === item.title) return;
-    const titles = { ...linkTitles };
-    if (words) titles[item.value] = words;
-    else delete titles[item.value];
-    onLinks({ linkTitles: titles });
-  }
-
-  // One link waits in the box for its title; several are added at once.
-  function takeLinks(text: string) {
-    const found = [...new Set(linksIn(text))].filter((item) => safeHref(item));
-    if (!found.length) return 0;
-    if (found.length === 1) {
-      if (items.some((item) => item.value === found[0])) {
-        toast("That link is already here");
-        return 1;
-      }
-      // A link already waiting in the box is added first, with its title.
-      const waiting = newLink.url.trim();
-      if (waiting && safeHref(waiting) && waiting !== found[0])
-        addLinks([{ url: waiting, title: newLink.title }]);
-      setNewLink({ url: found[0], title: "" });
-      setAskTitle((count) => count + 1);
-      return 1;
-    }
-    if (addLinks(found.map((url) => ({ url, title: "" }))))
-      toast.success(`${found.length} links added`);
-    return found.length;
-  }
-
   // Paste anywhere on the task: files and screenshots land here; a link pasted
   // outside a text box is added to the links. The chat keeps its own pastes.
   const onPaste = useEffectEvent((event: ClipboardEvent) => {
     if (!canChange || event.defaultPrevented || !event.clipboardData) return;
     const target = event.target instanceof Element ? event.target : null;
-    const box = target?.closest(
+    const room = target?.closest(
       "[data-chat-room], [role='dialog'], [role='alertdialog']",
     );
-    if (box && !box.contains(section.current)) return;
+    if (room && !room.contains(section.current)) return;
     const pasted = [...event.clipboardData.files];
     if (pasted.length) {
       event.preventDefault();
@@ -413,7 +319,8 @@ export function TaskResources({
   function confirmRemove() {
     if (!removing) return;
     setRemovingNow(true);
-    removeWorkFile(home, removing.id)
+    store
+      .remove(removing.id)
       .then((result) => {
         setRemovingNow(false);
         if (!result.ok) {
@@ -741,32 +648,16 @@ export function TaskResources({
           >
             <h3 className="text-muted-foreground text-xs font-medium">Links</h3>
             {items.length ? (
-              <ul className="-mx-2">
-                {shownLinks.map((item) => (
-                  <LinkRow
-                    key={`${item.video}-${item.value}`}
-                    item={item}
-                    canChange={canChange}
-                    onRename={(title) => renameLink(item, title)}
-                    onRemove={() => removeLink(item)}
-                  />
-                ))}
-              </ul>
+              <LinkRows
+                box={box}
+                items={shownLinks}
+                canChange={canChange}
+                className="-mx-2"
+              />
             ) : !canChange ? (
               <p className="text-muted-foreground text-xs">No links yet.</p>
             ) : null}
-            {canChange && !words ? (
-              <AddLink
-                value={newLink}
-                onChange={setNewLink}
-                askTitle={askTitle}
-                onPasteLinks={takeLinks}
-                onAdd={(entry) => {
-                  addLinks([entry]);
-                  setNewLink({ url: "", title: "" });
-                }}
-              />
-            ) : null}
+            {canChange && !words ? <AddLink box={box} /> : null}
           </section>
 
           {/* Keys */}
@@ -852,281 +743,5 @@ function Progress({ sent, size }: { sent: number; size: number }) {
         style={{ width: `${percent}%` }}
       />
     </span>
-  );
-}
-
-function LinkRow({
-  item,
-  canChange,
-  onRename,
-  onRemove,
-}: {
-  item: LinkItem;
-  canChange: boolean;
-  onRename: (title: string) => void;
-  onRemove: () => void;
-}) {
-  const [copied, setCopied] = useState(false);
-  const [editing, setEditing] = useState(false);
-  const [title, setTitle] = useState(item.title);
-  const href = safeHref(item.value);
-  const about = describeLink(item.value);
-  const Icon = item.video ? Video : LINK_ICON[about.kind];
-  const name = item.title || about.label;
-
-  function startEditing() {
-    setTitle(item.title);
-    setEditing(true);
-  }
-
-  function finish(save: boolean) {
-    if (save) onRename(title);
-    setEditing(false);
-  }
-
-  return (
-    <li className="group hover:bg-background/70 flex items-center gap-2.5 rounded-lg px-2 py-1.5">
-      {about.brand ? (
-        <span
-          className="grid size-7 shrink-0 place-items-center rounded-md"
-          style={{ backgroundColor: `${about.brand.color}1a` }}
-        >
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={about.brand.logo}
-            alt=""
-            className="size-4"
-            draggable={false}
-          />
-        </span>
-      ) : (
-        <span className="text-muted-foreground grid size-7 shrink-0 place-items-center rounded-md bg-white">
-          <Icon className="size-3.5" />
-        </span>
-      )}
-      {editing ? (
-        <input
-          autoFocus
-          aria-label="Link title"
-          value={title}
-          maxLength={120}
-          placeholder={about.label}
-          onChange={(event) => setTitle(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === "Enter") {
-              event.preventDefault();
-              finish(true);
-            }
-            if (event.key === "Escape") finish(false);
-          }}
-          // Leaving for another app keeps the box open; leaving within the page saves.
-          onBlur={() => {
-            if (document.hasFocus()) finish(true);
-          }}
-          className="border-input focus-visible:border-ring focus-visible:ring-ring/50 h-7 min-w-0 flex-1 rounded-md border bg-white px-2 text-[13px] outline-none focus-visible:ring-[3px]"
-        />
-      ) : href ? (
-        <a
-          href={href}
-          target="_blank"
-          rel="noopener noreferrer"
-          title={href}
-          className="flex min-w-0 flex-1 items-baseline gap-2 text-[13px]"
-        >
-          <span className="min-w-0 truncate font-medium hover:underline">
-            {name}
-          </span>
-          {item.title ? (
-            <span className="text-muted-foreground shrink-0 text-xs">
-              {about.label}
-            </span>
-          ) : (
-            <>
-              {item.video && about.kind !== "video" ? (
-                <span className="text-muted-foreground shrink-0 text-[11px]">
-                  Video
-                </span>
-              ) : null}
-              <span className="text-muted-foreground min-w-0 truncate text-xs">
-                {about.rest || href.replace(/^https?:\/\//, "")}
-              </span>
-            </>
-          )}
-        </a>
-      ) : (
-        <span className="min-w-0 flex-1 truncate text-[13px]">
-          {item.title || item.value}
-        </span>
-      )}
-      {!editing && canChange ? (
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              type="button"
-              variant="outline"
-              size="icon-xs"
-              aria-label={`Rename ${name}`}
-              className={HOVER_TOOL}
-              onClick={startEditing}
-            >
-              <Pencil />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>
-            {item.title ? "Rename" : "Give it a title"}
-          </TooltipContent>
-        </Tooltip>
-      ) : null}
-      {href && !editing ? (
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              type="button"
-              variant="outline"
-              size="icon-xs"
-              aria-label={`Copy ${name} link`}
-              className={HOVER_TOOL}
-              onClick={() =>
-                navigator.clipboard
-                  .writeText(href)
-                  .then(() => {
-                    setCopied(true);
-                    window.setTimeout(() => setCopied(false), 1500);
-                  })
-                  .catch(() => toast.error("Could not copy the link"))
-              }
-            >
-              {copied ? <Check className="text-gd-green" /> : <Copy />}
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>Copy link</TooltipContent>
-        </Tooltip>
-      ) : null}
-      {!editing && canChange ? (
-        <Button
-          type="button"
-          variant="outline"
-          size="icon-xs"
-          aria-label={`Remove ${name}`}
-          className={HOVER_TOOL}
-          onClick={onRemove}
-        >
-          <X />
-        </Button>
-      ) : null}
-    </li>
-  );
-}
-
-// Paste a link, then give it a title. Enter adds it; the title can be left empty.
-function AddLink({
-  value,
-  onChange,
-  askTitle,
-  onPasteLinks,
-  onAdd,
-}: {
-  value: NewLink;
-  onChange: (value: NewLink) => void;
-  askTitle: number;
-  onPasteLinks: (text: string) => number;
-  onAdd: (entry: NewLink) => void;
-}) {
-  const box = useRef<HTMLDivElement>(null);
-  const titleBox = useRef<HTMLInputElement>(null);
-  const url = value.url.trim();
-  const ready = Boolean(url && safeHref(url) && linksIn(url).length === 1);
-  const about = ready ? describeLink(url) : null;
-
-  useEffect(() => {
-    if (askTitle) titleBox.current?.focus();
-  }, [askTitle]);
-
-  const add = () => {
-    if (!ready) return;
-    onAdd({ url: linksIn(url)[0], title: value.title });
-  };
-  const clear = () => onChange({ url: "", title: "" });
-
-  return (
-    <div
-      ref={box}
-      className="space-y-1.5"
-      onBlur={(event) => {
-        // Clicking elsewhere on the page adds what is in the box; going to
-        // another app (to copy a title) leaves it waiting.
-        if (box.current?.contains(event.relatedTarget as Node | null)) return;
-        if (!document.hasFocus()) return;
-        if (ready) add();
-      }}
-    >
-      <InputGroup className="h-9 bg-white md:h-8">
-        <InputGroupAddon>
-          <Plus />
-        </InputGroupAddon>
-        <InputGroupInput
-          aria-label="Add a link"
-          value={value.url}
-          maxLength={2000}
-          placeholder="Paste any link: Kutshot, Notion, Google Docs, Figma…"
-          onChange={(event) => onChange({ ...value, url: event.target.value })}
-          onKeyDown={(event) => {
-            if (event.key === "Escape") clear();
-            if (event.key !== "Enter") return;
-            event.preventDefault();
-            if (ready) titleBox.current?.focus();
-            else if (onPasteLinks(value.url) > 1)
-              onChange({ url: "", title: "" });
-          }}
-          onPaste={(event) => {
-            // Into an empty box: one link waits for its title, several are added.
-            const pasted = event.clipboardData.getData("text");
-            if (url || !pasted.trim()) return;
-            if (onPasteLinks(pasted)) event.preventDefault();
-          }}
-        />
-        {url ? (
-          <InputGroupAddon align="inline-end">
-            <InputGroupButton size="icon-xs" aria-label="Clear" onClick={clear}>
-              <X />
-            </InputGroupButton>
-          </InputGroupAddon>
-        ) : null}
-      </InputGroup>
-      {ready ? (
-        <InputGroup className="h-9 bg-white md:h-8">
-          <InputGroupAddon>
-            <Type />
-          </InputGroupAddon>
-          <InputGroupInput
-            ref={titleBox}
-            aria-label="Link title"
-            value={value.title}
-            maxLength={120}
-            placeholder={`Give it a title, like "Login bug walkthrough" (optional)`}
-            onChange={(event) =>
-              onChange({ ...value, title: event.target.value })
-            }
-            onKeyDown={(event) => {
-              if (event.key === "Escape") clear();
-              if (event.key === "Enter") {
-                event.preventDefault();
-                add();
-              }
-            }}
-          />
-          <InputGroupAddon align="inline-end">
-            {about ? (
-              <span className="text-muted-foreground hidden text-xs sm:inline">
-                {about.label}
-              </span>
-            ) : null}
-            <InputGroupButton variant="default" size="xs" onClick={add}>
-              Add
-            </InputGroupButton>
-          </InputGroupAddon>
-        </InputGroup>
-      ) : null}
-    </div>
   );
 }

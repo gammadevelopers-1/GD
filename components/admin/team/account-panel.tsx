@@ -20,10 +20,12 @@ export function AccountPanel({
   person,
   draft,
   isSelf,
+  back,
 }: {
   person: TeamPerson;
   draft: InviteDraft;
   isSelf: boolean;
+  back?: "/team" | "/employees";
 }) {
   const [inviting, setInviting] = useState(false);
   const [switching, startSwitching] = useTransition();
@@ -110,6 +112,7 @@ export function AccountPanel({
         open={confirming}
         onClose={() => setConfirming(false)}
         member={person}
+        back={back}
       />
 
       <Modal

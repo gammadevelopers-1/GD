@@ -3,12 +3,17 @@ import { BackLink } from "@/components/admin/back-link";
 import { PersonMonthView } from "@/components/admin/attendance/person-month";
 import { EmployeeFiles } from "@/components/admin/employees/files";
 import { EmployeeForm } from "@/components/admin/employees/employee-form";
-import { HoverLink } from "@/components/admin/link-wait";
-import { Face } from "@/components/admin/team/team-list";
-import { Button } from "@/components/ui/button";
+import {
+  PersonTabs,
+  type PersonTab,
+} from "@/components/admin/employees/person-tabs";
+import { AccountPanel } from "@/components/admin/team/account-panel";
+import { PersonEditor } from "@/components/admin/team/person-editor";
+import { Face, StateBadge } from "@/components/admin/team/team-list";
 import { getPeopleSettings, getPersonMonth } from "@/data/attendance";
-import { requireRole } from "@/data/auth";
+import { requireTab } from "@/data/auth";
 import { getEmployee, type EmployeeDetail } from "@/data/employees";
+import { getInviteDrafts, getTeamPerson } from "@/data/team";
 import { ordinal, readMonth, shiftMonth } from "@/lib/attendance/days";
 import { isUuid } from "@/lib/projects/validation";
 import { ROLE_LABELS } from "@/lib/team/records";
@@ -32,19 +37,92 @@ export default async function EmployeePage({
   searchParams,
 }: {
   params: Promise<{ profileId: string }>;
-  searchParams: Promise<{ month?: string }>;
+  searchParams: Promise<{ month?: string; tab?: string }>;
 }) {
   const { profileId } = await params;
   if (!isUuid(profileId)) notFound();
-  const viewer = await requireRole(["owner"]);
+  const viewer = await requireTab("employees");
+  const query = await searchParams;
   const today = todayDay();
-  const month = readMonth((await searchParams).month, today);
-  const [employee, settings, attendance] = await Promise.all([
+  const month = readMonth(query.month, today);
+  const [employee, settings, attendance, account] = await Promise.all([
     getEmployee(profileId, viewer),
     getPeopleSettings(),
     getPersonMonth(profileId, month),
+    viewer.superAdmin ? getTeamPerson(profileId, viewer) : null,
   ]);
   if (!employee) notFound();
+  const path = `/employees/${employee.id}`;
+
+  const tabs: PersonTab[] = [
+    {
+      key: "details",
+      label: "Details",
+      content: (
+        <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+          <EmployeeForm
+            key={JSON.stringify([
+              employee.record,
+              employee.keepsAttendance,
+              employee.workDays,
+              settings.workDays,
+            ])}
+            employee={employee}
+            usualLeaves={settings.leavesPerYear}
+            teamDays={settings.workDays}
+          />
+          <EmployeeFiles
+            profileId={employee.id}
+            files={employee.files}
+            months={salaryMonths(employee, today)}
+            salaryDate={settings.salaryDay ? ordinal(settings.salaryDay) : null}
+          />
+        </div>
+      ),
+    },
+  ];
+  if (attendance)
+    tabs.push({
+      key: "attendance",
+      label: "Attendance",
+      content: (
+        <PersonMonthView
+          path={path}
+          month={month}
+          today={today}
+          record={attendance}
+        />
+      ),
+    });
+  if (account) {
+    const drafts = await getInviteDrafts(viewer, [account]);
+    const isSelf = account.id === viewer.id;
+    tabs.push({
+      key: "access",
+      label: "Role and access",
+      content: (
+        <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+          <PersonEditor
+            key={JSON.stringify([
+              account.fullName,
+              account.role,
+              account.jobTitle,
+              account.tabs,
+            ])}
+            person={account}
+            isSelf={isSelf}
+          />
+          <AccountPanel
+            person={account}
+            draft={drafts[account.id]}
+            isSelf={isSelf}
+            back="/employees"
+          />
+        </div>
+      ),
+    });
+  }
+  const asked = query.tab ?? (query.month ? "attendance" : "details");
 
   return (
     <div className="mx-auto max-w-6xl">
@@ -52,56 +130,26 @@ export default async function EmployeePage({
         Employees
       </BackLink>
 
-      <div className="mb-6 flex flex-wrap items-center gap-x-3.5 gap-y-3">
+      <div className="mb-5 flex flex-wrap items-center gap-x-3.5 gap-y-3">
         <Face member={employee} className="size-12" />
         <div className="min-w-0 flex-1">
           <h1 className="font-display truncate text-2xl leading-8 font-semibold tracking-[-0.035em]">
             {employee.fullName}
           </h1>
           <p className="text-muted-foreground truncate text-[13px]">
-            {[ROLE_LABELS[employee.role], employee.email]
+            {[employee.jobTitle, ROLE_LABELS[employee.role], employee.email]
               .filter(Boolean)
               .join(", ")}
           </p>
         </div>
-        <Button asChild variant="outline" className="h-10 md:h-8">
-          <HoverLink href={`/team/${employee.id}`} mark={false}>
-            Account and access
-          </HoverLink>
-        </Button>
+        <StateBadge state={employee.state} />
       </div>
 
-      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-        <EmployeeForm
-          key={JSON.stringify([
-            employee.record,
-            employee.keepsAttendance,
-            employee.workDays,
-            settings.workDays,
-          ])}
-          employee={employee}
-          usualLeaves={settings.leavesPerYear}
-          teamDays={settings.workDays}
-        />
-        <EmployeeFiles
-          profileId={employee.id}
-          files={employee.files}
-          months={salaryMonths(employee, today)}
-          salaryDate={settings.salaryDay ? ordinal(settings.salaryDay) : null}
-        />
-      </div>
-
-      {attendance ? (
-        <section className="mt-8">
-          <h2 className="mb-3 text-base font-semibold">Attendance</h2>
-          <PersonMonthView
-            path={`/employees/${employee.id}`}
-            month={month}
-            today={today}
-            record={attendance}
-          />
-        </section>
-      ) : null}
+      <PersonTabs
+        path={path}
+        tab={tabs.some(({ key }) => key === asked) ? asked : "details"}
+        tabs={tabs}
+      />
     </div>
   );
 }

@@ -7,7 +7,7 @@ import { HoverLink } from "@/components/admin/link-wait";
 import { PageHeading } from "@/components/admin/page-heading";
 import { HowItWorks, Score } from "@/components/admin/performance/parts";
 import { Face } from "@/components/admin/work/face";
-import { requireRole } from "@/data/auth";
+import { requireTab } from "@/data/auth";
 import { getPerformance } from "@/data/performance";
 import { FOCUS_RING, PANEL } from "@/lib/admin-ui";
 import { readMonth } from "@/lib/attendance/days";
@@ -25,7 +25,7 @@ export default async function PerformancePage({
 }: {
   searchParams: Promise<{ month?: string }>;
 }) {
-  const viewer = await requireRole(["owner"]);
+  const viewer = await requireTab("performance");
   const today = todayDay();
   const month = readMonth((await searchParams).month, today);
   const people = await getPerformance(viewer, month);

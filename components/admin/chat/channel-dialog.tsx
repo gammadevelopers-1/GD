@@ -1,8 +1,9 @@
 "use client";
 
+import { RowActions } from "@/components/admin/row-actions";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { MoreHorizontal, Pencil, Trash2 } from "lucide-react";
+import { Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { deleteChannel, saveChannel } from "@/app/(admin)/chat/actions";
@@ -17,12 +18,6 @@ import { Face } from "@/components/admin/work/face";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DialogFooter } from "@/components/ui/dialog";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import {
@@ -222,32 +217,23 @@ export function ChannelMenu({
 
   return (
     <>
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button
-            type="button"
-            variant="outline"
-            size="icon"
-            aria-label={`Options for ${channel.name}`}
-            className="size-10 md:size-8"
-          >
-            <MoreHorizontal />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="min-w-40">
-          <DropdownMenuItem onSelect={() => setOpen("edit")}>
-            <Pencil />
-            Name and people
-          </DropdownMenuItem>
-          <DropdownMenuItem
-            variant="destructive"
-            onSelect={() => setOpen("delete")}
-          >
-            <Trash2 />
-            Delete
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
+      <RowActions
+        name={channel.name}
+        keep={0}
+        actions={[
+          {
+            label: "Name and people",
+            icon: Pencil,
+            run: () => setOpen("edit"),
+          },
+          {
+            label: "Delete",
+            icon: Trash2,
+            danger: true,
+            run: () => setOpen("delete"),
+          },
+        ]}
+      />
       <ChannelDialog
         open={open === "edit"}
         onClose={close}

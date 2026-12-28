@@ -9,15 +9,7 @@ import {
   useState,
   useTransition,
 } from "react";
-import {
-  Contact,
-  Download,
-  FileUp,
-  MoreHorizontal,
-  Plus,
-  Trash2,
-  X,
-} from "lucide-react";
+import { Contact, Download, FileUp, Plus, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { useCanChange, WriteOnly } from "@/components/admin/can-change";
@@ -27,6 +19,7 @@ import {
   type BulkChange,
 } from "@/app/(admin)/sales/actions";
 import { BackLink } from "@/components/admin/back-link";
+import { RowActions } from "@/components/admin/row-actions";
 import { CsvDrop, holdFile } from "@/components/admin/sales/csv-drop";
 import { FilterBar } from "@/components/admin/sales/filter-bar";
 import {
@@ -56,12 +49,6 @@ import { useSteady } from "@/components/admin/sales/use-steady";
 import { useSave } from "@/components/admin/sales/use-save";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import {
   Table,
   TableBody,
@@ -522,26 +509,17 @@ export function LeadsScreen({
             </HoverLink>
           </Button>
         ) : null}
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              type="button"
-              variant="outline"
-              size="icon-lg"
-              aria-label="More"
-            >
-              <MoreHorizontal />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="min-w-44">
-            <DropdownMenuItem asChild>
-              <a href={`/api/sales/export?${filterParams(scoped)}`} download>
-                <Download />
-                Export CSV
-              </a>
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <RowActions
+          name={campaign.name}
+          actions={[
+            {
+              label: "Export CSV",
+              icon: Download,
+              href: `/api/sales/export?${filterParams(scoped)}`,
+              opens: "file",
+            },
+          ]}
+        />
       </SalesHeading>
 
       {leads.length || filtered ? (

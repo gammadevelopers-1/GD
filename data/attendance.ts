@@ -3,11 +3,15 @@ import "server-only";
 import { cache } from "react";
 import {
   lastDay,
+  minutesLate,
   type MarkedDay,
   type PeopleSettings,
   type Totals,
 } from "@/lib/attendance/days";
 import { createClient } from "@/lib/supabase/server";
+
+// "10:00:00" becomes "10:00".
+const toClock = (time: unknown) => (time ? String(time).slice(0, 5) : null);
 
 export const getPeopleSettings = cache(async (): Promise<PeopleSettings> => {
   const supabase = await createClient();
@@ -46,19 +50,26 @@ export async function getTotals(
         present: Number(row.present),
         off: Number(row.off),
         absent: Number(row.absent),
+        late: Number(row.late),
         workDays: (row.work_days as number[]).map(Number),
+        availableFrom: toClock(row.available_from),
       },
     ]),
   );
 }
 
-const COLUMNS = "profile_id, day, status, came_at, note";
+const COLUMNS = "profile_id, day, status, came_at, expected_at, note";
 
 function toDay(row: Record<string, unknown>): MarkedDay {
+  const status = row.status === "off" ? "off" : "present";
+  const cameAt = row.came_at ? String(row.came_at) : null;
+  const expected = toClock(row.expected_at);
   return {
     day: String(row.day),
-    status: row.status === "off" ? "off" : "present",
-    cameAt: row.came_at ? String(row.came_at) : null,
+    status,
+    cameAt,
+    expected,
+    lateBy: status === "present" ? minutesLate(cameAt, expected) : 0,
     note: row.note ? String(row.note) : null,
   };
 }

@@ -5,12 +5,14 @@ import { EmailInput } from "@/components/ui/email-input";
 import { Input } from "@/components/ui/input";
 import { INPUT } from "@/lib/admin-ui";
 import {
+  JOB_TITLE_MAX,
   NAME_MAX,
   ROLE_LABELS,
   TEAM_ROLES,
   type TeamField,
   type TeamFieldErrors,
   type TeamFormValues,
+  type TeamRole,
 } from "@/lib/team/records";
 import { cn } from "@/lib/utils";
 
@@ -38,9 +40,9 @@ export function MemberFields({
     onChange: (event: React.ChangeEvent<HTMLInputElement>) =>
       onChange(name, event.target.value),
   });
-  const roles =
-    values.role === "finance"
-      ? [...TEAM_ROLES, "finance" as const]
+  const roles: readonly TeamRole[] =
+    values.role === "finance" || values.role === "owner"
+      ? [...TEAM_ROLES, values.role]
       : TEAM_ROLES;
 
   return (
@@ -90,6 +92,17 @@ export function MemberFields({
           />
         )}
       </Field>
+      {values.role === "owner" ? null : (
+        <Field label="Job title" inside={inside} error={errors.jobTitle}>
+          <Input
+            variant="admin"
+            maxLength={JOB_TITLE_MAX}
+            autoComplete="off"
+            className="h-10 md:h-8"
+            {...field("jobTitle", "Job title")}
+          />
+        </Field>
+      )}
     </div>
   );
 }
@@ -107,9 +120,7 @@ function Field({
 }) {
   return (
     <label className="block space-y-1.5">
-      {inside ? null : (
-        <span className="text-[13px] font-medium">{label}</span>
-      )}
+      {inside ? null : <span className="text-[13px] font-medium">{label}</span>}
       {children}
       {error ? (
         <span className="text-destructive block text-[13px]">{error}</span>

@@ -8,9 +8,10 @@ import {
   canChange,
   canSee,
   GIVEN_TABS,
-  readTabAccess,
+  tabsOf,
   type TabAccess,
 } from "@/lib/team/tabs";
+import { toTeamRole } from "@/lib/team/records";
 
 export type AppRole = "owner" | "member" | "finance";
 
@@ -20,7 +21,9 @@ export type Viewer = {
   fullName: string;
   displayName: string | null;
   avatarPath: string | null;
+  // An Admin is an owner too. Only the Super Admin manages accounts.
   role: AppRole;
+  superAdmin: boolean;
   tabs: TabAccess;
   initials: string;
 };
@@ -57,6 +60,7 @@ export const getViewer = cache(async (): Promise<Viewer | null> => {
   const displayName = profile.display_name
     ? String(profile.display_name)
     : null;
+  const teamRole = toTeamRole(profile.role, profile.member_type);
 
   return {
     id: String(profile.id),
@@ -65,7 +69,8 @@ export const getViewer = cache(async (): Promise<Viewer | null> => {
     displayName,
     avatarPath: profile.avatar_path ? String(profile.avatar_path) : null,
     role: profile.role as AppRole,
-    tabs: readTabAccess(profile.tab_access ?? tabsBefore(profile)),
+    superAdmin: teamRole === "owner",
+    tabs: tabsOf(teamRole, profile.tab_access ?? tabsBefore(profile)),
     initials: (displayName ?? fullName)
       .split(/\s+/)
       .slice(0, 2)
@@ -92,6 +97,12 @@ export async function requireViewer() {
 export async function requireRole(roles: AppRole[]) {
   const viewer = await requireViewer();
   if (!roles.includes(viewer.role)) forbidden();
+  return viewer;
+}
+
+export async function requireAccounts() {
+  const viewer = await requireViewer();
+  if (!viewer.superAdmin) forbidden();
   return viewer;
 }
 

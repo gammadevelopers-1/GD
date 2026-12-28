@@ -2,7 +2,7 @@
 
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
-import { requireRole } from "@/data/auth";
+import { requireTab } from "@/data/auth";
 import { DOCUMENTS_BUCKET } from "@/data/employees";
 import { areWorkDays, type PeopleSettings } from "@/lib/attendance/days";
 import {
@@ -19,6 +19,7 @@ import {
   type EmployeeValues,
   type FileKind,
 } from "@/lib/team/employee";
+import { toTeamRole } from "@/lib/team/records";
 
 const FILE_MAX = 10 * 1024 * 1024;
 const PICTURES = ["image/png", "image/jpeg", "image/webp"];
@@ -41,15 +42,24 @@ export async function saveEmployee(
   keepsAttendance: boolean,
   workDays: number[] | null,
 ): Promise<SimpleFormState & { errors?: EmployeeErrors }> {
-  await requireRole(["owner"]);
+  await requireTab("employees");
   if (!isUuid(profileId)) return formError("That person was not found.");
-  const { errors, record } = checkEmployee(values);
+  const supabase = await createClient();
+  const { data: person } = await supabase
+    .from("app_profiles")
+    .select("role, member_type")
+    .eq("id", profileId)
+    .maybeSingle();
+  if (!person) return formError("That person was not found.");
+  const { errors, record } = checkEmployee(
+    toTeamRole(person.role, person.member_type),
+    values,
+  );
   if (Object.keys(errors).length)
     return { ...formError("Check the form."), errors };
   if (workDays && !areWorkDays(workDays))
     return formError("Choose at least one working day.");
 
-  const supabase = await createClient();
   const { error: detailsError } = await supabase
     .from("app_employment_private")
     .upsert(
@@ -64,6 +74,7 @@ export async function saveEmployee(
         leaves_per_year: record.leavesPerYear,
         keeps_attendance: Boolean(keepsAttendance),
         work_days: workDays && [...new Set(workDays)].sort(),
+        available_from: record.availableFrom,
       },
       { onConflict: "profile_id" },
     );
@@ -84,7 +95,7 @@ export async function saveEmployee(
 export async function addEmployeeFile(
   formData: FormData,
 ): Promise<SimpleFormState> {
-  const viewer = await requireRole(["owner"]);
+  const viewer = await requireTab("employees");
   const profileId = String(formData.get("profileId") ?? "");
   const kind = String(formData.get("kind") ?? "") as FileKind;
   const month = String(formData.get("month") ?? "");
@@ -149,7 +160,7 @@ export async function removeEmployeeFile(
   profileId: string,
   fileId: string,
 ): Promise<SimpleFormState> {
-  await requireRole(["owner"]);
+  await requireTab("employees");
   if (!isUuid(profileId) || !isUuid(fileId))
     return formError("That file was not found.");
   const supabase = await createClient();
@@ -166,7 +177,7 @@ export async function removeEmployeeFile(
 export async function savePeopleSettings(
   settings: PeopleSettings,
 ): Promise<SimpleFormState> {
-  await requireRole(["owner"]);
+  await requireTab("employees");
   const { leavesPerYear, salaryDay, dayStarts, dayEnds } = settings;
   const workDays = [...new Set(settings.workDays)].sort();
   const between = (value: number, low: number, high: number) =>

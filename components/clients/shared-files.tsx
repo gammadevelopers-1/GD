@@ -1,15 +1,7 @@
 "use client";
 
 import { useRef, useState, useTransition } from "react";
-import {
-  Download,
-  Files,
-  MoreHorizontal,
-  Pencil,
-  Trash2,
-  Upload,
-  X,
-} from "lucide-react";
+import { Download, Files, Pencil, Trash2, Upload, X } from "lucide-react";
 
 import {
   addClientFiles,
@@ -28,6 +20,7 @@ import {
 } from "@/components/admin/company/send-files";
 import { TagChip, TagPicker } from "@/components/admin/company/tags";
 import { EmptyState } from "@/components/admin/empty-state";
+import { RowActions } from "@/components/admin/row-actions";
 import {
   ConfirmDialog,
   FormDialog,
@@ -37,12 +30,6 @@ import { Problem } from "@/components/admin/sales/parts";
 import { Face } from "@/components/admin/work/face";
 import { Button } from "@/components/ui/button";
 import { DialogFooter } from "@/components/ui/dialog";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -368,47 +355,29 @@ function FileRow({
             {name}
           </span>
         ))}
-        <Button
-          asChild
-          variant="outline"
-          size="icon"
-          className="text-muted-foreground size-10 md:size-8"
-        >
-          <a
-            href={clientFileUrl(file, true)}
-            aria-label={`Download ${file.title}`}
-          >
-            <Download />
-          </a>
-        </Button>
-        {canChange ? (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                type="button"
-                variant="outline"
-                size="icon"
-                aria-label={`Options for ${file.title}`}
-                className="text-muted-foreground size-10 md:size-8"
-              >
-                <MoreHorizontal />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="min-w-36">
-              <DropdownMenuItem onSelect={onRename}>
-                <Pencil />
-                Edit
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                variant="destructive"
-                onSelect={() => setAsking(true)}
-              >
-                <Trash2 />
-                Delete
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        ) : null}
+        <RowActions
+          name={file.title}
+          keep={1}
+          actions={[
+            {
+              label: "Download",
+              icon: Download,
+              href: clientFileUrl(file, true),
+              opens: "file",
+            },
+            ...(canChange
+              ? [
+                  { label: "Edit", icon: Pencil, run: onRename },
+                  {
+                    label: "Delete",
+                    icon: Trash2,
+                    danger: true,
+                    run: () => setAsking(true),
+                  },
+                ]
+              : []),
+          ]}
+        />
       </div>
       <ConfirmDialog
         open={asking}

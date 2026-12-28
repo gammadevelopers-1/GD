@@ -179,7 +179,7 @@ export function PeopleList({
         question={`Remove ${leaving?.name ?? ""} from ${title}?`}
         note={
           leaving && manage?.superAdmins.includes(leaving.id)
-            ? "They stop getting alerts. A Super Admin can still open it."
+            ? "They stop getting alerts, but they can still open it."
             : "They can no longer read it or write in it. Their messages stay."
         }
         confirm="Remove"

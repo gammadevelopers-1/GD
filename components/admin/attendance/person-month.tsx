@@ -12,16 +12,18 @@ import {
   dayStatus,
   daysOf,
   isoWeekday,
+  lateText,
   TEAM_ZONE,
   WEEK_DAYS,
   type DayStatus,
 } from "@/lib/attendance/days";
 import { formatTime } from "@/lib/booking/schedule";
+import { clockLabel } from "@/lib/sales/week";
 import { cn } from "@/lib/utils";
 
 export const DAY_TONE: Record<DayStatus, Tone> = {
   present: "ok",
-  off: "warning",
+  off: "info",
   absent: "danger",
 };
 
@@ -46,17 +48,18 @@ export function PersonMonthView({
 }) {
   const days = daysOf(month);
   const marks = new Map(record.days.map((item) => [item.day, item]));
-  const { present, off, absent } = record.month;
+  const { present, late, off, absent } = record.month;
   const left = record.year.leaves - record.year.off;
   const facts = [
     { label: "Present", value: present, tone: "ok" as Tone },
-    { label: "Off", value: off, tone: "warning" as Tone },
+    { label: "Late", value: late, tone: "warning" as Tone },
+    { label: "Off", value: off, tone: "info" as Tone },
     { label: "Absent", value: absent, tone: "danger" as Tone },
   ];
 
   return (
     <>
-      <dl className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
+      <dl className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-5">
         {facts.map((fact) => (
           <div key={fact.label} className={cn(PANEL, "rounded-2xl p-4")}>
             <dt className="text-muted-foreground text-[13px]">{fact.label}</dt>
@@ -70,7 +73,7 @@ export function PersonMonthView({
             </dd>
           </div>
         ))}
-        <div className={cn(PANEL, "rounded-2xl p-4")}>
+        <div className={cn(PANEL, "rounded-2xl p-4 max-md:col-span-2")}>
           <dt className="text-muted-foreground text-[13px]">
             Leaves left in {month.slice(0, 4)}
           </dt>
@@ -89,8 +92,13 @@ export function PersonMonthView({
       </dl>
 
       <section className={cn(PANEL, "p-3 sm:p-5")}>
-        <div className="mb-3 flex justify-center">
+        <div className="mb-3 flex flex-col items-center gap-1">
           <MonthNav path={path} month={month} today={today} />
+          {record.month.availableFrom ? (
+            <p className="text-muted-foreground text-[13px] tabular-nums">
+              Available from {clockLabel(record.month.availableFrom)}
+            </p>
+          ) : null}
         </div>
         <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
           {WEEK_DAYS.map((name) => (
@@ -126,6 +134,14 @@ export function PersonMonthView({
                     Mark
                   </span>
                 ) : null}
+                {mark?.lateBy ? (
+                  <span className="block w-full text-[10px] leading-3 sm:truncate sm:text-[11px] sm:leading-4">
+                    <span className="sm:hidden">Late</span>
+                    <span className="max-sm:hidden">
+                      {lateText(mark.lateBy)} late
+                    </span>
+                  </span>
+                ) : null}
                 {mark?.note ? (
                   <span className="hidden w-full truncate text-[11px] font-normal opacity-80 sm:block">
                     {mark.note}
@@ -136,7 +152,7 @@ export function PersonMonthView({
             const look = cn(
               "flex h-14 min-w-0 flex-col items-start justify-start rounded-lg border px-1.5 py-1 text-left sm:h-20 sm:rounded-xl sm:px-2.5 sm:py-2",
               status
-                ? TONE_SOFT[DAY_TONE[status]]
+                ? TONE_SOFT[mark?.lateBy ? "warning" : DAY_TONE[status]]
                 : workDay && day <= today
                   ? "border-black/[0.07] bg-white"
                   : "text-muted-foreground border-transparent bg-black/[0.025]",

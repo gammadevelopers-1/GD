@@ -10,7 +10,6 @@ import {
   FolderOpen,
   Handshake,
   MessagesSquare,
-  MoreHorizontal,
   Pencil,
   Trash2,
 } from "lucide-react";
@@ -22,8 +21,9 @@ import {
 } from "@/components/admin/clients/meeting-dialog";
 import { PaymentsDialog } from "@/components/admin/clients/payments-dialog";
 import { UnreadCount } from "@/components/admin/nav-count";
-import { ICON_TOOL, IconTool } from "@/components/admin/icon-tool";
+import { IconTool } from "@/components/admin/icon-tool";
 import { PageAlerts } from "@/components/admin/page-alerts";
+import { RowActions } from "@/components/admin/row-actions";
 import {
   ClientDialog,
   type ClientBox,
@@ -36,13 +36,6 @@ import {
   type ResourcesTab,
 } from "@/components/admin/work/project-dialogs";
 import { ProjectLogo } from "@/components/admin/work/project-logo";
-import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import type { ClientPayment } from "@/lib/clients/payments";
 import type { ProjectClient } from "@/lib/clients/work";
 import type { WorkProject } from "@/lib/work/tasks";
@@ -166,7 +159,8 @@ export function ProjectHeader({
             <Handshake />
           </IconTool>
         ) : null}
-        <MoreMenu
+        <MoreTools
+          name={project.name}
           clients={invited ? () => setOpen("clients") : null}
           onEdit={() => setOpen("edit")}
           onDelete={canDelete ? () => setOpen("delete") : null}
@@ -230,11 +224,13 @@ export function ProjectHeader({
   );
 }
 
-function MoreMenu({
+function MoreTools({
+  name,
   clients,
   onEdit,
   onDelete,
 }: {
+  name: string;
   clients: (() => void) | null;
   onEdit: () => void;
   onDelete: (() => void) | null;
@@ -242,38 +238,27 @@ function MoreMenu({
   const canChange = useCanChange();
   if (!clients && !canChange && !onDelete) return null;
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button
-          type="button"
-          variant="outline"
-          size="icon"
-          aria-label="More"
-          className={ICON_TOOL}
-        >
-          <MoreHorizontal />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="min-w-40">
-        {clients ? (
-          <DropdownMenuItem onSelect={clients}>
-            <Handshake />
-            Clients
-          </DropdownMenuItem>
-        ) : null}
-        {canChange ? (
-          <DropdownMenuItem onSelect={onEdit}>
-            <Pencil />
-            Edit project
-          </DropdownMenuItem>
-        ) : null}
-        {onDelete ? (
-          <DropdownMenuItem variant="destructive" onSelect={onDelete}>
-            <Trash2 />
-            Delete project
-          </DropdownMenuItem>
-        ) : null}
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <RowActions
+      name={name}
+      keep={0}
+      actions={[
+        ...(clients
+          ? [{ label: "Clients", icon: Handshake, run: clients }]
+          : []),
+        ...(canChange
+          ? [{ label: "Edit project", icon: Pencil, run: onEdit }]
+          : []),
+        ...(onDelete
+          ? [
+              {
+                label: "Delete project",
+                icon: Trash2,
+                danger: true,
+                run: onDelete,
+              },
+            ]
+          : []),
+      ]}
+    />
   );
 }

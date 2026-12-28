@@ -1,12 +1,11 @@
 import type { ChatFile } from "@/lib/chat/messages";
+import type { TaskFile } from "@/lib/work/resources";
 
 export const COMPANY_FILES_BUCKET = "app-company-files";
 export const COMPANY_FILES_AT_ONCE = 20;
 
 // The folder is also the tab that opens it.
 export type CompanyFolder = "portfolio" | "documents";
-
-export type Shot = ChatFile & { id: string };
 
 export type PortfolioItem = {
   id: string;
@@ -15,8 +14,53 @@ export type PortfolioItem = {
   repoUrl: string;
   notes: string;
   hasLogin: boolean;
-  shots: Shot[];
+  files: TaskFile[];
+  links: string;
+  linkTitles: Record<string, string>;
 };
+
+// more: extra logins that were typed in the old box.
+export type DemoLogin = { email: string; password: string; more: string };
+
+const EMAIL_WORD = /^(e-?mail|user(\s?name)?|login)\s*[:=]\s*/i;
+const PASSWORD_WORD = /^pass(word|code)?\s*[:=]\s*/i;
+
+export function readLogin(text: string): DemoLogin {
+  const lines = text
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+  const pair = (email = "", password = "", more: string[] = []) => ({
+    email: email.replace(EMAIL_WORD, ""),
+    password: password.replace(PASSWORD_WORD, ""),
+    more: more.join("\n"),
+  });
+  const [first = "", second = "", ...rest] = lines;
+  if (EMAIL_WORD.test(first))
+    return PASSWORD_WORD.test(second)
+      ? pair(first, second, rest)
+      : pair(first, "", lines.slice(1));
+  if (PASSWORD_WORD.test(first)) return pair("", first, lines.slice(1));
+  // Typed before there were two boxes.
+  if (lines.length === 1) {
+    const parts = first.split(/\s*[/|,]\s*|\s+/);
+    return parts.length === 2
+      ? pair(...(parts as [string, string]))
+      : pair(first);
+  }
+  return first.includes("@") && !/\s/.test(first) && !second.includes("@")
+    ? pair(first, second, rest)
+    : pair("", "", lines);
+}
+
+export const loginText = ({ email, password, more }: DemoLogin) =>
+  [
+    email.trim() && `Email: ${email.trim()}`,
+    password.trim() && `Password: ${password.trim()}`,
+    more.trim(),
+  ]
+    .filter(Boolean)
+    .join("\n");
 
 export type CompanyDocument = ChatFile & {
   id: string;

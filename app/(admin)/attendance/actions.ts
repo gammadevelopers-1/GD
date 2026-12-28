@@ -1,7 +1,9 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { getMarkedOn } from "@/data/attendance";
 import { requireViewer } from "@/data/auth";
+import { lateText } from "@/lib/attendance/days";
 import {
   type SimpleFormState,
   formError,
@@ -15,7 +17,7 @@ export async function markToday(
   status: "present" | "off",
   note: string,
 ): Promise<SimpleFormState> {
-  await requireViewer();
+  const viewer = await requireViewer();
   if (day !== todayDay())
     return formError("A new day has started. Refresh the page.");
 
@@ -29,5 +31,9 @@ export async function markToday(
       error.code === "P0001" ? error.message : "That could not be saved.",
     );
   revalidatePath("/attendance");
-  return formSuccess(status === "present" ? "Marked present." : "Marked off.");
+  if (status === "off") return formSuccess("Marked off.");
+  const late = (await getMarkedOn(day)).get(viewer.id)?.lateBy ?? 0;
+  return formSuccess(
+    late ? `Marked present, ${lateText(late)} late.` : "Marked present.",
+  );
 }

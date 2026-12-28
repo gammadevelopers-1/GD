@@ -22,6 +22,8 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
+import type { TeamRole } from "@/lib/team/records";
+
 export type TabLevel = "read" | "write";
 export type TabAccess = Record<string, TabLevel>;
 
@@ -33,7 +35,7 @@ export type Tab = {
   group?: "Company" | "Employees" | "Sales";
   exact?: boolean;
   also?: string;
-  // open: everyone has it. owner: only the Super Admin has it.
+  // open: everyone has it. owner: the Super Admin, and an Admin who is given it.
   fixed?: "open" | "owner";
   // Shown in the top bar instead of the sidebar.
   topBar?: boolean;
@@ -196,40 +198,57 @@ export const TABS: Tab[] = [
 
 export const GIVEN_TABS = TABS.filter((tab) => !tab.fixed);
 
-export function readTabAccess(value: unknown): TabAccess {
+// Accounts stay with the Super Admin, so Team is not in here.
+const ADMIN_TABS = TABS.filter(
+  (tab) => tab.fixed !== "open" && tab.key !== "team",
+);
+
+// The tabs that can be ticked for someone with this role.
+export const tabsToGive = (role: TeamRole) =>
+  role === "admin" ? ADMIN_TABS : GIVEN_TABS;
+
+const allOf = (tabs: Tab[]): TabAccess =>
+  Object.fromEntries(tabs.map((tab) => [tab.key, "write"]));
+
+export const ADMIN_START = allOf(ADMIN_TABS);
+
+export function readTabAccess(role: TeamRole, value: unknown): TabAccess {
   if (!value || typeof value !== "object") return {};
   const access: TabAccess = {};
-  for (const { key } of GIVEN_TABS) {
+  for (const { key, fixed } of tabsToGive(role)) {
     const level = (value as Record<string, unknown>)[key];
-    if (level === "read" || level === "write") access[key] = level;
+    if (level === "read" || level === "write")
+      access[key] = fixed ? "write" : level;
   }
   return access;
 }
 
-type Person = { role: string; tabs: TabAccess };
+// What someone can open: the Super Admin everything, others what is saved.
+export const tabsOf = (role: TeamRole, saved: unknown) =>
+  role === "owner" ? allOf(TABS) : readTabAccess(role, saved);
+
+type Person = { tabs: TabAccess };
 
 export function canSee(person: Person, key: string) {
-  if (person.role === "owner") return true;
-  const fixed = TABS.find((tab) => tab.key === key)?.fixed;
-  return fixed ? fixed === "open" : Boolean(person.tabs[key]);
+  return (
+    TABS.find((tab) => tab.key === key)?.fixed === "open" ||
+    Boolean(person.tabs[key])
+  );
 }
 
 export function canChange(person: Person, key: string) {
-  return person.role === "owner" || person.tabs[key] === "write";
+  return person.tabs[key] === "write";
 }
 
 export const isSalesTab = (key: string) => key.startsWith("sales_");
 
 export function canSeeSales(person: Person) {
-  return person.role === "owner" || Object.keys(person.tabs).some(isSalesTab);
+  return Object.keys(person.tabs).some(isSalesTab);
 }
 
 export function canChangeSales(person: Person) {
-  return (
-    person.role === "owner" ||
-    Object.entries(person.tabs).some(
-      ([key, level]) => isSalesTab(key) && level === "write",
-    )
+  return Object.entries(person.tabs).some(
+    ([key, level]) => isSalesTab(key) && level === "write",
   );
 }
 

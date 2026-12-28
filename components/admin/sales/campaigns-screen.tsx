@@ -1,5 +1,6 @@
 "use client";
 
+import { RowActions } from "@/components/admin/row-actions";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import {
@@ -8,7 +9,6 @@ import {
   ChevronRight,
   FileUp,
   Megaphone,
-  MoreHorizontal,
   Pencil,
   Plus,
   Trash2,
@@ -41,19 +41,11 @@ import { ProfilesDialog } from "@/components/admin/sales/profiles-dialog";
 import { useSave } from "@/components/admin/sales/use-save";
 import { HoverLink, WaitIcon } from "@/components/admin/link-wait";
 import { Button } from "@/components/ui/button";
-import { Spinner } from "@/components/ui/spinner";
 import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -223,7 +215,7 @@ export function CampaignsScreen({
 }
 
 const ROW =
-  "relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 gap-y-4 rounded-2xl px-4 transition-colors duration-150 @4xl:grid-cols-[minmax(0,1.9fr)_minmax(0,1fr)_minmax(0,1fr)_9.5rem_1.75rem] @4xl:px-5";
+  "relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 gap-y-4 rounded-2xl px-4 transition-colors duration-150 @4xl:grid-cols-[minmax(0,1.9fr)_minmax(0,1fr)_minmax(0,1fr)_9.5rem_9.5rem] @4xl:px-5";
 
 const PLAIN_ROW = "bg-muted hover:bg-secondary";
 
@@ -373,60 +365,45 @@ function RowMenu({
   const name = row.name || "Untitled campaign";
   return (
     <>
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            disabled={pending}
-            aria-label={`More for ${name}`}
-            className="relative z-10"
-          >
-            {pending ? <Spinner /> : <MoreHorizontal />}
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="min-w-44">
-          <DropdownMenuItem onSelect={() => onEdit(row)}>
-            <Pencil className="size-3.5" />
-            Rename
-          </DropdownMenuItem>
-          {onShare ? (
-            <DropdownMenuItem onSelect={() => onShare(row)}>
-              <UsersRound className="size-3.5" />
-              People
-            </DropdownMenuItem>
-          ) : null}
-          <DropdownMenuItem
-            onSelect={() =>
+      <RowActions
+        name={name}
+        keep={0}
+        busy={pending}
+        className="relative z-10 justify-end"
+        actions={[
+          { label: "Rename", icon: Pencil, run: () => onEdit(row) },
+          ...(onShare
+            ? [
+                {
+                  label: "People",
+                  icon: UsersRound,
+                  run: () => onShare(row),
+                },
+              ]
+            : []),
+          {
+            label: row.archived ? "Restore" : "Archive",
+            icon: row.archived ? ArchiveRestore : Archive,
+            run: () =>
               save(() => archiveSetup("campaign", row.id, !row.archived), {
                 notice: row.archived
                   ? "Campaign restored"
                   : "Campaign archived",
                 loud: true,
-              })
-            }
-          >
-            {row.archived ? (
-              <ArchiveRestore className="size-3.5" />
-            ) : (
-              <Archive className="size-3.5" />
-            )}
-            {row.archived ? "Restore" : "Archive"}
-          </DropdownMenuItem>
-          {row.archived ? (
-            <>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem
-                variant="destructive"
-                onSelect={() => setDeleting(true)}
-              >
-                <Trash2 className="size-3.5" />
-                Delete forever
-              </DropdownMenuItem>
-            </>
-          ) : null}
-        </DropdownMenuContent>
-      </DropdownMenu>
+              }),
+          },
+          ...(row.archived
+            ? [
+                {
+                  label: "Delete forever",
+                  icon: Trash2,
+                  danger: true,
+                  run: () => setDeleting(true),
+                },
+              ]
+            : []),
+        ]}
+      />
       <ConfirmDialog
         open={deleting}
         onClose={() => setDeleting(false)}

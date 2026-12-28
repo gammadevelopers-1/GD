@@ -384,7 +384,7 @@ export async function deleteTask(id: string): Promise<ActionResult> {
   if (error) return fail("The task could not be deleted.");
   if (!data?.length)
     return fail(
-      "Only the Super Admin or the person who made it can delete this task.",
+      "Only an Admin or the person who made it can delete this task.",
     );
   const paths = (withFiles ?? []).flatMap((row) =>
     (row.files as ChatFile[]).map((file) => file.path),

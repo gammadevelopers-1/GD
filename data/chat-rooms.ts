@@ -9,6 +9,7 @@ import { getTeamDirectory } from "@/data/team";
 import { getChannels, getRemovedPeople, isInTeamChat } from "@/data/team-chat";
 import type { ChannelPerson, ChatManage } from "@/lib/chat/channels";
 import type { ChatRoomId } from "@/lib/chat/messages";
+import { runsThings } from "@/lib/team/records";
 import { canSee } from "@/lib/team/tabs";
 
 async function getChannelAccounts(viewer: Viewer): Promise<ChannelPerson[]> {
@@ -20,7 +21,7 @@ async function getChannelAccounts(viewer: Viewer): Promise<ChannelPerson[]> {
       name: member.fullName,
       photo: member.photo,
       hasChat: canSee(member, "chat"),
-      superAdmin: member.role === "owner",
+      superAdmin: runsThings(member.role),
     }));
 }
 

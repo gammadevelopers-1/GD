@@ -2,7 +2,7 @@
 
 import { useOptimistic, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { MoreHorizontal, Pencil, Plus, Trash2, Wallet } from "lucide-react";
+import { Pencil, Plus, Trash2, Wallet } from "lucide-react";
 
 import {
   addCompanyTag,
@@ -22,6 +22,7 @@ import { AmountInput } from "@/components/admin/company/amount-input";
 import { TagFilter, TagList, TagPicker } from "@/components/admin/company/tags";
 import { EmptyState } from "@/components/admin/empty-state";
 import { PageHeading } from "@/components/admin/page-heading";
+import { RowActions } from "@/components/admin/row-actions";
 import {
   ConfirmDialog,
   DatePicker,
@@ -35,12 +36,6 @@ import {
 } from "@/components/admin/work/date-range";
 import { Button } from "@/components/ui/button";
 import { DialogFooter } from "@/components/ui/dialog";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { toast } from "@/components/ui/sonner";
 import { Spinner } from "@/components/ui/spinner";
@@ -54,6 +49,7 @@ import {
   inCurrency,
   MONEY_KINDS,
   MONEY_LABEL,
+  NO_TAG,
   readAmount,
   sumIn,
   typedAmount,
@@ -537,32 +533,19 @@ function Entry({
             Received
           </Button>
         ) : null}
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              type="button"
-              variant="outline"
-              size="icon"
-              aria-label={`Options for ${entry.title}`}
-              className="text-muted-foreground size-10 md:size-8"
-            >
-              <MoreHorizontal />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="min-w-36">
-            <DropdownMenuItem onSelect={onEdit}>
-              <Pencil />
-              Edit
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              variant="destructive"
-              onSelect={() => setAsking(true)}
-            >
-              <Trash2 />
-              Delete
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <RowActions
+          name={entry.title}
+          keep={0}
+          actions={[
+            { label: "Edit", icon: Pencil, run: onEdit },
+            {
+              label: "Delete",
+              icon: Trash2,
+              danger: true,
+              run: () => setAsking(true),
+            },
+          ]}
+        />
       </WriteOnly>
       <ConfirmDialog
         open={asking}
@@ -608,6 +591,7 @@ function EntryForm({
 
   const save = () =>
     start(async () => {
+      if (!values.tags.length) return setProblem(NO_TAG);
       const result = await saveMoney(entry?.id ?? null, values).catch(
         () => null,
       );

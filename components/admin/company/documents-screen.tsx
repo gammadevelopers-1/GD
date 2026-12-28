@@ -1,15 +1,7 @@
 "use client";
 
 import { useRef, useState, useTransition } from "react";
-import {
-  Download,
-  Files,
-  MoreHorizontal,
-  Pencil,
-  Trash2,
-  Upload,
-  X,
-} from "lucide-react";
+import { Download, Files, Pencil, Trash2, Upload, X } from "lucide-react";
 
 import {
   addCompanyTag,
@@ -33,6 +25,7 @@ import {
 import { TagFilter, TagList, TagPicker } from "@/components/admin/company/tags";
 import { EmptyState } from "@/components/admin/empty-state";
 import { PageHeading } from "@/components/admin/page-heading";
+import { RowActions } from "@/components/admin/row-actions";
 import {
   ConfirmDialog,
   FormDialog,
@@ -42,12 +35,6 @@ import { Problem } from "@/components/admin/sales/parts";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DialogFooter } from "@/components/ui/dialog";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { toast } from "@/components/ui/sonner";
 import { Spinner } from "@/components/ui/spinner";
@@ -242,6 +229,7 @@ function DocumentRow({
   onView: () => void;
   onEdit: () => void;
 }) {
+  const canChange = useCanChange();
   const [asking, setAsking] = useState(false);
   const [busy, start] = useTransition();
   const opens = opensLarge(file) || opensInBrowser(file);
@@ -294,49 +282,29 @@ function DocumentRow({
           </span>
         ) : null}
       </div>
-      <div className="flex shrink-0 items-center gap-1.5">
-        <Button
-          asChild
-          variant="outline"
-          size="icon"
-          className="text-muted-foreground size-10 md:size-8"
-        >
-          <a
-            href={companyFileUrl(file, true)}
-            aria-label={`Download ${file.title}`}
-          >
-            <Download />
-          </a>
-        </Button>
-        <WriteOnly>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                type="button"
-                variant="outline"
-                size="icon"
-                aria-label={`Options for ${file.title}`}
-                className="text-muted-foreground size-10 md:size-8"
-              >
-                <MoreHorizontal />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="min-w-36">
-              <DropdownMenuItem onSelect={onEdit}>
-                <Pencil />
-                Edit
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                variant="destructive"
-                onSelect={() => setAsking(true)}
-              >
-                <Trash2 />
-                Delete
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </WriteOnly>
-      </div>
+      <RowActions
+        name={file.title}
+        keep={1}
+        actions={[
+          {
+            label: "Download",
+            icon: Download,
+            href: companyFileUrl(file, true),
+            opens: "file",
+          },
+          ...(canChange
+            ? [
+                { label: "Edit", icon: Pencil, run: onEdit },
+                {
+                  label: "Delete",
+                  icon: Trash2,
+                  danger: true,
+                  run: () => setAsking(true),
+                },
+              ]
+            : []),
+        ]}
+      />
       <ConfirmDialog
         open={asking}
         onClose={() => setAsking(false)}

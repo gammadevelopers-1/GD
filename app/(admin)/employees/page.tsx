@@ -5,30 +5,18 @@ import { HoverLink } from "@/components/admin/link-wait";
 import { PageHeading } from "@/components/admin/page-heading";
 import { PageSearch } from "@/components/admin/page-search";
 import { Button } from "@/components/ui/button";
-import { getTotals } from "@/data/attendance";
-import { requireRole } from "@/data/auth";
-import { getEmployees } from "@/data/employees";
-import { todayDay } from "@/lib/work/tasks";
+import { requireTab } from "@/data/auth";
+import { getInviteDrafts, getTeamDirectory } from "@/data/team";
 
 export const metadata = { title: "Employees" };
 
 export default async function EmployeesPage() {
-  const viewer = await requireRole(["owner"]);
-  const year = todayDay().slice(0, 4);
-  const [employees, totals] = await Promise.all([
-    getEmployees(viewer),
-    getTotals(`${year}-01-01`, `${year}-12-31`),
-  ]);
-  const rows = employees.map((person) => ({
-    ...person,
-    year: totals.get(person.id) ?? null,
-  }));
-  const active = rows.filter((person) => person.isActive);
-  const gone = rows.filter((person) => !person.isActive);
+  const viewer = await requireTab("employees");
+  const people = await getTeamDirectory(viewer);
 
   return (
     <div className="mx-auto max-w-6xl">
-      <PageSearch label="Employees" placeholder="Name, job or phone" />
+      <PageSearch label="Employees" placeholder="Name or job title" />
       <PageHeading
         title="Employees"
         action={
@@ -40,8 +28,14 @@ export default async function EmployeesPage() {
           </Button>
         }
       />
-      {active.length ? (
-        <EmployeeList employees={active} />
+      {people.length ? (
+        <EmployeeList
+          people={people}
+          drafts={
+            viewer.superAdmin ? await getInviteDrafts(viewer, people) : null
+          }
+          selfId={viewer.id}
+        />
       ) : (
         <EmptyState
           icon={IdCard}
@@ -49,12 +43,6 @@ export default async function EmployeesPage() {
           description="People you add in Team show up here."
         />
       )}
-      {gone.length ? (
-        <section className="mt-8">
-          <h2 className="mb-3 text-base font-semibold">Deactivated</h2>
-          <EmployeeList employees={gone} />
-        </section>
-      ) : null}
     </div>
   );
 }

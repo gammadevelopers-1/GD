@@ -201,12 +201,16 @@ export function TimePicker({
   label,
   value,
   onChange,
+  empty,
 }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
+  // The words for no time. Without it a time is always picked.
+  empty?: string;
 }) {
   const [open, setOpen] = useState(false);
+  const shown = value || !empty ? clockLabel(value) : empty;
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
@@ -214,16 +218,17 @@ export function TimePicker({
           type="button"
           variant="outline"
           size="lg"
-          aria-label={`${label}: ${clockLabel(value)}`}
+          aria-label={`${label}: ${shown}`}
           className="border-input w-full min-w-0 justify-start font-normal tabular-nums"
         >
           <Clock data-icon="inline-start" />
-          <span className="truncate">{clockLabel(value)}</span>
+          <span className="truncate">{shown}</span>
         </Button>
       </PopoverTrigger>
       <PopoverContent align="start" collisionPadding={12} className="w-44 p-0">
         <TimeList
           value={value}
+          empty={empty}
           onPick={(next) => {
             onChange(next);
             setOpen(false);
@@ -236,26 +241,40 @@ export function TimePicker({
 
 function TimeList({
   value,
+  empty,
   onPick,
 }: {
   value: string;
+  empty?: string;
   onPick: (value: string) => void;
 }) {
   const list = useRef<HTMLDivElement>(null);
-  const clocks = CLOCKS.includes(value) ? CLOCKS : [...CLOCKS, value].sort();
+  const clocks =
+    !value || CLOCKS.includes(value) ? CLOCKS : [...CLOCKS, value].sort();
 
   useEffect(() => {
     list.current
-      ?.querySelector('[data-checked="true"]')
+      ?.querySelector('[aria-selected="true"]')
       ?.scrollIntoView({ block: "center" });
   }, []);
 
+  // With no time yet, the list starts in the morning.
+  const start = value || "09:00";
   return (
-    <Command defaultValue={`${clockLabel(value)} ${value}`}>
+    <Command defaultValue={`${clockLabel(start)} ${start}`}>
       <CommandInput placeholder="Find a time" className="outline-none!" />
       <CommandList ref={list} className="max-h-60">
         <CommandEmpty>No such time.</CommandEmpty>
         <CommandGroup>
+          {empty ? (
+            <CommandItem
+              value={empty}
+              data-checked={!value}
+              onSelect={() => onPick("")}
+            >
+              {empty}
+            </CommandItem>
+          ) : null}
           {clocks.map((clock) => (
             <CommandItem
               key={clock}

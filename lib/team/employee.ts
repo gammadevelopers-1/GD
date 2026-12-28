@@ -1,3 +1,5 @@
+import { jobTitleProblem, type TeamRole } from "@/lib/team/records";
+
 export const EMPLOYEE_FIELDS = [
   "jobTitle",
   "phone",
@@ -5,6 +7,7 @@ export const EMPLOYEE_FIELDS = [
   "startDate",
   "salaryAmount",
   "leavesPerYear",
+  "availableFrom",
   "bankAccountTitle",
   "bankName",
   "bankAccountNumber",
@@ -21,6 +24,8 @@ export type EmployeeRecord = {
   startDate: string | null;
   salaryAmount: number | null;
   leavesPerYear: number | null;
+  // "10:00", Pakistan time.
+  availableFrom: string | null;
   bankAccountTitle: string | null;
   bankName: string | null;
   bankAccountNumber: string | null;
@@ -47,7 +52,10 @@ function realDate(value: string) {
   );
 }
 
-export function checkEmployee(raw: EmployeeValues): {
+export function checkEmployee(
+  role: TeamRole,
+  raw: EmployeeValues,
+): {
   errors: EmployeeErrors;
   record: EmployeeRecord;
 } {
@@ -62,7 +70,8 @@ export function checkEmployee(raw: EmployeeValues): {
       errors[name] = "Use 2 to 120 letters.";
     return value || null;
   };
-  const jobTitle = named("jobTitle");
+  const title = jobTitleProblem(role, text.jobTitle);
+  if (title) errors.jobTitle = title;
   const bankName = named("bankName");
   const bankAccountTitle = named("bankAccountTitle");
 
@@ -86,6 +95,12 @@ export function checkEmployee(raw: EmployeeValues): {
   )
     errors.leavesPerYear = "Use a number from 0 to 365.";
 
+  if (
+    text.availableFrom &&
+    !/^([01]\d|2[0-3]):[0-5]\d$/.test(text.availableFrom)
+  )
+    errors.availableFrom = "Choose a time.";
+
   const account = text.bankAccountNumber.replace(/[\s-]/g, "").toUpperCase();
   if (account && !/^[A-Z0-9]{6,34}$/.test(account))
     errors.bankAccountNumber = "Use the account number or IBAN.";
@@ -93,12 +108,13 @@ export function checkEmployee(raw: EmployeeValues): {
   return {
     errors,
     record: {
-      jobTitle,
+      jobTitle: text.jobTitle || null,
       phone: text.phone || null,
       cnic,
       startDate: text.startDate || null,
       salaryAmount: text.salaryAmount ? salary : null,
       leavesPerYear: text.leavesPerYear ? leaves : null,
+      availableFrom: text.availableFrom || null,
       bankAccountTitle,
       bankName,
       bankAccountNumber: account || null,

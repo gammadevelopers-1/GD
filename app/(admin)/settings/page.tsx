@@ -22,6 +22,7 @@ import { getSalesAccess, getSalesOptions } from "@/data/sales";
 import { PANEL } from "@/lib/admin-ui";
 import { CONNECT_MESSAGES, type ConnectMessage } from "@/lib/sales/connect";
 import { SETTINGS, type Setting } from "@/lib/settings/pages";
+import { canSee } from "@/lib/team/tabs";
 import { cn } from "@/lib/utils";
 
 export const metadata = { title: "Settings" };
@@ -39,7 +40,7 @@ export default async function SettingsPage({
   const mine = SETTINGS.filter(
     (item) =>
       !item.needs ||
-      (item.needs === "owner" ? viewer.role === "owner" : access.setup),
+      (item.needs === "sales" ? access.setup : canSee(viewer, item.needs)),
   );
   const page = mine.find((item) => item.tab && item.tab === params.tab);
 

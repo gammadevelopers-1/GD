@@ -9,6 +9,7 @@ import {
   isCurrency,
   isMoneyKind,
   MONEY_MAX,
+  NO_TAG,
   RATE_MAX,
   readAmount,
   type Currency,
@@ -54,6 +55,7 @@ export async function saveMoney(
   if (typeof row === "string") return fail(row);
   const tags = await keepTags(input.tags);
   if (!tags) return fail("The new tag was not saved. Try again.");
+  if (!tags.length) return fail(NO_TAG);
   const supabase = await createClient();
   const table = supabase.from("app_money");
   const values = { ...row, tags };

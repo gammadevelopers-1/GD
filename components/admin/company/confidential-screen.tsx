@@ -6,7 +6,6 @@ import {
   Eye,
   EyeOff,
   LockKeyhole,
-  MoreHorizontal,
   Pencil,
   Plus,
   Trash2,
@@ -24,6 +23,7 @@ import {
 import { TagFilter, TagList, TagPicker } from "@/components/admin/company/tags";
 import { EmptyState } from "@/components/admin/empty-state";
 import { PageHeading } from "@/components/admin/page-heading";
+import { RowActions } from "@/components/admin/row-actions";
 import {
   ConfirmDialog,
   FormDialog,
@@ -33,12 +33,6 @@ import { Problem } from "@/components/admin/sales/parts";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DialogFooter } from "@/components/ui/dialog";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { toast } from "@/components/ui/sonner";
 import { Spinner } from "@/components/ui/spinner";
@@ -157,7 +151,7 @@ export function ConfidentialScreen({
         <EmptyState
           icon={LockKeyhole}
           title="Nothing here yet"
-          description="Bank logins, tax numbers and backup codes. Only a Super Admin can open them."
+          description="Bank logins, tax numbers and backup codes."
         />
       )}
 
@@ -288,58 +282,27 @@ function Row({
           </span>
         ) : null}
       </div>
-      <div className="text-muted-foreground flex shrink-0 items-center gap-1.5 md:pt-1">
-        <Button
-          type="button"
-          variant="outline"
-          size="icon"
-          disabled={busy}
-          aria-label={`${value === null ? "Show" : "Hide"} ${item.title}`}
-          title={value === null ? "Show" : "Hide"}
-          className="size-10 md:size-8"
-          onClick={show}
-        >
-          {busy ? <Spinner /> : value === null ? <Eye /> : <EyeOff />}
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          size="icon"
-          disabled={busy}
-          aria-label={`Copy ${item.title}`}
-          title="Copy"
-          className="size-10 md:size-8"
-          onClick={copy}
-        >
-          <Copy />
-        </Button>
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              type="button"
-              variant="outline"
-              size="icon"
-              aria-label={`Options for ${item.title}`}
-              className="size-10 md:size-8"
-            >
-              <MoreHorizontal />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="min-w-36">
-            <DropdownMenuItem onSelect={edit}>
-              <Pencil />
-              Edit
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              variant="destructive"
-              onSelect={() => setAsking(true)}
-            >
-              <Trash2 />
-              Delete
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </div>
+      <RowActions
+        name={item.title}
+        keep={2}
+        busy={busy}
+        className="md:pt-1"
+        actions={[
+          {
+            label: value === null ? "Show" : "Hide",
+            icon: busy ? Spinner : value === null ? Eye : EyeOff,
+            run: show,
+          },
+          { label: "Copy", icon: Copy, run: copy },
+          { label: "Edit", icon: Pencil, run: edit },
+          {
+            label: "Delete",
+            icon: Trash2,
+            danger: true,
+            run: () => setAsking(true),
+          },
+        ]}
+      />
       <ConfirmDialog
         open={asking}
         onClose={() => setAsking(false)}

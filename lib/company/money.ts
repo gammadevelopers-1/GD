@@ -88,3 +88,6 @@ export function typedAmount(value: string) {
   const start = digits ? grouped.format(Number(digits)) : "";
   return rest.length ? `${start || "0"}.${rest.join("").slice(0, 2)}` : start;
 }
+
+// Without a tag nobody knows what the money was for.
+export const NO_TAG = "Pick a tag, like Salaries or Operations.";
