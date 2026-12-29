@@ -5,6 +5,7 @@ import { ExternalLink, FileText, Images, Trash2, Upload } from "lucide-react";
 import {
   addEmployeeFile,
   removeEmployeeFile,
+  startEmployeeUpload,
 } from "@/app/(admin)/employees/actions";
 import { ConfirmAction, Modal } from "@/components/admin/projects/modal";
 import { Button } from "@/components/ui/button";
@@ -12,7 +13,9 @@ import { toast } from "@/components/ui/sonner";
 import { Spinner } from "@/components/ui/spinner";
 import type { EmployeeFile } from "@/data/employees";
 import { FOCUS_RING, ICON_BUTTON_DANGER, PANEL } from "@/lib/admin-ui";
+import { putFile } from "@/lib/chat/upload";
 import { formatDateKey } from "@/lib/booking/schedule";
+import { uploadProblem } from "@/lib/files/limit";
 import { formatMoney } from "@/lib/projects/format";
 import type { FileKind } from "@/lib/team/employee";
 import { cn } from "@/lib/utils";
@@ -23,7 +26,7 @@ const FILE_MAX = 10 * 1024 * 1024;
 
 const isPicture = (file: EmployeeFile) => file.mimeType?.startsWith("image/");
 
-// The two sides of the CNIC, the agreement and any other file.
+// The two sides of the CNIC, the agreement with its evidence and any other file.
 export function EmployeeFiles({
   profileId,
   files,
@@ -79,6 +82,7 @@ export function EmployeeFiles({
           ))}
         </div>
         {row("agreement", "Signed agreement", PDF)}
+        {row("evidence", "Evidence of signing", ANY)}
         {row("other", "Other files", ANY)}
       </div>
       <FilePreview file={shown} onClose={() => setShown(null)} />
@@ -310,15 +314,22 @@ function AddFile({
 
   const add = (file: File) => {
     if (file.size > FILE_MAX) return toast.error("Files can be up to 10MB.");
-    const data = new FormData();
-    data.set("profileId", profileId);
-    data.set("kind", kind);
-    if (month) data.set("month", month);
-    data.set("file", file);
+    const { name, type, size } = file;
+    const item = { profileId, kind, month, name, type, size };
     start(async () => {
-      const result = await addEmployeeFile(data);
-      if (result.status === "success") toast.success(result.message);
-      else toast.error(result.message);
+      try {
+        const begun = await startEmployeeUpload(item);
+        if (!begun.ok) return void toast.error(begun.error);
+        await putFile(begun.data.url, file, () => {});
+        const result = await addEmployeeFile({
+          ...item,
+          path: begun.data.path,
+        });
+        if (result.status === "success") toast.success(result.message);
+        else toast.error(result.message);
+      } catch (error) {
+        toast.error(uploadProblem(error));
+      }
     });
   };
 

@@ -11,6 +11,7 @@ import {
   formSuccess,
 } from "@/lib/projects/form-state";
 import { isUuid } from "@/lib/projects/validation";
+import { signStoragePaths } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import {
   checkEmployee,
@@ -27,6 +28,8 @@ const TYPE_OF: Record<FileKind, string> = {
   cnic_front: "id",
   cnic_back: "id",
   agreement: "contract",
+  // The proof that the agreement was signed.
+  evidence: "certificate",
   salary: "other",
   other: "other",
 };
@@ -93,28 +96,71 @@ export async function saveEmployee(
   return formSuccess("Saved.");
 }
 
+type NewFile = {
+  profileId: string;
+  kind: FileKind;
+  month?: string;
+  name: string;
+  type: string;
+  size: number;
+};
+
+function fileProblem({ profileId, kind, month, type, size }: NewFile) {
+  if (!isUuid(profileId)) return "That person was not found.";
+  if (!FILE_KINDS.includes(kind)) return "That file has no place.";
+  if (kind === "salary" && !/^20\d{2}-(0[1-9]|1[0-2])$/.test(month ?? ""))
+    return "Choose the month.";
+  if (!size) return "Choose a file first.";
+  if (size > FILE_MAX) return "Files can be up to 10MB.";
+  if (type !== "application/pdf" && !PICTURES.includes(type))
+    return "Use a PDF, PNG, JPEG or WebP file.";
+  if (kind === "agreement" && type !== "application/pdf")
+    return "The agreement must be a PDF.";
+  return null;
+}
+
+// The browser sends the file straight to storage with the link from here.
+export async function startEmployeeUpload(
+  file: NewFile,
+): Promise<
+  | { ok: true; data: { path: string; url: string } }
+  | { ok: false; error: string }
+> {
+  await requireTab("employees");
+  const problem = fileProblem(file);
+  if (problem) return { ok: false, error: problem };
+  const safeName = file.name.replace(/[^\w.\-]+/g, "_").slice(-120);
+  const path = `${file.profileId}/${randomUUID()}-${safeName}`;
+  const supabase = await createClient();
+  const { data, error } = await supabase.storage
+    .from(DOCUMENTS_BUCKET)
+    .createSignedUploadUrl(path);
+  if (error || !data)
+    return { ok: false, error: "The upload could not start. Try again." };
+  return { ok: true, data: { path, url: data.signedUrl } };
+}
+
 export async function addEmployeeFile(
-  formData: FormData,
+  file: NewFile & { path: string },
 ): Promise<SimpleFormState> {
   const viewer = await requireTab("employees");
-  const profileId = String(formData.get("profileId") ?? "");
-  const kind = String(formData.get("kind") ?? "") as FileKind;
-  const month = String(formData.get("month") ?? "");
-  const file = formData.get("file");
-
-  if (!isUuid(profileId)) return formError("That person was not found.");
-  if (!FILE_KINDS.includes(kind)) return formError("That file has no place.");
-  if (kind === "salary" && !/^20\d{2}-(0[1-9]|1[0-2])$/.test(month))
-    return formError("Choose the month.");
-  if (!(file instanceof File) || !file.size)
-    return formError("Choose a file first.");
-  if (file.size > FILE_MAX) return formError("Files can be up to 10MB.");
-  if (file.type !== "application/pdf" && !PICTURES.includes(file.type))
-    return formError("Use a PDF, PNG, JPEG or WebP file.");
-  if (kind === "agreement" && file.type !== "application/pdf")
-    return formError("The agreement must be a PDF.");
+  const problem = fileProblem(file);
+  if (problem) return formError(problem);
+  const { profileId, kind, month, path } = file;
 
   const supabase = await createClient();
+  const { data: used } = await supabase
+    .from("app_documents")
+    .select("id")
+    .eq("storage_path", path)
+    .limit(1);
+  if (
+    !String(path).startsWith(`${profileId}/`) ||
+    used?.length !== 0 ||
+    !(await signStoragePaths(DOCUMENTS_BUCKET, [path], 60))[path]
+  )
+    return formError("The file could not be uploaded.");
+
   let paid: number | null = null;
   if (kind === "salary") {
     const { data } = await supabase
@@ -124,13 +170,6 @@ export async function addEmployeeFile(
       .maybeSingle();
     paid = data?.salary_amount ?? null;
   }
-
-  const safeName = file.name.replace(/[^\w.\-]+/g, "_").slice(-120);
-  const path = `${profileId}/${randomUUID()}-${safeName}`;
-  const { error: uploadError } = await supabase.storage
-    .from(DOCUMENTS_BUCKET)
-    .upload(path, file, { contentType: file.type, upsert: false });
-  if (uploadError) return formError("The file could not be uploaded.");
 
   const { error } = await supabase.from("app_documents").insert({
     profile_id: profileId,

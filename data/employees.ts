@@ -58,7 +58,8 @@ function kindOf(row: Row): FileKind {
   if (row.salary_month) return "salary";
   if (row.cnic_side)
     return row.cnic_side === "front" ? "cnic_front" : "cnic_back";
-  return row.document_type === "contract" ? "agreement" : "other";
+  if (row.document_type === "contract") return "agreement";
+  return row.document_type === "certificate" ? "evidence" : "other";
 }
 
 export async function getEmployee(

@@ -35,6 +35,7 @@ export const FILE_KINDS = [
   "cnic_front",
   "cnic_back",
   "agreement",
+  "evidence",
   "salary",
   "other",
 ] as const;
