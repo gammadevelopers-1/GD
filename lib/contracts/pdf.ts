@@ -16,8 +16,6 @@ export type ContractPdf = {
     at: string;
     hash: string;
   } | null;
-  // Adds the place to sign, with the hidden tags BoldSign turns into fields.
-  toSign: boolean;
 };
 
 const FONTS = path.join(process.cwd(), "assets", "pdf-fonts");
@@ -37,15 +35,9 @@ const LEADING = 1.45;
 const EDGE = 62;
 const FOOT = 64;
 
-export const SIGN_TAG = "sign_here";
-export const DATE_TAG = "sign_date";
-export const SIGN_SIZE = { width: 220, height: 48 };
-export const DATE_SIZE = { width: 130, height: 24 };
-
-// Signs the font does not have. Two open brackets would be read as a BoldSign tag.
+// Signs the font does not have.
 const spelled = (text: string) =>
   text
-    .replace(/\{\{/g, "{ {")
     .replace(/[\u2611\u2713\u2714]/g, "[x]")
     .replace(/\u2610/g, "[ ]")
     .replace(/\u20b9/g, "INR ")
@@ -369,7 +361,7 @@ export async function contractPdf(input: ContractPdf): Promise<Buffer> {
       timeZone: "UTC",
     }).format(new Date(at));
     y += 14;
-    room(input.toSign ? 230 : 96);
+    room(230);
     rule();
     y += 4;
     plain("Approved", { size: 12.5, bold: true });
@@ -380,34 +372,26 @@ export async function contractPdf(input: ContractPdf): Promise<Buffer> {
     y += 3;
     plain(`Text fingerprint (SHA-256): ${hash}`, { size: 8, color: SOFT });
 
-    if (input.toSign) {
-      y += 14;
-      plain("Signature", { size: 12.5, bold: true });
-      y += 8;
-      const tags = [
-        [SIGN_TAG, EDGE, SIGN_SIZE, name],
-        [DATE_TAG, EDGE + SIGN_SIZE.width + 40, DATE_SIZE, "Date"],
-      ] as const;
-      const line = y + SIGN_SIZE.height;
-      for (const [tag, x, size, below] of tags) {
-        pdf
-          .font("regular")
-          .fontSize(8)
-          .fillColor("#ffffff")
-          .text(`{{@${tag}}}`, x, line - size.height, { lineBreak: false });
-        pdf
-          .moveTo(x, line + 4)
-          .lineTo(x + size.width, line + 4)
-          .lineWidth(0.7)
-          .strokeColor(SOFT)
-          .stroke();
-        pdf
-          .fontSize(9)
-          .fillColor(SOFT)
-          .text(spelled(below), x, line + 9, { lineBreak: false });
-      }
-      y = line + 24;
+    y += 14;
+    plain("Signature", { size: 12.5, bold: true });
+    const line = y + 60;
+    for (const [x, width, below] of [
+      [EDGE, 220, name],
+      [EDGE + 260, 130, "Date"],
+    ] as const) {
+      pdf
+        .moveTo(x, line)
+        .lineTo(x + width, line)
+        .lineWidth(0.7)
+        .strokeColor(SOFT)
+        .stroke();
+      pdf
+        .font("regular")
+        .fontSize(9)
+        .fillColor(SOFT)
+        .text(spelled(below), x, line + 5, { lineBreak: false });
     }
+    y = line + 20;
   }
 
   const { count } = pdf.bufferedPageRange();

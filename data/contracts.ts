@@ -55,8 +55,8 @@ const toRevision = (row: Row): Revision => ({
   docHash: words(row.doc_hash),
   signState: row.sign_state as Revision["signState"],
   signChangedAt: words(row.sign_changed_at),
-  signProblem: words(row.sign_problem),
   hasSignedFile: Boolean(row.has_signed_file),
+  hasEvidence: Boolean(row.has_evidence),
 });
 
 export const getContract = cache(
@@ -128,11 +128,11 @@ export async function getRevisionText(
   };
 }
 
-export async function getSignedPath(revisionId: string) {
+export async function getSignedFiles(revisionId: string) {
   if (!isUuid(revisionId)) return null;
   const supabase = await createClient();
-  const { data } = await supabase.rpc("app_contract_signed_path", {
+  const { data } = await supabase.rpc("app_contract_files", {
     revision: revisionId,
   });
-  return data ? String(data) : null;
+  return data as { signed: string | null; evidence: string | null } | null;
 }

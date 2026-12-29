@@ -260,7 +260,6 @@ function Payment({ payment }: { payment: ClientPayment }) {
 
 function Waiting({ contract, href }: { contract: ContractRow; href: string }) {
   const by = contract.sentBy ?? "The team";
-  const signing = contract.status === "approved";
   return (
     <li className="flex items-center gap-3">
       <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-amber-500/15 text-amber-900">
@@ -268,11 +267,9 @@ function Waiting({ contract, href }: { contract: ContractRow; href: string }) {
       </span>
       <div className="min-w-0 flex-1">
         <p className="text-sm font-medium">
-          {signing
-            ? "Sign it from the email BoldSign sent you"
-            : contract.version === 1 && !contract.round
-              ? `${by} sent you a contract`
-              : `${by} sent a revision`}
+          {contract.version === 1 && !contract.round
+            ? `${by} sent you a contract`
+            : `${by} sent a revision`}
         </p>
         <p className="text-muted-foreground truncate text-[13px]">
           {contract.title}, {revisionLabel(contract)}
@@ -280,11 +277,11 @@ function Waiting({ contract, href }: { contract: ContractRow; href: string }) {
       </div>
       <Button
         asChild
-        variant={signing ? "outline" : "admin-primary"}
-        size={signing ? "default" : "admin-sm"}
+        variant="admin-primary"
+        size="admin-sm"
         className="shrink-0 max-md:h-10"
       >
-        <AheadLink href={href}>{signing ? "Open" : "Review"}</AheadLink>
+        <AheadLink href={href}>Review</AheadLink>
       </Button>
     </li>
   );

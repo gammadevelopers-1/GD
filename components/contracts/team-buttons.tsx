@@ -2,12 +2,9 @@
 
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
-import { PenLine, Send } from "lucide-react";
+import { PenLine } from "lucide-react";
 
-import {
-  sendForSignature,
-  startRevision,
-} from "@/app/(admin)/tasks/projects/[id]/contracts/actions";
+import { startRevision } from "@/app/(admin)/tasks/projects/[id]/contracts/actions";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/sonner";
 import { Spinner } from "@/components/ui/spinner";
@@ -40,40 +37,6 @@ export function StartRevision({
     >
       {busy ? <Spinner /> : <PenLine />}
       Write {label}
-    </Button>
-  );
-}
-
-export function SendToSign({
-  contractId,
-  revisionId,
-  again,
-}: {
-  contractId: string;
-  revisionId: string;
-  again: boolean;
-}) {
-  const router = useRouter();
-  const [busy, start] = useTransition();
-  return (
-    <Button
-      type="button"
-      variant="admin-cta"
-      size="admin-lg"
-      disabled={busy}
-      onClick={() =>
-        start(async () => {
-          const sent = await sendForSignature(contractId, revisionId).catch(
-            () => null,
-          );
-          if (sent?.ok) toast.success("Emailed to the client to sign");
-          else toast.error(sent?.error ?? "That did not work. Try again.");
-          router.refresh();
-        })
-      }
-    >
-      {busy ? <Spinner /> : <Send className="size-4" />}
-      {again ? "Send to sign again" : "Send to sign"}
     </Button>
   );
 }

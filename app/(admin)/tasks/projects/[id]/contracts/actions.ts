@@ -1,15 +1,21 @@
 "use server";
 
+import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 
-import { mayChange, VIEW_ONLY } from "@/data/auth";
-import { signingReady } from "@/lib/contracts/boldsign";
-import { CONTRACT_NOTE_MAX } from "@/lib/contracts/contract";
+import { getViewer, mayChange, VIEW_ONLY } from "@/data/auth";
+import {
+  CONTRACT_BUCKET,
+  CONTRACT_NOTE_MAX,
+  SIGNED_TYPES,
+} from "@/lib/contracts/contract";
 import { tellContractSent } from "@/lib/contracts/notify";
-import { askToSign } from "@/lib/contracts/signing";
+import { TOO_BIG, UPLOAD_MAX } from "@/lib/files/limit";
+import { pushNews } from "@/lib/notifications/push";
 import { isUuid } from "@/lib/projects/validation";
 import { checkDoc } from "@/lib/sales/brief";
+import { removeStoragePaths } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
 type Result<T = null> = { ok: true; data: T } | { ok: false; error: string };
@@ -134,23 +140,76 @@ export async function sendRevision(revisionId: string): Promise<Result> {
   return sent;
 }
 
-// Sends an approved one to BoldSign, for the first time or again.
-export async function sendForSignature(
-  contractId: string,
+// The browser sends the file straight to storage with the link from here.
+export async function startSignedUpload(
+  projectId: string,
+  file: { name: string; size: number; type: string },
+): Promise<Result<{ path: string; url: string }>> {
+  const viewer = await getViewer();
+  if (!viewer) return fail("Sign in again, then try once more.");
+  if (!(await mayChange("projects"))) return fail(VIEW_ONLY);
+  if (!isUuid(projectId)) return fail("That project was not found.");
+  if (!file.size) return fail(`${file.name} is empty.`);
+  if (file.size > UPLOAD_MAX) return fail(TOO_BIG);
+  if (!SIGNED_TYPES.includes(file.type)) return fail("Use a PDF or a picture.");
+  const safe =
+    String(file.name)
+      .replace(/[^\w.-]+/g, "_")
+      .slice(-80) || "file";
+  const path = `${projectId}/${viewer.id}/${randomUUID()}-${safe}`;
+  const supabase = await createClient();
+  const { data, error } = await supabase.storage
+    .from(CONTRACT_BUCKET)
+    .createSignedUploadUrl(path);
+  if (error || !data) return fail("The upload could not start. Try again.");
+  return { ok: true, data: { path, url: data.signedUrl } };
+}
+
+type SignedFiles = { signed: string | null; evidence: string | null };
+
+const pathOf = (value: unknown) =>
+  typeof value === "string" && value ? value : null;
+
+// Adds the signed copy and its evidence, or changes one of them.
+export async function saveSignedFiles(
   revisionId: string,
+  files: SignedFiles,
 ): Promise<Result> {
-  if (!signingReady()) return fail("BoldSign is not connected yet.");
-  const found = await run<{
-    team: boolean;
-    revisions: { id: string }[] | null;
-  } | null>("app_contract", { target: contractId }, [contractId, revisionId]);
-  if (!found.ok) return found;
-  if (
-    !found.data?.team ||
-    !found.data.revisions?.some((item) => item.id === revisionId)
-  )
-    return fail("That contract was not found.");
-  const problem = await askToSign(revisionId).catch(() => FAILED);
+  const saved = await run<string[]>(
+    "app_contract_sign",
+    {
+      revision: revisionId,
+      signed: pathOf(files.signed),
+      evidence: pathOf(files.evidence),
+    },
+    [revisionId],
+  );
+  if (!saved.ok) return saved;
+  after(pushNews);
+  if (saved.data.length)
+    after(() => removeStoragePaths(CONTRACT_BUCKET, saved.data));
   refresh();
-  return problem ? fail(problem) : { ok: true, data: null };
+  return { ok: true, data: null };
+}
+
+// For a contract that was written and signed outside the app.
+export async function addSignedContract(
+  projectId: string,
+  title: string,
+  files: SignedFiles,
+): Promise<Result<string>> {
+  const made = await run<string>(
+    "app_contract_add_signed",
+    {
+      home: projectId,
+      new_title: String(title ?? ""),
+      signed: pathOf(files.signed),
+      evidence: pathOf(files.evidence),
+    },
+    [projectId],
+  );
+  if (!made.ok) return made;
+  after(pushNews);
+  refresh();
+  return made;
 }

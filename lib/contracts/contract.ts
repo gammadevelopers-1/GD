@@ -3,15 +3,7 @@ import type { Tone } from "@/lib/admin-ui";
 export type RevisionStatus =
   "draft" | "sent" | "changes" | "approved" | "replaced";
 
-export type SignState =
-  | "none"
-  | "sending"
-  | "sent"
-  | "signed"
-  | "declined"
-  | "expired"
-  | "cancelled"
-  | "failed";
+export type SignState = "none" | "signed";
 
 type Numbered = { version: number; round: number };
 
@@ -50,21 +42,12 @@ export type Revision = Numbered & {
   docHash: string | null;
   signState: SignState;
   signChangedAt: string | null;
-  signProblem: string | null;
   hasSignedFile: boolean;
+  hasEvidence: boolean;
 };
 
 export type ContractEventKind =
-  | "sent"
-  | "opened"
-  | "changes"
-  | "approved"
-  | "sign_sent"
-  | "signed"
-  | "declined"
-  | "expired"
-  | "cancelled"
-  | "failed";
+  "sent" | "opened" | "changes" | "approved" | "signed" | "files";
 
 export type ContractEvent = {
   id: number;
@@ -109,32 +92,28 @@ export function contractState(
       ? { label: "Changes asked", tone: "warning" }
       : { label: "You asked for changes", tone: "info" };
   if (signState === "signed") return { label: "Signed", tone: "ok" };
-  if (signState === "sent")
-    return team
-      ? { label: "Waiting for signature", tone: "info" }
-      : { label: "Please sign", tone: "warning" };
-  if (signState === "declined")
-    return { label: "Signing declined", tone: "danger" };
-  if (signState === "expired")
-    return { label: "Signing expired", tone: "warning" };
-  if (signState === "failed" && team)
-    return { label: "Not sent to sign", tone: "danger" };
-  return { label: "Approved", tone: "ok" };
+  return team
+    ? { label: "Approved, not signed", tone: "info" }
+    : { label: "Approved", tone: "ok" };
 }
 
 // What the client still has to do with it, if anything.
-export const waitsForClient = ({ status, signState }: ContractRow) =>
-  status === "sent" || (status === "approved" && signState === "sent");
+export const waitsForClient = ({ status }: ContractRow) => status === "sent";
 
-// Only the newest approved version goes to sign.
-export function canSendToSign(contract: Contract, revision: Revision) {
-  return (
-    revision.status === "approved" &&
-    !contract.revisions.some(
-      (item) => item.status === "approved" && item.version > revision.version,
-    )
-  );
-}
+// One that was signed outside and never written here has only its files.
+export const onlyFiles = (revision: Revision) =>
+  revision.status === "approved" && !revision.sentAt;
+
+export const CONTRACT_BUCKET = "app-contract-files";
+export const SIGNED_TYPES = [
+  "application/pdf",
+  "image/png",
+  "image/jpeg",
+  "image/webp",
+];
+
+export const fileName = (title: string, label: string) =>
+  `${`${title} ${label}`.replace(/[^\p{L}\p{N} ._-]+/gu, "").trim() || "Contract"}.pdf`;
 
 export const contractTime = (at: string, zone: string) =>
   new Intl.DateTimeFormat("en-GB", {

@@ -5,9 +5,9 @@ import {
   Eye,
   FileDown,
   MessageSquareText,
-  PenLine,
   Send,
-  TriangleAlert,
+  ShieldCheck,
+  Upload,
 } from "lucide-react";
 import Link from "next/link";
 
@@ -19,6 +19,7 @@ import {
   contractState,
   contractTime,
   deviceName,
+  onlyFiles,
   revisionLabel,
   type Contract,
   type ContractEvent,
@@ -99,7 +100,9 @@ export function VersionList({
               <span className="text-muted-foreground mt-0.5 block text-xs tabular-nums">
                 {item.sentAt
                   ? `${item.sentBy ?? "Team"}, ${contractTime(item.sentAt, zone)}`
-                  : `${item.createdBy}, not sent yet`}
+                  : onlyFiles(item)
+                    ? `${item.createdBy}, ${contractTime(item.createdAt, zone)}`
+                    : `${item.createdBy}, not sent yet`}
               </span>
               {item.round || item.version > 1 ? (
                 <span className="text-muted-foreground mt-0.5 line-clamp-2 block text-xs [overflow-wrap:anywhere]">
@@ -126,29 +129,13 @@ const EVENTS: Record<
     says: (e, label) => `${e.actor} asked for changes in ${label}`,
   },
   approved: { icon: Check, says: (e, label) => `${e.actor} approved ${label}` },
-  sign_sent: {
-    icon: PenLine,
-    says: (_, label) => `${label} was emailed to sign`,
-  },
   signed: {
     icon: BadgeCheck,
-    says: (e, label) => `${e.actor} signed ${label}`,
+    says: (e, label) => `${e.actor} uploaded the signed ${label}`,
   },
-  declined: {
-    icon: TriangleAlert,
-    says: (e, label) => `${e.actor} did not sign ${label}`,
-  },
-  expired: {
-    icon: TriangleAlert,
-    says: (_, label) => `The time to sign ${label} is over`,
-  },
-  cancelled: {
-    icon: TriangleAlert,
-    says: (_, label) => `Signing ${label} was cancelled`,
-  },
-  failed: {
-    icon: TriangleAlert,
-    says: (_, label) => `${label} was not sent to sign`,
+  files: {
+    icon: Upload,
+    says: (e, label) => `${e.actor} updated the signed files of ${label}`,
   },
 };
 
@@ -247,17 +234,27 @@ export function ContractFiles({ revision }: { revision: Revision }) {
   const link = `/api/contracts/${revision.id}`;
   return (
     <>
-      <Button asChild variant="outline" className="h-10 md:h-8">
-        <a href={`${link}/pdf`} target="_blank" rel="noopener">
-          <FileDown />
-          PDF
-        </a>
-      </Button>
+      {onlyFiles(revision) ? null : (
+        <Button asChild variant="outline" className="h-10 md:h-8">
+          <a href={`${link}/pdf`} target="_blank" rel="noopener">
+            <FileDown />
+            PDF
+          </a>
+        </Button>
+      )}
       {revision.hasSignedFile ? (
         <Button asChild variant="outline" className="h-10 md:h-8">
           <a href={`${link}/signed`} target="_blank" rel="noopener">
             <BadgeCheck />
             Signed copy
+          </a>
+        </Button>
+      ) : null}
+      {revision.hasEvidence ? (
+        <Button asChild variant="outline" className="h-10 md:h-8">
+          <a href={`${link}/evidence`} target="_blank" rel="noopener">
+            <ShieldCheck />
+            Evidence
           </a>
         </Button>
       ) : null}

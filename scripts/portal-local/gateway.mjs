@@ -9,7 +9,6 @@ import { randomBytes } from "node:crypto";
 import { createServer } from "node:http";
 import { dirname } from "node:path";
 
-import { fakeBoldSign } from "./boldsign.mjs";
 import { readJwt, signJwt } from "./database.mjs";
 import { fakeGoogle } from "./google.mjs";
 
@@ -41,13 +40,7 @@ const publicUser = (row) => ({
 });
 
 // realEmail: { key, from, to } sends the mail for real, only to the addresses in "to".
-export function startGateway({
-  port,
-  restPort,
-  folder,
-  realEmail = null,
-  site = "http://localhost:3000",
-}) {
+export function startGateway({ port, restPort, folder, realEmail = null }) {
   const outbox = `${folder}/outbox`;
   const files = `${folder}/files`;
   mkdirSync(outbox, { recursive: true });
@@ -57,11 +50,6 @@ export function startGateway({
     writeFileSync(`${outbox}/${id}.json`, JSON.stringify(mail, null, 2));
     return id;
   };
-  const boldsign = fakeBoldSign(`${folder}/boldsign.json`, {
-    site,
-    home: `http://localhost:${port}/boldsign`,
-    mail: keepMail,
-  });
   const rest = `http://127.0.0.1:${restPort}`;
 
   async function dev(fn, args, token = signJwt({ role: "service_role" })) {
@@ -328,13 +316,6 @@ export function startGateway({
         body: form && raw.length ? JSON.parse(raw.toString("utf8")) : {},
       });
     }
-    if (path.startsWith("/boldsign"))
-      return boldsign({
-        method: request.method,
-        path: path.slice(9),
-        query: searchParams,
-        body: raw.length ? JSON.parse(raw.toString("utf8")) : {},
-      });
     if (path === "/emails") {
       const mail = JSON.parse(raw.toString("utf8"));
       const real = mail.to.every((to) =>

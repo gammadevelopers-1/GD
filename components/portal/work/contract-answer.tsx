@@ -22,15 +22,10 @@ export function ContractAnswer({
   revisionId,
   label,
   name,
-  email,
-  signs,
 }: {
   revisionId: string;
   label: string;
   name: string;
-  email: string;
-  // True when BoldSign emails it to sign after the approval.
-  signs: boolean;
 }) {
   const router = useRouter();
   const [box, setBox] = useState<"approve" | "changes" | null>(null);
@@ -110,10 +105,7 @@ export function ContractAnswer({
           </p>
           <p className="text-muted-foreground">
             The time, your IP address and this device are saved with your
-            approval.
-            {signs
-              ? ` Then BoldSign emails the same contract to ${email} to sign.`
-              : ""}
+            approval. Then the team sends you the same contract to sign.
           </p>
         </div>
         {problem ? <Problem>{problem}</Problem> : null}

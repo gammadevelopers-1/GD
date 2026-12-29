@@ -1,8 +1,7 @@
 import { getRevisionText } from "@/data/contracts";
 import { getChatter } from "@/data/team-chat";
-import { revisionLabel } from "@/lib/contracts/contract";
+import { fileName, revisionLabel } from "@/lib/contracts/contract";
 import { contractPdf } from "@/lib/contracts/pdf";
-import { fileName } from "@/lib/contracts/signing";
 
 export const runtime = "nodejs";
 
@@ -20,7 +19,6 @@ export async function GET(_request: Request, { params }: Props) {
     project: text.projectName,
     doc: text.doc,
     approval: text.approval,
-    toSign: false,
   });
   return new Response(new Uint8Array(pdf), {
     headers: {

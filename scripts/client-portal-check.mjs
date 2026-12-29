@@ -721,121 +721,184 @@ check(
   "says There is a newe",
 );
 
-console.log("\n7. Signing");
-const claim = (revision) =>
-  server("select public.app_contract_sign_claim($1)", [revision]);
-const signing = (state, more = {}) =>
-  server("select public.app_contract_signing($1, $2, $3, $4, $5)", [
-    more.id ?? approved.id,
-    state,
-    more.document ?? null,
-    more.detail ?? null,
-    more.file ?? null,
+console.log("\n7. Signed copy and evidence");
+const store = async (user, name, home = shop, as_ = user) => {
+  const path = `${home}/${as_}/${name}`;
+  const stored = await as(
+    user,
+    "insert into storage.objects (bucket_id, name) values ('app-contract-files', $1)",
+    [path],
+  );
+  return typeof stored === "string" ? stored : path;
+};
+const signIt = (user, revision, signed, evidence = null) =>
+  one(user, "select public.app_contract_sign($1, $2, $3)", [
+    revision,
+    signed,
+    evidence,
   ]);
+const filesOf = (user, revision) =>
+  one(user, "select public.app_contract_files($1)", [revision]);
+const signedFile = await store(OWNER, "signed.pdf");
 check(
-  "a client cannot touch the signing",
+  "only who runs the project uploads",
   [
-    await one(CLIENT, "select public.app_contract_sign_claim($1)", [
-      approved.id,
-    ]),
-    await one(
-      OWNER,
-      "select public.app_contract_signing($1, 'signed', null, null, null)",
-      [approved.id],
-    ),
+    signedFile,
+    (await store(CLIENT, "x.pdf")).slice(0, 7),
+    (await store(DEV, "x.pdf")).slice(0, 7),
+    (await store(OWNER, "x.pdf", shop, MANAGER)).slice(0, 7),
   ],
-  ["refused 42501", "refused 42501"],
+  [`${shop}/${OWNER}/signed.pdf`, "refused", "refused", "refused"],
 );
-const letter = await claim(approved.id);
 check(
-  "the server gets what to send",
-  [letter.label, letter.name, letter.email],
-  ["V1 R2", "Carla Client", "carla.client@check.test"],
+  "a client and a developer cannot mark it signed",
+  [
+    await signIt(CLIENT, approved.id, signedFile),
+    await signIt(DEV, approved.id, signedFile),
+  ],
+  ["says That contract was not found.", "says That contract was not found."],
 );
-check("a second run gets nothing", await claim(approved.id), null);
-check("one that is not approved is not signed", await claim(r1.id), null);
+check(
+  "the signed copy comes first, and it has to be uploaded",
+  [
+    await signIt(OWNER, approved.id, null, signedFile),
+    await signIt(OWNER, approved.id, `${shop}/${OWNER}/missing.pdf`),
+    await signIt(MANAGER, approved.id, signedFile),
+  ],
+  [
+    "says Add the signed contract first.",
+    "says The file did not upload. Try again.",
+    "says The file did not upload. Try again.",
+  ],
+);
+check(
+  "one with changes asked is not signed",
+  await signIt(OWNER, r1.id, signedFile),
+  "says Only a contract the client has, or approved, can be signed.",
+);
 await clearAlerts();
-await signing("sent", { document: "doc-1" });
+check("signed", await signIt(OWNER, approved.id, signedFile), []);
 check(
-  "the client is asked to sign",
-  (await alerts(CLIENT)).map((item) => item.title),
-  ["Please sign Main contract"],
-);
-check("the same news again does nothing", await signing("sent"), null);
-check(
-  "found by BoldSign's own number",
-  (await server("select public.app_contract_by_document('doc-1')")).id,
-  approved.id,
-);
-check(
-  "nothing to ask BoldSign yet",
-  await server("select public.app_contract_unsigned()"),
-  [],
-);
-await db.query(
-  "update public.app_contract_revisions set sign_checked_at = now() - interval '2 hours' where id = $1",
-  [approved.id],
-);
-check(
-  "after an hour it is asked about, once",
+  "the client and the other manager are told, not who uploaded",
   [
-    (await server("select public.app_contract_unsigned()")).map(
-      (item) => item.document_id,
-    ),
-    await server("select public.app_contract_unsigned()"),
+    (await alerts(CLIENT)).map((item) => item.title),
+    (await alerts(MANAGER)).map((item) => item.title),
+    (await alerts(OWNER)).length,
   ],
-  [["doc-1"], []],
+  [["Main contract is signed"], ["Main contract, V1 R2 is signed"], 0],
+);
+check(
+  "the approval stays as it was",
+  [
+    (await newest()).answered_by_name,
+    (await newest()).sign_state,
+    (await newest()).has_signed_file,
+    (await newest()).has_evidence,
+  ],
+  ["Carla Client", "signed", true, false],
+);
+await clearAlerts();
+const evidence = await store(OWNER, "certificate.pdf");
+check(
+  "evidence later, with no second alert",
+  [
+    await signIt(OWNER, approved.id, null, evidence),
+    (await alerts(CLIENT)).length,
+    (await newest(CLIENT)).has_evidence,
+  ],
+  [[], 0, true],
+);
+const better = await store(OWNER, "signed-2.pdf");
+check(
+  "a wrong file is changed, and the old one is given back to delete",
+  [await signIt(OWNER, approved.id, better), await filesOf(OWNER, approved.id)],
+  [[signedFile], { signed: better, evidence }],
+);
+check(
+  "the history has each step",
+  (await read(OWNER)).events.slice(0, 3).map((item) => item.kind),
+  ["files", "files", "signed"],
+);
+check(
+  "who may open the files",
+  [
+    (await filesOf(CLIENT, approved.id))?.signed,
+    (await filesOf(MANAGER, approved.id))?.signed,
+    await filesOf(DEV, approved.id),
+    await filesOf(RIVAL, approved.id),
+  ],
+  [better, better, null, null],
 );
 
 const v2 = await revise();
 check("after an approval the next one is V2", label(await newest()), "V2");
+check(
+  "a draft is not signed",
+  await signIt(OWNER, v2, better),
+  "says Only a contract the client has, or approved, can be signed.",
+);
 await write(OWNER, doc("We build a shop.", "It costs 95.", "And an app."));
 await send();
-await answer(CLIENT, true);
 check(
-  "V1 still waits for a signature, so it is out of date",
-  (await server("select public.app_contract_outdated($1)", [v2])).map(
-    (item) => item.label,
-  ),
-  ["V1 R2"],
+  "signed outside without an answer here",
+  await signIt(OWNER, v2, await store(OWNER, "v2.pdf")),
+  [],
 );
-await signing("cancelled", { detail: "Replaced by V2" });
-check("the old one is not sent again", await claim(approved.id), null);
-await claim(v2);
-await signing("failed", { id: v2, detail: "BoldSign did not answer." });
+const outside = await newest();
 check(
-  "a failed send is told to the team, not to the client",
+  "it is approved, with no made up approval",
   [
-    (await newest(OWNER)).sign_problem,
-    (await newest(CLIENT)).sign_problem,
-    (await read(CLIENT)).events.some((item) => item.kind === "failed"),
+    outside.status,
+    outside.answered_by_name,
+    (await one(CLIENT, "select public.app_contract_text($1)", [v2])).approval,
   ],
-  ["BoldSign did not answer.", null, false],
+  ["approved", null, null],
 );
-check("and can be tried again", (await claim(v2)).label, "V2");
-await signing("sent", { id: v2, document: "doc-2" });
+
 await clearAlerts();
-await signing("signed", { id: v2, file: `${contract}/${v2}.pdf` });
+const addSigned = (user, title, signed, proof = null) =>
+  one(user, "select public.app_contract_add_signed($1, $2, $3, $4)", [
+    shop,
+    title,
+    signed,
+    proof,
+  ]);
 check(
-  "signed: both sides are told",
+  "a signed contract needs a name, a file and the right person",
   [
-    (await alerts(CLIENT)).map((item) => item.title),
-    (await alerts(OWNER)).map((item) => item.title),
+    await addSigned(OWNER, " ", better),
+    await addSigned(OWNER, "NDA", null),
+    await addSigned(CLIENT, "NDA", better),
+    await addSigned(DEV, "NDA", better),
   ],
-  [["Main contract is signed"], ["Main contract, V2 is signed"]],
+  [
+    "says Give the contract a name.",
+    "says Add the signed contract first.",
+    "refused 42501",
+    "refused 42501",
+  ],
 );
-check("signed stays signed", await signing("declined", { id: v2 }), null);
-const signedPath = (user) =>
-  one(user, "select public.app_contract_signed_path($1)", [v2]);
+const nda = await addSigned(
+  OWNER,
+  "NDA",
+  await store(OWNER, "nda.pdf"),
+  await store(OWNER, "nda-proof.pdf"),
+);
+const ndaSeen = await one(CLIENT, "select public.app_contract($1)", [nda]);
 check(
-  "who may open the signed file",
+  "the client sees one that was only uploaded",
   [
-    await signedPath(CLIENT),
-    await signedPath(MANAGER),
-    await signedPath(DEV),
-    await signedPath(RIVAL),
+    ndaSeen.title,
+    ndaSeen.revisions.map((item) => [
+      item.status,
+      item.sign_state,
+      item.sent_at,
+      item.has_signed_file,
+      item.has_evidence,
+    ]),
+    (await alerts(CLIENT)).map((item) => item.title),
   ],
-  [`${contract}/${v2}.pdf`, `${contract}/${v2}.pdf`, null, null],
+  ["NDA", [["approved", "signed", null, true, true]], ["NDA is signed"]],
 );
 await revise();
 await write(OWNER, doc("Something else"));

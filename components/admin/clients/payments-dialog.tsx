@@ -6,12 +6,10 @@ import {
   BellRing,
   Check,
   FileText,
-  Paperclip,
   Pencil,
   Plus,
   Trash2,
   Undo2,
-  X,
 } from "lucide-react";
 
 import {
@@ -26,10 +24,8 @@ import {
   startClientUpload,
 } from "@/app/(portal)/portal/file-actions";
 import { AmountInput } from "@/components/admin/company/amount-input";
-import {
-  pickCompanyFiles,
-  sendAll,
-} from "@/components/admin/company/send-files";
+import { FilePick } from "@/components/admin/company/file-pick";
+import { sendAll } from "@/components/admin/company/send-files";
 import { RowActions } from "@/components/admin/row-actions";
 import {
   Choose,
@@ -308,56 +304,6 @@ function PaymentRow({
         />
       </div>
     </li>
-  );
-}
-
-function FilePick({
-  label,
-  file,
-  onFile,
-}: {
-  label: string;
-  file: PickedFile | null;
-  onFile: (file: PickedFile | null) => void;
-}) {
-  const picker = useRef<HTMLInputElement>(null);
-  return (
-    <div className="flex min-w-0 items-center gap-1.5">
-      <input
-        ref={picker}
-        type="file"
-        hidden
-        aria-label={label}
-        onChange={async (event) => {
-          const chosen = [...(event.target.files ?? [])];
-          event.target.value = "";
-          const [picked] = await pickCompanyFiles(chosen);
-          if (picked) onFile(picked);
-        }}
-      />
-      <Button
-        type="button"
-        variant="outline"
-        size="lg"
-        className="min-w-0 shrink"
-        onClick={() => picker.current?.click()}
-      >
-        <Paperclip data-icon="inline-start" />
-        <span className="truncate">{file ? file.file.name : label}</span>
-      </Button>
-      {file ? (
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          aria-label="Take the file off"
-          className="size-10 md:size-8"
-          onClick={() => onFile(null)}
-        >
-          <X />
-        </Button>
-      ) : null}
-    </div>
   );
 }
 

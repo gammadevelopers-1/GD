@@ -5,6 +5,7 @@ import { FileSignature } from "lucide-react";
 import { EmptyState } from "@/components/admin/empty-state";
 import { ContractList } from "@/components/contracts/contract-list";
 import { NewContract } from "@/components/contracts/new-contract";
+import { AddSignedContract } from "@/components/contracts/signed-files";
 import { PageBack } from "@/components/admin/page-back";
 import { requireTab } from "@/data/auth";
 import { getContracts } from "@/data/contracts";
@@ -36,7 +37,10 @@ export default async function ContractsPage({ params }: Props) {
         <h1 className="font-display text-foreground text-2xl leading-8 font-semibold tracking-[-0.035em]">
           Contracts
         </h1>
-        <NewContract projectId={id} />
+        <div className="flex flex-wrap items-center gap-2">
+          <AddSignedContract projectId={id} />
+          <NewContract projectId={id} />
+        </div>
       </div>
       {contracts.length ? (
         <ContractList

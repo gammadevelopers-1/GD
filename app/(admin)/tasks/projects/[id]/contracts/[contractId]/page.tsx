@@ -18,17 +18,17 @@ import {
 import { ContractDraft } from "@/components/contracts/contract-draft";
 import { RenameContract } from "@/components/contracts/new-contract";
 import { PageBack } from "@/components/admin/page-back";
-import { SendToSign, StartRevision } from "@/components/contracts/team-buttons";
+import { SignedFiles } from "@/components/contracts/signed-files";
+import { StartRevision } from "@/components/contracts/team-buttons";
 import { DocView } from "@/components/portal/doc-view";
 import { Button } from "@/components/ui/button";
 import { requireTab } from "@/data/auth";
 import { getContract, getRevisionText } from "@/data/contracts";
 import { getProjectSide } from "@/data/project-clients";
 import { TEAM_ZONE } from "@/lib/clients/meeting";
-import { signingReady } from "@/lib/contracts/boldsign";
 import {
-  canSendToSign,
   contractTime,
+  onlyFiles,
   revisionLabel,
   type Contract,
   type Revision,
@@ -107,9 +107,14 @@ export default async function ContractPage({ params, searchParams }: Props) {
                 title={`You are reading ${revisionLabel(shown)}`}
                 tone="muted"
                 action={
-                  <Button asChild variant="outline" className="h-10 md:h-8">
-                    <Link href={href}>Open {revisionLabel(newest)}</Link>
-                  </Button>
+                  <div className="flex flex-wrap gap-2">
+                    <Button asChild variant="outline" className="h-10 md:h-8">
+                      <Link href={href}>Open {revisionLabel(newest)}</Link>
+                    </Button>
+                    {shown.status === "approved" ? (
+                      <SignedFiles projectId={id} revision={shown} />
+                    ) : null}
+                  </div>
                 }
               >
                 {shown.answerNote
@@ -118,13 +123,17 @@ export default async function ContractPage({ params, searchParams }: Props) {
               </NoteBox>
             )}
             <ReasonBox revision={shown} contract={contract} />
-            <ContractBody
-              key={shown.id}
-              diff={text.before ? compareDocs(text.before.doc, text.doc) : null}
-              since={since}
-            >
-              <DocView doc={text.doc} />
-            </ContractBody>
+            {onlyFiles(shown) ? null : (
+              <ContractBody
+                key={shown.id}
+                diff={
+                  text.before ? compareDocs(text.before.doc, text.doc) : null
+                }
+                since={since}
+              >
+                <DocView doc={text.doc} />
+              </ContractBody>
+            )}
           </>
         )}
       </ContractColumns>
@@ -159,7 +168,12 @@ function Where({
       <NoteBox
         title="Waiting for the client's answer"
         tone="info"
-        action={revise(false)}
+        action={
+          <div className="flex flex-wrap gap-2">
+            {revise(false)}
+            <SignedFiles projectId={contract.projectId} revision={revision} />
+          </div>
+        }
       >
         {opened
           ? `${opened.actor} opened it ${contractTime(opened.at, TEAM_ZONE)}.`
@@ -178,47 +192,31 @@ function Where({
       </NoteBox>
     );
 
-  const { signState } = revision;
-  const ready = signingReady();
-  const send =
-    ready &&
-    canSendToSign(contract, revision) &&
-    !["signed", "sent", "sending"].includes(signState) ? (
-      <SendToSign
-        contractId={contract.id}
-        revisionId={revision.id}
-        again={signState !== "none"}
-      />
-    ) : null;
-  const says = {
-    none: ready
-      ? "It was not emailed to sign yet."
-      : "BoldSign is not connected yet, so it was not emailed to sign.",
-    sending: "It is on its way to BoldSign.",
-    sent: `BoldSign emailed it to ${revision.answeredEmail} to sign.`,
-    signed: "The signed copy is at the top of this page.",
-    declined: `The client did not sign it. ${revision.signProblem ?? ""}`,
-    expired: "The time to sign is over.",
-    cancelled: "Signing was cancelled.",
-    failed: `It was not emailed to sign. ${revision.signProblem ?? ""}`,
-  }[signState];
-  const bad = ["declined", "failed", "expired"].includes(signState);
+  const signed = revision.signState === "signed";
   return (
     <NoteBox
       title={
-        signState === "signed"
+        signed
           ? `${label} is signed`
           : `${revision.answeredBy ?? "The client"} approved ${label}`
       }
-      tone={bad ? "warning" : "ok"}
+      tone="ok"
       action={
         <div className="flex flex-wrap gap-2">
           {revise(false)}
-          <WriteOnly>{send}</WriteOnly>
+          <SignedFiles
+            projectId={contract.projectId}
+            revision={revision}
+            main={!signed}
+          />
         </div>
       }
     >
-      {says.trim()}
+      {!signed
+        ? "Get it signed outside, then upload the signed copy here."
+        : revision.hasEvidence
+          ? "The signed copy and its evidence are at the top of this page."
+          : "The signed copy is at the top of this page. The evidence is not here yet."}
     </NoteBox>
   );
 }

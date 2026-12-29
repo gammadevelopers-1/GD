@@ -20,9 +20,9 @@ import { Button } from "@/components/ui/button";
 import { openClientProject } from "@/data/client-portal";
 import { getContract, getRevisionText } from "@/data/contracts";
 import { clientPage } from "@/lib/clients/pages";
-import { signingReady } from "@/lib/contracts/boldsign";
 import {
   contractTime,
+  onlyFiles,
   revisionLabel,
   type Revision,
 } from "@/lib/contracts/contract";
@@ -94,21 +94,21 @@ export default async function ClientContractPage({
           </NoteBox>
         )}
         <ReasonBox revision={shown} contract={contract} />
-        <ContractBody
-          key={shown.id}
-          diff={diff}
-          since={text.before ? revisionLabel(text.before) : ""}
-        >
-          <DocView doc={text.doc} />
-        </ContractBody>
+        {onlyFiles(shown) ? null : (
+          <ContractBody
+            key={shown.id}
+            diff={diff}
+            since={text.before ? revisionLabel(text.before) : ""}
+          >
+            <DocView doc={text.doc} />
+          </ContractBody>
+        )}
         {shown === newest && shown.status === "sent" ? (
           <ContractAnswer
             key={`answer-${shown.id}`}
             revisionId={shown.id}
             label={revisionLabel(shown)}
             name={viewer.fullName}
-            email={viewer.email}
-            signs={signingReady()}
           />
         ) : null}
       </ContractColumns>
@@ -129,22 +129,15 @@ function Where({ revision, zone }: { revision: Revision; zone: string }) {
     return (
       <NoteBox title={`${label} is signed`} tone="ok">
         {revision.signChangedAt
-          ? `Signed ${contractTime(revision.signChangedAt, zone)}. Open the signed copy with the button at the top.`
+          ? `Added ${contractTime(revision.signChangedAt, zone)}. Open the signed copy with the button at the top.`
           : "Open the signed copy with the button at the top."}
-      </NoteBox>
-    );
-  if (revision.signState === "sent")
-    return (
-      <NoteBox title="Please sign it" tone="warning">
-        BoldSign sent an email to {revision.answeredEmail}. Open it and sign the
-        same contract you approved here.
       </NoteBox>
     );
   return (
     <NoteBox title={`You approved ${label}`} tone="ok">
       {revision.answeredBy} approved it
       {revision.answeredAt ? ` ${contractTime(revision.answeredAt, zone)}` : ""}
-      .
+      . The team sends you the same contract to sign.
     </NoteBox>
   );
 }

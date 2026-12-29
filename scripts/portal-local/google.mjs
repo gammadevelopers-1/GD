@@ -1,12 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 
-export const escape = (value) =>
+const escape = (value) =>
   String(value ?? "")
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;");
 
-export const page = (title, body) =>
+const page = (title, body) =>
   `<!doctype html><meta name="viewport" content="width=device-width"><title>${title}</title>
 <style>body{font:15px system-ui;max-width:640px;margin:40px auto;padding:0 16px;color:#14171a}li{list-style:none;border-top:1px solid #ddd;padding:12px 0}ul{padding:0}a.button{display:inline-block;background:#14171a;color:#fff;padding:12px 20px;border-radius:10px;text-decoration:none}pre{white-space:pre-wrap;font:13px/1.5 ui-monospace;color:#555}</style>
 <h1>${title}</h1>${body}`;

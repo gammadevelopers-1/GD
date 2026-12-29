@@ -5,12 +5,10 @@ import { headers } from "next/headers";
 import { after } from "next/server";
 
 import { getClientViewer } from "@/data/portal";
-import { signingReady } from "@/lib/contracts/boldsign";
 import {
   CONTRACT_NOTE_MAX,
   type ApprovalDevice,
 } from "@/lib/contracts/contract";
-import { askToSign } from "@/lib/contracts/signing";
 import { pushNews } from "@/lib/notifications/push";
 import { isUuid } from "@/lib/projects/validation";
 import { createClient } from "@/lib/supabase/server";
@@ -65,10 +63,6 @@ export async function answerContract(
         : "Your answer was not saved. Try again.",
     );
   after(pushNews);
-  if (approved && signingReady())
-    after(async () => {
-      await askToSign(revisionId);
-    });
   revalidatePath("/portal/project/[projectId]", "layout");
   revalidatePath("/tasks/projects/[id]/contracts", "layout");
   return { ok: true };
