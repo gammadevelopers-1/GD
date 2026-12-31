@@ -68,13 +68,21 @@ export function CampaignScreen({
   applications,
   origin,
   canEdit,
+  access = null,
+  backTo = "/hiring",
 }: {
   campaign: CampaignRow;
   applications: ApplicationRow[];
   origin: string;
+  // Runs the campaign: edit, close, delete, delete applications.
   canEdit: boolean;
+  // Who else can see it. Only for people who run the campaign.
+  access?: React.ReactNode;
+  // Where to go after the campaign is deleted.
+  backTo?: string;
 }) {
   const router = useRouter();
+  const canSetStatus = campaign.mayChange;
   const [editing, setEditing] = useState(false);
   const [shown, setShown] = useState("all");
   const [openId, setOpenId] = useState<string | null>(null);
@@ -116,7 +124,7 @@ export function CampaignScreen({
           link={link}
           canEdit={canEdit}
           onEdit={() => setEditing(true)}
-          onDeleted={() => router.push("/hiring")}
+          onDeleted={() => router.push(backTo)}
           withEdit={false}
         />
       </SalesHeading>
@@ -126,7 +134,9 @@ export function CampaignScreen({
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0">
               <p className="text-muted-foreground text-[13px] leading-5">
-                Public link. Share it anywhere: every CV sent here lands below.
+                {canEdit
+                  ? "Public link. Share it anywhere: every CV sent here lands below."
+                  : "The role's public page. CVs sent there land below."}
               </p>
               <a
                 href={link}
@@ -141,11 +151,14 @@ export function CampaignScreen({
           </div>
         ) : (
           <p className="text-muted-foreground text-[13px] leading-5">
-            Closed. The public page says the role is closed and takes no new
-            CVs. Open it again from the menu to take more.
+            {canEdit
+              ? "Closed. The public page says the role is closed and takes no new CVs. Open it again from the menu to take more."
+              : "Closed. The role takes no new CVs."}
           </p>
         )}
       </Panel>
+
+      {access}
 
       {applications.length ? (
         <>
@@ -170,7 +183,7 @@ export function CampaignScreen({
               <ApplicantRow
                 key={row.id}
                 row={row}
-                canEdit={canEdit}
+                canSetStatus={canSetStatus}
                 onOpen={() => setOpenId(row.id)}
               />
             ))}
@@ -181,9 +194,13 @@ export function CampaignScreen({
           icon={Inbox}
           title="No applications yet"
           text={
-            campaign.isOpen
-              ? "Share the link above. You get an alert and an email for every CV."
-              : "Open the campaign again to take CVs."
+            !canEdit
+              ? campaign.isOpen
+                ? "New CVs show up here as they come in."
+                : "This role is closed and takes no new CVs."
+              : campaign.isOpen
+                ? "Share the link above. You get an alert and an email for every CV."
+                : "Open the campaign again to take CVs."
           }
         />
       )}
@@ -211,6 +228,7 @@ export function CampaignScreen({
             row={opened}
             question={campaign.question}
             canEdit={canEdit}
+            canSetStatus={canSetStatus}
             onGone={() => setOpenId(null)}
           />
         ) : null}
@@ -224,11 +242,11 @@ const ROW =
 
 function ApplicantRow({
   row,
-  canEdit,
+  canSetStatus,
   onOpen,
 }: {
   row: ApplicationRow;
-  canEdit: boolean;
+  canSetStatus: boolean;
   onOpen: () => void;
 }) {
   return (
@@ -255,7 +273,7 @@ function ApplicantRow({
         {timeAgo(row.createdAt)}
       </p>
       <div className="relative z-10 @max-4xl:col-span-2 @max-4xl:row-start-2">
-        <StatusPick row={row} canEdit={canEdit} />
+        <StatusPick row={row} canSetStatus={canSetStatus} />
       </div>
       <div className="relative z-10 flex justify-end @max-4xl:col-start-2 @max-4xl:row-start-1">
         <Button asChild variant="outline" size="lg">
@@ -271,13 +289,13 @@ function ApplicantRow({
 
 function StatusPick({
   row,
-  canEdit,
+  canSetStatus,
 }: {
   row: ApplicationRow;
-  canEdit: boolean;
+  canSetStatus: boolean;
 }) {
   const { pending, save } = useSave();
-  if (!canEdit)
+  if (!canSetStatus)
     return <ToneBadge tone={TONE[row.status]}>{LABEL[row.status]}</ToneBadge>;
   return (
     <Choose
@@ -299,11 +317,13 @@ function ApplicantDetail({
   row,
   question,
   canEdit,
+  canSetStatus,
   onGone,
 }: {
   row: ApplicationRow;
   question: string;
   canEdit: boolean;
+  canSetStatus: boolean;
   onGone: () => void;
 }) {
   const { pending, save } = useSave();
@@ -399,7 +419,7 @@ function ApplicantDetail({
         )}
       >
         <div className="w-full sm:w-48">
-          <StatusPick row={row} canEdit={canEdit} />
+          <StatusPick row={row} canSetStatus={canSetStatus} />
         </div>
         {canEdit ? (
           <Button

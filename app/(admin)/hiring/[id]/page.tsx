@@ -1,10 +1,17 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
+import { AccessPanel } from "@/components/admin/hiring/access-panel";
 import { CampaignScreen } from "@/components/admin/hiring/campaign-screen";
 import { PageBack } from "@/components/admin/page-back";
 import { requireTab } from "@/data/auth";
-import { getCampaign, publicOrigin } from "@/data/hiring";
+import {
+  getCampaign,
+  getCampaignAccess,
+  getCampaigns,
+  getHiringPeople,
+  publicOrigin,
+} from "@/data/hiring";
 import { isUuid } from "@/lib/projects/validation";
 import { canChange } from "@/lib/team/tabs";
 
@@ -18,7 +25,15 @@ export default async function HiringCampaignPage({
   const { id } = await params;
   if (!isUuid(id)) notFound();
   const viewer = await requireTab("hiring");
-  const [found, origin] = await Promise.all([getCampaign(id), publicOrigin()]);
+  const manages = canChange(viewer, "hiring");
+  const scope = { personId: viewer.id, manages };
+  const [found, origin, access, people, campaigns] = await Promise.all([
+    getCampaign(id, scope),
+    publicOrigin(),
+    manages ? getCampaignAccess(id) : [],
+    manages ? getHiringPeople() : [],
+    manages ? getCampaigns(scope) : [],
+  ]);
   if (!found) notFound();
 
   return (
@@ -28,7 +43,17 @@ export default async function HiringCampaignPage({
         campaign={found.campaign}
         applications={found.applications}
         origin={origin}
-        canEdit={canChange(viewer, "hiring")}
+        canEdit={manages}
+        access={
+          manages ? (
+            <AccessPanel
+              campaignId={id}
+              access={access}
+              people={people.filter((person) => person.id !== viewer.id)}
+              campaigns={campaigns}
+            />
+          ) : null
+        }
       />
     </>
   );

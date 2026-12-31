@@ -56,6 +56,4 @@ export function CopyLink({
   );
 }
 
-export function metaLine(parts: string[]) {
-  return parts.filter(Boolean).join(" · ");
-}
+export { metaLine } from "@/lib/hiring/fields";

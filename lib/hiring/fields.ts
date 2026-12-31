@@ -181,3 +181,21 @@ export function slugFor(title: string) {
   ).join("");
   return `${base}-${tail}`;
 }
+
+// Someone outside the team being given campaigns.
+export type OutsidePerson = { fullName: string; email: string };
+
+export function parseOutsidePerson(
+  raw: Partial<OutsidePerson>,
+): { ok: true; value: OutsidePerson } | { ok: false; message: string } {
+  const fullName = line(raw.fullName, 120);
+  const email = line(raw.email, 254).toLowerCase();
+  if (fullName.length < 2) return { ok: false, message: "Add their name." };
+  if (!EMAIL.test(email)) return { ok: false, message: "Add their email." };
+  return { ok: true, value: { fullName, email } };
+}
+
+// "Lahore · Full-time": the parts that are filled in, in one line.
+export function metaLine(parts: string[]) {
+  return parts.filter(Boolean).join(" · ");
+}

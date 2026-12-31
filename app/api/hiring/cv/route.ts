@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
 
 import { getViewer } from "@/data/auth";
+import { getClientViewer } from "@/data/portal";
 import { CV_BUCKET } from "@/lib/hiring/server";
 import { isUuid } from "@/lib/projects/validation";
 import { signStoragePaths } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import { canSee } from "@/lib/team/tabs";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -13,13 +13,14 @@ export const dynamic = "force-dynamic";
 const notFound = () => new NextResponse("Not found", { status: 404 });
 
 // Someone's CV, behind a link that works for two minutes. The application is
-// read as the person first, so only someone who can see Hiring gets one: the
-// bucket itself lets nobody in.
+// read as the person first, so the row rules decide who gets one: the Hiring
+// tab, or a team member or outside account given this campaign. The bucket
+// itself lets nobody in.
 export async function GET(request: Request) {
   const id = new URL(request.url).searchParams.get("id") ?? "";
   if (!isUuid(id)) return notFound();
-  const viewer = await getViewer();
-  if (!viewer || !canSee(viewer, "hiring")) return notFound();
+  const viewer = (await getViewer()) ?? (await getClientViewer());
+  if (!viewer) return notFound();
 
   const supabase = await createClient();
   const { data } = await supabase

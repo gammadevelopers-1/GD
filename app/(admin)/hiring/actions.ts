@@ -5,16 +5,28 @@ import { after } from "next/server";
 
 import { mayChange, requireTab, VIEW_ONLY } from "@/data/auth";
 import type { HiringResult } from "@/data/hiring";
+import { ensureClientAccount } from "@/lib/clients/account";
+import { withSignInLink } from "@/lib/clients/invite-email";
 import {
   isStatus,
   parseCampaign,
+  parseOutsidePerson,
   slugFor,
   type CampaignInput,
+  type OutsidePerson,
 } from "@/lib/hiring/fields";
 import { CV_BUCKET } from "@/lib/hiring/server";
+import { withInviteLink } from "@/lib/invites/email";
+import { linkBaseMessage, resolveLinkBase } from "@/lib/invites/base-url";
+import { sendEmail } from "@/lib/notifications/send";
 import { isUuid } from "@/lib/projects/validation";
-import { removeStoragePaths } from "@/lib/supabase/admin";
+import {
+  adminConfigured,
+  generatePasswordToken,
+  removeStoragePaths,
+} from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
+import { canChange } from "@/lib/team/tabs";
 
 const fail = (message: string) => ({ ok: false as const, message });
 
@@ -25,7 +37,11 @@ async function mayEdit() {
 
 function refresh(id?: string) {
   revalidatePath("/hiring");
-  if (id) revalidatePath(`/hiring/${id}`);
+  revalidatePath("/portal");
+  if (id) {
+    revalidatePath(`/hiring/${id}`);
+    revalidatePath(`/portal/hiring/${id}`);
+  }
   revalidatePath("/careers");
 }
 
@@ -106,19 +122,23 @@ export async function deleteCampaign(id: string): Promise<HiringResult> {
   return { ok: true, data: null };
 }
 
+// Used from the dashboard and from the client portal. The row rules decide:
+// the Hiring tab with Write, or this campaign given with "can change status".
 export async function setApplicationStatus(
   id: string,
   status: string,
 ): Promise<HiringResult> {
-  if (!(await mayEdit())) return fail(VIEW_ONLY);
   if (!isUuid(id) || !isStatus(status)) return fail("Pick a status.");
   const supabase = await createClient();
+  const { data: auth } = await supabase.auth.getClaims();
+  if (!auth?.claims?.sub) return fail("Sign in again.");
   const { data, error } = await supabase
     .from("app_hiring_applications")
     .update({ status })
     .eq("id", id)
     .select("campaign_id");
-  if (error || !data?.length) return fail("The status could not be saved.");
+  if (error) return fail("The status could not be saved.");
+  if (!data?.length) return fail(VIEW_ONLY);
   refresh(String(data[0].campaign_id));
   return { ok: true, data: null };
 }
@@ -135,6 +155,312 @@ export async function deleteApplication(id: string): Promise<HiringResult> {
   if (error || !data?.length)
     return fail("The application could not be deleted.");
   after(() => removeStoragePaths(CV_BUCKET, [String(data[0].cv_path)]));
+  refresh(String(data[0].campaign_id));
+  return { ok: true, data: null };
+}
+
+// Access to single campaigns, for a team member or someone outside the team.
+
+export type GiveAccessInput = {
+  campaignIds: string[];
+  // A team member, or else someone outside the team.
+  teamId?: string | null;
+  outside?: Partial<OutsidePerson> | null;
+  canChange: boolean;
+};
+
+export type GiveAccessDone = { message: string; link: string | null };
+
+type Person =
+  | { kind: "team"; id: string; email: string; fullName: string }
+  | {
+      kind: "outside";
+      id: string;
+      email: string;
+      fullName: string;
+      activated: boolean;
+    };
+
+const listOf = (items: string[]) =>
+  items.length < 2
+    ? (items[0] ?? "")
+    : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
+
+async function findPerson(
+  input: GiveAccessInput,
+  ownerId: string,
+): Promise<HiringResult<Person>> {
+  const supabase = await createClient();
+
+  if (input.teamId) {
+    if (!isUuid(input.teamId)) return fail("Pick a team member.");
+    const { data } = await supabase
+      .from("app_profiles")
+      .select("id, full_name, email")
+      .eq("id", input.teamId)
+      .eq("is_active", true)
+      .is("archived_at", null)
+      .maybeSingle();
+    if (!data) return fail("That team member was not found.");
+    return {
+      ok: true,
+      data: {
+        kind: "team",
+        id: String(data.id),
+        email: String(data.email ?? ""),
+        fullName: String(data.full_name),
+      },
+    };
+  }
+
+  const parsed = parseOutsidePerson(input.outside ?? {});
+  if (!parsed.ok) return parsed;
+  const { email, fullName } = parsed.value;
+
+  // An address that already belongs to the team gets the team member.
+  const { data: member } = await supabase
+    .from("app_profiles")
+    .select("id, full_name, email, is_active, archived_at")
+    .eq("email", email)
+    .maybeSingle();
+  if (member) {
+    if (!member.is_active || member.archived_at)
+      return fail("That address belongs to a deactivated team account.");
+    return {
+      ok: true,
+      data: {
+        kind: "team",
+        id: String(member.id),
+        email,
+        fullName: String(member.full_name),
+      },
+    };
+  }
+
+  if (!adminConfigured())
+    return fail("SUPABASE_SECRET_KEY is not set, so accounts cannot be made.");
+  const ensured = await ensureClientAccount(email, fullName, ownerId);
+  if (!ensured.ok) return fail(ensured.message);
+
+  const { data: account } = await supabase
+    .from("app_client_users")
+    .select("id, full_name, activated_at, archived_at")
+    .eq("id", ensured.id)
+    .maybeSingle();
+  if (!account) return fail("The account could not be made. Try again.");
+  if (account.archived_at)
+    return fail("That person's portal account is archived. Restore it first.");
+  return {
+    ok: true,
+    data: {
+      kind: "outside",
+      id: String(account.id),
+      email,
+      fullName: String(account.full_name || fullName),
+      activated: Boolean(account.activated_at),
+    },
+  };
+}
+
+export async function giveHiringAccess(
+  input: GiveAccessInput,
+): Promise<HiringResult<GiveAccessDone>> {
+  const viewer = await requireTab("hiring");
+  if (!canChange(viewer, "hiring")) return fail(VIEW_ONLY);
+
+  const ids = [
+    ...new Set((input?.campaignIds ?? []).filter((id) => isUuid(id))),
+  ].slice(0, 100);
+  if (!ids.length) return fail("Pick at least one campaign.");
+  const allowChange = Boolean(input?.canChange);
+
+  const supabase = await createClient();
+  const { data: campaigns } = await supabase
+    .from("app_hiring_campaigns")
+    .select("id, title")
+    .in("id", ids);
+  if (!campaigns || campaigns.length !== ids.length)
+    return fail("A campaign was not found. Refresh and try again.");
+
+  const found = await findPerson(
+    input ?? { campaignIds: ids, canChange: false },
+    viewer.id,
+  );
+  if (!found.ok) return found;
+  const person = found.data;
+
+  // Updates only change "can change status", so a grant never moves rows.
+  const column = person.kind === "team" ? "profile_id" : "client_user_id";
+  const { data: existing, error: readError } = await supabase
+    .from("app_hiring_access")
+    .select("id, campaign_id")
+    .eq(column, person.id)
+    .in("campaign_id", ids);
+  if (readError) return fail("Access could not be saved.");
+  const had = new Map(
+    (existing ?? []).map((row) => [String(row.campaign_id), String(row.id)]),
+  );
+  const fresh = ids.filter((id) => !had.has(id));
+  if (fresh.length) {
+    const { error } = await supabase.from("app_hiring_access").insert(
+      fresh.map((id) => ({
+        campaign_id: id,
+        [column]: person.id,
+        can_change: allowChange,
+      })),
+    );
+    if (error) return fail("Access could not be saved.");
+  }
+  if (had.size) {
+    const { error } = await supabase
+      .from("app_hiring_access")
+      .update({ can_change: allowChange })
+      .in("id", [...had.values()]);
+    if (error) return fail("Access could not be saved.");
+  }
+  ids.forEach((id) => refresh(id));
+
+  const named = listOf(
+    ids.map((id) =>
+      String(campaigns.find((row) => row.id === id)?.title ?? ""),
+    ),
+  );
+  const given = `${person.fullName} can now see ${named}.`;
+
+  if (!person.email)
+    return {
+      ok: true,
+      data: {
+        message: `${given} They have no email address on record, so tell them yourself.`,
+        link: null,
+      },
+    };
+
+  const base = await resolveLinkBase();
+  if (!base.ok)
+    return {
+      ok: true,
+      data: {
+        message: `${given} No email was sent: ${linkBaseMessage(base.reason)}`,
+        link: null,
+      },
+    };
+
+  const firstName = person.fullName.split(/\s+/)[0] || person.fullName;
+  const can = allowChange
+    ? "see the applicants, open their CVs and update their status"
+    : "see the applicants and open their CVs";
+  const intro = [
+    `Hi ${firstName},`,
+    "",
+    `${viewer.fullName} gave you access to the applicants for ${named} at Gamma Developers. You can ${can}.`,
+    "",
+    "Their details and CVs are private, so please keep them to yourself.",
+  ];
+  const subject = `Applicants for ${named} at Gamma Developers`;
+
+  let link: string;
+  let body: string;
+  if (person.kind === "team") {
+    link =
+      ids.length === 1
+        ? `${base.origin}/hiring/${ids[0]}`
+        : `${base.origin}/hiring`;
+    body = `${[...intro, "", viewer.fullName].join("\n")}\n\nOpen:\n${link}\n`;
+  } else if (person.activated) {
+    link = `${base.origin}/portal/sign-in`;
+    body = withSignInLink(
+      [
+        ...intro,
+        "",
+        "Sign in with this email address and the password you already use.",
+        "",
+        viewer.fullName,
+      ].join("\n"),
+      link,
+    );
+  } else {
+    const token = await generatePasswordToken(person.email);
+    if (!token.ok)
+      return {
+        ok: true,
+        data: {
+          message: `${given} No email was sent: no set-password link could be made (${token.message}).`,
+          link: null,
+        },
+      };
+    link = `${base.origin}/set-password?token=${encodeURIComponent(token.token)}&email=${encodeURIComponent(person.email)}&id=${person.id}&kind=client`;
+    await supabase
+      .from("app_client_users")
+      .update({ password_link_pending: true })
+      .eq("id", person.id);
+    body = withInviteLink(
+      [
+        ...intro,
+        "",
+        "Set a password using the link below. After that, sign in with this email address and the password you chose.",
+        "",
+        viewer.fullName,
+      ].join("\n"),
+      link,
+    );
+  }
+
+  const sent = await sendEmail({ to: person.email, subject, body });
+  if (!sent.sent) {
+    const why =
+      sent.reason === "not-configured"
+        ? "email is not set up here"
+        : "the email service refused it";
+    return {
+      ok: true,
+      data: {
+        message: `${given} The email was not sent (${why}), so copy this link and send it to them yourself.`,
+        link,
+      },
+    };
+  }
+  if (person.kind === "outside" && !person.activated) {
+    await supabase
+      .from("app_client_users")
+      .update({ invited_at: new Date().toISOString() })
+      .eq("id", person.id);
+  }
+  return {
+    ok: true,
+    data: { message: `${given} Email sent to ${person.email}.`, link: null },
+  };
+}
+
+export async function setHiringAccessLevel(
+  accessId: string,
+  allowChange: boolean,
+): Promise<HiringResult> {
+  if (!(await mayEdit())) return fail(VIEW_ONLY);
+  if (!isUuid(accessId)) return fail("That access was not found.");
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("app_hiring_access")
+    .update({ can_change: Boolean(allowChange) })
+    .eq("id", accessId)
+    .select("campaign_id");
+  if (error || !data?.length) return fail("Access could not be changed.");
+  refresh(String(data[0].campaign_id));
+  return { ok: true, data: null };
+}
+
+export async function removeHiringAccess(
+  accessId: string,
+): Promise<HiringResult> {
+  if (!(await mayEdit())) return fail(VIEW_ONLY);
+  if (!isUuid(accessId)) return fail("That access was not found.");
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("app_hiring_access")
+    .delete()
+    .eq("id", accessId)
+    .select("campaign_id");
+  if (error || !data?.length) return fail("Access could not be removed.");
   refresh(String(data[0].campaign_id));
   return { ok: true, data: null };
 }

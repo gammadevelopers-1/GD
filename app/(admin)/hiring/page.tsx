@@ -7,17 +7,16 @@ import { canChange } from "@/lib/team/tabs";
 
 export const metadata: Metadata = { title: "Hiring" };
 
+// Opens for the Hiring tab, and for anyone given single campaigns, who then
+// sees only those.
 export default async function HiringPage() {
   const viewer = await requireTab("hiring");
+  const manages = canChange(viewer, "hiring");
   const [campaigns, origin] = await Promise.all([
-    getCampaigns(),
+    getCampaigns({ personId: viewer.id, manages }),
     publicOrigin(),
   ]);
   return (
-    <HiringScreen
-      campaigns={campaigns}
-      origin={origin}
-      canEdit={canChange(viewer, "hiring")}
-    />
+    <HiringScreen campaigns={campaigns} origin={origin} canEdit={manages} />
   );
 }

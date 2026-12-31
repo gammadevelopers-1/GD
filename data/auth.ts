@@ -25,6 +25,8 @@ export type Viewer = {
   role: AppRole;
   superAdmin: boolean;
   tabs: TabAccess;
+  // Given single hiring campaigns (see canSee).
+  campaignAccess: boolean;
   initials: string;
 };
 
@@ -61,6 +63,17 @@ export const getViewer = cache(async (): Promise<Viewer | null> => {
     ? String(profile.display_name)
     : null;
   const teamRole = toTeamRole(profile.role, profile.member_type);
+  const tabs = tabsOf(teamRole, profile.tab_access ?? tabsBefore(profile));
+
+  let campaignAccess = false;
+  if (!tabs.hiring) {
+    const { data: given } = await supabase
+      .from("app_hiring_access")
+      .select("id")
+      .eq("profile_id", profile.id)
+      .limit(1);
+    campaignAccess = Boolean(given?.length);
+  }
 
   return {
     id: String(profile.id),
@@ -70,7 +83,8 @@ export const getViewer = cache(async (): Promise<Viewer | null> => {
     avatarPath: profile.avatar_path ? String(profile.avatar_path) : null,
     role: profile.role as AppRole,
     superAdmin: teamRole === "owner",
-    tabs: tabsOf(teamRole, profile.tab_access ?? tabsBefore(profile)),
+    tabs,
+    campaignAccess,
     initials: (displayName ?? fullName)
       .split(/\s+/)
       .slice(0, 2)

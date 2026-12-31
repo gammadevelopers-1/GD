@@ -248,12 +248,15 @@ export function readTabAccess(role: TeamRole, value: unknown): TabAccess {
 export const tabsOf = (role: TeamRole, saved: unknown) =>
   role === "owner" ? allOf(TABS) : readTabAccess(role, saved);
 
-type Person = { tabs: TabAccess };
+// campaignAccess: given one or more hiring campaigns without the Hiring tab,
+// so Hiring opens for them with only those campaigns.
+type Person = { tabs: TabAccess; campaignAccess?: boolean };
 
 export function canSee(person: Person, key: string) {
   return (
     TABS.find((tab) => tab.key === key)?.fixed === "open" ||
-    Boolean(person.tabs[key])
+    Boolean(person.tabs[key]) ||
+    (key === "hiring" && Boolean(person.campaignAccess))
   );
 }
 

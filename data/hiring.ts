@@ -22,7 +22,25 @@ export type CampaignRow = {
   createdAt: string;
   applications: number;
   fresh: number;
+  // May change applicants' status: the Hiring tab with Write, or their own
+  // access to this campaign with "can change".
+  mayChange: boolean;
 };
+
+export type AccessRow = {
+  id: string;
+  kind: "team" | "outside";
+  personId: string;
+  fullName: string;
+  email: string;
+  canChange: boolean;
+  signedIn: boolean;
+};
+
+export type HiringPerson = { id: string; name: string; email: string };
+
+// Who is looking: their account id, and whether they run the whole Hiring tab.
+export type HiringScope = { personId: string; manages: boolean };
 
 export type ApplicationRow = {
   id: string;
@@ -75,6 +93,7 @@ type CampaignRecord = {
 const toCampaign = (
   row: CampaignRecord,
   counts: { applications: number; fresh: number },
+  mayChange: boolean,
 ): CampaignRow => ({
   id: row.id,
   slug: row.slug,
@@ -86,17 +105,38 @@ const toCampaign = (
   isOpen: row.is_open,
   createdAt: row.created_at,
   ...counts,
+  mayChange,
 });
 
-export async function getCampaigns(): Promise<CampaignRow[]> {
+// The campaigns this person was given that let them change status.
+async function changeable(scope: HiringScope): Promise<Set<string> | "all"> {
+  if (scope.manages) return "all";
   const supabase = await createClient();
-  const [{ data: campaigns }, { data: applications }] = await Promise.all([
-    supabase
-      .from("app_hiring_campaigns")
-      .select(CAMPAIGN_FIELDS)
-      .order("created_at", { ascending: false }),
-    supabase.from("app_hiring_applications").select("campaign_id, status"),
-  ]);
+  const { data } = await supabase
+    .from("app_hiring_access")
+    .select("campaign_id")
+    .or(`profile_id.eq.${scope.personId},client_user_id.eq.${scope.personId}`)
+    .eq("can_change", true);
+  return new Set((data ?? []).map((row) => String(row.campaign_id)));
+}
+
+const allowed = (set: Set<string> | "all", id: string) =>
+  set === "all" || set.has(id);
+
+// Row rules decide which campaigns come back: all of them for the Hiring tab,
+// only the given ones for everybody else.
+export async function getCampaigns(scope: HiringScope): Promise<CampaignRow[]> {
+  const supabase = await createClient();
+  const [{ data: campaigns }, { data: applications }, mine] = await Promise.all(
+    [
+      supabase
+        .from("app_hiring_campaigns")
+        .select(CAMPAIGN_FIELDS)
+        .order("created_at", { ascending: false }),
+      supabase.from("app_hiring_applications").select("campaign_id, status"),
+      changeable(scope),
+    ],
+  );
 
   const counts = new Map<string, { applications: number; fresh: number }>();
   for (const row of applications ?? []) {
@@ -107,16 +147,23 @@ export async function getCampaigns(): Promise<CampaignRow[]> {
   }
 
   return ((campaigns ?? []) as CampaignRecord[]).map((row) =>
-    toCampaign(row, counts.get(row.id) ?? { applications: 0, fresh: 0 }),
+    toCampaign(
+      row,
+      counts.get(row.id) ?? { applications: 0, fresh: 0 },
+      allowed(mine, row.id),
+    ),
   );
 }
 
-export async function getCampaign(id: string): Promise<{
+export async function getCampaign(
+  id: string,
+  scope: HiringScope,
+): Promise<{
   campaign: CampaignRow;
   applications: ApplicationRow[];
 } | null> {
   const supabase = await createClient();
-  const [{ data: campaign }, { data: applications }] = await Promise.all([
+  const [{ data: campaign }, { data: applications }, mine] = await Promise.all([
     supabase
       .from("app_hiring_campaigns")
       .select(CAMPAIGN_FIELDS)
@@ -129,6 +176,7 @@ export async function getCampaign(id: string): Promise<{
       )
       .eq("campaign_id", id)
       .order("created_at", { ascending: false }),
+    changeable(scope),
   ]);
   if (!campaign) return null;
 
@@ -148,12 +196,52 @@ export async function getCampaign(id: string): Promise<{
   }));
 
   return {
-    campaign: toCampaign(campaign as CampaignRecord, {
-      applications: rows.length,
-      fresh: rows.filter((row) => row.status === "new").length,
-    }),
+    campaign: toCampaign(
+      campaign as CampaignRecord,
+      {
+        applications: rows.length,
+        fresh: rows.filter((row) => row.status === "new").length,
+      },
+      allowed(mine, id),
+    ),
     applications: rows,
   };
+}
+
+// Who was given this campaign. Empty for anyone without the Hiring tab.
+export async function getCampaignAccess(id: string): Promise<AccessRow[]> {
+  const supabase = await createClient();
+  const { data } = await supabase.rpc("app_hiring_access_list", {
+    campaign: id,
+  });
+  if (!Array.isArray(data)) return [];
+  return data.map((row: Record<string, unknown>) => ({
+    id: String(row.id),
+    kind: row.kind === "team" ? ("team" as const) : ("outside" as const),
+    personId: String(row.person_id),
+    fullName: String(row.full_name ?? ""),
+    email: String(row.email ?? ""),
+    canChange: Boolean(row.can_change),
+    signedIn: Boolean(row.signed_in),
+  }));
+}
+
+// Team members who can be given a campaign. The Super Admin sees them all already.
+export async function getHiringPeople(): Promise<HiringPerson[]> {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("app_profiles")
+    .select("id, full_name, email, role, member_type")
+    .eq("is_active", true)
+    .is("archived_at", null)
+    .order("full_name");
+  return (data ?? [])
+    .filter((row) => !(row.role === "owner" && row.member_type !== "admin"))
+    .map((row) => ({
+      id: String(row.id),
+      name: String(row.full_name),
+      email: String(row.email ?? ""),
+    }));
 }
 
 // For the public careers pages. Read by the server, never by the browser.
