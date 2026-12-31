@@ -592,6 +592,7 @@ export const footer = {
       heading: "Company",
       links: [
         { label: "About", href: "/about" },
+        { label: "Careers", href: "/careers" },
         { label: "Contact", href: "/contact" },
       ],
     },

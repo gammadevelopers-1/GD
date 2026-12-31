@@ -1,0 +1,438 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useMemo, useState } from "react";
+import { FileText, Inbox, Pencil, Trash2 } from "lucide-react";
+
+import {
+  deleteApplication,
+  setApplicationStatus,
+} from "@/app/(admin)/hiring/actions";
+import { CampaignForm } from "@/components/admin/hiring/campaign-form";
+import { CampaignMenu } from "@/components/admin/hiring/hiring-screen";
+import {
+  careersLink,
+  CopyLink,
+  metaLine,
+  OpenBadge,
+} from "@/components/admin/hiring/parts";
+import {
+  Choose,
+  ConfirmDialog,
+  FormDialog,
+  Pills,
+} from "@/components/admin/sales/controls";
+import {
+  Blank,
+  Panel,
+  SalesHeading,
+  ToneBadge,
+} from "@/components/admin/sales/parts";
+import { useSave } from "@/components/admin/sales/use-save";
+import { Button } from "@/components/ui/button";
+import type { ApplicationRow, CampaignRow } from "@/data/hiring";
+import {
+  fileSize,
+  STATUSES,
+  type ApplicationStatus,
+} from "@/lib/hiring/fields";
+import { timeAgo } from "@/lib/projects/format";
+import { cn } from "@/lib/utils";
+
+const TONE: Record<
+  ApplicationStatus,
+  "ok" | "warning" | "danger" | "info" | "muted"
+> = {
+  new: "info",
+  shortlisted: "warning",
+  interview: "warning",
+  rejected: "muted",
+  hired: "ok",
+};
+
+const LABEL = Object.fromEntries(
+  STATUSES.map((status) => [status.value, status.label]),
+) as Record<ApplicationStatus, string>;
+
+const cvHref = (id: string) => `/api/hiring/cv?id=${id}`;
+
+const day = (value: string) =>
+  new Date(value).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+
+export function CampaignScreen({
+  campaign,
+  applications,
+  origin,
+  canEdit,
+}: {
+  campaign: CampaignRow;
+  applications: ApplicationRow[];
+  origin: string;
+  canEdit: boolean;
+}) {
+  const router = useRouter();
+  const [editing, setEditing] = useState(false);
+  const [shown, setShown] = useState("all");
+  const [openId, setOpenId] = useState<string | null>(null);
+  const link = careersLink(origin, campaign.slug);
+  const meta = metaLine([campaign.location, campaign.workType]);
+
+  const counts = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const row of applications)
+      map.set(row.status, (map.get(row.status) ?? 0) + 1);
+    return map;
+  }, [applications]);
+  const rows =
+    shown === "all"
+      ? applications
+      : applications.filter((row) => row.status === shown);
+  const opened = applications.find((row) => row.id === openId) ?? null;
+
+  return (
+    <div className="mx-auto max-w-6xl">
+      <SalesHeading
+        title={campaign.title}
+        note={<OpenBadge open={campaign.isOpen} />}
+        below={meta || null}
+      >
+        {canEdit ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="lg"
+            onClick={() => setEditing(true)}
+          >
+            <Pencil data-icon="inline-start" />
+            Edit
+          </Button>
+        ) : null}
+        <CampaignMenu
+          row={campaign}
+          link={link}
+          canEdit={canEdit}
+          onEdit={() => setEditing(true)}
+          onDeleted={() => router.push("/hiring")}
+          withEdit={false}
+        />
+      </SalesHeading>
+
+      <Panel soft className="mb-6">
+        {campaign.isOpen ? (
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0">
+              <p className="text-muted-foreground text-[13px] leading-5">
+                Public link. Share it anywhere: every CV sent here lands below.
+              </p>
+              <a
+                href={link}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="block truncate text-[15px] font-medium underline-offset-4 select-all hover:underline"
+              >
+                {link}
+              </a>
+            </div>
+            <CopyLink link={link} className="shrink-0" />
+          </div>
+        ) : (
+          <p className="text-muted-foreground text-[13px] leading-5">
+            Closed. The public page says the role is closed and takes no new
+            CVs. Open it again from the menu to take more.
+          </p>
+        )}
+      </Panel>
+
+      {applications.length ? (
+        <>
+          <div className="mb-4">
+            <Pills
+              label="Show"
+              value={shown}
+              onChange={setShown}
+              options={[
+                { value: "all", label: `All ${applications.length}` },
+                ...STATUSES.filter((status) => counts.get(status.value)).map(
+                  (status) => ({
+                    value: status.value,
+                    label: `${status.label} ${counts.get(status.value)}`,
+                  }),
+                ),
+              ]}
+            />
+          </div>
+          <ul className="@container space-y-2">
+            {rows.map((row) => (
+              <ApplicantRow
+                key={row.id}
+                row={row}
+                canEdit={canEdit}
+                onOpen={() => setOpenId(row.id)}
+              />
+            ))}
+          </ul>
+        </>
+      ) : (
+        <Blank
+          icon={Inbox}
+          title="No applications yet"
+          text={
+            campaign.isOpen
+              ? "Share the link above. You get an alert and an email for every CV."
+              : "Open the campaign again to take CVs."
+          }
+        />
+      )}
+
+      <FormDialog
+        open={editing}
+        onClose={() => setEditing(false)}
+        title="Edit campaign"
+        wide
+      >
+        {editing ? (
+          <CampaignForm campaign={campaign} onDone={() => setEditing(false)} />
+        ) : null}
+      </FormDialog>
+
+      <FormDialog
+        open={Boolean(opened)}
+        onClose={() => setOpenId(null)}
+        title={opened?.fullName ?? ""}
+        note={opened ? `Applied ${day(opened.createdAt)}` : null}
+        wide
+      >
+        {opened ? (
+          <ApplicantDetail
+            row={opened}
+            question={campaign.question}
+            canEdit={canEdit}
+            onGone={() => setOpenId(null)}
+          />
+        ) : null}
+      </FormDialog>
+    </div>
+  );
+}
+
+const ROW =
+  "bg-muted hover:bg-secondary relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-5 gap-y-3 rounded-2xl px-4 py-3.5 transition-colors duration-150 @4xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_7rem_10rem_auto] @4xl:px-5";
+
+function ApplicantRow({
+  row,
+  canEdit,
+  onOpen,
+}: {
+  row: ApplicationRow;
+  canEdit: boolean;
+  onOpen: () => void;
+}) {
+  return (
+    <li className={ROW}>
+      <div className="min-w-0">
+        <button
+          type="button"
+          onClick={onOpen}
+          className="focus-visible:after:ring-gd-green block max-w-full truncate text-left text-[15px] leading-6 font-medium outline-none! after:absolute after:inset-0 after:rounded-2xl focus-visible:after:ring-2"
+        >
+          {row.fullName}
+        </button>
+        <p className="text-muted-foreground truncate text-[13px] leading-[18px]">
+          {row.email}
+        </p>
+      </div>
+      <p className="text-muted-foreground truncate text-[13px] leading-[18px] @max-4xl:hidden">
+        {metaLine([row.phone, row.city])}
+      </p>
+      <p
+        className="text-muted-foreground text-[13px] leading-[18px] @max-4xl:hidden"
+        title={day(row.createdAt)}
+      >
+        {timeAgo(row.createdAt)}
+      </p>
+      <div className="relative z-10 @max-4xl:col-span-2 @max-4xl:row-start-2">
+        <StatusPick row={row} canEdit={canEdit} />
+      </div>
+      <div className="relative z-10 flex justify-end @max-4xl:col-start-2 @max-4xl:row-start-1">
+        <Button asChild variant="outline" size="lg">
+          <a href={cvHref(row.id)} target="_blank" rel="noopener noreferrer">
+            <FileText data-icon="inline-start" />
+            CV
+          </a>
+        </Button>
+      </div>
+    </li>
+  );
+}
+
+function StatusPick({
+  row,
+  canEdit,
+}: {
+  row: ApplicationRow;
+  canEdit: boolean;
+}) {
+  const { pending, save } = useSave();
+  if (!canEdit)
+    return <ToneBadge tone={TONE[row.status]}>{LABEL[row.status]}</ToneBadge>;
+  return (
+    <Choose
+      label={`Status of ${row.fullName}`}
+      value={row.status}
+      disabled={pending}
+      onChange={(status) =>
+        save(() => setApplicationStatus(row.id, status), { loud: true })
+      }
+      options={STATUSES.map((status) => ({
+        value: status.value,
+        label: status.label,
+      }))}
+    />
+  );
+}
+
+function ApplicantDetail({
+  row,
+  question,
+  canEdit,
+  onGone,
+}: {
+  row: ApplicationRow;
+  question: string;
+  canEdit: boolean;
+  onGone: () => void;
+}) {
+  const { pending, save } = useSave();
+  const [deleting, setDeleting] = useState(false);
+  const facts: { label: string; value: React.ReactNode }[] = [
+    {
+      label: "Email",
+      value: (
+        <a
+          className="underline-offset-4 hover:underline"
+          href={`mailto:${row.email}`}
+        >
+          {row.email}
+        </a>
+      ),
+    },
+    {
+      label: "Phone",
+      value: (
+        <a
+          className="underline-offset-4 hover:underline"
+          href={`tel:${row.phone.replace(/[^\d+]/g, "")}`}
+        >
+          {row.phone}
+        </a>
+      ),
+    },
+    ...(row.city ? [{ label: "City", value: row.city }] : []),
+    ...(row.link
+      ? [
+          {
+            label: "Link",
+            value: (
+              <a
+                className="break-all underline-offset-4 hover:underline"
+                href={row.link}
+                target="_blank"
+                rel="noopener noreferrer nofollow"
+              >
+                {row.link}
+              </a>
+            ),
+          },
+        ]
+      : []),
+  ];
+
+  return (
+    <div className="space-y-5">
+      <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-[7rem_minmax(0,1fr)]">
+        {facts.map((fact) => (
+          <div key={fact.label} className="contents">
+            <dt className="text-muted-foreground text-[13px] leading-6">
+              {fact.label}
+            </dt>
+            <dd className="min-w-0 text-[14px] leading-6">{fact.value}</dd>
+          </div>
+        ))}
+      </dl>
+
+      {row.note ? (
+        <div>
+          <p className="text-muted-foreground mb-1.5 text-[13px]">
+            {question ? `Their answer to: ${question}` : "Their note"}
+          </p>
+          <p className="bg-muted rounded-xl px-4 py-3 text-[14px] leading-6 whitespace-pre-wrap">
+            {row.note}
+          </p>
+        </div>
+      ) : null}
+
+      <div className="bg-muted flex items-center justify-between gap-3 rounded-xl px-4 py-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <FileText className="text-muted-foreground size-5 shrink-0" />
+          <div className="min-w-0">
+            <p className="truncate text-[14px] font-medium">{row.cvName}</p>
+            <p className="text-muted-foreground text-[12px]">
+              {row.cvType.toUpperCase()} · {fileSize(row.cvSize)}
+            </p>
+          </div>
+        </div>
+        <Button asChild variant="outline" size="lg">
+          <a href={cvHref(row.id)} target="_blank" rel="noopener noreferrer">
+            {row.cvType === "pdf" ? "Open CV" : "Download CV"}
+          </a>
+        </Button>
+      </div>
+
+      <div
+        className={cn(
+          "flex flex-col gap-3 sm:flex-row sm:items-center",
+          canEdit ? "sm:justify-between" : "sm:justify-start",
+        )}
+      >
+        <div className="w-full sm:w-48">
+          <StatusPick row={row} canEdit={canEdit} />
+        </div>
+        {canEdit ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="lg"
+            className="text-destructive hover:text-destructive"
+            onClick={() => setDeleting(true)}
+          >
+            <Trash2 data-icon="inline-start" />
+            Delete application
+          </Button>
+        ) : null}
+      </div>
+
+      <ConfirmDialog
+        open={deleting}
+        onClose={() => setDeleting(false)}
+        question={`Delete ${row.fullName}'s application?`}
+        note="Their CV goes too. This cannot be undone."
+        confirm="Delete"
+        pending={pending}
+        onConfirm={() =>
+          save(() => deleteApplication(row.id), {
+            notice: "Application deleted",
+            loud: true,
+            done: () => {
+              setDeleting(false);
+              onGone();
+            },
+          })
+        }
+      />
+    </div>
+  );
+}

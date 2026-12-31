@@ -18,6 +18,7 @@ import {
   MessagesSquare,
   ScrollText,
   Siren,
+  UserPlus,
   UsersRound,
   Wallet,
   type LucideIcon,
@@ -147,6 +148,14 @@ export const TABS: Tab[] = [
     group: "Employees",
     fixed: "open",
     team: "Performance of the team",
+  },
+  {
+    key: "hiring",
+    label: "Hiring",
+    href: "/hiring",
+    icon: UserPlus,
+    group: "Employees",
+    fixed: "owner",
   },
   {
     key: "chat",

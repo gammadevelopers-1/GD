@@ -67,6 +67,7 @@ const kindsFor = (viewer: Reader) => (kind: NotificationKind) => {
   if (!("role" in viewer)) return false;
   if (kind === "team_chat") return canSee(viewer, "chat");
   if (kind.startsWith("task_")) return canSee(viewer, "projects");
+  if (kind === "hiring_application") return canSee(viewer, "hiring");
   return canSeeSales(viewer);
 };
 

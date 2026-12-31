@@ -54,6 +54,7 @@ const ICONS: Record<NotificationKind, typeof Bell> = {
   client_file: FolderDown,
   client_payment: Banknote,
   performance: ChartNoAxesColumn,
+  hiring_application: UserPlus,
 };
 
 export function NotificationBell({ inbox }: { inbox: Inbox }) {

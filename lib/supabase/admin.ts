@@ -182,6 +182,42 @@ export async function signStoragePaths(
   return signed;
 }
 
+// Puts one file in a bucket as the server. Never replaces a file already there.
+export async function uploadStorageObject(
+  bucket: string,
+  path: string,
+  bytes: Uint8Array,
+  contentType: string,
+): Promise<boolean> {
+  const settings = config();
+  if (!settings) return false;
+  try {
+    const response = await fetch(
+      `${settings.url}/storage/v1/object/${bucket}/${path}`,
+      {
+        method: "POST",
+        headers: {
+          apikey: settings.key,
+          Authorization: `Bearer ${settings.key}`,
+          "Content-Type": contentType,
+          "x-upsert": "false",
+        },
+        body: Buffer.from(bytes),
+      },
+    );
+    if (!response.ok) {
+      console.error(
+        "[storage] upload",
+        response.status,
+        (await response.text()).slice(0, 200),
+      );
+    }
+    return response.ok;
+  } catch {
+    return false;
+  }
+}
+
 export async function removeStoragePaths(bucket: string, paths: string[]) {
   if (!paths.length) return;
   const result = await call(`/storage/v1/object/${bucket}`, {

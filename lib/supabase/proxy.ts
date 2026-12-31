@@ -25,6 +25,7 @@ const protectedRoots = [
   "/rules",
   "/confidential",
   "/leads",
+  "/hiring",
 ];
 
 function isProtectedPath(pathname: string) {

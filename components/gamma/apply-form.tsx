@@ -1,0 +1,385 @@
+"use client";
+
+import { track } from "@vercel/analytics";
+import Link from "next/link";
+import { Check, FileText, UploadCloud, X } from "lucide-react";
+import { useRef, useState, type DragEvent, type FormEvent } from "react";
+
+import { careers } from "@/lib/content/careers";
+import {
+  CV_ACCEPT,
+  checkAnswer,
+  checkCvFile,
+  fileSize,
+  parseApplication,
+  type ApplyField,
+} from "@/lib/hiring/fields";
+import { cn } from "@/lib/utils";
+
+const { form } = careers;
+
+// Dark fields, with Chrome's autofill kept dark too.
+const FIELD =
+  "h-11 [@media(max-height:760px)]:h-10 w-full rounded-[10px] border bg-white/[0.035] px-3.5 text-[14.5px] text-dark-head outline-none transition-colors duration-200 ease-out placeholder:text-dim-dark/70 hover:border-dark-line-strong focus:border-brand/60 focus:bg-white/[0.05] autofill:shadow-[inset_0_0_0_1000px_#202328] autofill:[-webkit-text-fill-color:#ecece4]";
+
+const LABEL = "text-dark-body mb-1.5 block text-[12.5px] font-medium";
+
+const BAD = "border-[#fb923c] shadow-[0_0_0_3px_rgba(251,146,60,0.14)]";
+
+function Required() {
+  return (
+    <span aria-hidden className="text-brand ml-0.5">
+      *
+    </span>
+  );
+}
+
+export function ApplyForm({
+  campaignId,
+  token,
+  question,
+}: {
+  campaignId: string;
+  token: string;
+  // The campaign's own question, when it asks one.
+  question: string;
+}) {
+  const [sending, setSending] = useState(false);
+  const [done, setDone] = useState(false);
+  const [error, setError] = useState("");
+  const [badField, setBadField] = useState<ApplyField | null>(null);
+  const [file, setFile] = useState<File | null>(null);
+  const [dragging, setDragging] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+
+  function pick(next: File | null) {
+    setFile(next);
+    if (!next) return;
+    const problem = checkCvFile(next);
+    if (problem) {
+      setError(problem);
+      setBadField("cv");
+    } else if (badField === "cv") {
+      setError("");
+      setBadField(null);
+    }
+  }
+
+  function onDrop(event: DragEvent<HTMLLabelElement>) {
+    event.preventDefault();
+    setDragging(false);
+    const dropped = event.dataTransfer.files?.[0];
+    if (dropped) pick(dropped);
+  }
+
+  async function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (sending) return;
+
+    const formEl = event.currentTarget;
+    const data = new FormData(formEl);
+    const parsed = parseApplication(Object.fromEntries(data.entries()));
+    if (!parsed.ok) {
+      setError(parsed.error);
+      setBadField(parsed.field);
+      return;
+    }
+    const answerProblem = checkAnswer(question, parsed.value.note);
+    if (answerProblem) {
+      setError(answerProblem);
+      setBadField("note");
+      return;
+    }
+    const fileProblem = file ? checkCvFile(file) : "Attach your CV.";
+    if (fileProblem || !file) {
+      setError(fileProblem ?? "Attach your CV.");
+      setBadField("cv");
+      return;
+    }
+
+    data.set("cv", file, file.name);
+    data.set("campaign", campaignId);
+    data.set("token", token);
+
+    setSending(true);
+    setError("");
+    setBadField(null);
+    try {
+      const response = await fetch("/api/careers/apply", {
+        method: "POST",
+        body: data,
+      });
+      const result = (await response.json().catch(() => null)) as {
+        ok?: boolean;
+        error?: string;
+        field?: ApplyField;
+      } | null;
+      if (!response.ok || !result?.ok) {
+        setError(result?.error || form.error);
+        setBadField(result?.field ?? null);
+        return;
+      }
+      formEl.reset();
+      setFile(null);
+      setDone(true);
+      track("Application sent");
+    } catch {
+      setError(form.error);
+    } finally {
+      setSending(false);
+    }
+  }
+
+  if (done) {
+    return (
+      <div className="py-6 text-center">
+        <span
+          aria-hidden
+          className="bg-brand/12 text-brand mx-auto grid size-12 place-items-center rounded-full"
+        >
+          <Check className="size-6" strokeWidth={2.2} />
+        </span>
+        <h3 className="font-display text-dark-head mt-5 text-[26px] leading-[1.1] font-bold tracking-[-0.035em]">
+          {form.success.title}
+        </h3>
+        <p className="text-dark-body mx-auto mt-3 max-w-[36ch] text-[14.5px] leading-[1.6]">
+          {form.success.body}
+        </p>
+        <Link
+          href="/careers"
+          className="text-dark-head hover:text-brand mt-6 inline-block text-[14px] font-semibold underline underline-offset-4 transition-colors duration-200"
+        >
+          {form.success.back}
+        </Link>
+      </div>
+    );
+  }
+
+  const ring = (field: ApplyField) =>
+    cn(FIELD, badField === field ? BAD : "border-dark-line");
+
+  return (
+    <form
+      onSubmit={onSubmit}
+      noValidate
+      className="relative grid gap-3 sm:gap-3.5 [@media(max-height:760px)]:gap-3"
+    >
+      {/* Off-screen and hidden from assistive tech. Only a bot fills it. */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute left-[-9999px] h-0 w-0 overflow-hidden"
+      >
+        <input
+          name="website"
+          type="text"
+          tabIndex={-1}
+          autoComplete="off"
+          defaultValue=""
+        />
+      </div>
+
+      <div>
+        <label className={LABEL} htmlFor="fullName">
+          {form.labels.fullName}
+          <Required />
+        </label>
+        <input
+          id="fullName"
+          name="fullName"
+          autoComplete="name"
+          maxLength={120}
+          placeholder={form.placeholders.fullName}
+          className={ring("fullName")}
+        />
+      </div>
+
+      <div className="grid grid-cols-2 gap-3 sm:gap-3.5">
+        <div>
+          <label className={LABEL} htmlFor="email">
+            {form.labels.email}
+            <Required />
+          </label>
+          <input
+            id="email"
+            name="email"
+            type="email"
+            autoComplete="email"
+            maxLength={254}
+            placeholder={form.placeholders.email}
+            className={ring("email")}
+          />
+        </div>
+        <div>
+          <label className={LABEL} htmlFor="phone">
+            {form.labels.phone}
+            <Required />
+          </label>
+          <input
+            id="phone"
+            name="phone"
+            type="tel"
+            autoComplete="tel"
+            maxLength={40}
+            placeholder={form.placeholders.phone}
+            className={ring("phone")}
+          />
+        </div>
+      </div>
+
+      <div>
+        <label className={LABEL} htmlFor="link">
+          {form.labels.link}
+          <span className="text-dim-dark ml-1.5 font-normal">
+            {form.optional}
+          </span>
+        </label>
+        <input
+          id="link"
+          name="link"
+          type="url"
+          inputMode="url"
+          autoComplete="url"
+          maxLength={300}
+          placeholder={form.placeholders.link}
+          className={ring("link")}
+        />
+      </div>
+
+      {question ? (
+        <div>
+          <label className={LABEL} htmlFor="note">
+            {question}
+            <Required />
+          </label>
+          <textarea
+            id="note"
+            name="note"
+            rows={3}
+            maxLength={3000}
+            className={cn(
+              ring("note"),
+              "h-auto resize-none py-2.5 leading-[1.5]",
+            )}
+          />
+        </div>
+      ) : null}
+
+      <div>
+        <span className={LABEL} id="cv-label">
+          {form.labels.cv}
+          <Required />
+        </span>
+        {file ? (
+          <div
+            className={cn(
+              "flex items-center justify-between gap-3 rounded-[10px] border bg-white/[0.035] px-3 py-2.5",
+              badField === "cv" ? BAD : "border-dark-line",
+            )}
+          >
+            <div className="flex min-w-0 items-center gap-3">
+              <span className="bg-brand/10 text-brand grid size-9 shrink-0 place-items-center rounded-[8px]">
+                <FileText
+                  aria-hidden
+                  className="size-[18px]"
+                  strokeWidth={1.7}
+                />
+              </span>
+              <div className="min-w-0">
+                <p className="text-dark-head truncate text-[14px] font-medium">
+                  {file.name}
+                </p>
+                <p className="text-dim-dark text-[12px]">
+                  {fileSize(file.size)}
+                </p>
+              </div>
+            </div>
+            <div className="flex shrink-0 items-center gap-0.5">
+              <button
+                type="button"
+                onClick={() => input.current?.click()}
+                className="text-dark-body hover:text-brand rounded-md px-2 py-1.5 text-[13px] font-semibold transition-colors duration-200"
+              >
+                {form.change}
+              </button>
+              <button
+                type="button"
+                onClick={() => pick(null)}
+                aria-label={form.remove}
+                className="text-dim-dark hover:text-dark-head grid size-8 place-items-center rounded-md transition-colors duration-200"
+              >
+                <X aria-hidden className="size-4" />
+              </button>
+            </div>
+          </div>
+        ) : (
+          <label
+            htmlFor="cv"
+            onDragOver={(event) => {
+              event.preventDefault();
+              setDragging(true);
+            }}
+            onDragLeave={() => setDragging(false)}
+            onDrop={onDrop}
+            className={cn(
+              "flex cursor-pointer items-center gap-3 rounded-[10px] border border-dashed px-3 py-3 transition-colors duration-200",
+              badField === "cv"
+                ? BAD
+                : dragging
+                  ? "border-brand/60 bg-brand/[0.06]"
+                  : "border-dark-line-strong hover:border-brand/45 hover:bg-white/[0.03]",
+            )}
+          >
+            <span className="bg-brand/10 text-brand grid size-9 shrink-0 place-items-center rounded-[8px]">
+              <UploadCloud
+                aria-hidden
+                className="size-[18px]"
+                strokeWidth={1.7}
+              />
+            </span>
+            <span className="min-w-0">
+              <span className="text-dark-head block text-[14px] font-medium">
+                {form.drop}
+              </span>
+              <span className="text-dim-dark block text-[12px]">
+                {form.dropNote}
+              </span>
+            </span>
+          </label>
+        )}
+        <input
+          ref={input}
+          id="cv"
+          type="file"
+          accept={CV_ACCEPT}
+          aria-labelledby="cv-label"
+          className="sr-only"
+          onChange={(event) => {
+            pick(event.target.files?.[0] ?? null);
+            event.target.value = "";
+          }}
+        />
+      </div>
+
+      <div className="mt-1.5">
+        <button
+          type="submit"
+          disabled={sending}
+          className="bg-brand text-ink hover:bg-brand-hover inline-flex h-12 w-full items-center justify-center rounded-[12px] px-6 text-[15px] font-semibold transition-colors duration-200 ease-out focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-current disabled:pointer-events-none disabled:opacity-60 [@media(max-height:760px)]:h-11"
+        >
+          {sending ? form.sending : form.submit}
+        </button>
+        <p aria-live="polite" className="mt-2.5 text-center">
+          {error ? (
+            <span className="text-[13px] font-medium text-[#fdba74]">
+              {error}
+            </span>
+          ) : (
+            <span className="text-dim-dark text-[12px]">
+              {form.privacyNote}
+            </span>
+          )}
+        </p>
+      </div>
+    </form>
+  );
+}
