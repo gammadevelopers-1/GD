@@ -20,3 +20,8 @@ export function calendarBack(value: string | null | undefined, outside: boolean)
 export function withResult(back: string, result: string) {
   return `${back}${back.includes("?") ? "&" : "?"}calendar=${result}`;
 }
+
+// Connecting the careers mailbox (Ghulam, from the Hiring tab), through the
+// same registered callback with a "mbx." state.
+export const MAILBOX_STATE_COOKIE = "gd_hiring_mailbox";
+export const MAILBOX_STATE_PREFIX = "mbx.";

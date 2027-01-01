@@ -17,6 +17,7 @@ const CALENDAR = LOCAL
 
 const EVENTS_SCOPE = "https://www.googleapis.com/auth/calendar.events";
 const BUSY_SCOPE = "https://www.googleapis.com/auth/calendar.freebusy";
+export const CALENDAR_SCOPES = [EVENTS_SCOPE, BUSY_SCOPE];
 
 export class GoogleError extends Error {
   constructor(
@@ -60,6 +61,8 @@ export type GoogleEvent = {
 export const isHidden = (event: { visibility?: string }) =>
   event.visibility === "private" || event.visibility === "confidential";
 
+export const GOOGLE_API_BASE = LOCAL;
+
 export const canMoveEvent = (
   event: Pick<
     GoogleEvent,
@@ -80,7 +83,12 @@ export function googleConfigured() {
   return credentials() !== null;
 }
 
-export function googleSignInUrl(redirectUri: string, state: string) {
+export function googleSignInUrl(
+  redirectUri: string,
+  state: string,
+  scopes: string[] = CALENDAR_SCOPES,
+  loginHint?: string,
+) {
   const keys = credentials();
   if (!keys) return null;
   const url = new URL(AUTH);
@@ -88,7 +96,8 @@ export function googleSignInUrl(redirectUri: string, state: string) {
     client_id: keys.id,
     redirect_uri: redirectUri,
     response_type: "code",
-    scope: `openid email ${EVENTS_SCOPE} ${BUSY_SCOPE}`,
+    scope: `openid email ${scopes.join(" ")}`,
+    ...(loginHint ? { login_hint: loginHint } : null),
     access_type: "offline",
     prompt: "consent",
     state,
@@ -133,7 +142,11 @@ async function askForToken(fields: Record<string, string>) {
   return data;
 }
 
-export async function finishSignIn(code: string, redirectUri: string) {
+export async function finishSignIn(
+  code: string,
+  redirectUri: string,
+  scopes: string[] = CALENDAR_SCOPES,
+) {
   const data = await askForToken({
     grant_type: "authorization_code",
     code,
@@ -143,11 +156,13 @@ export async function finishSignIn(code: string, redirectUri: string) {
     throw new GoogleError("Google did not give lasting access. Try again.");
   if (
     data.scope &&
-    ![EVENTS_SCOPE, BUSY_SCOPE].every((scope) =>
-      data.scope?.split(" ").includes(scope),
-    )
+    !scopes.every((scope) => data.scope?.split(" ").includes(scope))
   )
-    throw new GoogleError("Tick both calendar boxes on the Google page.");
+    throw new GoogleError(
+      scopes === CALENDAR_SCOPES
+        ? "Tick both calendar boxes on the Google page."
+        : "Tick every box on the Google page.",
+    );
   const claims = JSON.parse(
     Buffer.from(data.id_token.split(".")[1], "base64url").toString("utf8"),
   ) as { email?: string };
@@ -166,23 +181,29 @@ export async function revokeSignIn(refreshToken: string) {
   }).catch(() => null);
 }
 
-let cached: { refreshToken: string; token: string; until: number } | null =
-  null;
+// One short-lived token per login (the Sales calendar, each interviewer's
+// calendar, the careers mailbox), reused until it is about to expire.
+const cached = new Map<string, { token: string; until: number }>();
 
-async function accessToken(refreshToken: string) {
-  if (cached?.refreshToken === refreshToken && cached.until > Date.now())
-    return cached.token;
+export async function googleAccessToken(refreshToken: string) {
+  const found = cached.get(refreshToken);
+  if (found && found.until > Date.now()) return found.token;
   const data = await askForToken({
     grant_type: "refresh_token",
     refresh_token: refreshToken,
   });
-  cached = {
-    refreshToken,
-    token: data.access_token as string,
+  const token = data.access_token as string;
+  cached.set(refreshToken, {
+    token,
     until: Date.now() + ((data.expires_in ?? 3600) - 120) * 1000,
-  };
-  return cached.token;
+  });
+  return token;
 }
+
+export const forgetAccessToken = (refreshToken: string) =>
+  cached.delete(refreshToken);
+
+const accessToken = googleAccessToken;
 
 export function openCalendar(refreshToken: string, calendarId: string) {
   const events = `/calendars/${encodeURIComponent(calendarId)}/events`;
@@ -204,7 +225,7 @@ export function openCalendar(refreshToken: string, calendarId: string) {
     if (response.status === 204) return null as T;
     const data = await response.json().catch(() => null);
     if (!response.ok) {
-      if (response.status === 401) cached = null;
+      if (response.status === 401) forgetAccessToken(refreshToken);
       throw new GoogleError(
         data?.error?.message ?? `Google Calendar error ${response.status}`,
         response.status,

@@ -71,6 +71,8 @@ export type ApplicationRow = {
   averageScore: number | null;
   // Interview invites and bookings, newest first.
   bookings: BookingRow[];
+  // The latest email with them, when the careers mailbox has any.
+  lastMail: { direction: "in" | "out"; sentAt: string } | null;
 };
 
 export type BookingRow = {
@@ -109,6 +111,13 @@ export type Scheduling = {
   mayInvite: boolean;
   interviewers: Interviewer[];
   myCalendar: MyCalendar;
+  // The careers mailbox, as anyone on hiring sees it.
+  mailbox: {
+    email: string;
+    syncedAt: string | null;
+    problem: string | null;
+    canManage: boolean;
+  } | null;
 };
 
 export type InterviewRow = {
@@ -265,6 +274,7 @@ export async function getCampaign(
     { data: interviews },
     { data: counted },
     { data: bookings },
+    { data: mail },
   ] = await Promise.all([
     supabase
       .from("app_hiring_campaigns")
@@ -294,8 +304,22 @@ export async function getCampaign(
       )
       .eq("campaign_id", id)
       .order("created_at", { ascending: false }),
+    supabase.rpc("app_hiring_mail_latest", { campaign: id }),
   ]);
   if (!campaign) return null;
+
+  const lastMailOf = new Map<string, { direction: "in" | "out"; sentAt: string }>(
+    (
+      (mail ?? []) as {
+        candidate_email: string;
+        direction: "in" | "out";
+        sent_at: string;
+      }[]
+    ).map((row) => [
+      row.candidate_email,
+      { direction: row.direction, sentAt: row.sent_at },
+    ]),
+  );
 
   const bookingsOf = new Map<string, BookingRow[]>();
   for (const row of bookings ?? []) {
@@ -370,6 +394,7 @@ export async function getCampaign(
           ) / 10
         : null,
       bookings: bookingsOf.get(row.id) ?? [],
+      lastMail: lastMailOf.get(String(row.email).toLowerCase()) ?? null,
     };
   });
 
@@ -390,11 +415,14 @@ export async function getCampaign(
 // person's own calendar.
 export async function getScheduling(campaignId: string): Promise<Scheduling> {
   const supabase = await createClient();
-  const [{ data: may }, { data: people }, { data: mine }] = await Promise.all([
-    supabase.rpc("app_hiring_may_invite", { campaign: campaignId }),
-    supabase.rpc("app_hiring_interviewers", { campaign: campaignId }),
-    supabase.rpc("app_my_calendar"),
-  ]);
+  const [{ data: may }, { data: people }, { data: mine }, { data: box }] =
+    await Promise.all([
+      supabase.rpc("app_hiring_may_invite", { campaign: campaignId }),
+      supabase.rpc("app_hiring_interviewers", { campaign: campaignId }),
+      supabase.rpc("app_my_calendar"),
+      supabase.rpc("app_hiring_mailbox_status"),
+    ]);
+  const mailbox = box as Scheduling["mailbox"];
   const calendar = mine as {
     email?: string;
     source?: "own" | "sales";
@@ -429,6 +457,7 @@ export async function getScheduling(campaignId: string): Promise<Scheduling> {
             problem: calendar.problem ?? null,
           }
         : null,
+    mailbox: mailbox?.email ? mailbox : null,
   };
 }
 

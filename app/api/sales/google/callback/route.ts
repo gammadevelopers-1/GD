@@ -19,8 +19,14 @@ import {
   CALENDAR_COOKIE_PATH,
   CALENDAR_STATE_COOKIE,
   CALENDAR_STATE_PREFIX,
+  MAILBOX_STATE_COOKIE,
+  MAILBOX_STATE_PREFIX,
   withResult,
 } from "@/lib/hiring/connect";
+import { GMAIL_SCOPES } from "@/lib/google/gmail";
+import { CAREERS_EMAIL } from "@/lib/hiring/mail";
+import { saveMailbox, syncMailbox } from "@/lib/hiring/mailbox";
+import { canChange } from "@/lib/team/tabs";
 
 export const dynamic = "force-dynamic";
 
@@ -61,11 +67,49 @@ async function personalCalendar(url: URL, origin: string) {
   return to("connected");
 }
 
+// The careers mailbox, connected by whoever runs Hiring. Only that exact
+// mailbox is taken, so nobody's own inbox is copied in by mistake.
+async function careersMailbox(url: URL, origin: string) {
+  const store = await cookies();
+  const [expected, back = "/hiring"] = (
+    store.get(MAILBOX_STATE_COOKIE)?.value ?? ""
+  ).split("|");
+  store.delete({ name: MAILBOX_STATE_COOKIE, path: CALENDAR_COOKIE_PATH });
+  const viewer = await getViewer();
+  if (!viewer) return NextResponse.redirect(`${origin}/login`);
+  const to = (result: string) =>
+    NextResponse.redirect(
+      `${origin}${back}${back.includes("?") ? "&" : "?"}mailbox=${result}`,
+    );
+  if (!canChange(viewer, "hiring")) return to("refused");
+  if (!expected || url.searchParams.get("state") !== expected)
+    return to("expired");
+  const code = url.searchParams.get("code");
+  if (!code) return to("refused");
+  try {
+    const login = await finishSignIn(
+      code,
+      `${origin}/api/sales/google/callback`,
+      GMAIL_SCOPES,
+    );
+    if (login.email.toLowerCase() !== CAREERS_EMAIL) return to("wrong-account");
+    const saved = await saveMailbox({ ...login, connectedBy: viewer.id });
+    if (!saved.ok) throw new Error(saved.message);
+  } catch (error) {
+    console.error("[hiring] mailbox connect", error);
+    return to("failed");
+  }
+  after(() => syncMailbox().then(() => undefined));
+  return to("connected");
+}
+
 export async function GET(request: Request) {
   const url = new URL(request.url);
   const origin = (await bookingOrigin()) ?? url.origin;
   if (url.searchParams.get("state")?.startsWith(CALENDAR_STATE_PREFIX))
     return personalCalendar(url, origin);
+  if (url.searchParams.get("state")?.startsWith(MAILBOX_STATE_PREFIX))
+    return careersMailbox(url, origin);
   const [viewer, access, store] = await Promise.all([
     getViewer(),
     getSalesAccess(),

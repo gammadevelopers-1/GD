@@ -18,6 +18,7 @@ import {
   NotebookPen,
   Repeat2,
   UserPlus,
+  Mail,
   UsersRound,
 } from "lucide-react";
 import { markNotificationsRead } from "@/app/(admin)/notifications/actions";
@@ -56,6 +57,7 @@ const ICONS: Record<NotificationKind, typeof Bell> = {
   performance: ChartNoAxesColumn,
   hiring_application: UserPlus,
   hiring_booking: CalendarCheck,
+  hiring_mail: Mail,
 };
 
 export function NotificationBell({ inbox }: { inbox: Inbox }) {

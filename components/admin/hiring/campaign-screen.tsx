@@ -11,6 +11,11 @@ import {
 import { CampaignForm } from "@/components/admin/hiring/campaign-form";
 import { GuidePanel } from "@/components/admin/hiring/interview-guide";
 import { Interviews, ScoreChip } from "@/components/admin/hiring/interviews";
+import {
+  MailboxPanel,
+  MailSection,
+  MailTag,
+} from "@/components/admin/hiring/mail";
 import { CampaignMenu } from "@/components/admin/hiring/hiring-screen";
 import {
   BookingSection,
@@ -177,6 +182,10 @@ export function CampaignScreen({
         <GuidePanel campaign={campaign} canEdit={canEdit} />
       ) : null}
 
+      {canEdit && scheduling ? (
+        <MailboxPanel mailbox={scheduling.mailbox} back={here} />
+      ) : null}
+
       {scheduling?.mayInvite ? (
         <SchedulingPanel
           scheduling={scheduling}
@@ -293,6 +302,7 @@ function ApplicantRow({
             <ScoreChip score={row.averageScore} />
           ) : null}
           <BookingTag row={row} />
+          <MailTag row={row} />
         </p>
       </div>
       <p className="text-muted-foreground truncate text-[13px] leading-[18px] @max-4xl:hidden">
@@ -467,6 +477,10 @@ function ApplicantDetail({
           campaignId={campaign.id}
           scheduling={scheduling}
         />
+      )}
+
+      {interviewing || !scheduling ? null : (
+        <MailSection row={row} mailbox={scheduling.mailbox} />
       )}
 
       <Interviews
