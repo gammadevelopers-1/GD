@@ -1,11 +1,7 @@
-import { randomUUID } from "node:crypto";
 import { after, NextResponse } from "next/server";
 
 import { hashIp } from "@/lib/audit/rate-limit";
 import {
-  CV_MAX,
-  CV_MAX_LABEL,
-  CV_MIME,
   checkCvFile,
   fileSize,
   PAKISTAN_ONLY,
@@ -15,10 +11,15 @@ import {
 } from "@/lib/hiring/fields";
 import {
   CV_BUCKET,
-  CV_INCOMING,
+  CV_LOST,
   cleanFileName,
   clientIp,
+  fileCv,
+  isUploadedCv,
+  NOT_A_CV,
+  readUploadedCv,
   sniffCv,
+  sweepIncoming,
 } from "@/lib/hiring/server";
 import { pushNews } from "@/lib/notifications/push";
 import { sendEmailQuietly } from "@/lib/notifications/send";
@@ -26,10 +27,7 @@ import { configuredOrigin } from "@/lib/site/origin";
 import {
   adminConfigured,
   adminRpc,
-  downloadStorageObject,
-  listStorageFolder,
   removeStoragePaths,
-  uploadStorageObject,
 } from "@/lib/supabase/admin";
 import { isUuid } from "@/lib/projects/validation";
 
@@ -113,9 +111,6 @@ async function readRequest(req: Request): Promise<Sent | null> {
   };
 }
 
-// An upload the browser made: only our own incoming/<uuid> names count.
-const UPLOADED = new RegExp(`^${CV_INCOMING}/[0-9a-f-]{36}$`);
-
 export async function POST(req: Request) {
   // Everyone gets in (Ghulam, 1 Jan 2027): no bot traps, no page timer. The
   // only guard is the spam limit in app_hiring_check.
@@ -133,14 +128,9 @@ export async function POST(req: Request) {
     const fileProblem = checkCvFile(sent.inline);
     if (fileProblem) return fail(fileProblem, 400, "cv");
     bytes = new Uint8Array(await sent.inline.arrayBuffer());
-  } else if (sent.upload && UPLOADED.test(sent.upload)) {
-    bytes = await downloadStorageObject(CV_BUCKET, sent.upload, CV_MAX);
-    if (!bytes)
-      return fail(
-        `Your CV did not arrive, or it is over ${CV_MAX_LABEL}. Attach it again.`,
-        400,
-        "cv",
-      );
+  } else if (isUploadedCv(sent.upload)) {
+    bytes = await readUploadedCv(sent.upload);
+    if (!bytes) return fail(CV_LOST, 400, "cv");
   }
   if (!bytes?.byteLength) return fail("Attach your CV.", 400, "cv");
   const incoming = sent.upload;
@@ -149,11 +139,7 @@ export async function POST(req: Request) {
   const type = sniffCv(bytes);
   if (!type) {
     if (incoming) await removeStoragePaths(CV_BUCKET, [incoming]);
-    return fail(
-      "That file does not open as a PDF or Word document. Export your CV again and attach it.",
-      400,
-      "cv",
-    );
+    return fail(NOT_A_CV, 400, "cv");
   }
 
   if (!adminConfigured()) return fail(TRY_AGAIN, 503);
@@ -174,10 +160,8 @@ export async function POST(req: Request) {
   }
 
   // Filed under the campaign with its real type; the uploaded copy goes.
-  const path = `${campaignId}/${randomUUID()}.${type}`;
-  if (!(await uploadStorageObject(CV_BUCKET, path, bytes, CV_MIME[type])))
-    return fail(TRY_AGAIN, 502);
-  if (incoming) await removeStoragePaths(CV_BUCKET, [incoming]);
+  const path = await fileCv(campaignId, bytes, type, incoming);
+  if (!path) return fail(TRY_AGAIN, 502);
 
   const cvName = cleanFileName(sent.fileName, type);
   const filed = await adminRpc("app_hiring_apply", {
@@ -247,16 +231,6 @@ export async function POST(req: Request) {
   });
 
   return NextResponse.json({ ok: true });
-}
-
-// Uploads that never became an application (the page was closed) go after
-// a day.
-async function sweepIncoming() {
-  const dayAgo = Date.now() - 24 * 60 * 60 * 1000;
-  const stale = (await listStorageFolder(CV_BUCKET, CV_INCOMING, 100))
-    .filter((file) => new Date(file.createdAt).getTime() < dayAgo)
-    .map((file) => `${CV_INCOMING}/${file.name}`);
-  await removeStoragePaths(CV_BUCKET, stale);
 }
 
 function applicationEmail(

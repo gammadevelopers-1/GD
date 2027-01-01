@@ -2,12 +2,13 @@
 
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
-import { FileText, Inbox, Pencil, Trash2 } from "lucide-react";
+import { FileText, Inbox, Pencil, Trash2, UserPlus } from "lucide-react";
 
 import {
   deleteApplication,
   setApplicationStatus,
 } from "@/app/(admin)/hiring/actions";
+import { AddApplicantForm } from "@/components/admin/hiring/add-applicant";
 import { CampaignForm } from "@/components/admin/hiring/campaign-form";
 import { GuidePanel } from "@/components/admin/hiring/interview-guide";
 import { Interviews, ScoreChip } from "@/components/admin/hiring/interviews";
@@ -102,6 +103,7 @@ export function CampaignScreen({
   const router = useRouter();
   const canSetStatus = campaign.mayChange;
   const [editing, setEditing] = useState(false);
+  const [adding, setAdding] = useState(false);
   const [shown, setShown] = useState("all");
   const [openId, setOpenId] = useState<string | null>(null);
   const link = careersLink(origin, campaign.slug);
@@ -127,15 +129,21 @@ export function CampaignScreen({
         below={meta || null}
       >
         {canEdit ? (
-          <Button
-            type="button"
-            variant="outline"
-            size="lg"
-            onClick={() => setEditing(true)}
-          >
-            <Pencil data-icon="inline-start" />
-            Edit
-          </Button>
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              size="lg"
+              onClick={() => setEditing(true)}
+            >
+              <Pencil data-icon="inline-start" />
+              Edit
+            </Button>
+            <Button type="button" size="lg" onClick={() => setAdding(true)}>
+              <UserPlus data-icon="inline-start" />
+              Add applicant
+            </Button>
+          </>
         ) : null}
         <CampaignMenu
           row={campaign}
@@ -252,10 +260,32 @@ export function CampaignScreen({
       </FormDialog>
 
       <FormDialog
+        open={adding}
+        onClose={() => setAdding(false)}
+        title="Add applicant"
+        note="For someone who sent their CV on WhatsApp or anywhere else. They join this list like everyone who applied on the careers page."
+        wide
+      >
+        {adding ? (
+          <AddApplicantForm
+            campaignId={campaign.id}
+            question={campaign.question}
+            onDone={() => setAdding(false)}
+          />
+        ) : null}
+      </FormDialog>
+
+      <FormDialog
         open={Boolean(opened)}
         onClose={() => setOpenId(null)}
         title={opened?.fullName ?? ""}
-        note={opened ? `Applied ${day(opened.createdAt)}` : null}
+        note={
+          opened
+            ? opened.addedByName
+              ? `Added by ${opened.addedByName} on ${day(opened.createdAt)}`
+              : `Applied ${day(opened.createdAt)}`
+            : null
+        }
         wide
       >
         {opened ? (

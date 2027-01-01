@@ -64,6 +64,8 @@ export type ApplicationRow = {
   cvType: CvType;
   status: ApplicationStatus;
   createdAt: string;
+  // Who added them from the dashboard; empty when they applied themselves.
+  addedByName: string;
   // The interviews this person may see (see the migration), how many there
   // are in all, and the average score of the ones shown.
   interviews: InterviewRow[];
@@ -284,7 +286,7 @@ export async function getCampaign(
     supabase
       .from("app_hiring_applications")
       .select(
-        "id, full_name, email, phone, city, link, note, cv_name, cv_size, cv_type, status, created_at",
+        "id, full_name, email, phone, city, link, note, cv_name, cv_size, cv_type, status, created_at, added_by_name",
       )
       .eq("campaign_id", id)
       .order("created_at", { ascending: false }),
@@ -385,6 +387,7 @@ export async function getCampaign(
       cvType: row.cv_type as CvType,
       status: row.status as ApplicationStatus,
       createdAt: row.created_at,
+      addedByName: row.added_by_name ?? "",
       interviews: seen,
       interviewCount: Math.max(totals.get(row.id) ?? 0, seen.length),
       averageScore: seen.length

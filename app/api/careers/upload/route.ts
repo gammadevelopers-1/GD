@@ -1,11 +1,10 @@
-import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 
 import { hashIp } from "@/lib/audit/rate-limit";
 import { CV_MAX, CV_MAX_LABEL } from "@/lib/hiring/fields";
-import { CV_BUCKET, CV_INCOMING, clientIp } from "@/lib/hiring/server";
+import { clientIp, startCvUpload } from "@/lib/hiring/server";
 import { isUuid } from "@/lib/projects/validation";
-import { adminConfigured, adminRpc, signUploadPath } from "@/lib/supabase/admin";
+import { adminConfigured, adminRpc } from "@/lib/supabase/admin";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -44,9 +43,8 @@ export async function POST(req: Request) {
       429,
     );
 
-  const path = `${CV_INCOMING}/${randomUUID()}`;
-  const url = await signUploadPath(CV_BUCKET, path);
-  if (!url)
+  const link = await startCvUpload();
+  if (!link)
     return fail("The upload could not start. Try again in a minute.", 502);
-  return NextResponse.json({ ok: true, path, url });
+  return NextResponse.json({ ok: true, ...link });
 }
