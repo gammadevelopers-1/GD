@@ -6,7 +6,7 @@ import { ArrowLeft } from "lucide-react";
 import { CampaignScreen } from "@/components/admin/hiring/campaign-screen";
 import { PortalTopBar } from "@/components/portal/portal-header";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { getCampaign, publicOrigin } from "@/data/hiring";
+import { getCampaign, getScheduling, publicOrigin } from "@/data/hiring";
 import { requirePortalAccess } from "@/data/portal";
 import { isUuid } from "@/lib/projects/validation";
 
@@ -22,9 +22,10 @@ export default async function PortalHiringPage({
   const { id } = await params;
   if (!isUuid(id)) notFound();
   const viewer = await requirePortalAccess();
-  const [found, origin] = await Promise.all([
+  const [found, origin, scheduling] = await Promise.all([
     getCampaign(id, { personId: viewer.id, manages: false }),
     publicOrigin(),
+    getScheduling(id),
   ]);
   if (!found) notFound();
 
@@ -47,6 +48,8 @@ export default async function PortalHiringPage({
             origin={origin}
             canEdit={false}
             backTo="/portal"
+            scheduling={scheduling}
+            here={`/portal/hiring/${id}`}
           />
         </TooltipProvider>
       </div>

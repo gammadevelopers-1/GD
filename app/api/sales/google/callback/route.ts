@@ -13,12 +13,59 @@ import {
 import { saveGoogleLogin, syncCalls } from "@/lib/sales/google";
 import { tellSynced } from "@/lib/sales/notify";
 import { pushNews } from "@/lib/notifications/push";
+import { getClientViewer } from "@/data/portal";
+import { saveCalendarLogin } from "@/lib/hiring/calendar";
+import {
+  CALENDAR_COOKIE_PATH,
+  CALENDAR_STATE_COOKIE,
+  CALENDAR_STATE_PREFIX,
+  withResult,
+} from "@/lib/hiring/connect";
 
 export const dynamic = "force-dynamic";
+
+// Someone connecting their own calendar for interviews (see
+// /api/calendar/connect), not the Sales calendar.
+async function personalCalendar(url: URL, origin: string) {
+  const store = await cookies();
+  const [expected, back = "/hiring"] = (
+    store.get(CALENDAR_STATE_COOKIE)?.value ?? ""
+  ).split("|");
+  store.delete({ name: CALENDAR_STATE_COOKIE, path: CALENDAR_COOKIE_PATH });
+  const team = await getViewer();
+  const outside = team ? null : await getClientViewer();
+  const person = team?.id ?? outside?.id;
+  if (!person) return NextResponse.redirect(`${origin}/login`);
+  const to = (result: string) =>
+    NextResponse.redirect(`${origin}${withResult(back, result)}`);
+  if (!expected || url.searchParams.get("state") !== expected)
+    return to("expired");
+  const code = url.searchParams.get("code");
+  if (!code) return to("refused");
+  try {
+    const login = await finishSignIn(
+      code,
+      `${origin}/api/sales/google/callback`,
+    );
+    const saved = await saveCalendarLogin({
+      person,
+      outside: Boolean(outside),
+      refreshToken: login.refreshToken,
+      email: login.email,
+    });
+    if (!saved.ok) throw new Error(saved.message);
+  } catch (error) {
+    console.error("[hiring] calendar connect", error);
+    return to("failed");
+  }
+  return to("connected");
+}
 
 export async function GET(request: Request) {
   const url = new URL(request.url);
   const origin = (await bookingOrigin()) ?? url.origin;
+  if (url.searchParams.get("state")?.startsWith(CALENDAR_STATE_PREFIX))
+    return personalCalendar(url, origin);
   const [viewer, access, store] = await Promise.all([
     getViewer(),
     getSalesAccess(),

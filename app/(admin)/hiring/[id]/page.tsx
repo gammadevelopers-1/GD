@@ -10,6 +10,7 @@ import {
   getCampaignAccess,
   getCampaigns,
   getHiringPeople,
+  getScheduling,
   publicOrigin,
 } from "@/data/hiring";
 import { isUuid } from "@/lib/projects/validation";
@@ -27,12 +28,14 @@ export default async function HiringCampaignPage({
   const viewer = await requireTab("hiring");
   const manages = canChange(viewer, "hiring");
   const scope = { personId: viewer.id, manages };
-  const [found, origin, access, people, campaigns] = await Promise.all([
+  const [found, origin, access, people, campaigns, scheduling] =
+    await Promise.all([
     getCampaign(id, scope),
     publicOrigin(),
     manages ? getCampaignAccess(id) : [],
     manages ? getHiringPeople() : [],
     manages ? getCampaigns(scope) : [],
+    getScheduling(id),
   ]);
   if (!found) notFound();
 
@@ -44,6 +47,8 @@ export default async function HiringCampaignPage({
         applications={found.applications}
         origin={origin}
         canEdit={manages}
+        scheduling={scheduling}
+        here={`/hiring/${id}`}
         access={
           manages ? (
             <AccessPanel

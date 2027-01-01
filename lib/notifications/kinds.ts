@@ -14,6 +14,7 @@ export const BELL_KINDS = [
   "client_payment",
   "performance",
   "hiring_application",
+  "hiring_booking",
 ] as const;
 
 // Team chat and channels show a count on the chat button, so they stay out of the bell list.

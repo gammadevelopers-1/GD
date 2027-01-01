@@ -296,3 +296,92 @@ export function parseInterview(
     },
   };
 }
+
+// Interview invites: who interviews, how long, and the days and hours the
+// candidate may pick from (chosen each time an invite is sent).
+
+export const INTERVIEW_LENGTHS = [15, 20, 30, 45, 60, 90] as const;
+export const WEEKDAYS = [
+  { value: "1", label: "Mon" },
+  { value: "2", label: "Tue" },
+  { value: "3", label: "Wed" },
+  { value: "4", label: "Thu" },
+  { value: "5", label: "Fri" },
+  { value: "6", label: "Sat" },
+  { value: "0", label: "Sun" },
+] as const;
+export const INVITE_SPAN_MAX = 31;
+
+export type InviteInput = {
+  campaignId: string;
+  applicationIds: string[];
+  interviewerId: string;
+  durationMinutes: number;
+  fromDate: string;
+  toDate: string;
+  weekdays: number[];
+  dayFrom: string;
+  dayTo: string;
+  timezone: string;
+  message: string;
+};
+
+const CLOCK = /^([01]\d|2[0-3]):[0-5]\d$/;
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+export function parseInvite(
+  raw: InviteInput,
+  today: string,
+): { ok: true; value: InviteInput } | { ok: false; error: string } {
+  const applicationIds = [...new Set(raw.applicationIds ?? [])].slice(0, 200);
+  const weekdays = [...new Set(raw.weekdays ?? [])]
+    .map(Number)
+    .filter((day) => Number.isInteger(day) && day >= 0 && day <= 6)
+    .sort();
+  const durationMinutes = Number(raw.durationMinutes);
+  if (!applicationIds.length)
+    return { ok: false, error: "Pick who to invite." };
+  if (!raw.interviewerId) return { ok: false, error: "Pick the interviewer." };
+  if (!INTERVIEW_LENGTHS.includes(durationMinutes as 30))
+    return { ok: false, error: "Pick how long the interview is." };
+  if (!DATE.test(raw.fromDate ?? "") || !DATE.test(raw.toDate ?? ""))
+    return { ok: false, error: "Pick the first and last day." };
+  if (raw.fromDate < today)
+    return { ok: false, error: "The first day cannot be in the past." };
+  if (raw.toDate < raw.fromDate)
+    return { ok: false, error: "The last day comes before the first day." };
+  const span =
+    (Date.parse(`${raw.toDate}T00:00:00Z`) -
+      Date.parse(`${raw.fromDate}T00:00:00Z`)) /
+    86_400_000;
+  if (span > INVITE_SPAN_MAX)
+    return {
+      ok: false,
+      error: `Keep it to ${INVITE_SPAN_MAX} days or fewer.`,
+    };
+  if (!weekdays.length) return { ok: false, error: "Pick at least one day." };
+  if (!CLOCK.test(raw.dayFrom ?? "") || !CLOCK.test(raw.dayTo ?? ""))
+    return { ok: false, error: "Pick the hours." };
+  if (raw.dayTo <= raw.dayFrom)
+    return { ok: false, error: "The hours end before they start." };
+  const minutes = (clock: string) =>
+    Number(clock.slice(0, 2)) * 60 + Number(clock.slice(3));
+  if (minutes(raw.dayTo) - minutes(raw.dayFrom) < durationMinutes)
+    return { ok: false, error: "The hours are shorter than one interview." };
+  return {
+    ok: true,
+    value: {
+      campaignId: raw.campaignId,
+      applicationIds,
+      interviewerId: raw.interviewerId,
+      durationMinutes,
+      fromDate: raw.fromDate,
+      toDate: raw.toDate,
+      weekdays,
+      dayFrom: raw.dayFrom,
+      dayTo: raw.dayTo,
+      timezone: raw.timezone || "Asia/Karachi",
+      message: String(raw.message ?? "").trim().slice(0, 2000),
+    },
+  };
+}

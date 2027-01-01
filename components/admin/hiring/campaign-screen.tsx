@@ -13,6 +13,11 @@ import { GuidePanel } from "@/components/admin/hiring/interview-guide";
 import { Interviews, ScoreChip } from "@/components/admin/hiring/interviews";
 import { CampaignMenu } from "@/components/admin/hiring/hiring-screen";
 import {
+  BookingSection,
+  BookingTag,
+  SchedulingPanel,
+} from "@/components/admin/hiring/scheduling";
+import {
   careersLink,
   CopyLink,
   metaLine,
@@ -32,7 +37,7 @@ import {
 } from "@/components/admin/sales/parts";
 import { useSave } from "@/components/admin/sales/use-save";
 import { Button } from "@/components/ui/button";
-import type { ApplicationRow, CampaignRow } from "@/data/hiring";
+import type { ApplicationRow, CampaignRow, Scheduling } from "@/data/hiring";
 import {
   fileSize,
   STATUSES,
@@ -72,6 +77,8 @@ export function CampaignScreen({
   canEdit,
   access = null,
   backTo = "/hiring",
+  scheduling = null,
+  here,
 }: {
   campaign: CampaignRow;
   applications: ApplicationRow[];
@@ -82,6 +89,10 @@ export function CampaignScreen({
   access?: React.ReactNode;
   // Where to go after the campaign is deleted.
   backTo?: string;
+  // Interview scheduling, when this person may invite people.
+  scheduling?: Scheduling | null;
+  // This page's own path, to come back to after connecting a calendar.
+  here: string;
 }) {
   const router = useRouter();
   const canSetStatus = campaign.mayChange;
@@ -166,6 +177,15 @@ export function CampaignScreen({
         <GuidePanel campaign={campaign} canEdit={canEdit} />
       ) : null}
 
+      {scheduling?.mayInvite ? (
+        <SchedulingPanel
+          scheduling={scheduling}
+          campaignId={campaign.id}
+          back={here}
+          applications={applications}
+        />
+      ) : null}
+
       {applications.length ? (
         <>
           <div className="mb-4">
@@ -236,6 +256,7 @@ export function CampaignScreen({
             question={campaign.question}
             canEdit={canEdit}
             canSetStatus={canSetStatus}
+            scheduling={scheduling}
             onGone={() => setOpenId(null)}
           />
         ) : null}
@@ -271,6 +292,7 @@ function ApplicantRow({
           {row.averageScore !== null ? (
             <ScoreChip score={row.averageScore} />
           ) : null}
+          <BookingTag row={row} />
         </p>
       </div>
       <p className="text-muted-foreground truncate text-[13px] leading-[18px] @max-4xl:hidden">
@@ -329,6 +351,7 @@ function ApplicantDetail({
   question,
   canEdit,
   canSetStatus,
+  scheduling,
   onGone,
 }: {
   row: ApplicationRow;
@@ -336,6 +359,7 @@ function ApplicantDetail({
   question: string;
   canEdit: boolean;
   canSetStatus: boolean;
+  scheduling: Scheduling | null;
   onGone: () => void;
 }) {
   const { pending, save } = useSave();
@@ -435,6 +459,14 @@ function ApplicantDetail({
             </Button>
           </div>
         </>
+      )}
+
+      {interviewing ? null : (
+        <BookingSection
+          row={row}
+          campaignId={campaign.id}
+          scheduling={scheduling}
+        />
       )}
 
       <Interviews

@@ -69,6 +69,46 @@ export type ApplicationRow = {
   interviews: InterviewRow[];
   interviewCount: number;
   averageScore: number | null;
+  // Interview invites and bookings, newest first.
+  bookings: BookingRow[];
+};
+
+export type BookingRow = {
+  id: string;
+  status: "invited" | "booked" | "cancelled";
+  interviewerName: string;
+  durationMinutes: number;
+  timezone: string;
+  fromDate: string;
+  toDate: string;
+  startsAt: string | null;
+  endsAt: string | null;
+  meetUrl: string | null;
+  cancelledBy: "candidate" | "team" | null;
+  createdAt: string;
+};
+
+export type Interviewer = {
+  id: string;
+  kind: "team" | "outside";
+  name: string;
+  email: string;
+  calendarEmail: string | null;
+  calendarSource: "own" | "sales" | null;
+  isMe: boolean;
+};
+
+export type MyCalendar = {
+  email: string;
+  source: "own" | "sales";
+  problem: string | null;
+} | null;
+
+// What the scheduling parts of a campaign page need.
+export type Scheduling = {
+  mayInvite: boolean;
+  interviewers: Interviewer[];
+  myCalendar: MyCalendar;
 };
 
 export type InterviewRow = {
@@ -224,6 +264,7 @@ export async function getCampaign(
     mine,
     { data: interviews },
     { data: counted },
+    { data: bookings },
   ] = await Promise.all([
     supabase
       .from("app_hiring_campaigns")
@@ -246,8 +287,35 @@ export async function getCampaign(
       .eq("campaign_id", id)
       .order("created_at"),
     supabase.rpc("app_hiring_interview_counts", { campaign: id }),
+    supabase
+      .from("app_hiring_bookings")
+      .select(
+        "id, application_id, status, interviewer_name, duration_minutes, timezone, from_date, to_date, starts_at, ends_at, meet_url, cancelled_by, created_at",
+      )
+      .eq("campaign_id", id)
+      .order("created_at", { ascending: false }),
   ]);
   if (!campaign) return null;
+
+  const bookingsOf = new Map<string, BookingRow[]>();
+  for (const row of bookings ?? []) {
+    const list = bookingsOf.get(row.application_id) ?? [];
+    list.push({
+      id: row.id,
+      status: row.status,
+      interviewerName: row.interviewer_name,
+      durationMinutes: row.duration_minutes,
+      timezone: row.timezone,
+      fromDate: row.from_date,
+      toDate: row.to_date,
+      startsAt: row.starts_at,
+      endsAt: row.ends_at,
+      meetUrl: row.meet_url,
+      cancelledBy: row.cancelled_by,
+      createdAt: row.created_at,
+    });
+    bookingsOf.set(row.application_id, list);
+  }
 
   const byApplication = new Map<string, InterviewRow[]>();
   for (const row of interviews ?? []) {
@@ -301,6 +369,7 @@ export async function getCampaign(
               10,
           ) / 10
         : null,
+      bookings: bookingsOf.get(row.id) ?? [],
     };
   });
 
@@ -314,6 +383,52 @@ export async function getCampaign(
       allowed(mine, id),
     ),
     applications: rows,
+  };
+}
+
+// Who may send interview invites here, who can interview, and the signed-in
+// person's own calendar.
+export async function getScheduling(campaignId: string): Promise<Scheduling> {
+  const supabase = await createClient();
+  const [{ data: may }, { data: people }, { data: mine }] = await Promise.all([
+    supabase.rpc("app_hiring_may_invite", { campaign: campaignId }),
+    supabase.rpc("app_hiring_interviewers", { campaign: campaignId }),
+    supabase.rpc("app_my_calendar"),
+  ]);
+  const calendar = mine as {
+    email?: string;
+    source?: "own" | "sales";
+    problem?: string | null;
+  } | null;
+  return {
+    mayInvite: may === true,
+    interviewers: (
+      (people ?? []) as {
+        person_id: string;
+        kind: "team" | "outside";
+        full_name: string;
+        email: string;
+        calendar_email: string | null;
+        calendar_source: "own" | "sales" | null;
+        is_me: boolean;
+      }[]
+    ).map((row) => ({
+      id: row.person_id,
+      kind: row.kind,
+      name: row.full_name,
+      email: row.email,
+      calendarEmail: row.calendar_email,
+      calendarSource: row.calendar_source,
+      isMe: row.is_me,
+    })),
+    myCalendar:
+      calendar?.email && calendar.source
+        ? {
+            email: calendar.email,
+            source: calendar.source,
+            problem: calendar.problem ?? null,
+          }
+        : null,
   };
 }
 
