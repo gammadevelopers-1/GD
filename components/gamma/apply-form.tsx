@@ -36,11 +36,9 @@ function Required() {
 
 export function ApplyForm({
   campaignId,
-  token,
   question,
 }: {
   campaignId: string;
-  token: string;
   // The campaign's own question, when it asks one.
   question: string;
 }) {
@@ -99,7 +97,6 @@ export function ApplyForm({
 
     data.set("cv", file, file.name);
     data.set("campaign", campaignId);
-    data.set("token", token);
 
     setSending(true);
     setError("");
@@ -164,20 +161,6 @@ export function ApplyForm({
       noValidate
       className="relative grid gap-3 sm:gap-3.5 [@media(max-height:760px)]:gap-3"
     >
-      {/* Off-screen and hidden from assistive tech. Only a bot fills it. */}
-      <div
-        aria-hidden
-        className="pointer-events-none absolute left-[-9999px] h-0 w-0 overflow-hidden"
-      >
-        <input
-          name="website"
-          type="text"
-          tabIndex={-1}
-          autoComplete="off"
-          defaultValue=""
-        />
-      </div>
-
       <div>
         <label className={LABEL} htmlFor="fullName">
           {form.labels.fullName}

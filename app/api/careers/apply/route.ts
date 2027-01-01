@@ -6,19 +6,12 @@ import {
   CV_MAX,
   CV_MIME,
   checkCvFile,
-  cvTypeOf,
   fileSize,
   parseApplication,
   type ApplyField,
   type ApplyInput,
 } from "@/lib/hiring/fields";
-import {
-  CV_BUCKET,
-  cleanFileName,
-  clientIp,
-  formTokenProblem,
-  sniffCv,
-} from "@/lib/hiring/server";
+import { CV_BUCKET, cleanFileName, clientIp, sniffCv } from "@/lib/hiring/server";
 import { pushNews } from "@/lib/notifications/push";
 import { sendEmailQuietly } from "@/lib/notifications/send";
 import { configuredOrigin } from "@/lib/site/origin";
@@ -47,12 +40,6 @@ const REFUSED: Record<
     error: "This role is closed now, so it takes no new applications.",
     status: 409,
   },
-  duplicate: {
-    error:
-      "You have already applied for this role with this email. We have your CV.",
-    field: "email",
-    status: 409,
-  },
   answer: {
     error: "Answer the question before you send.",
     field: "note",
@@ -69,10 +56,6 @@ function fail(error: string, status: number, field?: ApplyField) {
   return NextResponse.json({ ok: false, error, field }, { status });
 }
 
-// Someone or something we chose to ignore. Answered as though it worked:
-// telling a bot it was caught only teaches whoever wrote it what to change.
-const quietOk = () => NextResponse.json({ ok: true });
-
 export async function POST(req: Request) {
   const length = Number(req.headers.get("content-length") ?? "0");
   if (!length || length > BODY_MAX)
@@ -87,22 +70,11 @@ export async function POST(req: Request) {
     return fail("Bad request.", 400);
   }
 
-  // Off-screen and hidden from people: only a bot fills it in.
-  const trap = form.get("website");
-  if (typeof trap === "string" && trap.trim()) return quietOk();
-
+  // Everyone gets in (Ghulam, 1 Jan 2027): no bot traps, no page timer. The
+  // only guard is the spam limit in app_hiring_check.
   const campaignId = String(form.get("campaign") ?? "");
   if (!isUuid(campaignId))
     return fail("This role is no longer on the site.", 404);
-
-  const token = formTokenProblem(campaignId, form.get("token"));
-  if (token === "fast") return quietOk();
-  if (token === "old")
-    return fail(
-      "This page was open for a long time. Reload it and send again.",
-      400,
-    );
-  if (token) return fail("Reload the page and send again.", 400);
 
   const raw: Record<string, unknown> = {};
   for (const key of [
@@ -123,12 +95,9 @@ export async function POST(req: Request) {
   if (fileProblem) return fail(fileProblem, 400, "cv");
 
   const bytes = new Uint8Array(await file.arrayBuffer());
+  // What the file really is decides, whatever its name says.
   const type = sniffCv(bytes);
-  // The name says PDF or Word, so the contents must agree (either Word
-  // format is fine under either Word name).
-  const named = cvTypeOf(file.name);
-  const word = (value: string | null) => value === "doc" || value === "docx";
-  if (!type || (type !== named && !(word(type) && word(named))))
+  if (!type)
     return fail(
       "That file does not open as a PDF or Word document. Export your CV again and attach it.",
       400,
@@ -189,13 +158,20 @@ export async function POST(req: Request) {
     campaign_id: string;
     title: string;
     question: string;
+    replaced_cv: string | null;
     emails: string[];
   };
 
   after(async () => {
+    // Sent again: the older CV is replaced, so its file goes.
+    if (result.replaced_cv)
+      await removeStoragePaths(CV_BUCKET, [result.replaced_cv]).catch(
+        () => null,
+      );
     await pushNews().catch(() => null);
     if (!result.emails?.length) return;
     const mail = applicationEmail(parsed.value, {
+      again: Boolean(result.replaced_cv),
       role: result.title,
       question: result.question,
       cvName,
@@ -221,12 +197,14 @@ export async function POST(req: Request) {
 function applicationEmail(
   person: ApplyInput,
   {
+    again,
     role,
     question,
     cvName,
     cvSize,
     link,
   }: {
+    again: boolean;
     role: string;
     question: string;
     cvName: string;
@@ -235,7 +213,9 @@ function applicationEmail(
   },
 ) {
   const lines = [
-    `${person.fullName} applied for ${role}.`,
+    again
+      ? `${person.fullName} applied again for ${role}. Their newer details and CV replace the older ones.`
+      : `${person.fullName} applied for ${role}.`,
     "",
     `Name: ${person.fullName}`,
     `Email: ${person.email}`,
@@ -256,7 +236,7 @@ function applicationEmail(
     "Reply to this email to answer them.",
   ];
   return {
-    subject: `New application: ${person.fullName} for ${role}`,
+    subject: `${again ? "Updated" : "New"} application: ${person.fullName} for ${role}`,
     body: lines.filter((line) => line !== null).join("\n"),
   };
 }

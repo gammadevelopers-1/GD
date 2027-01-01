@@ -28,7 +28,7 @@ import type { AccessRow, CampaignRow, HiringPerson } from "@/data/hiring";
 
 const LEVELS = [
   { value: "read", label: "Can view" },
-  { value: "write", label: "Can change status" },
+  { value: "write", label: "Interviewer" },
 ];
 
 export function AccessPanel({
@@ -311,8 +311,11 @@ function GiveAccessForm({
           value={level}
           onChange={setLevel}
           options={[
-            { value: "read", label: "See applicants and CVs" },
-            { value: "write", label: "See them and change their status" },
+            { value: "read", label: "Can view: applicants and CVs" },
+            {
+              value: "write",
+              label: "Interviewer: also the guide, scoring and status",
+            },
           ]}
         />
       </FormField>

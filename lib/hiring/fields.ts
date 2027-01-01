@@ -14,11 +14,6 @@ export const CV_MIME: Record<CvType, string> = {
   docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
 };
 
-export function cvTypeOf(name: string): CvType | null {
-  const ext = name.toLowerCase().split(".").pop();
-  return ext === "pdf" || ext === "doc" || ext === "docx" ? ext : null;
-}
-
 export const WORK_TYPES = [
   "Full-time",
   "Part-time",
@@ -97,7 +92,10 @@ export function parseApplication(raw: Record<string, unknown>): Parsed {
   const email = line(raw.email, 254).toLowerCase();
   const phone = line(raw.phone, 40);
   const city = line(raw.city, 80);
-  const link = cleanLink(line(raw.link, 300));
+  // A link that does not parse is kept as they typed it, never refused;
+  // the dashboard only makes real web addresses clickable.
+  const typed = line(raw.link, 300);
+  const link = cleanLink(typed) ?? typed;
   const note = block(raw.note, 3000);
 
   if (fullName.length < 2)
@@ -114,27 +112,19 @@ export function parseApplication(raw: Record<string, unknown>): Parsed {
       error: "Add a phone number we can call.",
       field: "phone",
     };
-  if (link === null)
-    return {
-      ok: false,
-      error: "That link does not look right. Paste the full address.",
-      field: "link",
-    };
-
   return { ok: true, value: { fullName, email, phone, city, link, note } };
 }
 
-// When a campaign asks its own question, the answer is required.
+// When a campaign asks its own question, an answer is required (any length).
 export function checkAnswer(question: string, note: string) {
   if (!question) return null;
-  return note.trim().length < 10
-    ? "Answer the question before you send."
-    : null;
+  return note.trim() ? null : "Answer the question before you send.";
 }
 
+// Only size here: what the file really is gets checked from its contents on
+// the server, so a CV with an odd name or no extension still gets in.
 export function checkCvFile(file: { name: string; size: number }) {
   if (!file.size) return "Attach your CV.";
-  if (!cvTypeOf(file.name)) return "Send your CV as a PDF or Word file.";
   if (file.size > CV_MAX) return `Your CV can be up to ${CV_MAX_LABEL}.`;
   return null;
 }
@@ -198,4 +188,111 @@ export function parseOutsidePerson(
 // "Lahore · Full-time": the parts that are filled in, in one line.
 export function metaLine(parts: string[]) {
   return parts.filter(Boolean).join(" · ");
+}
+
+// Interviews.
+
+export type GuideQuestion = { id: string; question: string; answer: string };
+export type InterviewGuide = { process: string; questions: GuideQuestion[] };
+
+export const GUIDE_MAX = 40;
+
+export function parseGuide(
+  raw: Partial<InterviewGuide>,
+): { ok: true; value: InterviewGuide } | { ok: false; message: string } {
+  const process = block(raw.process, 4000);
+  const list = Array.isArray(raw.questions) ? raw.questions : [];
+  const questions: GuideQuestion[] = [];
+  for (const item of list) {
+    if (!item || typeof item !== "object") continue;
+    const question = line(item.question, 500);
+    const answer = block(item.answer, 2000);
+    if (!question && !answer) continue;
+    if (!question)
+      return {
+        ok: false,
+        message: "Every expected answer needs its question.",
+      };
+    const id =
+      typeof item.id === "string" && /^[a-z0-9-]{1,40}$/.test(item.id)
+        ? item.id
+        : crypto.randomUUID();
+    questions.push({ id, question, answer });
+  }
+  if (questions.length > GUIDE_MAX)
+    return { ok: false, message: `Keep it to ${GUIDE_MAX} questions.` };
+  return { ok: true, value: { process, questions } };
+}
+
+export const VERDICTS = [
+  { value: "hire", label: "Hire" },
+  { value: "maybe", label: "Maybe" },
+  { value: "no", label: "No" },
+] as const;
+
+export type Verdict = (typeof VERDICTS)[number]["value"];
+
+export const isVerdict = (value: unknown): value is Verdict =>
+  VERDICTS.some((item) => item.value === value);
+
+// A note against one guide question, with the question kept as it was asked.
+export type InterviewAnswer = { question: string; note: string };
+
+export type InterviewInput = {
+  heldOn: string;
+  score: number;
+  verdict: Verdict;
+  notes: string;
+  videoLink: string;
+  transcript: string;
+  answers: InterviewAnswer[];
+};
+
+export function parseInterview(
+  raw: Partial<InterviewInput>,
+): { ok: true; value: InterviewInput } | { ok: false; message: string } {
+  const heldOn = typeof raw.heldOn === "string" ? raw.heldOn : "";
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(heldOn) || Number.isNaN(Date.parse(heldOn)))
+    return { ok: false, message: "Pick the day of the interview." };
+  const score = Number(raw.score);
+  if (!Number.isInteger(score) || score < 1 || score > 10)
+    return { ok: false, message: "Give a score from 1 to 10." };
+  if (!isVerdict(raw.verdict))
+    return { ok: false, message: "Pick Hire, Maybe or No." };
+
+  let videoLink = line(raw.videoLink, 1000);
+  if (videoLink && !/^https?:\/\//i.test(videoLink))
+    videoLink = `https://${videoLink}`;
+  if (videoLink) {
+    try {
+      const url = new URL(videoLink);
+      if (!url.hostname.includes(".") || url.username || url.password)
+        throw new Error("bad");
+    } catch {
+      return { ok: false, message: "That video link does not look right." };
+    }
+  }
+
+  const answers: InterviewAnswer[] = (
+    Array.isArray(raw.answers) ? raw.answers : []
+  )
+    .slice(0, GUIDE_MAX)
+    .map((item) => ({
+      question: line(item?.question, 500),
+      note: block(item?.note, 2000),
+    }))
+    .filter((item) => item.question && item.note);
+
+  return {
+    ok: true,
+    value: {
+      heldOn,
+      score,
+      verdict: raw.verdict,
+      notes: block(raw.notes, 10000),
+      videoLink,
+      transcript: block(raw.transcript, 200000),
+      answers,
+    },
+  };
 }

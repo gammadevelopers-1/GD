@@ -10,9 +10,13 @@ import { withSignInLink } from "@/lib/clients/invite-email";
 import {
   isStatus,
   parseCampaign,
+  parseGuide,
+  parseInterview,
   parseOutsidePerson,
   slugFor,
   type CampaignInput,
+  type InterviewGuide,
+  type InterviewInput,
   type OutsidePerson,
 } from "@/lib/hiring/fields";
 import { CV_BUCKET } from "@/lib/hiring/server";
@@ -348,7 +352,7 @@ export async function giveHiringAccess(
 
   const firstName = person.fullName.split(/\s+/)[0] || person.fullName;
   const can = allowChange
-    ? "see the applicants, open their CVs and update their status"
+    ? "see the applicants and their CVs, follow the interview guide, score your interviews and update their status"
     : "see the applicants and open their CVs";
   const intro = [
     `Hi ${firstName},`,
@@ -461,6 +465,97 @@ export async function removeHiringAccess(
     .eq("id", accessId)
     .select("campaign_id");
   if (error || !data?.length) return fail("Access could not be removed.");
+  refresh(String(data[0].campaign_id));
+  return { ok: true, data: null };
+}
+
+// The interview guide of a campaign: written by whoever runs the campaign.
+export async function saveInterviewGuide(
+  campaignId: string,
+  input: Partial<InterviewGuide>,
+): Promise<HiringResult> {
+  if (!(await mayEdit())) return fail(VIEW_ONLY);
+  if (!isUuid(campaignId)) return fail("That campaign was not found.");
+  const parsed = parseGuide(input ?? {});
+  if (!parsed.ok) return parsed;
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("app_hiring_campaigns")
+    .update({
+      interview_process: parsed.value.process,
+      interview_guide: parsed.value.questions,
+    })
+    .eq("id", campaignId)
+    .select("id");
+  if (error || !data?.length) return fail("The guide could not be saved.");
+  refresh(campaignId);
+  return { ok: true, data: null };
+}
+
+// One interview of an applicant. From the dashboard and the client portal;
+// the row rules decide who may add one (the Hiring tab with Write, or an
+// Interviewer on this campaign) and only ever as themselves.
+export async function saveInterview(
+  applicationId: string,
+  interviewId: string | null,
+  input: Partial<InterviewInput>,
+): Promise<HiringResult> {
+  if (!isUuid(applicationId)) return fail("That applicant was not found.");
+  if (interviewId !== null && !isUuid(interviewId))
+    return fail("That interview was not found.");
+  const parsed = parseInterview(input ?? {});
+  if (!parsed.ok) return parsed;
+  const supabase = await createClient();
+  const { data: auth } = await supabase.auth.getClaims();
+  if (!auth?.claims?.sub) return fail("Sign in again.");
+
+  const { heldOn, score, verdict, notes, videoLink, transcript, answers } =
+    parsed.value;
+  const fields = {
+    held_on: heldOn,
+    score,
+    verdict,
+    notes,
+    video_link: videoLink,
+    transcript,
+    answers,
+  };
+
+  const query = interviewId
+    ? supabase
+        .from("app_hiring_interviews")
+        .update(fields)
+        .eq("id", interviewId)
+        .select("campaign_id")
+    : supabase
+        .from("app_hiring_interviews")
+        .insert({ ...fields, application_id: applicationId })
+        .select("campaign_id");
+  const { data, error } = await query;
+  if (error) {
+    return fail(
+      error.code === "42501"
+        ? "Only an Interviewer on this campaign can add interviews."
+        : "The interview could not be saved.",
+    );
+  }
+  if (!data?.length) return fail("Only the person who held it can change it.");
+  refresh(String(data[0].campaign_id));
+  return { ok: true, data: null };
+}
+
+export async function deleteInterview(id: string): Promise<HiringResult> {
+  if (!isUuid(id)) return fail("That interview was not found.");
+  const supabase = await createClient();
+  const { data: auth } = await supabase.auth.getClaims();
+  if (!auth?.claims?.sub) return fail("Sign in again.");
+  const { data, error } = await supabase
+    .from("app_hiring_interviews")
+    .delete()
+    .eq("id", id)
+    .select("campaign_id");
+  if (error || !data?.length)
+    return fail("The interview could not be deleted.");
   refresh(String(data[0].campaign_id));
   return { ok: true, data: null };
 }

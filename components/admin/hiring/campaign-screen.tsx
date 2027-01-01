@@ -9,6 +9,8 @@ import {
   setApplicationStatus,
 } from "@/app/(admin)/hiring/actions";
 import { CampaignForm } from "@/components/admin/hiring/campaign-form";
+import { GuidePanel } from "@/components/admin/hiring/interview-guide";
+import { Interviews, ScoreChip } from "@/components/admin/hiring/interviews";
 import { CampaignMenu } from "@/components/admin/hiring/hiring-screen";
 import {
   careersLink,
@@ -160,6 +162,10 @@ export function CampaignScreen({
 
       {access}
 
+      {canEdit || canSetStatus ? (
+        <GuidePanel campaign={campaign} canEdit={canEdit} />
+      ) : null}
+
       {applications.length ? (
         <>
           <div className="mb-4">
@@ -226,6 +232,7 @@ export function CampaignScreen({
         {opened ? (
           <ApplicantDetail
             row={opened}
+            campaign={campaign}
             question={campaign.question}
             canEdit={canEdit}
             canSetStatus={canSetStatus}
@@ -259,8 +266,11 @@ function ApplicantRow({
         >
           {row.fullName}
         </button>
-        <p className="text-muted-foreground truncate text-[13px] leading-[18px]">
-          {row.email}
+        <p className="text-muted-foreground flex min-w-0 items-center gap-2 text-[13px] leading-[18px]">
+          <span className="truncate">{row.email}</span>
+          {row.averageScore !== null ? (
+            <ScoreChip score={row.averageScore} />
+          ) : null}
         </p>
       </div>
       <p className="text-muted-foreground truncate text-[13px] leading-[18px] @max-4xl:hidden">
@@ -315,12 +325,14 @@ function StatusPick({
 
 function ApplicantDetail({
   row,
+  campaign,
   question,
   canEdit,
   canSetStatus,
   onGone,
 }: {
   row: ApplicationRow;
+  campaign: CampaignRow;
   question: string;
   canEdit: boolean;
   canSetStatus: boolean;
@@ -328,6 +340,9 @@ function ApplicantDetail({
 }) {
   const { pending, save } = useSave();
   const [deleting, setDeleting] = useState(false);
+  // While an interview is being written, the rest steps aside. Interviews
+  // stays in the same place so its form keeps what was typed.
+  const [interviewing, setInterviewing] = useState(false);
   const facts: { label: string; value: React.ReactNode }[] = [
     {
       label: "Email",
@@ -356,7 +371,7 @@ function ApplicantDetail({
       ? [
           {
             label: "Link",
-            value: (
+            value: /^https?:\/\//i.test(row.link) ? (
               <a
                 className="break-all underline-offset-4 hover:underline"
                 href={row.link}
@@ -365,6 +380,8 @@ function ApplicantDetail({
               >
                 {row.link}
               </a>
+            ) : (
+              <span className="break-all">{row.link}</span>
             ),
           },
         ]
@@ -373,86 +390,105 @@ function ApplicantDetail({
 
   return (
     <div className="space-y-5">
-      <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-[7rem_minmax(0,1fr)]">
-        {facts.map((fact) => (
-          <div key={fact.label} className="contents">
-            <dt className="text-muted-foreground text-[13px] leading-6">
-              {fact.label}
-            </dt>
-            <dd className="min-w-0 text-[14px] leading-6">{fact.value}</dd>
+      {interviewing ? null : (
+        <>
+          <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-[7rem_minmax(0,1fr)]">
+            {facts.map((fact) => (
+              <div key={fact.label} className="contents">
+                <dt className="text-muted-foreground text-[13px] leading-6">
+                  {fact.label}
+                </dt>
+                <dd className="min-w-0 text-[14px] leading-6">{fact.value}</dd>
+              </div>
+            ))}
+          </dl>
+
+          {row.note ? (
+            <div>
+              <p className="text-muted-foreground mb-1.5 text-[13px]">
+                {question ? `Their answer to: ${question}` : "Their note"}
+              </p>
+              <p className="bg-muted rounded-xl px-4 py-3 text-[14px] leading-6 whitespace-pre-wrap">
+                {row.note}
+              </p>
+            </div>
+          ) : null}
+
+          <div className="bg-muted flex items-center justify-between gap-3 rounded-xl px-4 py-3">
+            <div className="flex min-w-0 items-center gap-3">
+              <FileText className="text-muted-foreground size-5 shrink-0" />
+              <div className="min-w-0">
+                <p className="truncate text-[14px] font-medium">{row.cvName}</p>
+                <p className="text-muted-foreground text-[12px]">
+                  {row.cvType.toUpperCase()} · {fileSize(row.cvSize)}
+                </p>
+              </div>
+            </div>
+            <Button asChild variant="outline" size="lg">
+              <a
+                href={cvHref(row.id)}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {row.cvType === "pdf" ? "Open CV" : "Download CV"}
+              </a>
+            </Button>
           </div>
-        ))}
-      </dl>
+        </>
+      )}
 
-      {row.note ? (
-        <div>
-          <p className="text-muted-foreground mb-1.5 text-[13px]">
-            {question ? `Their answer to: ${question}` : "Their note"}
-          </p>
-          <p className="bg-muted rounded-xl px-4 py-3 text-[14px] leading-6 whitespace-pre-wrap">
-            {row.note}
-          </p>
-        </div>
-      ) : null}
-
-      <div className="bg-muted flex items-center justify-between gap-3 rounded-xl px-4 py-3">
-        <div className="flex min-w-0 items-center gap-3">
-          <FileText className="text-muted-foreground size-5 shrink-0" />
-          <div className="min-w-0">
-            <p className="truncate text-[14px] font-medium">{row.cvName}</p>
-            <p className="text-muted-foreground text-[12px]">
-              {row.cvType.toUpperCase()} · {fileSize(row.cvSize)}
-            </p>
-          </div>
-        </div>
-        <Button asChild variant="outline" size="lg">
-          <a href={cvHref(row.id)} target="_blank" rel="noopener noreferrer">
-            {row.cvType === "pdf" ? "Open CV" : "Download CV"}
-          </a>
-        </Button>
-      </div>
-
-      <div
-        className={cn(
-          "flex flex-col gap-3 sm:flex-row sm:items-center",
-          canEdit ? "sm:justify-between" : "sm:justify-start",
-        )}
-      >
-        <div className="w-full sm:w-48">
-          <StatusPick row={row} canSetStatus={canSetStatus} />
-        </div>
-        {canEdit ? (
-          <Button
-            type="button"
-            variant="ghost"
-            size="lg"
-            className="text-destructive hover:text-destructive"
-            onClick={() => setDeleting(true)}
-          >
-            <Trash2 data-icon="inline-start" />
-            Delete application
-          </Button>
-        ) : null}
-      </div>
-
-      <ConfirmDialog
-        open={deleting}
-        onClose={() => setDeleting(false)}
-        question={`Delete ${row.fullName}'s application?`}
-        note="Their CV goes too. This cannot be undone."
-        confirm="Delete"
-        pending={pending}
-        onConfirm={() =>
-          save(() => deleteApplication(row.id), {
-            notice: "Application deleted",
-            loud: true,
-            done: () => {
-              setDeleting(false);
-              onGone();
-            },
-          })
-        }
+      <Interviews
+        row={row}
+        campaign={campaign}
+        canEdit={canEdit}
+        onFormOpen={setInterviewing}
       />
+
+      {interviewing ? null : (
+        <>
+          <div
+            className={cn(
+              "flex flex-col gap-3 sm:flex-row sm:items-center",
+              canEdit ? "sm:justify-between" : "sm:justify-start",
+            )}
+          >
+            <div className="w-full sm:w-48">
+              <StatusPick row={row} canSetStatus={canSetStatus} />
+            </div>
+            {canEdit ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="lg"
+                className="text-destructive hover:text-destructive"
+                onClick={() => setDeleting(true)}
+              >
+                <Trash2 data-icon="inline-start" />
+                Delete application
+              </Button>
+            ) : null}
+          </div>
+
+          <ConfirmDialog
+            open={deleting}
+            onClose={() => setDeleting(false)}
+            question={`Delete ${row.fullName}'s application?`}
+            note="Their CV goes too. This cannot be undone."
+            confirm="Delete"
+            pending={pending}
+            onConfirm={() =>
+              save(() => deleteApplication(row.id), {
+                notice: "Application deleted",
+                loud: true,
+                done: () => {
+                  setDeleting(false);
+                  onGone();
+                },
+              })
+            }
+          />
+        </>
+      )}
     </div>
   );
 }

@@ -11,7 +11,6 @@ import {
 } from "@/components/gamma/careers-hero";
 import { getPublicRole } from "@/data/hiring";
 import { careers } from "@/lib/content/careers";
-import { formToken } from "@/lib/hiring/server";
 import { pageMeta } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
@@ -117,7 +116,6 @@ export default async function RolePage({ params }: Props) {
             <div className="mt-4 sm:mt-5 [@media(max-height:760px)]:mt-4">
               <ApplyForm
                 campaignId={role.id}
-                token={formToken(role.id)}
                 question={role.question}
               />
             </div>

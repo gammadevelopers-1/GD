@@ -5,7 +5,13 @@ import { headers } from "next/headers";
 import { configuredOrigin } from "@/lib/site/origin";
 import { createClient } from "@/lib/supabase/server";
 import { adminRpc } from "@/lib/supabase/admin";
-import type { ApplicationStatus, CvType } from "@/lib/hiring/fields";
+import type {
+  ApplicationStatus,
+  CvType,
+  GuideQuestion,
+  InterviewAnswer,
+  Verdict,
+} from "@/lib/hiring/fields";
 
 export type HiringResult<T = null> =
   { ok: true; data: T } | { ok: false; message: string };
@@ -20,6 +26,9 @@ export type CampaignRow = {
   question: string;
   isOpen: boolean;
   createdAt: string;
+  // The interview guide: never shown on the public pages.
+  interviewProcess: string;
+  interviewGuide: GuideQuestion[];
   applications: number;
   fresh: number;
   // May change applicants' status: the Hiring tab with Write, or their own
@@ -55,6 +64,25 @@ export type ApplicationRow = {
   cvType: CvType;
   status: ApplicationStatus;
   createdAt: string;
+  // The interviews this person may see (see the migration), how many there
+  // are in all, and the average score of the ones shown.
+  interviews: InterviewRow[];
+  interviewCount: number;
+  averageScore: number | null;
+};
+
+export type InterviewRow = {
+  id: string;
+  interviewerName: string;
+  mine: boolean;
+  heldOn: string;
+  score: number;
+  verdict: Verdict;
+  notes: string;
+  videoLink: string;
+  transcript: string;
+  answers: InterviewAnswer[];
+  createdAt: string;
 };
 
 export type PublicRole = {
@@ -76,7 +104,7 @@ export type OpenRole = {
 };
 
 const CAMPAIGN_FIELDS =
-  "id, slug, title, location, work_type, about, question, is_open, created_at";
+  "id, slug, title, location, work_type, about, question, is_open, created_at, interview_process, interview_guide";
 
 type CampaignRecord = {
   id: string;
@@ -88,7 +116,32 @@ type CampaignRecord = {
   question: string;
   is_open: boolean;
   created_at: string;
+  interview_process: string | null;
+  interview_guide: unknown;
 };
+
+function guideOf(value: unknown): GuideQuestion[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter((item) => item && typeof item === "object")
+    .map((item) => ({
+      id: String(item.id ?? ""),
+      question: String(item.question ?? ""),
+      answer: String(item.answer ?? ""),
+    }))
+    .filter((item) => item.id && item.question);
+}
+
+function answersOf(value: unknown): InterviewAnswer[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter((item) => item && typeof item === "object")
+    .map((item) => ({
+      question: String(item.question ?? ""),
+      note: String(item.note ?? ""),
+    }))
+    .filter((item) => item.question && item.note);
+}
 
 const toCampaign = (
   row: CampaignRecord,
@@ -104,6 +157,8 @@ const toCampaign = (
   question: row.question ?? "",
   isOpen: row.is_open,
   createdAt: row.created_at,
+  interviewProcess: row.interview_process ?? "",
+  interviewGuide: guideOf(row.interview_guide),
   ...counts,
   mayChange,
 });
@@ -163,7 +218,13 @@ export async function getCampaign(
   applications: ApplicationRow[];
 } | null> {
   const supabase = await createClient();
-  const [{ data: campaign }, { data: applications }, mine] = await Promise.all([
+  const [
+    { data: campaign },
+    { data: applications },
+    mine,
+    { data: interviews },
+    { data: counted },
+  ] = await Promise.all([
     supabase
       .from("app_hiring_campaigns")
       .select(CAMPAIGN_FIELDS)
@@ -177,23 +238,71 @@ export async function getCampaign(
       .eq("campaign_id", id)
       .order("created_at", { ascending: false }),
     changeable(scope),
+    supabase
+      .from("app_hiring_interviews")
+      .select(
+        "id, application_id, interviewer_profile_id, interviewer_client_id, interviewer_name, held_on, score, verdict, notes, video_link, transcript, answers, created_at",
+      )
+      .eq("campaign_id", id)
+      .order("created_at"),
+    supabase.rpc("app_hiring_interview_counts", { campaign: id }),
   ]);
   if (!campaign) return null;
 
-  const rows: ApplicationRow[] = (applications ?? []).map((row) => ({
-    id: row.id,
-    fullName: row.full_name,
-    email: row.email,
-    phone: row.phone,
-    city: row.city,
-    link: row.link,
-    note: row.note,
-    cvName: row.cv_name,
-    cvSize: row.cv_size,
-    cvType: row.cv_type as CvType,
-    status: row.status as ApplicationStatus,
-    createdAt: row.created_at,
-  }));
+  const byApplication = new Map<string, InterviewRow[]>();
+  for (const row of interviews ?? []) {
+    const list = byApplication.get(row.application_id) ?? [];
+    list.push({
+      id: row.id,
+      interviewerName: row.interviewer_name || "Someone removed",
+      mine:
+        row.interviewer_profile_id === scope.personId ||
+        row.interviewer_client_id === scope.personId,
+      heldOn: row.held_on,
+      score: row.score,
+      verdict: row.verdict as Verdict,
+      notes: row.notes,
+      videoLink: row.video_link,
+      transcript: row.transcript,
+      answers: answersOf(row.answers),
+      createdAt: row.created_at,
+    });
+    byApplication.set(row.application_id, list);
+  }
+  const totals = new Map<string, number>(
+    (Array.isArray(counted) ? counted : []).map(
+      (row: { application_id: string; interviews: number }) => [
+        row.application_id,
+        Number(row.interviews),
+      ],
+    ),
+  );
+
+  const rows: ApplicationRow[] = (applications ?? []).map((row) => {
+    const seen = byApplication.get(row.id) ?? [];
+    return {
+      id: row.id,
+      fullName: row.full_name,
+      email: row.email,
+      phone: row.phone,
+      city: row.city,
+      link: row.link,
+      note: row.note,
+      cvName: row.cv_name,
+      cvSize: row.cv_size,
+      cvType: row.cv_type as CvType,
+      status: row.status as ApplicationStatus,
+      createdAt: row.created_at,
+      interviews: seen,
+      interviewCount: Math.max(totals.get(row.id) ?? 0, seen.length),
+      averageScore: seen.length
+        ? Math.round(
+            (seen.reduce((sum, item) => sum + item.score, 0) / seen.length) *
+              10,
+          ) / 10
+        : null,
+    };
+  });
 
   return {
     campaign: toCampaign(
