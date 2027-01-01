@@ -112,7 +112,42 @@ export function parseApplication(raw: Record<string, unknown>): Parsed {
       error: "Add a phone number we can call.",
       field: "phone",
     };
-  return { ok: true, value: { fullName, email, phone, city, link, note } };
+  const pakistani = pakistaniPhone(phone);
+  if (!pakistani) return { ok: false, error: PAKISTAN_ONLY, field: "phone" };
+  return {
+    ok: true,
+    value: { fullName, email, phone: pakistani, city, link, note },
+  };
+}
+
+// We hire from Pakistan only (Ghulam, 1 Jan 2027). The database refuses any
+// number not stored as "+92 …" too, and hides older ones from abroad.
+export const PAKISTAN_ONLY =
+  "We're only accepting candidates from Pakistan right now. Use a Pakistani number, like 0300 1234567.";
+
+// Any usual way of writing a Pakistani number works: +92 300 1234567,
+// 0092 300 1234567, 92 300 1234567, 0300-1234567, 3001234567, and landlines
+// like 042 35123456. Returned as "+92 300 1234567"; null when not Pakistani.
+export function pakistaniPhone(value: string): string | null {
+  const digits = value.replace(/\D/g, "");
+  let national: string | null = null;
+  if (/^\s*(\+|00)/.test(value)) {
+    const rest = digits.replace(/^00/, "");
+    if (rest.startsWith("92")) national = rest.slice(2);
+  } else if (digits.startsWith("92") && digits.length >= 11) {
+    national = digits.slice(2);
+  } else if (digits.startsWith("0")) {
+    national = digits;
+  } else if (/^3\d{9}$/.test(digits)) {
+    national = digits;
+  }
+  if (national === null) return null;
+  national = national.replace(/^0/, "");
+  // Mobiles are 3xx and seven more digits; landlines never start with 3.
+  if (/^3\d{9}$/.test(national))
+    return `+92 ${national.slice(0, 3)} ${national.slice(3)}`;
+  if (/^[24-9]\d{8,9}$/.test(national)) return `+92 ${national}`;
+  return null;
 }
 
 // When a campaign asks its own question, an answer is required (any length).

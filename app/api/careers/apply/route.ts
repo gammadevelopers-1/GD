@@ -8,6 +8,7 @@ import {
   CV_MIME,
   checkCvFile,
   fileSize,
+  PAKISTAN_ONLY,
   parseApplication,
   type ApplyField,
   type ApplyInput,
@@ -61,6 +62,7 @@ const REFUSED: Record<
       "Too many applications came from your network just now. Try again in an hour.",
     status: 429,
   },
+  abroad: { error: PAKISTAN_ONLY, field: "phone", status: 400 },
 };
 
 function fail(error: string, status: number, field?: ApplyField) {
