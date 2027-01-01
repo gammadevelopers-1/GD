@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Check, FileText, UploadCloud, X } from "lucide-react";
 import { useRef, useState, type DragEvent, type FormEvent } from "react";
 
+import { putFile } from "@/lib/chat/upload";
 import { careers } from "@/lib/content/careers";
 import {
   CV_ACCEPT,
@@ -43,6 +44,10 @@ export function ApplyForm({
   question: string;
 }) {
   const [sending, setSending] = useState(false);
+  // How much of the CV has gone up, 0 to 100, while it uploads.
+  const [progress, setProgress] = useState<number | null>(null);
+  // The CV already in storage, so a retry after a typo does not upload again.
+  const uploaded = useRef<{ file: File; path: string } | null>(null);
   const [done, setDone] = useState(false);
   const [error, setError] = useState("");
   const [badField, setBadField] = useState<ApplyField | null>(null);
@@ -95,16 +100,49 @@ export function ApplyForm({
       return;
     }
 
-    data.set("cv", file, file.name);
-    data.set("campaign", campaignId);
-
     setSending(true);
     setError("");
     setBadField(null);
     try {
+      // Step one: the CV goes straight to storage (up to 30 MB), with a link
+      // from the server. Step two: the details, naming the uploaded file.
+      let path =
+        uploaded.current?.file === file ? uploaded.current.path : null;
+      if (!path) {
+        const start = await fetch("/api/careers/upload", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ campaign: campaignId, size: file.size }),
+        });
+        const link = (await start.json().catch(() => null)) as {
+          ok?: boolean;
+          error?: string;
+          path?: string;
+          url?: string;
+        } | null;
+        if (!start.ok || !link?.ok || !link.path || !link.url) {
+          setError(link?.error || form.error);
+          setBadField("cv");
+          return;
+        }
+        setProgress(0);
+        await putFile(link.url, file, (sent) =>
+          setProgress(Math.min(99, Math.round((sent / file.size) * 100))),
+        );
+        path = link.path;
+        uploaded.current = { file, path };
+      }
+      setProgress(null);
+
       const response = await fetch("/api/careers/apply", {
         method: "POST",
-        body: data,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...Object.fromEntries(data.entries()),
+          campaign: campaignId,
+          upload: path,
+          fileName: file.name,
+        }),
       });
       const result = (await response.json().catch(() => null)) as {
         ok?: boolean;
@@ -112,18 +150,26 @@ export function ApplyForm({
         field?: ApplyField;
       } | null;
       if (!response.ok || !result?.ok) {
+        // A refused file is gone from storage, so the next try uploads again.
+        if (result?.field === "cv") uploaded.current = null;
         setError(result?.error || form.error);
         setBadField(result?.field ?? null);
         return;
       }
+      uploaded.current = null;
       formEl.reset();
       setFile(null);
       setDone(true);
       track("Application sent");
-    } catch {
-      setError(form.error);
+    } catch (problem) {
+      setError(
+        problem instanceof Error && /upload|internet/i.test(problem.message)
+          ? "Your CV did not finish uploading. Check your internet and send again."
+          : form.error,
+      );
     } finally {
       setSending(false);
+      setProgress(null);
     }
   }
 
@@ -349,7 +395,11 @@ export function ApplyForm({
           disabled={sending}
           className="bg-brand text-ink hover:bg-brand-hover inline-flex h-12 w-full items-center justify-center rounded-[12px] px-6 text-[15px] font-semibold transition-colors duration-200 ease-out focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-current disabled:pointer-events-none disabled:opacity-60 [@media(max-height:760px)]:h-11"
         >
-          {sending ? form.sending : form.submit}
+          {progress !== null
+            ? `Uploading your CV ${progress}%`
+            : sending
+              ? form.sending
+              : form.submit}
         </button>
         <p aria-live="polite" className="mt-2.5 text-center">
           {error ? (

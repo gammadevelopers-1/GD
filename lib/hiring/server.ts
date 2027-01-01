@@ -3,6 +3,8 @@ import "server-only";
 import type { CvType } from "@/lib/hiring/fields";
 
 export const CV_BUCKET = "hiring-cvs";
+// Where the browser uploads a CV before the server checks and files it.
+export const CV_INCOMING = "incoming";
 
 // What the file really is, from its first bytes, whatever its name says.
 export function sniffCv(bytes: Uint8Array): CvType | null {

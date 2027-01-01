@@ -218,6 +218,74 @@ export async function uploadStorageObject(
   }
 }
 
+// A link the browser can PUT one file to, once, without signing in.
+export async function signUploadPath(
+  bucket: string,
+  path: string,
+): Promise<string | null> {
+  const settings = config();
+  if (!settings) return null;
+  const result = await call(`/storage/v1/object/upload/sign/${bucket}/${path}`, {
+    method: "POST",
+    body: {},
+  });
+  const url = result.ok ? (result.data as { url?: string } | null)?.url : null;
+  return url ? `${settings.url}/storage/v1${url}` : null;
+}
+
+// Reads one file as the server, refusing anything larger than maxBytes.
+export async function downloadStorageObject(
+  bucket: string,
+  path: string,
+  maxBytes: number,
+): Promise<Uint8Array | null> {
+  const settings = config();
+  if (!settings) return null;
+  try {
+    const response = await fetch(
+      `${settings.url}/storage/v1/object/${bucket}/${path}`,
+      {
+        headers: {
+          apikey: settings.key,
+          Authorization: `Bearer ${settings.key}`,
+        },
+        cache: "no-store",
+      },
+    );
+    if (!response.ok) return null;
+    if (Number(response.headers.get("content-length") ?? 0) > maxBytes)
+      return null;
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    return bytes.byteLength > maxBytes ? null : bytes;
+  } catch {
+    return null;
+  }
+}
+
+// Files in one folder of a bucket, oldest first.
+export async function listStorageFolder(
+  bucket: string,
+  prefix: string,
+  limit = 100,
+): Promise<{ name: string; createdAt: string }[]> {
+  const result = await call(`/storage/v1/object/list/${bucket}`, {
+    method: "POST",
+    body: {
+      prefix,
+      limit,
+      offset: 0,
+      sortBy: { column: "created_at", order: "asc" },
+    },
+  });
+  if (!result.ok || !Array.isArray(result.data)) return [];
+  return (result.data as { name?: string; created_at?: string }[]).flatMap(
+    (entry) =>
+      entry.name && entry.created_at
+        ? [{ name: entry.name, createdAt: entry.created_at }]
+        : [],
+  );
+}
+
 export async function removeStoragePaths(bucket: string, paths: string[]) {
   if (!paths.length) return;
   const result = await call(`/storage/v1/object/${bucket}`, {

@@ -38,7 +38,7 @@ export const careers = {
     },
     optional: "Optional",
     drop: "Drop your CV, or choose a file",
-    dropNote: "PDF or Word, up to 4 MB",
+    dropNote: "PDF or Word, up to 30 MB",
     change: "Change",
     remove: "Remove",
     submit: "Send application",

@@ -1,8 +1,8 @@
 // Shared by the careers page (in the browser), the apply route and the Hiring
 // tab, so a person sees the same message the server would send back.
 
-export const CV_MAX = 4 * 1024 * 1024;
-export const CV_MAX_LABEL = "4 MB";
+export const CV_MAX = 30 * 1024 * 1024;
+export const CV_MAX_LABEL = "30 MB";
 export const CV_ACCEPT =
   ".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
