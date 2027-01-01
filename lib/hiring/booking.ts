@@ -305,11 +305,16 @@ export async function bookSlot(token: string, startsAt: string): Promise<BookRes
 }
 
 // Cancels an invite or a booked interview, and its calendar event.
-export async function cancelBooking(booking: Booking, by: "candidate" | "team") {
-  await adminRpc("app_hiring_booking_cancel", {
-    booking: booking.id,
-    by_whom: by,
-  });
+export async function cancelBooking(
+  booking: Booking,
+  by: "candidate" | "team",
+  actor: string | null = null,
+) {
+  await adminRpc(
+    "app_hiring_booking_cancel",
+    { booking: booking.id, by_whom: by },
+    actor,
+  );
   if (!booking.googleEventId) return;
   const found = await interviewerCalendar(booking.interviewerId);
   try {

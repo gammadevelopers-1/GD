@@ -15,7 +15,7 @@ export function adminConfigured() {
 
 async function call(
   path: string,
-  init: { method: string; body?: unknown },
+  init: { method: string; body?: unknown; actor?: string | null },
 ): Promise<{ ok: true; data: unknown } | { ok: false; message: string }> {
   const settings = config();
   if (!settings) {
@@ -33,6 +33,9 @@ async function call(
         apikey: settings.key,
         Authorization: `Bearer ${settings.key}`,
         "Content-Type": "application/json",
+        // The activity log names this person for changes the server makes
+        // on their behalf (see private.log_actor).
+        ...(init.actor ? { "x-gd-actor": init.actor } : null),
       },
       body: init.body === undefined ? undefined : JSON.stringify(init.body),
     });
@@ -56,8 +59,9 @@ async function call(
 export async function adminRpc(
   fn: string,
   args: Record<string, unknown>,
+  actor?: string | null,
 ): Promise<{ ok: true; data: unknown } | { ok: false; message: string }> {
-  return call(`/rest/v1/rpc/${fn}`, { method: "POST", body: args });
+  return call(`/rest/v1/rpc/${fn}`, { method: "POST", body: args, actor });
 }
 
 export async function createClientAuthUser(input: {
@@ -216,6 +220,32 @@ export async function uploadStorageObject(
   } catch {
     return false;
   }
+}
+
+// A line in the activity log for something sensitive someone opened.
+export async function noteActivity(input: {
+  actor: string;
+  action?: string;
+  area: string;
+  table: string;
+  entityId: string;
+  label: string;
+  details?: Record<string, unknown>;
+}) {
+  await call("/rest/v1/rpc/app_activity_note", {
+    method: "POST",
+    body: {
+      payload: {
+        actor: input.actor,
+        action: input.action ?? "opened",
+        area: input.area,
+        table: input.table,
+        entityId: input.entityId,
+        label: input.label,
+        details: input.details ?? {},
+      },
+    },
+  }).catch(() => null);
 }
 
 // A link the browser can PUT one file to, once, without signing in.

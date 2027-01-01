@@ -185,7 +185,8 @@ export async function cancelInterview(
   const booking = await manageable(bookingId);
   if (!booking) return fail("Only an Interviewer on this campaign can cancel it.");
   if (booking.status === "cancelled") return { ok: true, data: null };
-  await cancelBooking(booking, "team");
+  const me = await signedIn();
+  await cancelBooking(booking, "team", me?.person ?? null);
   after(() => tellCancelled(booking, "team"));
   refresh(booking.campaignId);
   return { ok: true, data: null };
@@ -203,7 +204,7 @@ export async function interviewLink(
 export async function disconnectCalendar(): Promise<HiringResult> {
   const me = await signedIn();
   if (!me) return fail("Sign in again.");
-  await clearCalendarLogin(me.person);
+  await clearCalendarLogin(me.person, me.person);
   revalidatePath("/hiring", "layout");
   revalidatePath("/portal", "layout");
   return { ok: true, data: null };

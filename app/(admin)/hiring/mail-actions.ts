@@ -131,7 +131,7 @@ export async function disconnectMailbox(): Promise<HiringResult> {
   const viewer = await getViewer();
   if (!viewer || !canChange(viewer, "hiring"))
     return fail("Only whoever runs Hiring can disconnect the mailbox.");
-  await clearMailbox();
+  await clearMailbox(viewer.id);
   revalidatePath("/hiring", "layout");
   return { ok: true, data: null };
 }

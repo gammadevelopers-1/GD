@@ -1,10 +1,10 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 
 import { getViewer } from "@/data/auth";
 import { getClientViewer } from "@/data/portal";
 import { CV_BUCKET } from "@/lib/hiring/server";
 import { isUuid } from "@/lib/projects/validation";
-import { signStoragePaths } from "@/lib/supabase/admin";
+import { noteActivity, signStoragePaths } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
 export const runtime = "nodejs";
@@ -25,7 +25,7 @@ export async function GET(request: Request) {
   const supabase = await createClient();
   const { data } = await supabase
     .from("app_hiring_applications")
-    .select("cv_path, cv_name, cv_type")
+    .select("cv_path, cv_name, cv_type, full_name")
     .eq("id", id)
     .maybeSingle();
   if (!data) return notFound();
@@ -39,6 +39,15 @@ export async function GET(request: Request) {
     data.cv_type === "pdf"
       ? signed
       : `${signed}&download=${encodeURIComponent(String(data.cv_name))}`;
+  after(() =>
+    noteActivity({
+      actor: viewer.id,
+      area: "Hiring",
+      table: "app_hiring_applications",
+      entityId: id,
+      label: `the CV of ${String(data.full_name)}`,
+    }),
+  );
   const response = NextResponse.redirect(target);
   response.headers.set("Cache-Control", "private, no-store");
   return response;

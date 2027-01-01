@@ -2,7 +2,13 @@
 
 import { useTransition } from "react";
 import { usePathname } from "next/navigation";
-import { ChevronsUpDown, LogOut, Settings, UserRound } from "lucide-react";
+import {
+  ChevronsUpDown,
+  History,
+  LogOut,
+  Settings,
+  UserRound,
+} from "lucide-react";
 
 import { logout } from "@/app/(auth)/login/actions";
 import { SidebarLink } from "@/components/admin/sidebar-link";
@@ -46,7 +52,7 @@ export function AccountMenu({
   const shown = viewer.displayName ?? viewer.fullName;
   const tabs = TABS.filter((tab) => tab.inAccount && canSee(viewer, tab.key));
   const active =
-    /^\/profile(\/|$)/.test(pathname) ||
+    /^\/(profile|activity)(\/|$)/.test(pathname) ||
     tabs.some((tab) => isTabPath(tab, pathname));
   const inSettings = /^\/settings(\/|$)/.test(pathname);
   const small = state === "collapsed" && !isMobile;
@@ -130,6 +136,14 @@ export function AccountMenu({
                 </SidebarLink>
               </DropdownMenuItem>
             ))}
+            {viewer.superAdmin ? (
+              <DropdownMenuItem asChild className={ITEM}>
+                <SidebarLink href="/activity">
+                  <History />
+                  Activity log
+                </SidebarLink>
+              </DropdownMenuItem>
+            ) : null}
             <DropdownMenuSeparator />
             <DropdownMenuItem
               className={ITEM}

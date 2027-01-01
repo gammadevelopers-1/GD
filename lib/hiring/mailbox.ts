@@ -50,14 +50,14 @@ export async function saveMailbox(input: {
   });
 }
 
-export async function clearMailbox() {
+export async function clearMailbox(actor: string | null = null) {
   const box = await stored();
   if (box) {
     try {
       await revokeSignIn(openSecret(box, SEAL));
     } catch {}
   }
-  await adminRpc("app_hiring_mailbox_clear", {});
+  await adminRpc("app_hiring_mailbox_clear", {}, actor);
 }
 
 type Open = { gmail: Gmail; email: string; historyId: string | null; lastSyncedAt: string | null };

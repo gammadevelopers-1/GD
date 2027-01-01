@@ -47,7 +47,7 @@ export async function saveCalendarLogin(input: {
   });
 }
 
-export async function clearCalendarLogin(person: string) {
+export async function clearCalendarLogin(person: string, actor: string | null = null) {
   const login = await stored(person);
   if (login?.source !== "own") return;
   // The Sales calendar may use the same Google account: revoking would sign
@@ -61,7 +61,7 @@ export async function clearCalendarLogin(person: string) {
       await revokeSignIn(openSecret(login, ownSeal(person)));
     } catch {}
   }
-  await adminRpc("app_calendar_clear", { person });
+  await adminRpc("app_calendar_clear", { person }, actor);
 }
 
 export async function noteCalendarHealth(person: string, problem: string | null) {
