@@ -1,9 +1,7 @@
 "use client";
 
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
-import { Mail, Paperclip, RefreshCw, Send } from "lucide-react";
-import { toast } from "sonner";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Mail, Paperclip, Send } from "lucide-react";
 
 import {
   candidateMail,
@@ -12,13 +10,14 @@ import {
   emailApplicant,
   type MailItem,
 } from "@/app/(admin)/hiring/mail-actions";
+import { useReturnNotice } from "@/components/admin/hiring/parts";
 import { ConfirmButton } from "@/components/admin/sales/controls";
-import { Panel, ToneBadge } from "@/components/admin/sales/parts";
+import { ToneBadge } from "@/components/admin/sales/parts";
 import { useSave } from "@/components/admin/sales/use-save";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import type { ApplicationRow, Scheduling } from "@/data/hiring";
+import type { ApplicationRow, Mailbox } from "@/data/hiring";
 import { fileSize } from "@/lib/hiring/fields";
 import { timeAgo } from "@/lib/projects/format";
 import { cn } from "@/lib/utils";
@@ -26,28 +25,20 @@ import { cn } from "@/lib/utils";
 const CAREERS = "careers@gammadevelopers.com";
 
 const CONNECTED: Record<string, [ok: boolean, text: string]> = {
-  connected: [true, "The careers mailbox is connected. Emails with applicants come in now."],
-  "wrong-account": [false, `Sign in as ${CAREERS} on the Google page, not another account.`],
+  connected: [
+    true,
+    "The careers mailbox is connected. Emails with applicants come in now.",
+  ],
+  "wrong-account": [
+    false,
+    `Sign in as ${CAREERS} on the Google page, not another account.`,
+  ],
   refused: [false, "The mailbox was not connected."],
   expired: [false, "That took too long. Press Connect again."],
   failed: [false, "Google did not finish the connection. Try again."],
   "no-key": [false, "The server is missing its encryption key."],
   "no-google": [false, "The server is missing its Google keys."],
 };
-
-function useMailboxResult() {
-  const params = useSearchParams();
-  const router = useRouter();
-  const path = usePathname();
-  const result = params.get("mailbox");
-  useEffect(() => {
-    const found = result ? CONNECTED[result] : null;
-    if (!found) return;
-    if (found[0]) toast.success(found[1]);
-    else toast.error(found[1]);
-    router.replace(path, { scroll: false });
-  }, [result, router, path]);
-}
 
 // The small tag on an applicant's row when their last email is a reply.
 export function MailTag({ row }: { row: ApplicationRow }) {
@@ -56,75 +47,58 @@ export function MailTag({ row }: { row: ApplicationRow }) {
   ) : null;
 }
 
-// On the campaign page, for whoever runs Hiring: the careers mailbox.
-export function MailboxPanel({
-  mailbox,
-  back,
-}: {
-  mailbox: Scheduling["mailbox"];
-  back: string;
-}) {
+// Under the campaigns: the one mailbox every campaign writes from.
+export function MailboxLine({ mailbox }: { mailbox: Mailbox }) {
   const { pending, save } = useSave();
-  useMailboxResult();
-  const connect = `/api/hiring/mailbox/connect?from=${encodeURIComponent(back)}`;
+  useReturnNotice("mailbox", CONNECTED);
+  const connect = "/api/hiring/mailbox/connect?from=/hiring";
+
+  if (mailbox && !mailbox.problem)
+    return (
+      <p className="text-muted-foreground mt-6 flex flex-wrap items-center gap-x-1.5 px-1 text-[13px] leading-6">
+        <span className="min-w-0 break-words">
+          Emails go through {mailbox.email}
+          {mailbox.syncedAt ? `, checked ${timeAgo(mailbox.syncedAt)}` : ""}.
+        </span>
+        <ConfirmButton
+          variant="link"
+          size="none"
+          className="text-muted-foreground hover:text-foreground h-auto p-0 text-[13px] font-normal underline underline-offset-4"
+          pending={pending}
+          question="Disconnect the careers mailbox?"
+          note="Emails already here stay. New emails stop coming in, and emails from the dashboard go from the site's address until you connect it again."
+          confirm="Disconnect"
+          onConfirm={() =>
+            save(() => disconnectMailbox(), {
+              notice: "Mailbox disconnected",
+              loud: true,
+            })
+          }
+        >
+          Disconnect
+        </ConfirmButton>
+      </p>
+    );
+
   return (
-    <Panel className="mb-6" title="Candidate emails">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="min-w-0 text-[14px] leading-6">
-          {mailbox && !mailbox.problem ? (
-            <p>
-              <Mail className="text-gd-green-ink mr-1.5 inline size-4 align-[-3px]" />
-              Connected to <span className="font-medium">{mailbox.email}</span>.
-              Every email with an applicant shows on their page, and emails
-              sent from here go out from it.
-              {mailbox.syncedAt ? (
-                <span className="text-muted-foreground">
-                  {" "}
-                  Checked {timeAgo(mailbox.syncedAt)}.
-                </span>
-              ) : null}
-            </p>
-          ) : mailbox?.problem ? (
-            <p>
-              The mailbox has a problem: {mailbox.problem}
-            </p>
-          ) : (
-            <p className="text-muted-foreground">
-              Connect {CAREERS} to see every email with applicants here, and
-              to send from it. Sign in as that mailbox on the Google page.
-            </p>
-          )}
-        </div>
-        <div className="flex shrink-0 gap-2">
-          {mailbox ? (
-            <ConfirmButton
-              variant="ghost"
-              size="lg"
-              pending={pending}
-              question="Disconnect the careers mailbox?"
-              note="Emails already here stay. New emails stop coming in, and emails from the dashboard go from the site's address until you connect it again."
-              confirm="Disconnect"
-              onConfirm={() =>
-                save(() => disconnectMailbox(), {
-                  notice: "Mailbox disconnected",
-                  loud: true,
-                })
-              }
-            >
-              Disconnect
-            </ConfirmButton>
-          ) : null}
-          {!mailbox || mailbox.problem ? (
-            <Button asChild size="lg" variant={mailbox ? "default" : "outline"}>
-              <a href={connect}>
-                <Mail data-icon="inline-start" />
-                {mailbox ? "Connect again" : "Connect the mailbox"}
-              </a>
-            </Button>
-          ) : null}
-        </div>
-      </div>
-    </Panel>
+    <div className="border-border mt-6 flex flex-col gap-3 rounded-2xl border px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+      <p className="text-[14px] leading-6">
+        {mailbox
+          ? `${mailbox.email} stopped working: ${mailbox.problem}`
+          : `Connect ${CAREERS} to read and answer candidates here.`}
+      </p>
+      <Button
+        asChild
+        size="lg"
+        variant={mailbox ? "default" : "outline"}
+        className="shrink-0"
+      >
+        <a href={connect}>
+          <Mail data-icon="inline-start" />
+          {mailbox ? "Connect again" : "Connect mailbox"}
+        </a>
+      </Button>
+    </div>
   );
 }
 
@@ -135,17 +109,40 @@ function splitQuote(body: string) {
   const at = lines.findIndex(
     (line, index) =>
       /^On .{6,200}wrote:\s*$/.test(line.trim()) ||
-      (line.startsWith(">") && lines.slice(index).every((rest) => !rest.trim() || rest.startsWith(">"))),
+      (line.startsWith(">") &&
+        lines
+          .slice(index)
+          .every((rest) => !rest.trim() || rest.startsWith(">"))),
   );
   return at > 0
-    ? { fresh: lines.slice(0, at).join("\n").trim(), quoted: lines.slice(at).join("\n") }
+    ? {
+        fresh: lines.slice(0, at).join("\n").trim(),
+        quoted: lines.slice(at).join("\n"),
+      }
     : { fresh: body.trim(), quoted: "" };
 }
 
-function MailBubble({ item }: { item: MailItem }) {
+const plainSubject = (subject: string) =>
+  subject.replace(/^(re|fwd?):\s*/gi, "");
+
+// The newest email is open. Older long ones are folded.
+function MailBubble({
+  item,
+  before,
+  newest,
+}: {
+  item: MailItem;
+  before: MailItem | undefined;
+  newest: boolean;
+}) {
   const [open, setOpen] = useState(false);
+  const [all, setAll] = useState(false);
   const { fresh, quoted } = splitQuote(item.body);
   const out = item.direction === "out";
+  const text = fresh || item.body.slice(0, 2000);
+  const folds = !newest && (text.length > 400 || text.split("\n").length > 7);
+  const sameSubject =
+    before && plainSubject(before.subject) === plainSubject(item.subject);
   return (
     <li className={cn("flex", out ? "justify-end" : "justify-start")}>
       <div
@@ -165,13 +162,27 @@ function MailBubble({ item }: { item: MailItem }) {
             {timeAgo(item.sentAt)}
           </span>
         </p>
-        {item.subject ? (
+        {item.subject && !sameSubject ? (
           <p className="mt-0.5 text-[13px] font-medium">{item.subject}</p>
         ) : null}
-        <p className="mt-1 text-[14px] leading-6 break-words whitespace-pre-wrap">
-          {fresh || item.body.slice(0, 2000)}
+        <p
+          className={cn(
+            "mt-1 text-[14px] leading-6 break-words whitespace-pre-wrap",
+            folds && !all && "line-clamp-4",
+          )}
+        >
+          {text}
         </p>
-        {quoted ? (
+        {folds ? (
+          <button
+            type="button"
+            onClick={() => setAll((was) => !was)}
+            className="text-muted-foreground hover:text-foreground mt-1 text-[12.5px] underline-offset-4 hover:underline"
+          >
+            {all ? "Show less" : "Show all"}
+          </button>
+        ) : null}
+        {quoted && (!folds || all) ? (
           <>
             <button
               type="button"
@@ -210,79 +221,85 @@ function MailBubble({ item }: { item: MailItem }) {
   );
 }
 
-// On an applicant: every email with them, and a box to write.
-export function MailSection({
+// How often an open page looks for new emails.
+const EVERY = 30_000;
+
+// The whole conversation with one candidate. New emails come in on their own
+// while the page is open.
+export function MailThread({
   row,
   mailbox,
+  className,
 }: {
   row: ApplicationRow;
-  mailbox: Scheduling["mailbox"];
+  mailbox: Mailbox;
+  className?: string;
 }) {
   const [items, setItems] = useState<MailItem[] | null>(null);
   const [mayWrite, setMayWrite] = useState(false);
   const [text, setText] = useState("");
   const [subject, setSubject] = useState("");
-  const [stamp, setStamp] = useState(0);
   const { pending, problem, save } = useSave();
-  const checking = useSave();
+  const list = useRef<HTMLUListElement>(null);
+  const connected = Boolean(mailbox && !mailbox.problem);
+  const last = items?.at(-1)?.id;
+  const first = items !== null && !items.length;
+
+  const load = useCallback(async () => {
+    const result = await candidateMail(row.id).catch(() => null);
+    if (!result?.ok) return;
+    setItems(result.data.items);
+    setMayWrite(result.data.mayWrite);
+  }, [row.id]);
 
   useEffect(() => {
     let live = true;
-    candidateMail(row.id).then((result) => {
-      if (!live || !result.ok) return;
-      setItems(result.data.items);
-      setMayWrite(result.data.mayWrite);
+    const look = async () => {
+      if (document.hidden) return;
+      if (connected) await checkMailNow().catch(() => null);
+      if (live) await load();
+    };
+    const begin = window.setTimeout(async () => {
+      await load();
+      if (live) void look();
     });
+    const timer = window.setInterval(look, EVERY);
+    document.addEventListener("visibilitychange", look);
     return () => {
       live = false;
+      window.clearTimeout(begin);
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", look);
     };
-  }, [row.id, stamp]);
+  }, [load, connected]);
 
-  const reload = () => setStamp((was) => was + 1);
-  const first = items !== null && !items.length;
+  useEffect(() => {
+    const box = list.current;
+    if (box && last) box.scrollTop = box.scrollHeight;
+  }, [last]);
 
   return (
-    <section className="space-y-3">
-      <div className="flex items-center justify-between gap-3">
-        <h3 className="text-[15px] font-semibold">Emails</h3>
-        {mailbox ? (
-          <Button
-            type="button"
-            variant="ghost"
-            size="lg"
-            disabled={checking.pending}
-            onClick={() =>
-              checking.save(() => checkMailNow(), {
-                loud: true,
-                done: (added) => {
-                  if (added) toast.success(`${added} new`);
-                  reload();
-                },
-              })
-            }
-          >
-            <RefreshCw
-              data-icon="inline-start"
-              className={cn(checking.pending && "animate-spin")}
+    <div className={cn("flex min-h-0 flex-col", className)}>
+      {items?.length ? (
+        <ul
+          ref={list}
+          aria-label="Emails"
+          className="min-h-0 flex-1 space-y-2 overflow-y-auto pb-3 max-lg:max-h-[60dvh]"
+        >
+          {items.map((item, index) => (
+            <MailBubble
+              key={item.id}
+              item={item}
+              before={items[index - 1]}
+              newest={index === items.length - 1}
             />
-            Check for new mail
-          </Button>
-        ) : null}
-      </div>
-
-      {items === null ? (
-        <p className="text-muted-foreground text-[13px]">Loading emails...</p>
-      ) : items.length ? (
-        <ul className="max-h-[50vh] space-y-2 overflow-y-auto pr-1">
-          {items.map((item) => (
-            <MailBubble key={item.id} item={item} />
           ))}
         </ul>
       ) : (
-        <p className="text-muted-foreground text-[13px] leading-5">
-          {mailbox
-            ? `No emails with ${row.email} yet.`
-            : "No emails yet. Once the careers mailbox is connected (on the Hiring page), every email with them shows here."}
+        <p className="text-muted-foreground flex min-h-32 flex-1 items-center justify-center px-6 text-center text-[14px] leading-6">
+          {items === null
+            ? "Loading emails"
+            : `No emails with ${row.fullName} yet`}
         </p>
       )}
 
@@ -293,17 +310,12 @@ export function MailSection({
             event.preventDefault();
             save(
               () =>
-                emailApplicant({
-                  applicationId: row.id,
-                  subject,
-                  body: text,
-                }),
+                emailApplicant({ applicationId: row.id, subject, body: text }),
               {
-                notice: "Email sent",
                 done: () => {
                   setText("");
                   setSubject("");
-                  reload();
+                  void load();
                 },
               },
             );
@@ -313,35 +325,42 @@ export function MailSection({
             <Input
               value={subject}
               onChange={(event) => setSubject(event.target.value)}
-              placeholder="Subject: About your application to Gamma Developers"
+              placeholder="Subject"
               maxLength={300}
               aria-label="Subject"
+              className="h-9 md:h-8"
             />
           ) : null}
           <Textarea
-            rows={4}
+            rows={3}
             value={text}
             onChange={(event) => setText(event.target.value)}
-            placeholder={first ? `Write to ${row.fullName}...` : "Write a reply..."}
+            placeholder={first ? "Write an email" : "Write a reply"}
             aria-label="Email"
             maxLength={20000}
+            className="max-h-[35dvh] min-h-20"
           />
           {problem ? (
             <p className="text-destructive text-[13px]">{problem.message}</p>
           ) : null}
           <div className="flex items-center justify-between gap-3">
-            <p className="text-muted-foreground text-[12.5px] leading-5">
-              {mailbox
-                ? `Goes from ${mailbox.email}${first ? "" : ", in the same thread"}.`
-                : `Goes from the site's address; their reply lands in ${CAREERS}.`}
+            <p className="text-muted-foreground min-w-0 text-[12px] leading-4">
+              {connected
+                ? `From ${mailbox?.email}`
+                : `The careers mailbox is not connected, so their reply goes to ${CAREERS} only.`}
             </p>
-            <Button type="submit" size="lg" disabled={pending || !text.trim()}>
+            <Button
+              type="submit"
+              size="lg"
+              className="shrink-0"
+              disabled={pending || !text.trim()}
+            >
               <Send data-icon="inline-start" />
-              {pending ? "Sending..." : "Send"}
+              {pending ? "Sending" : "Send"}
             </Button>
           </div>
         </form>
       ) : null}
-    </section>
+    </div>
   );
 }

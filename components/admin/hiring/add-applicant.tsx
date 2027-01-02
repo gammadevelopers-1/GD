@@ -80,7 +80,8 @@ export function AddApplicantForm({
     const parsed = parseApplication(value);
     if (!parsed.ok) return setProblem(parsed.error);
     const fileProblem = file ? checkCvFile(file) : "Attach the CV.";
-    if (fileProblem || !file) return setProblem(fileProblem ?? "Attach the CV.");
+    if (fileProblem || !file)
+      return setProblem(fileProblem ?? "Attach the CV.");
     setProblem("");
 
     start(async () => {

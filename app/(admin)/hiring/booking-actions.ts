@@ -12,11 +12,23 @@ import {
   cancelBooking,
   interviewUrl,
   inviteEmail,
+  previewHours,
   tellCancelled,
+  type Booking,
+  type HoursPreview,
 } from "@/lib/hiring/booking";
 import { clearCalendarLogin } from "@/lib/hiring/calendar";
-import { parseInvite, type InviteInput } from "@/lib/hiring/fields";
+import {
+  clockText,
+  dayName,
+  parseHours,
+  parseInvite,
+  type HoursInput,
+  type InviteInput,
+  type WeekHours,
+} from "@/lib/hiring/fields";
 import { emailCandidate } from "@/lib/hiring/mail";
+import { refreshCampaign } from "@/lib/hiring/refresh";
 import { isUuid } from "@/lib/projects/validation";
 import { configuredOrigin } from "@/lib/site/origin";
 import { adminConfigured, adminRpc } from "@/lib/supabase/admin";
@@ -24,6 +36,8 @@ import { createClient } from "@/lib/supabase/server";
 
 // Interview scheduling from the dashboard and the portal. Anyone signed in
 // may call these; the database says who may invite on which campaign.
+
+const ZONE = "Asia/Karachi";
 
 const fail = (message: string) => ({ ok: false as const, message });
 
@@ -44,10 +58,12 @@ async function mayInvite(
   return data === true;
 }
 
-function refresh(campaignId: string) {
-  revalidatePath(`/hiring/${campaignId}`);
-  revalidatePath(`/portal/hiring/${campaignId}`);
-}
+type Person = {
+  person_id: string;
+  kind: "team" | "outside";
+  full_name: string;
+  calendar_email: string | null;
+};
 
 export async function inviteToInterview(
   input: InviteInput,
@@ -58,40 +74,52 @@ export async function inviteToInterview(
   if (!me) return fail("Sign in again.");
   if (!isUuid(input.campaignId)) return fail("This campaign is gone.");
   if (!adminConfigured()) return fail("The server is missing its keys.");
-  const timezone = isTimezone(input.timezone) ? input.timezone : "Asia/Karachi";
-  const parsed = parseInvite(
-    { ...input, timezone },
-    dayKey(new Date(), timezone),
-  );
+  const timezone = isTimezone(input.timezone) ? input.timezone : ZONE;
+  const today = dayKey(new Date(), timezone);
+  const parsed = parseInvite({ ...input, timezone }, today);
   if (!parsed.ok) return fail(parsed.error);
   const invite = parsed.value;
   if (!(await mayInvite(me.supabase, invite.campaignId)))
     return fail("Only an Interviewer on this campaign can invite people.");
 
-  const { data: people } = await me.supabase.rpc("app_hiring_interviewers", {
-    campaign: invite.campaignId,
-  });
-  const interviewer = (
-    (people ?? []) as {
-      person_id: string;
-      kind: "team" | "outside";
-      full_name: string;
-      calendar_email: string | null;
-    }[]
-  ).find((person) => person.person_id === invite.interviewerId);
+  // Only applicants this person can see, on this campaign.
+  const [{ data: people }, { data: open }, { data: campaign }, { data: rows }] =
+    await Promise.all([
+      me.supabase.rpc("app_hiring_interviewers", {
+        campaign: invite.campaignId,
+      }),
+      me.supabase
+        .from("app_hiring_hours")
+        .select("minutes, hours")
+        .eq("campaign_id", invite.campaignId)
+        .eq("person_id", invite.interviewerId)
+        .maybeSingle(),
+      me.supabase
+        .from("app_hiring_campaigns")
+        .select("invite_subject, invite_body")
+        .eq("id", invite.campaignId)
+        .maybeSingle(),
+      me.supabase
+        .from("app_hiring_applications")
+        .select("id")
+        .eq("campaign_id", invite.campaignId)
+        .in("id", invite.applicationIds.filter(isUuid)),
+    ]);
+  const interviewer = ((people ?? []) as Person[]).find(
+    (person) => person.person_id === invite.interviewerId,
+  );
   if (!interviewer) return fail("Pick an interviewer from the list.");
   if (!interviewer.calendar_email)
     return fail(
       `${interviewer.full_name} has not connected a Google Calendar yet, so there are no free times to offer.`,
     );
-
-  // Only applicants this person can see, on this campaign.
-  const { data: applicants } = await me.supabase
-    .from("app_hiring_applications")
-    .select("id")
-    .eq("campaign_id", invite.campaignId)
-    .in("id", invite.applicationIds.filter(isUuid));
-  const ids = (applicants ?? []).map((row) => String(row.id));
+  const week = (open?.hours ?? {}) as WeekHours;
+  const windows = Object.values(week).flat();
+  if (!open || !windows.length)
+    return fail(
+      `${interviewer.full_name} has not set interview hours on this campaign yet.`,
+    );
+  const ids = (rows ?? []).map((row) => String(row.id));
   if (!ids.length) return fail("Those applicants are gone.");
 
   const origin = configuredOrigin() ?? "";
@@ -108,14 +136,17 @@ export async function inviteToInterview(
         interviewer_kind: interviewer.kind,
         interviewer_name: interviewer.full_name,
         token,
-        duration_minutes: invite.durationMinutes,
+        duration_minutes: open.minutes,
         timezone: invite.timezone,
-        from_date: invite.fromDate,
+        from_date: today,
         to_date: invite.toDate,
-        weekdays: invite.weekdays,
-        day_from: invite.dayFrom,
-        day_to: invite.dayTo,
-        message: invite.message,
+        weekdays: Object.keys(week).map(Number),
+        day_from: windows.map(([from]) => from).sort()[0],
+        day_to: windows
+          .map(([, to]) => to)
+          .sort()
+          .at(-1),
+        uses_hours: true,
         created_by: me.person,
       },
     });
@@ -125,17 +156,22 @@ export async function inviteToInterview(
     }
     const booking = await bookingById(String(made.data));
     if (!booking) continue;
+    await dropOldInvites(me.supabase, booking, me.person);
     lastLink = origin ? interviewUrl(origin, token) : null;
-    const mail = inviteEmail(booking, origin);
+    const mail = inviteEmail(booking, origin, {
+      subject: String(campaign?.invite_subject ?? ""),
+      body: String(campaign?.invite_body ?? ""),
+    });
     const result = await emailCandidate({
       to: booking.candidateEmail,
+      fromName: booking.senderName,
       subject: mail.subject,
       body: mail.body,
     });
     if (result.sent) sent += 1;
     else unsent.push(booking.candidateName);
   }
-  refresh(invite.campaignId);
+  refreshCampaign(invite.campaignId);
 
   const total = ids.length;
   if (!unsent.length)
@@ -155,14 +191,90 @@ export async function inviteToInterview(
     data: {
       message:
         sent > 0
-          ? `${sent} of ${total} invites were emailed. Copy the link of the others from their page and send it yourself.`
+          ? `${sent} of ${total} invites were emailed. Copy the link of the others from the Interviews tab and send it yourself.`
           : total === 1
             ? "The invite is made, but the email did not go. Copy the link and send it yourself."
-            : "The invites are made, but the emails did not go. Copy each person's link from their page and send it yourself.",
+            : "The invites are made, but the emails did not go. Copy each person's link from the Interviews tab and send it yourself.",
       link: total === 1 ? lastLink : null,
       emailed: false,
     },
   };
+}
+
+// A new invite takes the place of an unanswered one with the same
+// interviewer, so nobody can book twice.
+async function dropOldInvites(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  booking: Booking,
+  actor: string,
+) {
+  const { data } = await supabase
+    .from("app_hiring_bookings")
+    .select("id")
+    .eq("application_id", booking.applicationId)
+    .eq("interviewer_id", booking.interviewerId)
+    .eq("status", "invited")
+    .neq("id", booking.id);
+  for (const row of data ?? [])
+    await adminRpc(
+      "app_hiring_booking_cancel",
+      { booking: row.id, by_whom: "team" },
+      actor,
+    );
+}
+
+const NO_TIMES = {
+  "no-calendar": "Connect your Google Calendar first.",
+  calendar:
+    "Your Google Calendar did not answer. Connect it again if this keeps happening.",
+};
+
+// The times candidates would get from these hours, before they are saved.
+export async function hoursPreview(
+  campaignId: string,
+  input: HoursInput,
+): Promise<HiringResult<HoursPreview>> {
+  const me = await signedIn();
+  if (!me || !isUuid(campaignId) || !(await mayInvite(me.supabase, campaignId)))
+    return fail("Only an Interviewer on this campaign has hours here.");
+  const parsed = parseHours(input ?? {});
+  if (!parsed.ok) return parsed;
+  const result = await previewHours(me.person, parsed.value, ZONE, 7);
+  return result.ok
+    ? { ok: true, data: result.preview }
+    : fail(NO_TIMES[result.reason]);
+}
+
+// The signed-in interviewer's own hours on a campaign.
+export async function saveHours(
+  campaignId: string,
+  input: HoursInput,
+): Promise<HiringResult> {
+  const me = await signedIn();
+  if (!me) return fail("Sign in again.");
+  if (!isUuid(campaignId)) return fail("This campaign is gone.");
+  const parsed = parseHours(input ?? {});
+  if (!parsed.ok) return parsed;
+  const { data, error } = await me.supabase.rpc("app_hiring_hours_save", {
+    campaign: campaignId,
+    slot_minutes: parsed.value.minutes,
+    week: parsed.value.hours,
+  });
+  if (error)
+    return fail(
+      error.message.includes("hiring_denied")
+        ? "Only an Interviewer on this campaign has hours here."
+        : "The hours could not be saved. Try again.",
+    );
+  const saved = data as
+    | { ok: true }
+    | { ok: false; title: string; day: string; from: string; to: string };
+  if (!saved.ok)
+    return fail(
+      `${dayName(saved.day)} ${clockText(saved.from)} to ${clockText(saved.to)} is already yours on ${saved.title}. Pick other times here, or change them there.`,
+    );
+  refreshCampaign(campaignId);
+  return { ok: true, data: null };
 }
 
 // The booking, if this person may manage it.
@@ -183,12 +295,13 @@ export async function cancelInterview(
   bookingId: string,
 ): Promise<HiringResult> {
   const booking = await manageable(bookingId);
-  if (!booking) return fail("Only an Interviewer on this campaign can cancel it.");
+  if (!booking)
+    return fail("Only an Interviewer on this campaign can cancel it.");
   if (booking.status === "cancelled") return { ok: true, data: null };
   const me = await signedIn();
   await cancelBooking(booking, "team", me?.person ?? null);
   after(() => tellCancelled(booking, "team"));
-  refresh(booking.campaignId);
+  refreshCampaign(booking.campaignId);
   return { ok: true, data: null };
 }
 

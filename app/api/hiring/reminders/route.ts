@@ -15,7 +15,8 @@ export async function POST(request: Request) {
   if (!cronAllowed(request))
     return NextResponse.json({ ok: false }, { status: 401 });
   const due = await adminRpc("app_hiring_booking_due", {});
-  const tokens = due.ok && Array.isArray(due.data) ? (due.data as string[]) : [];
+  const tokens =
+    due.ok && Array.isArray(due.data) ? (due.data as string[]) : [];
   const origin = configuredOrigin() ?? "";
   let sent = 0;
   for (const token of tokens) {
@@ -26,7 +27,11 @@ export async function POST(request: Request) {
     });
     if (!claimed.ok || claimed.data !== true) continue;
     const mail = reminderEmail(booking, origin);
-    const result = await emailCandidate({ to: booking.candidateEmail, ...mail });
+    const result = await emailCandidate({
+      to: booking.candidateEmail,
+      fromName: booking.senderName,
+      ...mail,
+    });
     if (result.sent) sent += 1;
   }
   return NextResponse.json({ ok: true, due: tokens.length, sent });

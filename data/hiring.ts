@@ -5,12 +5,15 @@ import { headers } from "next/headers";
 import { configuredOrigin } from "@/lib/site/origin";
 import { createClient } from "@/lib/supabase/server";
 import { adminRpc } from "@/lib/supabase/admin";
-import type {
-  ApplicationStatus,
-  CvType,
-  GuideQuestion,
-  InterviewAnswer,
-  Verdict,
+import {
+  answerScore,
+  type ApplicationStatus,
+  type CvType,
+  type GuideQuestion,
+  type InterviewAnswer,
+  type InviteEmail,
+  type Verdict,
+  type WeekHours,
 } from "@/lib/hiring/fields";
 
 export type HiringResult<T = null> =
@@ -29,6 +32,8 @@ export type CampaignRow = {
   // The interview guide: never shown on the public pages.
   interviewProcess: string;
   interviewGuide: GuideQuestion[];
+  // The interview invite email. Empty parts use the words in the code.
+  invite: InviteEmail;
   applications: number;
   fresh: number;
   // May change applicants' status: the Hiring tab with Write, or their own
@@ -80,6 +85,7 @@ export type ApplicationRow = {
 export type BookingRow = {
   id: string;
   status: "invited" | "booked" | "cancelled";
+  interviewerId: string;
   interviewerName: string;
   durationMinutes: number;
   timezone: string;
@@ -100,7 +106,15 @@ export type Interviewer = {
   calendarEmail: string | null;
   calendarSource: "own" | "sales" | null;
   isMe: boolean;
+  // When candidates can book them on this campaign.
+  hours: InterviewHours | null;
 };
+
+export type InterviewHours = { minutes: number; week: WeekHours };
+
+// The signed-in interviewer's hours on their other open campaigns, which
+// cannot be offered again here.
+export type OtherHours = { title: string; week: WeekHours };
 
 export type MyCalendar = {
   email: string;
@@ -113,14 +127,19 @@ export type Scheduling = {
   mayInvite: boolean;
   interviewers: Interviewer[];
   myCalendar: MyCalendar;
-  // The careers mailbox, as anyone on hiring sees it.
-  mailbox: {
-    email: string;
-    syncedAt: string | null;
-    problem: string | null;
-    canManage: boolean;
-  } | null;
+  otherHours: OtherHours[];
+  // Whose name the invites come from.
+  sender: string;
+  mailbox: Mailbox;
 };
+
+// The careers mailbox, as anyone on hiring sees it.
+export type Mailbox = {
+  email: string;
+  syncedAt: string | null;
+  problem: string | null;
+  canManage: boolean;
+} | null;
 
 export type InterviewRow = {
   id: string;
@@ -155,7 +174,7 @@ export type OpenRole = {
 };
 
 const CAMPAIGN_FIELDS =
-  "id, slug, title, location, work_type, about, question, is_open, created_at, interview_process, interview_guide";
+  "id, slug, title, location, work_type, about, question, is_open, created_at, interview_process, interview_guide, invite_from, invite_subject, invite_body";
 
 type CampaignRecord = {
   id: string;
@@ -169,6 +188,9 @@ type CampaignRecord = {
   created_at: string;
   interview_process: string | null;
   interview_guide: unknown;
+  invite_from: string;
+  invite_subject: string;
+  invite_body: string;
 };
 
 function guideOf(value: unknown): GuideQuestion[] {
@@ -190,8 +212,9 @@ function answersOf(value: unknown): InterviewAnswer[] {
     .map((item) => ({
       question: String(item.question ?? ""),
       note: String(item.note ?? ""),
+      score: answerScore(item.score),
     }))
-    .filter((item) => item.question && item.note);
+    .filter((item) => item.question && (item.note || item.score));
 }
 
 const toCampaign = (
@@ -210,6 +233,11 @@ const toCampaign = (
   createdAt: row.created_at,
   interviewProcess: row.interview_process ?? "",
   interviewGuide: guideOf(row.interview_guide),
+  invite: {
+    from: row.invite_from,
+    subject: row.invite_subject,
+    body: row.invite_body,
+  },
   ...counts,
   mayChange,
 });
@@ -261,14 +289,17 @@ export async function getCampaigns(scope: HiringScope): Promise<CampaignRow[]> {
   );
 }
 
+// With "only", the interviews and bookings of that one applicant.
 export async function getCampaign(
   id: string,
   scope: HiringScope,
+  only?: string,
 ): Promise<{
   campaign: CampaignRow;
   applications: ApplicationRow[];
 } | null> {
   const supabase = await createClient();
+  const about = only ? { application_id: only } : { campaign_id: id };
   const [
     { data: campaign },
     { data: applications },
@@ -296,21 +327,24 @@ export async function getCampaign(
       .select(
         "id, application_id, interviewer_profile_id, interviewer_client_id, interviewer_name, held_on, score, verdict, notes, video_link, transcript, answers, created_at",
       )
-      .eq("campaign_id", id)
+      .match(about)
       .order("created_at"),
     supabase.rpc("app_hiring_interview_counts", { campaign: id }),
     supabase
       .from("app_hiring_bookings")
       .select(
-        "id, application_id, status, interviewer_name, duration_minutes, timezone, from_date, to_date, starts_at, ends_at, meet_url, cancelled_by, created_at",
+        "id, application_id, status, interviewer_id, interviewer_name, duration_minutes, timezone, from_date, to_date, starts_at, ends_at, meet_url, cancelled_by, created_at",
       )
-      .eq("campaign_id", id)
+      .match(about)
       .order("created_at", { ascending: false }),
     supabase.rpc("app_hiring_mail_latest", { campaign: id }),
   ]);
   if (!campaign) return null;
 
-  const lastMailOf = new Map<string, { direction: "in" | "out"; sentAt: string }>(
+  const lastMailOf = new Map<
+    string,
+    { direction: "in" | "out"; sentAt: string }
+  >(
     (
       (mail ?? []) as {
         candidate_email: string;
@@ -329,6 +363,7 @@ export async function getCampaign(
     list.push({
       id: row.id,
       status: row.status,
+      interviewerId: row.interviewer_id,
       interviewerName: row.interviewer_name,
       durationMinutes: row.duration_minutes,
       timezone: row.timezone,
@@ -414,36 +449,81 @@ export async function getCampaign(
   };
 }
 
+// One candidate, and where they sit in the campaign's list.
+export async function getCandidate(
+  campaignId: string,
+  applicationId: string,
+  scope: HiringScope,
+) {
+  const found = await getCampaign(campaignId, scope, applicationId);
+  const at =
+    found?.applications.findIndex((row) => row.id === applicationId) ?? -1;
+  if (!found || at < 0) return null;
+  return {
+    campaign: found.campaign,
+    row: found.applications[at],
+    place: {
+      number: at + 1,
+      total: found.applications.length,
+      before: found.applications[at - 1]?.id ?? null,
+      after: found.applications[at + 1]?.id ?? null,
+    },
+  };
+}
+
 // Who may send interview invites here, who can interview, and the signed-in
 // person's own calendar.
 export async function getScheduling(campaignId: string): Promise<Scheduling> {
   const supabase = await createClient();
-  const [{ data: may }, { data: people }, { data: mine }, { data: box }] =
-    await Promise.all([
-      supabase.rpc("app_hiring_may_invite", { campaign: campaignId }),
-      supabase.rpc("app_hiring_interviewers", { campaign: campaignId }),
-      supabase.rpc("app_my_calendar"),
-      supabase.rpc("app_hiring_mailbox_status"),
-    ]);
-  const mailbox = box as Scheduling["mailbox"];
+  const [
+    { data: may },
+    { data: people },
+    { data: mine },
+    mailbox,
+    { data: sender },
+    { data: hours },
+  ] = await Promise.all([
+    supabase.rpc("app_hiring_may_invite", { campaign: campaignId }),
+    supabase.rpc("app_hiring_interviewers", { campaign: campaignId }),
+    supabase.rpc("app_my_calendar"),
+    getMailbox(),
+    supabase.rpc("app_hiring_sender", { campaign: campaignId }),
+    supabase
+      .from("app_hiring_hours")
+      .select(
+        "campaign_id, person_id, minutes, hours, app_hiring_campaigns(title, is_open)",
+      ),
+  ]);
+  const open = (hours ?? []) as unknown as {
+    campaign_id: string;
+    person_id: string;
+    minutes: number;
+    hours: WeekHours;
+    app_hiring_campaigns: { title: string; is_open: boolean } | null;
+  }[];
+  const here = new Map(
+    open
+      .filter((row) => row.campaign_id === campaignId)
+      .map((row) => [row.person_id, { minutes: row.minutes, week: row.hours }]),
+  );
   const calendar = mine as {
     email?: string;
     source?: "own" | "sales";
     problem?: string | null;
   } | null;
+  const list = (people ?? []) as {
+    person_id: string;
+    kind: "team" | "outside";
+    full_name: string;
+    email: string;
+    calendar_email: string | null;
+    calendar_source: "own" | "sales" | null;
+    is_me: boolean;
+  }[];
+  const me = list.find((row) => row.is_me)?.person_id;
   return {
     mayInvite: may === true,
-    interviewers: (
-      (people ?? []) as {
-        person_id: string;
-        kind: "team" | "outside";
-        full_name: string;
-        email: string;
-        calendar_email: string | null;
-        calendar_source: "own" | "sales" | null;
-        is_me: boolean;
-      }[]
-    ).map((row) => ({
+    interviewers: list.map((row) => ({
       id: row.person_id,
       kind: row.kind,
       name: row.full_name,
@@ -451,7 +531,20 @@ export async function getScheduling(campaignId: string): Promise<Scheduling> {
       calendarEmail: row.calendar_email,
       calendarSource: row.calendar_source,
       isMe: row.is_me,
+      hours: here.get(row.person_id) ?? null,
     })),
+    otherHours: open
+      .filter(
+        (row) =>
+          row.person_id === me &&
+          row.campaign_id !== campaignId &&
+          row.app_hiring_campaigns?.is_open,
+      )
+      .map((row) => ({
+        title: row.app_hiring_campaigns?.title ?? "",
+        week: row.hours,
+      })),
+    sender: typeof sender === "string" ? sender : "",
     myCalendar:
       calendar?.email && calendar.source
         ? {
@@ -460,8 +553,15 @@ export async function getScheduling(campaignId: string): Promise<Scheduling> {
             problem: calendar.problem ?? null,
           }
         : null,
-    mailbox: mailbox?.email ? mailbox : null,
+    mailbox,
   };
+}
+
+export async function getMailbox(): Promise<Mailbox> {
+  const supabase = await createClient();
+  const { data } = await supabase.rpc("app_hiring_mailbox_status");
+  const mailbox = data as Mailbox;
+  return mailbox?.email ? mailbox : null;
 }
 
 // Who was given this campaign. Empty for anyone without the Hiring tab.

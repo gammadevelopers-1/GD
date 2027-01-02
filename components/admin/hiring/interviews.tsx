@@ -4,14 +4,19 @@ import { useEffect, useState } from "react";
 import { ExternalLink, Pencil, Plus, Trash2, Video } from "lucide-react";
 
 import { deleteInterview, saveInterview } from "@/app/(admin)/hiring/actions";
+import { QuestionText } from "@/components/admin/hiring/interview-guide";
 import {
+  Choose,
   ConfirmButton,
   DatePicker,
   FormField,
   Pills,
 } from "@/components/admin/sales/controls";
-import { ToneBadge } from "@/components/admin/sales/parts";
-import { FormEnd } from "@/components/admin/sales/person-form";
+import {
+  Problem,
+  SubmitButton,
+  ToneBadge,
+} from "@/components/admin/sales/parts";
 import { useSave } from "@/components/admin/sales/use-save";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -45,91 +50,71 @@ export function ScoreChip({ score }: { score: number }) {
   );
 }
 
-// The interviews part of an applicant: the list, and the form to add one.
+// Everyone's scores for one candidate, and the form to add your own.
 export function Interviews({
   row,
   campaign,
   canEdit,
-  onFormOpen,
+  heldOn,
 }: {
   row: ApplicationRow;
   campaign: CampaignRow;
   // Runs the campaign: may delete anyone's interview.
   canEdit: boolean;
-  // Tells the dialog when the form takes over, so it hides the rest.
-  onFormOpen: (open: boolean) => void;
+  // The day it was booked for, when there is one.
+  heldOn: string | null;
 }) {
   const [editing, setEditing] = useState<InterviewRow | "new" | null>(null);
   const canInterview = campaign.mayChange;
   const hidden = row.interviewCount - row.interviews.length;
-  const open = (value: InterviewRow | "new" | null) => {
-    setEditing(value);
-    onFormOpen(Boolean(value));
-  };
 
-  if (editing) {
+  if (editing)
     return (
       <InterviewForm
         row={row}
         campaign={campaign}
         interview={editing === "new" ? null : editing}
-        onDone={() => open(null)}
+        heldOn={heldOn}
+        onDone={() => setEditing(null)}
       />
     );
-  }
-
-  if (!canInterview && !row.interviews.length) return null;
 
   return (
-    <section className="space-y-3">
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-2">
-          <p className="text-[15px] leading-6 font-medium">Interviews</p>
-          {row.averageScore !== null ? (
-            <ScoreChip score={row.averageScore} />
-          ) : null}
-        </div>
-        {canInterview ? (
-          <Button
-            type="button"
-            variant="outline"
-            size="lg"
-            onClick={() => open("new")}
-          >
-            <Plus data-icon="inline-start" />
-            Add interview
-          </Button>
-        ) : null}
-      </div>
-
+    <div className="space-y-3">
       {hidden > 0 ? (
-        <p className="text-muted-foreground bg-muted rounded-xl px-4 py-3 text-[13px] leading-5">
+        <p className="text-muted-foreground text-[13px] leading-5">
           {hidden === 1
-            ? "Someone has interviewed them already."
-            : `${hidden} people have interviewed them already.`}{" "}
-          You see their scores and notes once you add yours, so yours is your
-          own.
+            ? "Someone has scored them already."
+            : `${hidden} people have scored them already.`}{" "}
+          You see it once you add yours, so yours is your own.
         </p>
       ) : null}
 
       {row.interviews.length ? (
-        <ul className="space-y-2.5">
+        <ul className="space-y-2">
           {row.interviews.map((item) => (
             <InterviewCard
               key={item.id}
               item={item}
               canDelete={canEdit || (item.mine && canInterview)}
-              onEdit={item.mine && canInterview ? () => open(item) : null}
+              onEdit={item.mine && canInterview ? () => setEditing(item) : null}
             />
           ))}
         </ul>
-      ) : canInterview && hidden <= 0 ? (
-        <p className="text-muted-foreground text-[13px] leading-5">
-          No interviews yet. After the call, add the score, your notes and the
-          recording.
-        </p>
       ) : null}
-    </section>
+
+      {canInterview ? (
+        <Button
+          type="button"
+          variant={row.interviews.length ? "outline" : "default"}
+          size="lg"
+          onClick={() => setEditing("new")}
+        >
+          <Plus data-icon="inline-start" />
+          {row.interviews.length ? "Add another score" : "Score the interview"}
+        </Button>
+      ) : null}
+    </div>
   );
 }
 
@@ -144,7 +129,7 @@ function InterviewCard({
 }) {
   const { pending, save } = useSave();
   return (
-    <li className="bg-muted space-y-3 rounded-xl px-4 py-3">
+    <li className="bg-background border-border space-y-2.5 rounded-xl border px-4 py-3">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
@@ -154,7 +139,7 @@ function InterviewCard({
             </ToneBadge>
           </div>
           <p className="text-muted-foreground mt-1 text-[13px] leading-5">
-            {item.mine ? "You" : item.interviewerName} · {day(item.heldOn)}
+            {item.mine ? "You" : item.interviewerName}, {day(item.heldOn)}
           </p>
         </div>
         <div className="flex shrink-0 gap-1">
@@ -202,15 +187,25 @@ function InterviewCard({
       {item.answers.length ? (
         <details className="group">
           <summary className="text-muted-foreground hover:text-foreground cursor-pointer text-[13px] select-none">
-            Notes per question ({item.answers.length})
+            Answers ({item.answers.length})
           </summary>
           <ol className="mt-2 space-y-2">
             {item.answers.map((answer, index) => (
-              <li key={index} className="text-[13px] leading-5">
-                <p className="font-medium">{answer.question}</p>
-                <p className="text-muted-foreground whitespace-pre-wrap">
-                  {answer.note}
-                </p>
+              <li
+                key={index}
+                className="flex items-start justify-between gap-3 text-[13px] leading-5"
+              >
+                <div className="min-w-0">
+                  <p className="font-medium">{answer.question}</p>
+                  <p className="text-muted-foreground whitespace-pre-wrap">
+                    {answer.note}
+                  </p>
+                </div>
+                {answer.score ? (
+                  <span className="shrink-0 tabular-nums">
+                    {answer.score}/10
+                  </span>
+                ) : null}
               </li>
             ))}
           </ol>
@@ -222,7 +217,7 @@ function InterviewCard({
           <summary className="text-muted-foreground hover:text-foreground cursor-pointer text-[13px] select-none">
             Transcript
           </summary>
-          <p className="bg-background mt-2 max-h-80 overflow-y-auto rounded-lg px-3 py-2 text-[13px] leading-5 whitespace-pre-wrap">
+          <p className="bg-muted mt-2 max-h-80 overflow-y-auto rounded-lg px-3 py-2 text-[13px] leading-5 whitespace-pre-wrap">
             {item.transcript}
           </p>
         </details>
@@ -238,7 +233,7 @@ function VideoLink({ link }: { link: string }) {
       href={link}
       target="_blank"
       rel="noopener noreferrer nofollow"
-      className="bg-background hover:bg-secondary inline-flex max-w-full items-center gap-2 rounded-lg px-3 py-2 text-[13px] font-medium transition-colors"
+      className="bg-muted hover:bg-secondary inline-flex max-w-full items-center gap-2 rounded-lg px-3 py-2 text-[13px] font-medium transition-colors"
     >
       {brand ? (
         // eslint-disable-next-line @next/next/no-img-element
@@ -254,6 +249,8 @@ function VideoLink({ link }: { link: string }) {
   );
 }
 
+type Answer = { note: string; score: string };
+
 type FormState = {
   heldOn: string;
   score: string;
@@ -262,8 +259,10 @@ type FormState = {
   videoLink: string;
   transcript: string;
   // Keyed by the guide question's text, as asked.
-  answers: Record<string, string>;
+  answers: Record<string, Answer>;
 };
+
+const NONE: Answer = { note: "", score: "" };
 
 const today = () => {
   const now = new Date();
@@ -274,19 +273,35 @@ const today = () => {
 const draftKey = (applicationId: string) =>
   `gd-hiring-interview:${applicationId}`;
 
-function startOf(interview: InterviewRow | null): FormState {
+function startOf(
+  interview: InterviewRow | null,
+  heldOn: string | null,
+): FormState {
+  const now = today();
   return {
-    heldOn: interview?.heldOn ?? today(),
+    heldOn: interview?.heldOn ?? (heldOn && heldOn <= now ? heldOn : now),
     score: interview ? String(interview.score) : "",
     verdict: interview?.verdict ?? "",
     notes: interview?.notes ?? "",
     videoLink: interview?.videoLink ?? "",
     transcript: interview?.transcript ?? "",
     answers: Object.fromEntries(
-      (interview?.answers ?? []).map((item) => [item.question, item.note]),
+      (interview?.answers ?? []).map((item) => [
+        item.question,
+        { note: item.note, score: item.score ? String(item.score) : "" },
+      ]),
     ),
   };
 }
+
+// Drafts from before per question scores kept only the note.
+const answersOf = (kept: Record<string, Answer | string> = {}) =>
+  Object.fromEntries(
+    Object.entries(kept).map(([question, value]) => [
+      question,
+      typeof value === "string" ? { note: value, score: "" } : value,
+    ]),
+  );
 
 const hasContent = (form: FormState) =>
   Boolean(
@@ -295,37 +310,42 @@ const hasContent = (form: FormState) =>
     form.notes.trim() ||
     form.videoLink.trim() ||
     form.transcript.trim() ||
-    Object.values(form.answers).some((note) => note.trim()),
+    Object.values(form.answers).some((item) => item.note.trim() || item.score),
   );
+
+const TEN = Array.from({ length: 10 }, (_, index) => ({
+  value: String(index + 1),
+  label: String(index + 1),
+}));
 
 function InterviewForm({
   row,
   campaign,
   interview,
+  heldOn,
   onDone,
 }: {
   row: ApplicationRow;
   campaign: CampaignRow;
   interview: InterviewRow | null;
+  heldOn: string | null;
   onDone: () => void;
 }) {
-  // A new interview is kept on this device while it is written, so notes
-  // typed during the call survive a closed dialog or a reload. The form only
-  // opens after a click, so the browser is always there to read from.
-  const [start] = useState(() => {
-    if (interview || typeof window === "undefined")
-      return { form: startOf(interview), restored: false };
+  // A new one is kept on this device while it is written, so notes typed
+  // during the call survive a reload. The form only opens after a click, so
+  // the browser is always there to read from.
+  const [form, setForm] = useState<FormState>(() => {
+    const fresh = startOf(interview, heldOn);
+    if (interview) return fresh;
     try {
       const saved = window.localStorage.getItem(draftKey(row.id));
-      const draft: FormState | null = saved
-        ? { ...startOf(null), ...JSON.parse(saved) }
-        : null;
-      if (draft && hasContent(draft)) return { form: draft, restored: true };
-    } catch {}
-    return { form: startOf(null), restored: false };
+      if (!saved) return fresh;
+      const draft = JSON.parse(saved);
+      return { ...fresh, ...draft, answers: answersOf(draft.answers) };
+    } catch {
+      return fresh;
+    }
   });
-  const [form, setForm] = useState<FormState>(start.form);
-  const restored = start.restored;
   const { pending, problem, save } = useSave();
   const guide = campaign.interviewGuide;
 
@@ -339,6 +359,14 @@ function InterviewForm({
 
   const set = (patch: Partial<FormState>) =>
     setForm((current) => ({ ...current, ...patch }));
+  const answer = (question: string, patch: Partial<Answer>) =>
+    setForm((current) => ({
+      ...current,
+      answers: {
+        ...current.answers,
+        [question]: { ...NONE, ...current.answers[question], ...patch },
+      },
+    }));
 
   return (
     <form
@@ -354,13 +382,16 @@ function InterviewForm({
               notes: form.notes,
               videoLink: form.videoLink,
               transcript: form.transcript,
-              answers: Object.entries(form.answers).map(([question, note]) => ({
-                question,
-                note,
-              })),
+              answers: Object.entries(form.answers).map(
+                ([question, { note, score }]) => ({
+                  question,
+                  note,
+                  score: score ? Number(score) : null,
+                }),
+              ),
             }),
           {
-            notice: interview ? "Interview saved" : "Interview added",
+            notice: "Score saved",
             done: () => {
               if (!interview) {
                 try {
@@ -373,145 +404,127 @@ function InterviewForm({
         );
       }}
     >
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-[15px] leading-6 font-medium">
-          {interview ? "Your interview" : "New interview"}
-        </p>
-        {restored ? (
-          <p className="text-muted-foreground text-[12px]">
-            Picked up where you left off
-          </p>
-        ) : null}
-      </div>
-
       {campaign.interviewProcess ? (
-        <p className="bg-muted text-muted-foreground rounded-xl px-4 py-3 text-[13px] leading-5 whitespace-pre-wrap">
+        <p className="text-muted-foreground text-[13px] leading-5 whitespace-pre-wrap">
           {campaign.interviewProcess}
         </p>
       ) : null}
 
       {guide.length ? (
-        <ol className="space-y-2.5">
-          {guide.map((item, index) => (
-            <li key={item.id} className="bg-muted space-y-2 rounded-xl p-3">
-              <div>
-                <p className="text-[14px] leading-6 font-medium">
-                  <span className="text-muted-foreground mr-2 tabular-nums">
-                    {index + 1}.
-                  </span>
-                  {item.question}
-                </p>
-                {item.answer ? (
-                  <p className="text-muted-foreground text-[13px] leading-5 whitespace-pre-wrap">
-                    <span className="text-foreground/80 font-medium">
-                      Good answer:{" "}
-                    </span>
-                    {item.answer}
-                  </p>
-                ) : null}
-              </div>
-              <Textarea
-                aria-label={`Your notes on question ${index + 1}`}
-                value={form.answers[item.question] ?? ""}
-                onChange={(event) =>
-                  set({
-                    answers: {
-                      ...form.answers,
-                      [item.question]: event.target.value,
-                    },
-                  })
-                }
-                placeholder="What they said"
-                maxLength={2000}
-                rows={2}
-                className="bg-background min-h-14"
-              />
-            </li>
-          ))}
+        <ol className="divide-border divide-y">
+          {guide.map((item, index) => {
+            const given = form.answers[item.question] ?? NONE;
+            return (
+              <li
+                key={item.id}
+                className="grid grid-cols-[1.5rem_minmax(0,1fr)] py-3 first:pt-0"
+              >
+                <span className="text-muted-foreground text-[14px] leading-6 tabular-nums">
+                  {index + 1}
+                </span>
+                <div className="min-w-0 space-y-2">
+                  <QuestionText item={item} />
+                  <div className="grid grid-cols-[minmax(0,1fr)_5.25rem] gap-2">
+                    <Input
+                      aria-label={`Their answer to question ${index + 1}`}
+                      value={given.note}
+                      onChange={(event) =>
+                        answer(item.question, { note: event.target.value })
+                      }
+                      placeholder="Their answer in a word"
+                      maxLength={2000}
+                      className="h-9 md:h-8"
+                    />
+                    <Choose
+                      label={`Score for question ${index + 1}`}
+                      value={given.score}
+                      onChange={(score) => answer(item.question, { score })}
+                      options={[{ value: "", label: "Score" }, ...TEN]}
+                    />
+                  </div>
+                </div>
+              </li>
+            );
+          })}
         </ol>
-      ) : (
-        <p className="text-muted-foreground text-[13px] leading-5">
-          This campaign has no interview guide yet.
-        </p>
-      )}
+      ) : null}
 
-      <div className="grid gap-3.5 sm:grid-cols-[12rem_minmax(0,1fr)]">
+      <FormField label="Overall score out of 10">
+        <Pills
+          label="Overall score out of 10"
+          value={form.score}
+          onChange={(value) => set({ score: value })}
+          options={TEN}
+        />
+      </FormField>
+
+      <FormField label="Verdict">
+        <Pills
+          label="Verdict"
+          value={form.verdict}
+          onChange={(value) => set({ verdict: value })}
+          options={VERDICTS.map((item) => ({
+            value: item.value,
+            label: item.label,
+          }))}
+        />
+      </FormField>
+
+      <FormField label="How it went" htmlFor="interview-notes">
+        <Textarea
+          id="interview-notes"
+          value={form.notes}
+          onChange={(event) => set({ notes: event.target.value })}
+          maxLength={10000}
+          rows={3}
+          className="min-h-20"
+        />
+      </FormField>
+
+      <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_10rem]">
+        <FormField label="Recording link" htmlFor="interview-video">
+          <Input
+            id="interview-video"
+            value={form.videoLink}
+            onChange={(event) => set({ videoLink: event.target.value })}
+            placeholder="https://kutshot.com/…"
+            maxLength={1000}
+            inputMode="url"
+            className="h-9 md:h-8"
+          />
+        </FormField>
         <FormField label="Day">
           <DatePicker
             label="Day of the interview"
             value={form.heldOn}
             to={today()}
-            onChange={(value) => set({ heldOn: value })}
-          />
-        </FormField>
-        <FormField label="Verdict">
-          <Pills
-            label="Verdict"
-            value={form.verdict}
-            onChange={(value) => set({ verdict: value })}
-            options={VERDICTS.map((item) => ({
-              value: item.value,
-              label: item.label,
-            }))}
+            onChange={(value) => set({ heldOn: value || today() })}
           />
         </FormField>
       </div>
 
-      <FormField label="Score out of 10">
-        <Pills
-          label="Score out of 10"
-          value={form.score}
-          onChange={(value) => set({ score: value })}
-          options={Array.from({ length: 10 }, (_, index) => ({
-            value: String(index + 1),
-            label: String(index + 1),
-          }))}
-        />
-      </FormField>
-
-      <FormField label="Notes" htmlFor="interview-notes">
+      <details open={Boolean(interview?.transcript)}>
+        <summary className="text-muted-foreground hover:text-foreground cursor-pointer text-[13px] select-none">
+          Transcript
+        </summary>
         <Textarea
-          id="interview-notes"
-          value={form.notes}
-          onChange={(event) => set({ notes: event.target.value })}
-          placeholder="How it went, strengths, worries, what to check next"
-          maxLength={10000}
-          rows={4}
-          className="min-h-24"
-        />
-      </FormField>
-
-      <FormField label="Recording link" htmlFor="interview-video">
-        <Input
-          id="interview-video"
-          value={form.videoLink}
-          onChange={(event) => set({ videoLink: event.target.value })}
-          placeholder="https://kutshot.com/…"
-          maxLength={1000}
-          inputMode="url"
-          className="h-9 md:h-8"
-        />
-      </FormField>
-
-      <FormField label="Transcript" htmlFor="interview-transcript">
-        <Textarea
-          id="interview-transcript"
+          aria-label="Transcript"
           value={form.transcript}
           onChange={(event) => set({ transcript: event.target.value })}
           placeholder="Paste the transcript of the meeting"
           maxLength={200000}
           rows={4}
-          className="max-h-[40dvh] min-h-24"
+          className="mt-2 max-h-[40dvh] min-h-24"
         />
-      </FormField>
+      </details>
 
-      <FormEnd
-        pending={pending}
-        disabled={!form.score || !form.verdict}
-        label={interview ? "Save" : "Add interview"}
-        problem={problem?.message}
-        onCancel={onDone}
-      />
+      {problem ? <Problem>{problem.message}</Problem> : null}
+      <div className="flex justify-end gap-2">
+        <Button type="button" variant="ghost" size="lg" onClick={onDone}>
+          Cancel
+        </Button>
+        <SubmitButton pending={pending}>Save score</SubmitButton>
+      </div>
     </form>
   );
 }

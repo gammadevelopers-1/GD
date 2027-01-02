@@ -44,6 +44,7 @@ const NOUNS: Record<string, [string, string]> = {
   app_hiring_applications: ["application", "applications"],
   app_hiring_interviews: ["interview", "interviews"],
   app_hiring_bookings: ["interview invite", "interview invites"],
+  app_hiring_hours: ["interview hours", "interview hours"],
   app_hiring_access: ["campaign access", "campaign accesses"],
   app_hiring_mail: ["email", "emails"],
   calendar_logins: ["Google Calendar", "Google Calendars"],
@@ -132,6 +133,9 @@ const FIELDS: Record<string, string> = {
   client_id: "client",
   interview_guide: "interview guide",
   interview_process: "interview process",
+  invite_from: "invite sender",
+  invite_subject: "invite subject",
+  invite_body: "invite email",
   starts_at: "time",
   ends_at: "end time",
   due_date: "due date",
@@ -363,9 +367,19 @@ export function describe(row: ActivityRow, names: Names): Sentence {
         who,
         text: `gave ${valueText(after(row, "profile_id") ?? after(row, "client_user_id"), names)} access to ${valueText(after(row, "campaign_id"), names)}`,
       };
+    if (row.table === "app_hiring_hours")
+      return {
+        who,
+        text: `set interview hours for ${valueText(after(row, "campaign_id"), names)}`,
+      };
     return { who, text: `added ${article(one)}${thing ? ` ${thing}` : ""}` };
   }
 
+  if (row.table === "app_hiring_hours")
+    return {
+      who,
+      text: row.action === "removed" ? "removed their interview hours" : "changed their interview hours",
+    };
   if (row.action === "removed")
     return { who, text: `deleted ${article(one)}${thing ? ` ${thing}` : ""}` };
 

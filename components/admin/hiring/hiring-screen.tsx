@@ -2,8 +2,7 @@
 
 import { useState } from "react";
 import {
-  DoorClosed,
-  DoorOpen,
+  Copy,
   ExternalLink,
   Pencil,
   Plus,
@@ -11,13 +10,15 @@ import {
   UserPlus,
 } from "lucide-react";
 
-import { deleteCampaign, setCampaignOpen } from "@/app/(admin)/hiring/actions";
+import { deleteCampaign } from "@/app/(admin)/hiring/actions";
 import { CampaignForm } from "@/components/admin/hiring/campaign-form";
+import { MailboxLine } from "@/components/admin/hiring/mail";
 import {
   careersLink,
   CopyLink,
+  copyText,
   metaLine,
-  OpenBadge,
+  OpenSwitch,
 } from "@/components/admin/hiring/parts";
 import { HoverLink } from "@/components/admin/link-wait";
 import { RowActions } from "@/components/admin/row-actions";
@@ -25,22 +26,23 @@ import { ConfirmDialog, FormDialog } from "@/components/admin/sales/controls";
 import { Blank, Figure, SalesHeading } from "@/components/admin/sales/parts";
 import { useSave } from "@/components/admin/sales/use-save";
 import { Button } from "@/components/ui/button";
-import type { CampaignRow } from "@/data/hiring";
+import type { CampaignRow, Mailbox } from "@/data/hiring";
 
 const ROW =
-  "bg-muted hover:bg-secondary relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 gap-y-4 rounded-2xl px-4 py-5 transition-colors duration-150 @4xl:grid-cols-[minmax(0,2fr)_6.5rem_6.5rem_9.5rem_auto] @4xl:px-5";
+  "bg-muted hover:bg-secondary relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 gap-y-4 rounded-2xl px-4 py-4 transition-colors duration-150 @4xl:grid-cols-[minmax(0,1fr)_4.5rem_4.5rem_6rem_auto_auto] @4xl:px-5";
 
 export function HiringScreen({
   campaigns,
   origin,
   canEdit,
+  mailbox,
 }: {
   campaigns: CampaignRow[];
   origin: string;
   canEdit: boolean;
+  mailbox: Mailbox;
 }) {
   const [editing, setEditing] = useState<CampaignRow | "new" | null>(null);
-  const fresh = campaigns.reduce((sum, row) => sum + row.fresh, 0);
   const create = canEdit ? (
     <Button
       type="button"
@@ -55,19 +57,12 @@ export function HiringScreen({
 
   return (
     <div className="mx-auto max-w-6xl">
-      <SalesHeading
-        title="Hiring"
-        below={
-          fresh
-            ? `${fresh} new ${fresh === 1 ? "application" : "applications"}`
-            : null
-        }
-      >
+      <SalesHeading title="Hiring">
         {campaigns.length ? create : null}
       </SalesHeading>
 
       {campaigns.length ? (
-        <ul className="@container space-y-3">
+        <ul className="@container space-y-2">
           {campaigns.map((row) => (
             <CampaignItem
               key={row.id}
@@ -86,6 +81,8 @@ export function HiringScreen({
           action={create}
         />
       )}
+
+      {canEdit ? <MailboxLine mailbox={mailbox} /> : null}
 
       <FormDialog
         open={Boolean(editing)}
@@ -119,16 +116,13 @@ function CampaignItem({
   const meta = metaLine([row.location, row.workType]);
   return (
     <li className={ROW}>
-      <div className="flex min-w-0 flex-col gap-1">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <HoverLink
-            href={`/hiring/${row.id}`}
-            className="focus-visible:after:ring-gd-green block truncate text-lg leading-6 font-medium tracking-[-0.015em] outline-none! after:absolute after:inset-0 after:rounded-2xl focus-visible:after:ring-2"
-          >
-            {row.title}
-          </HoverLink>
-          <OpenBadge open={row.isOpen} />
-        </div>
+      <div className="min-w-0">
+        <HoverLink
+          href={`/hiring/${row.id}`}
+          className="focus-visible:after:ring-gd-green block truncate text-[17px] leading-6 font-medium tracking-[-0.015em] outline-none! after:absolute after:inset-0 after:rounded-2xl focus-visible:after:ring-2"
+        >
+          {row.title}
+        </HoverLink>
         {meta ? (
           <p className="text-muted-foreground truncate text-[13px] leading-[18px]">
             {meta}
@@ -136,17 +130,13 @@ function CampaignItem({
         ) : null}
       </div>
 
-      <div className="flex items-center gap-6 @max-4xl:col-span-2 @4xl:contents">
+      <div className="flex items-center gap-6 @max-4xl:col-span-2 @max-4xl:row-start-2 @4xl:contents">
         <Figure value={row.applications} label="Applied" />
         <Figure value={row.fresh} label="New" good={row.fresh > 0} />
-        {row.isOpen ? (
-          <CopyLink link={link} className="@max-4xl:ml-auto @4xl:w-full" />
-        ) : (
-          <span className="text-muted-foreground text-[13px] @max-4xl:ml-auto @4xl:text-center">
-            Not taking CVs
-          </span>
-        )}
+        <OpenSwitch row={row} canEdit={canEdit} className="@max-4xl:ml-auto" />
       </div>
+
+      <CopyLink link={link} className="@max-4xl:hidden" />
 
       <div className="@max-4xl:col-start-2 @max-4xl:row-start-1 @max-4xl:self-start">
         <CampaignMenu
@@ -166,15 +156,12 @@ export function CampaignMenu({
   canEdit,
   onEdit,
   onDeleted,
-  withEdit = true,
 }: {
   row: CampaignRow;
   link: string;
   canEdit: boolean;
   onEdit: () => void;
   onDeleted?: () => void;
-  // Off where the page already shows an Edit button.
-  withEdit?: boolean;
 }) {
   const { pending, save } = useSave();
   const [deleting, setDeleting] = useState(false);
@@ -192,22 +179,15 @@ export function CampaignMenu({
             href: link,
             opens: "outside",
           },
+          {
+            label: "Copy link",
+            icon: Copy,
+            run: () => void copyText(link),
+            phone: true,
+          },
           ...(canEdit
             ? [
-                ...(withEdit
-                  ? [{ label: "Edit", icon: Pencil, run: onEdit }]
-                  : []),
-                {
-                  label: row.isOpen ? "Close (stop taking CVs)" : "Open again",
-                  icon: row.isOpen ? DoorClosed : DoorOpen,
-                  run: () =>
-                    save(() => setCampaignOpen(row.id, !row.isOpen), {
-                      notice: row.isOpen
-                        ? "Closed. The page stops taking CVs."
-                        : "Open again",
-                      loud: true,
-                    }),
-                },
+                { label: "Edit", icon: Pencil, run: onEdit },
                 {
                   label: "Delete",
                   icon: Trash2,

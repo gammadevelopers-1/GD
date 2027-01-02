@@ -10,10 +10,14 @@ export const CALENDAR_STATE_PREFIX = "cal.";
 // The cookie has to reach the shared callback.
 export const CALENDAR_COOKIE_PATH = "/api/sales/google";
 
-const BACK = /^\/(hiring|portal\/hiring)(\/[0-9a-f-]{36})?$/;
+const BACK =
+  /^\/(hiring|portal\/hiring)(\/[0-9a-f-]{36})?(\?tab=(interviews|guide|people))?$/;
 
 // Only our own hiring pages, so the link cannot send anyone elsewhere.
-export function calendarBack(value: string | null | undefined, outside: boolean) {
+export function calendarBack(
+  value: string | null | undefined,
+  outside: boolean,
+) {
   return value && BACK.test(value) ? value : outside ? "/portal" : "/hiring";
 }
 

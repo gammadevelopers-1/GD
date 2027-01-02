@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 
-import { AccessPanel } from "@/components/admin/hiring/access-panel";
 import { CampaignScreen } from "@/components/admin/hiring/campaign-screen";
 import { PageBack } from "@/components/admin/page-back";
 import { requireTab } from "@/data/auth";
@@ -20,23 +19,28 @@ export const metadata: Metadata = { title: "Hiring" };
 
 export default async function HiringCampaignPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ applicant?: string | string[] }>;
 }) {
-  const { id } = await params;
+  const [{ id }, { applicant }] = await Promise.all([params, searchParams]);
   if (!isUuid(id)) notFound();
+  // Alerts name the applicant.
+  if (typeof applicant === "string" && isUuid(applicant))
+    redirect(`/hiring/${id}/${applicant}`);
   const viewer = await requireTab("hiring");
   const manages = canChange(viewer, "hiring");
   const scope = { personId: viewer.id, manages };
-  const [found, origin, access, people, campaigns, scheduling] =
+  const [found, origin, access, team, campaigns, scheduling] =
     await Promise.all([
-    getCampaign(id, scope),
-    publicOrigin(),
-    manages ? getCampaignAccess(id) : [],
-    manages ? getHiringPeople() : [],
-    manages ? getCampaigns(scope) : [],
-    getScheduling(id),
-  ]);
+      getCampaign(id, scope),
+      publicOrigin(),
+      manages ? getCampaignAccess(id) : [],
+      manages ? getHiringPeople() : [],
+      manages ? getCampaigns(scope) : [],
+      getScheduling(id),
+    ]);
   if (!found) notFound();
 
   return (
@@ -48,16 +52,15 @@ export default async function HiringCampaignPage({
         origin={origin}
         canEdit={manages}
         scheduling={scheduling}
-        here={`/hiring/${id}`}
-        access={
-          manages ? (
-            <AccessPanel
-              campaignId={id}
-              access={access}
-              people={people.filter((person) => person.id !== viewer.id)}
-              campaigns={campaigns}
-            />
-          ) : null
+        now={new Date().getTime()}
+        people={
+          manages
+            ? {
+                access,
+                team: team.filter((person) => person.id !== viewer.id),
+                campaigns,
+              }
+            : null
         }
       />
     </>

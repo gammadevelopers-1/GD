@@ -16,6 +16,8 @@ export async function emailCandidate(input: {
   subject: string;
   body: string;
   reply?: boolean;
+  // Whose name it comes from. The address stays the careers mailbox.
+  fromName?: string;
   sentBy?: { id: string; name: string } | null;
 }): Promise<EmailResult> {
   const mailbox = await sendThroughMailbox(input);
@@ -28,7 +30,7 @@ export async function emailCandidate(input: {
     subject: input.subject,
     body: input.body,
     replyTo: CAREERS_EMAIL,
-    fromName: FROM_NAME,
+    fromName: input.fromName?.trim() || FROM_NAME,
   });
   if (result.sent)
     await keepSentElsewhere({ ...input, fromEmail: CAREERS_EMAIL }).catch(

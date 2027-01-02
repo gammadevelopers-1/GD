@@ -11,6 +11,7 @@ import {
   PAKISTAN_ONLY,
   parseApplication,
 } from "@/lib/hiring/fields";
+import { refreshCampaign } from "@/lib/hiring/refresh";
 import {
   CV_BUCKET,
   CV_LOST,
@@ -126,8 +127,7 @@ export async function addApplicant(input: {
     await sweepIncoming().catch(() => null);
   });
   revalidatePath("/hiring");
-  revalidatePath(`/hiring/${campaignId}`);
-  revalidatePath(`/portal/hiring/${campaignId}`);
+  refreshCampaign(campaignId);
   return {
     ok: true,
     data: { id: result.id, updated: Boolean(result.replaced_cv) },

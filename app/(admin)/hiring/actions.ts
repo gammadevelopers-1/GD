@@ -12,13 +12,16 @@ import {
   parseCampaign,
   parseGuide,
   parseInterview,
+  parseInviteEmail,
   parseOutsidePerson,
   slugFor,
   type CampaignInput,
   type InterviewGuide,
   type InterviewInput,
+  type InviteEmail,
   type OutsidePerson,
 } from "@/lib/hiring/fields";
+import { refreshCampaign } from "@/lib/hiring/refresh";
 import { CV_BUCKET } from "@/lib/hiring/server";
 import { withInviteLink } from "@/lib/invites/email";
 import { linkBaseMessage, resolveLinkBase } from "@/lib/invites/base-url";
@@ -42,10 +45,7 @@ async function mayEdit() {
 function refresh(id?: string) {
   revalidatePath("/hiring");
   revalidatePath("/portal");
-  if (id) {
-    revalidatePath(`/hiring/${id}`);
-    revalidatePath(`/portal/hiring/${id}`);
-  }
+  if (id) refreshCampaign(id);
   revalidatePath("/careers");
 }
 
@@ -489,6 +489,27 @@ export async function saveInterviewGuide(
     .select("id");
   if (error || !data?.length) return fail("The guide could not be saved.");
   refresh(campaignId);
+  return { ok: true, data: null };
+}
+
+// The words every interview invite on this campaign is sent with.
+export async function saveInviteEmail(
+  id: string,
+  input: Partial<InviteEmail>,
+): Promise<HiringResult> {
+  if (!(await mayEdit())) return fail(VIEW_ONLY);
+  if (!isUuid(id)) return fail("That campaign was not found.");
+  const parsed = parseInviteEmail(input ?? {});
+  if (!parsed.ok) return parsed;
+  const { from, subject, body } = parsed.value;
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("app_hiring_campaigns")
+    .update({ invite_from: from, invite_subject: subject, invite_body: body })
+    .eq("id", id)
+    .select("id");
+  if (error || !data?.length) return fail("The email could not be saved.");
+  refresh(id);
   return { ok: true, data: null };
 }
 

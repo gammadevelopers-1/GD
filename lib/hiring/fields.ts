@@ -308,8 +308,19 @@ export type Verdict = (typeof VERDICTS)[number]["value"];
 export const isVerdict = (value: unknown): value is Verdict =>
   VERDICTS.some((item) => item.value === value);
 
-// A note against one guide question, with the question kept as it was asked.
-export type InterviewAnswer = { question: string; note: string };
+// A note and a score against one guide question, with the question kept as
+// it was asked.
+export type InterviewAnswer = {
+  question: string;
+  note: string;
+  score: number | null;
+};
+
+// 1 to 10, or null when it was left out.
+export function answerScore(value: unknown) {
+  const score = Number(value);
+  return Number.isInteger(score) && score >= 1 && score <= 10 ? score : null;
+}
 
 export type InterviewInput = {
   heldOn: string;
@@ -353,8 +364,9 @@ export function parseInterview(
     .map((item) => ({
       question: line(item?.question, 500),
       note: block(item?.note, 2000),
+      score: answerScore(item?.score),
     }))
-    .filter((item) => item.question && item.note);
+    .filter((item) => item.question && (item.note || item.score));
 
   return {
     ok: true,
@@ -370,10 +382,10 @@ export function parseInterview(
   };
 }
 
-// Interview invites: who interviews, how long, and the days and hours the
-// candidate may pick from (chosen each time an invite is sent).
+// Interview hours: each interviewer's own, on each campaign. Candidates book
+// inside them, one interview after the other.
 
-export const INTERVIEW_LENGTHS = [15, 20, 30, 45, 60, 90] as const;
+export const INTERVIEW_LENGTHS = [15, 30, 45, 60] as const;
 export const WEEKDAYS = [
   { value: "1", label: "Mon" },
   { value: "2", label: "Tue" },
@@ -383,78 +395,180 @@ export const WEEKDAYS = [
   { value: "6", label: "Sat" },
   { value: "0", label: "Sun" },
 ] as const;
-export const INVITE_SPAN_MAX = 31;
+
+// The day of the week (0 is Sunday) and its times: {"1": [["14:00", "18:00"]]}.
+export type WeekHours = Record<string, [from: string, to: string][]>;
+export type HoursInput = { minutes: number; hours: WeekHours };
+
+const CLOCK = /^([01]\d|2[0-3]):[0-5]\d$/;
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const WINDOWS_A_DAY = 6;
+
+const minutesOf = (clock: string) =>
+  Number(clock.slice(0, 2)) * 60 + Number(clock.slice(3));
+
+export const dayName = (day: string) =>
+  [
+    "Sunday",
+    "Monday",
+    "Tuesday",
+    "Wednesday",
+    "Thursday",
+    "Friday",
+    "Saturday",
+  ][Number(day)] ?? "";
+
+export function parseHours(
+  raw: Partial<HoursInput>,
+): { ok: true; value: HoursInput } | { ok: false; message: string } {
+  const minutes = Number(raw.minutes);
+  if (!INTERVIEW_LENGTHS.includes(minutes as 30))
+    return { ok: false, message: "Pick how long one interview is." };
+  const hours: WeekHours = {};
+  for (const { value: day } of WEEKDAYS) {
+    const given = raw.hours?.[day];
+    if (!Array.isArray(given) || !given.length) continue;
+    const windows = given
+      .slice(0, WINDOWS_A_DAY)
+      .map(([from, to]): [string, string] => [String(from), String(to)])
+      .sort((a, b) => a[0].localeCompare(b[0]));
+    let last = "";
+    for (const [from, to] of windows) {
+      const name = dayName(day);
+      if (!CLOCK.test(from) || !CLOCK.test(to))
+        return { ok: false, message: `Pick both times on ${name}.` };
+      if (to <= from)
+        return { ok: false, message: `${name} ends before it starts.` };
+      if (minutesOf(to) - minutesOf(from) < minutes)
+        return {
+          ok: false,
+          message: `${name} is shorter than one ${minutes} minute interview.`,
+        };
+      if (from < last)
+        return { ok: false, message: `The times on ${name} overlap.` };
+      last = to;
+    }
+    hours[day] = windows;
+  }
+  return { ok: true, value: { minutes, hours } };
+}
+
+// "14:00" as "2:00 PM".
+export function clockText(clock: string) {
+  const hour = Number(clock.slice(0, 2));
+  return `${hour % 12 || 12}:${clock.slice(3)} ${hour % 24 >= 12 ? "PM" : "AM"}`;
+}
+
+// "Mon 2:00 PM to 6:00 PM, Wed 10:00 AM to 1:00 PM". Days with the same
+// times share them: "Mon, Tue 2:00 PM to 6:00 PM".
+export function hoursText(hours: WeekHours) {
+  const groups = new Map<string, string[]>();
+  for (const { value, label } of WEEKDAYS) {
+    const times = (hours[value] ?? [])
+      .map(([from, to]) => `${clockText(from)} to ${clockText(to)}`)
+      .join(" and ");
+    if (times) groups.set(times, [...(groups.get(times) ?? []), label]);
+  }
+  return [...groups]
+    .map(([times, days]) => `${days.join(", ")} ${times}`)
+    .join("; ");
+}
+
+// Interview invites: who, with which interviewer, and the last day to pick.
+
+export const INVITE_DAYS = 14;
+export const INVITE_DAYS_MAX = 60;
 
 export type InviteInput = {
   campaignId: string;
   applicationIds: string[];
   interviewerId: string;
-  durationMinutes: number;
-  fromDate: string;
   toDate: string;
-  weekdays: number[];
-  dayFrom: string;
-  dayTo: string;
   timezone: string;
-  message: string;
 };
-
-const CLOCK = /^([01]\d|2[0-3]):[0-5]\d$/;
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 export function parseInvite(
   raw: InviteInput,
   today: string,
 ): { ok: true; value: InviteInput } | { ok: false; error: string } {
   const applicationIds = [...new Set(raw.applicationIds ?? [])].slice(0, 200);
-  const weekdays = [...new Set(raw.weekdays ?? [])]
-    .map(Number)
-    .filter((day) => Number.isInteger(day) && day >= 0 && day <= 6)
-    .sort();
-  const durationMinutes = Number(raw.durationMinutes);
   if (!applicationIds.length)
     return { ok: false, error: "Pick who to invite." };
   if (!raw.interviewerId) return { ok: false, error: "Pick the interviewer." };
-  if (!INTERVIEW_LENGTHS.includes(durationMinutes as 30))
-    return { ok: false, error: "Pick how long the interview is." };
-  if (!DATE.test(raw.fromDate ?? "") || !DATE.test(raw.toDate ?? ""))
-    return { ok: false, error: "Pick the first and last day." };
-  if (raw.fromDate < today)
-    return { ok: false, error: "The first day cannot be in the past." };
-  if (raw.toDate < raw.fromDate)
-    return { ok: false, error: "The last day comes before the first day." };
-  const span =
-    (Date.parse(`${raw.toDate}T00:00:00Z`) -
-      Date.parse(`${raw.fromDate}T00:00:00Z`)) /
+  if (!DATE.test(raw.toDate ?? ""))
+    return { ok: false, error: "Pick the last day they can book." };
+  const days =
+    (Date.parse(`${raw.toDate}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) /
     86_400_000;
-  if (span > INVITE_SPAN_MAX)
-    return {
-      ok: false,
-      error: `Keep it to ${INVITE_SPAN_MAX} days or fewer.`,
-    };
-  if (!weekdays.length) return { ok: false, error: "Pick at least one day." };
-  if (!CLOCK.test(raw.dayFrom ?? "") || !CLOCK.test(raw.dayTo ?? ""))
-    return { ok: false, error: "Pick the hours." };
-  if (raw.dayTo <= raw.dayFrom)
-    return { ok: false, error: "The hours end before they start." };
-  const minutes = (clock: string) =>
-    Number(clock.slice(0, 2)) * 60 + Number(clock.slice(3));
-  if (minutes(raw.dayTo) - minutes(raw.dayFrom) < durationMinutes)
-    return { ok: false, error: "The hours are shorter than one interview." };
+  if (!(days >= 0))
+    return { ok: false, error: "The last day cannot be in the past." };
+  if (days > INVITE_DAYS_MAX)
+    return { ok: false, error: `Keep it within ${INVITE_DAYS_MAX} days.` };
   return {
     ok: true,
     value: {
       campaignId: raw.campaignId,
       applicationIds,
       interviewerId: raw.interviewerId,
-      durationMinutes,
-      fromDate: raw.fromDate,
       toDate: raw.toDate,
-      weekdays,
-      dayFrom: raw.dayFrom,
-      dayTo: raw.dayTo,
       timezone: raw.timezone || "Asia/Karachi",
-      message: String(raw.message ?? "").trim().slice(0, 2000),
     },
   };
+}
+
+// The invite email. The words in brackets are filled in for each person.
+
+export type InviteEmail = { from: string; subject: string; body: string };
+
+export const INVITE_WORDS = [
+  "first name",
+  "role",
+  "interviewer",
+  "length",
+  "link",
+  "sender",
+] as const;
+export type InviteWords = Record<(typeof INVITE_WORDS)[number], string>;
+
+export const INVITE_SUBJECT = "You are shortlisted: interview for [role]";
+export const INVITE_BODY = `Hi [first name],
+
+Thank you for applying for [role] at Gamma Developers. You have been shortlisted, and we would like to meet you.
+
+Pick a time for your [length] video call with [interviewer]:
+[link]
+
+Times go to whoever picks first, so choose yours soon. You then get a calendar invite with the Google Meet link.
+
+[sender]
+Gamma Developers`;
+
+export const NO_SENDER = "The hiring team";
+
+export const fillWords = (text: string, words: InviteWords) =>
+  text.replace(/\[([a-z ]+)\]/gi, (found, word: string) => {
+    const key = word.toLowerCase().trim() as keyof InviteWords;
+    return key in words ? words[key] : found;
+  });
+
+export function parseInviteEmail(
+  raw: Partial<InviteEmail>,
+): { ok: true; value: InviteEmail } | { ok: false; message: string } {
+  const from = line(raw.from, 80).replace(/["<>]/g, "");
+  const subject = line(raw.subject, 200);
+  const body = block(raw.body, 5000);
+  if (!subject) return { ok: false, message: "Add a subject." };
+  if (!/\[link\]/i.test(body))
+    return {
+      ok: false,
+      message: "Keep [link] in the email. It is how they pick a time.",
+    };
+  const odd = /\[([^\]\n]{1,40})\]/g;
+  for (const [found, word] of `${subject}\n${body}`.matchAll(odd))
+    if (!INVITE_WORDS.includes(word.toLowerCase().trim() as "role"))
+      return {
+        ok: false,
+        message: `${found} cannot be filled in. Use ${INVITE_WORDS.map((item) => `[${item}]`).join(", ")}.`,
+      };
+  return { ok: true, value: { from, subject, body } };
 }

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 
 import { HiringScreen } from "@/components/admin/hiring/hiring-screen";
 import { requireTab } from "@/data/auth";
-import { getCampaigns, publicOrigin } from "@/data/hiring";
+import { getCampaigns, getMailbox, publicOrigin } from "@/data/hiring";
 import { canChange } from "@/lib/team/tabs";
 
 export const metadata: Metadata = { title: "Hiring" };
@@ -12,11 +12,17 @@ export const metadata: Metadata = { title: "Hiring" };
 export default async function HiringPage() {
   const viewer = await requireTab("hiring");
   const manages = canChange(viewer, "hiring");
-  const [campaigns, origin] = await Promise.all([
+  const [campaigns, origin, mailbox] = await Promise.all([
     getCampaigns({ personId: viewer.id, manages }),
     publicOrigin(),
+    manages ? getMailbox() : null,
   ]);
   return (
-    <HiringScreen campaigns={campaigns} origin={origin} canEdit={manages} />
+    <HiringScreen
+      campaigns={campaigns}
+      origin={origin}
+      canEdit={manages}
+      mailbox={mailbox}
+    />
   );
 }

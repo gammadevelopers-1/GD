@@ -3,7 +3,11 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 
 import { openSecret, sealSecret } from "@/lib/credentials/crypto";
-import { GoogleError, googleConfigured, revokeSignIn } from "@/lib/google/calendar";
+import {
+  GoogleError,
+  googleConfigured,
+  revokeSignIn,
+} from "@/lib/google/calendar";
 import {
   fromOf,
   openGmail,
@@ -60,7 +64,12 @@ export async function clearMailbox(actor: string | null = null) {
   await adminRpc("app_hiring_mailbox_clear", {}, actor);
 }
 
-type Open = { gmail: Gmail; email: string; historyId: string | null; lastSyncedAt: string | null };
+type Open = {
+  gmail: Gmail;
+  email: string;
+  historyId: string | null;
+  lastSyncedAt: string | null;
+};
 
 export async function openMailbox(): Promise<Open | null> {
   if (!googleConfigured()) return null;
@@ -84,7 +93,8 @@ function problemOf(error: unknown) {
     // Google says when the Gmail API is switched off for the project.
     if (/has not been used|is disabled/i.test(error.message))
       return "The Gmail API is switched off in Google Cloud. Turn it on for this project, then the mailbox starts working.";
-    if (error.signedOut) return "Google signed the mailbox out. Connect it again.";
+    if (error.signedOut)
+      return "Google signed the mailbox out. Connect it again.";
     return error.message;
   }
   console.error("[hiring] mailbox", error);
@@ -151,7 +161,11 @@ async function store(rows: Row[]) {
 }
 
 // A few at a time, so Gmail is not flooded.
-async function inTurn<T, R>(items: T[], work: (item: T) => Promise<R>, width = 8) {
+async function inTurn<T, R>(
+  items: T[],
+  work: (item: T) => Promise<R>,
+  width = 8,
+) {
   const out: R[] = [];
   for (let at = 0; at < items.length; at += width)
     out.push(...(await Promise.all(items.slice(at, at + width).map(work))));
@@ -224,7 +238,9 @@ export async function syncMailbox(): Promise<SyncResult> {
         const head = await gmail.headers(item.id);
         const from = fromOf(head).email;
         const people = (
-          from === box.email ? recipientsOf(head) : [from, ...recipientsOf(head)]
+          from === box.email
+            ? recipientsOf(head)
+            : [from, ...recipientsOf(head)]
         ).filter((address) => address !== box.email && applicants.has(address));
         return people[0] ? { ...item, candidate: people[0] } : null;
       })
@@ -249,7 +265,11 @@ export async function syncMailbox(): Promise<SyncResult> {
   }
 }
 
-export type SendResult = { sent: boolean; through: "mailbox" | "none"; problem?: string };
+export type SendResult = {
+  sent: boolean;
+  through: "mailbox" | "none";
+  problem?: string;
+};
 
 // Sends one email to a candidate through the careers mailbox and keeps it
 // on their page. A reply goes into the latest thread with them.
@@ -258,24 +278,32 @@ export async function sendThroughMailbox(input: {
   subject: string;
   body: string;
   reply?: boolean;
+  fromName?: string;
   sentBy?: { id: string; name: string } | null;
 }): Promise<SendResult> {
   const box = await openMailbox();
   if (!box) return { sent: false, through: "none" };
   const to = input.to.toLowerCase();
   let subject = input.subject;
-  type Thread = { threadId: string; subject: string; messageId: string; refs: string };
+  type Thread = {
+    threadId: string;
+    subject: string;
+    messageId: string;
+    refs: string;
+  };
   let thread: Thread | null = null;
   if (input.reply) {
     const last = await adminRpc("app_hiring_mail_last", { address: to });
     thread = last.ok ? (last.data as Thread | null) : null;
     if (thread?.subject)
-      subject = /^re:/i.test(thread.subject) ? thread.subject : `Re: ${thread.subject}`;
+      subject = /^re:/i.test(thread.subject)
+        ? thread.subject
+        : `Re: ${thread.subject}`;
   }
   try {
     const sent = await box.gmail.send(
       rawEmail({
-        fromName: MAILBOX_FROM_NAME,
+        fromName: input.fromName?.trim() || MAILBOX_FROM_NAME,
         from: box.email,
         to,
         subject,
@@ -283,15 +311,20 @@ export async function sendThroughMailbox(input: {
         inReplyTo: thread?.messageId || null,
         references: thread?.refs || null,
       }),
-      thread?.threadId ?? null,
+      thread && !thread.threadId.startsWith(KEPT_HERE) ? thread.threadId : null,
     );
     const mail = readMessage(await box.gmail.message(sent.id), box.email);
-    await store([rowOf({ ...mail, sent: true }, to, { sentBy: input.sentBy ?? null })]);
+    await store([
+      rowOf({ ...mail, sent: true }, to, { sentBy: input.sentBy ?? null }),
+    ]);
     return { sent: true, through: "mailbox" };
   } catch (error) {
     return { sent: false, through: "mailbox", problem: problemOf(error) };
   }
 }
+
+// Emails sent before the mailbox was connected have no Gmail thread.
+const KEPT_HERE = "local:";
 
 // An email that went out another way (no mailbox connected): still kept on
 // the candidate's page.
@@ -300,16 +333,17 @@ export async function keepSentElsewhere(input: {
   subject: string;
   body: string;
   fromEmail: string;
+  fromName?: string;
   sentBy?: { id: string; name: string } | null;
 }) {
-  const id = `local:${randomUUID()}`;
+  const id = `${KEPT_HERE}${randomUUID()}`;
   await store([
     {
       gmail_id: id,
       thread_id: id,
       candidate_email: input.to.toLowerCase(),
       direction: "out",
-      from_name: MAILBOX_FROM_NAME,
+      from_name: input.fromName?.trim() || MAILBOX_FROM_NAME,
       from_email: input.fromEmail,
       to_emails: [input.to.toLowerCase()],
       cc_emails: [],
@@ -329,7 +363,7 @@ export async function keepSentElsewhere(input: {
 
 export async function mailAttachment(gmailId: string, attachmentId: string) {
   const box = await openMailbox();
-  if (!box || gmailId.startsWith("local:")) return null;
+  if (!box || gmailId.startsWith(KEPT_HERE)) return null;
   try {
     const part = await box.gmail.attachment(gmailId, attachmentId);
     return part.data

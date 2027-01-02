@@ -250,7 +250,7 @@ export function rawEmail(input: {
       : `=?UTF-8?B?${Buffer.from(value, "utf8").toString("base64")}?=`;
   const clean = (value: string) => value.replace(/[\r\n]+/g, " ").trim();
   const lines = [
-    `From: ${encodeHeader(clean(input.fromName))} <${clean(input.from)}>`,
+    `From: ${encodeHeader(clean(input.fromName.replace(/["<>(),:;@[\]\\]/g, " ")))} <${clean(input.from)}>`,
     `To: ${clean(input.to)}`,
     `Subject: ${encodeHeader(clean(input.subject))}`,
     ...(input.inReplyTo ? [`In-Reply-To: ${clean(input.inReplyTo)}`] : []),

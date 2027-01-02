@@ -7,6 +7,7 @@ import { getClientViewer } from "@/data/portal";
 import type { HiringResult } from "@/data/hiring";
 import { emailCandidate } from "@/lib/hiring/mail";
 import { clearMailbox, openMailbox, syncMailbox } from "@/lib/hiring/mailbox";
+import { refreshCampaign } from "@/lib/hiring/refresh";
 import { isUuid } from "@/lib/projects/validation";
 import { createClient } from "@/lib/supabase/server";
 import { canChange } from "@/lib/team/tabs";
@@ -86,7 +87,8 @@ export async function emailApplicant(input: {
   const { supabase, applicant } = found;
   const body = String(input.body ?? "").trim();
   if (!body) return fail("Write the email first.");
-  if (body.length > 20_000) return fail("Keep the email under 20,000 characters.");
+  if (body.length > 20_000)
+    return fail("Keep the email under 20,000 characters.");
   const { data: may } = await supabase.rpc("app_hiring_may_email", {
     address: applicant.email,
   });
@@ -96,18 +98,19 @@ export async function emailApplicant(input: {
   const me = (await getViewer()) ?? (await getClientViewer());
   const name = me?.fullName ?? "";
   const subject =
-    String(input.subject ?? "").trim().slice(0, 300) ||
-    "About your application to Gamma Developers";
+    String(input.subject ?? "")
+      .trim()
+      .slice(0, 300) || "About your application to Gamma Developers";
   const result = await emailCandidate({
     to: applicant.email,
     subject,
     body,
     reply: true,
+    fromName: name,
     sentBy: me ? { id: me.id, name } : null,
   });
   if (!result.sent) return fail("The email did not go. Try again in a minute.");
-  revalidatePath(`/hiring/${applicant.campaign_id}`);
-  revalidatePath(`/portal/hiring/${applicant.campaign_id}`);
+  refreshCampaign(String(applicant.campaign_id));
   return { ok: true, data: null };
 }
 

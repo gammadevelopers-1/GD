@@ -18,14 +18,23 @@ import {
   interviewerCalendar,
   noteCalendarHealth,
 } from "@/lib/hiring/calendar";
+import {
+  fillWords,
+  INVITE_BODY,
+  INVITE_SUBJECT,
+  NO_SENDER,
+  type InviteEmail,
+  type WeekHours,
+} from "@/lib/hiring/fields";
 import { emailCandidate, emailInterviewer } from "@/lib/hiring/mail";
 import { pushNews } from "@/lib/notifications/push";
 import { configuredOrigin } from "@/lib/site/origin";
 import { adminRpc } from "@/lib/supabase/admin";
 
-// Interview scheduling (202701010003): a candidate's private link shows the
-// times free on the interviewer's own Google Calendar, inside the days and
-// hours chosen when the invite was sent.
+// Interview scheduling: a candidate's private link shows the times free on
+// the interviewer's own Google Calendar, inside the interviewer's hours for
+// that campaign (202701020002). Invites from before those hours keep the days
+// and hours they were sent with.
 
 export type Booking = {
   id: string;
@@ -54,10 +63,16 @@ export type Booking = {
   candidateEmail: string;
   role: string;
   roleOpen: boolean;
+  usesHours: boolean;
+  // The interviewer's hours now. Null when they took them away.
+  hours: WeekHours | null;
+  senderName: string;
 };
 
-// No booking closer than this to now, and a gap around other meetings.
+// No booking closer than this to now.
 const NOTICE_HOURS = 3;
+// Older invites leave a gap around other meetings. Interview hours do not:
+// the next interview starts when the last one ends.
 const GAP_MINUTES = 10;
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -83,13 +98,35 @@ export function zoneName(at: string | Date, timezone: string) {
     : zoneLabel(at, timezone);
 }
 
-export function whenText(booking: Pick<Booking, "startsAt" | "endsAt" | "timezone">) {
+export function whenText(
+  booking: Pick<Booking, "startsAt" | "endsAt" | "timezone">,
+) {
   if (!booking.startsAt || !booking.endsAt) return "";
   const meeting = { startsAt: booking.startsAt, endsAt: booking.endsAt };
   return `${formatDay(booking.startsAt, booking.timezone)}, ${formatRange(meeting, booking.timezone)} (${zoneName(booking.startsAt, booking.timezone)})`;
 }
 
 const firstName = (name: string) => name.trim().split(/\s+/)[0] || name;
+
+// Interviews one after the other, from the start of each window.
+function hoursRules(
+  hours: WeekHours,
+  minutes: number,
+  timezone: string,
+  days: number,
+): ScheduleRules {
+  return {
+    timezone,
+    weeklyHours: hours,
+    daysOff: [],
+    durationMinutes: minutes,
+    stepMinutes: minutes,
+    bufferMinutes: 0,
+    minNoticeHours: NOTICE_HOURS,
+    maxDaysAhead: days,
+    isAccepting: true,
+  };
+}
 
 function rulesOf(booking: Booking, now: Date): ScheduleRules {
   const today = dayKey(now, booking.timezone);
@@ -98,6 +135,13 @@ function rulesOf(booking: Booking, now: Date): ScheduleRules {
       Date.parse(`${today}T00:00:00Z`)) /
       DAY,
   );
+  if (booking.usesHours)
+    return hoursRules(
+      booking.hours ?? {},
+      booking.durationMinutes,
+      booking.timezone,
+      Math.max(0, span) + 1,
+    );
   return {
     timezone: booking.timezone,
     weeklyHours: Object.fromEntries(
@@ -116,38 +160,31 @@ function rulesOf(booking: Booking, now: Date): ScheduleRules {
   };
 }
 
-export type SlotsResult =
-  | { ok: true; slots: string[] }
-  | { ok: false; reason: "no-calendar" | "calendar" };
+type NoTimes = { ok: false; reason: "no-calendar" | "calendar" };
+export type SlotsResult = { ok: true; slots: string[] } | NoTimes;
 
-// The times the candidate may pick right now.
-export async function openSlots(
-  booking: Booking,
-  now = new Date(),
-): Promise<SlotsResult> {
-  const found = await interviewerCalendar(booking.interviewerId);
+// When an interviewer is taken: meetings on their Google Calendar, and the
+// interviews booked with them on any campaign.
+async function busyTimes(
+  person: string,
+  from: string,
+  to: string,
+  booking: Booking | null = null,
+): Promise<{ ok: true; busy: Interval[] } | NoTimes> {
+  const found = await interviewerCalendar(person);
   if (!found) return { ok: false, reason: "no-calendar" };
-  const from = now.toISOString();
-  const to = zonedToUtc(
-    addDays(booking.toDate, 1),
-    "00:00",
-    booking.timezone,
-  ).toISOString();
-  if (to <= from) return { ok: true, slots: [] };
-
   let busy: Interval[];
   try {
     busy = await found.calendar.busy(from, to);
-    if (found.source === "own")
-      await noteCalendarHealth(booking.interviewerId, null);
+    if (found.source === "own") await noteCalendarHealth(person, null);
   } catch (error) {
     if (found.source === "own")
-      await noteCalendarHealth(booking.interviewerId, calendarProblem(error));
+      await noteCalendarHealth(person, calendarProblem(error));
     return { ok: false, reason: "calendar" };
   }
   // Its own booked time sits on the calendar too; moving it is not blocked
   // by itself.
-  if (booking.status === "booked" && booking.startsAt && booking.endsAt) {
+  if (booking?.status === "booked" && booking.startsAt && booking.endsAt) {
     const own = [booking.startsAt, booking.endsAt].map((at) =>
       new Date(at).toISOString(),
     );
@@ -156,18 +193,72 @@ export async function openSlots(
     );
   }
   const others = await adminRpc("app_hiring_booking_busy", {
-    interviewer: booking.interviewerId,
+    interviewer: person,
     from_at: from,
     to_at: to,
-    except_booking: booking.id,
+    except_booking: booking?.id ?? null,
   });
   if (others.ok && Array.isArray(others.data))
     for (const row of others.data as { starts_at: string; ends_at: string }[])
       busy.push({ startsAt: row.starts_at, endsAt: row.ends_at });
+  return { ok: true, busy };
+}
+
+export type HoursPreview = {
+  timezone: string;
+  days: { date: string; times: { at: string; free: boolean }[] }[];
+};
+
+// What candidates would see for these hours over the next days, with the
+// times that clash with something else marked.
+export async function previewHours(
+  person: string,
+  input: { minutes: number; hours: WeekHours },
+  timezone: string,
+  days: number,
+  now = new Date(),
+): Promise<{ ok: true; preview: HoursPreview } | NoTimes> {
+  const rules = hoursRules(input.hours, input.minutes, timezone, days);
+  const all = listSlots({ rules, busy: [], blocks: [], now });
+  const taken = await busyTimes(
+    person,
+    now.toISOString(),
+    new Date(now.getTime() + (days + 2) * DAY).toISOString(),
+  );
+  if (!taken.ok) return taken;
+  const free = new Set(listSlots({ rules, busy: taken.busy, blocks: [], now }));
+  const byDay = new Map<string, { at: string; free: boolean }[]>();
+  for (const at of all) {
+    const date = dayKey(at, timezone);
+    byDay.set(date, [...(byDay.get(date) ?? []), { at, free: free.has(at) }]);
+  }
+  return {
+    ok: true,
+    preview: {
+      timezone,
+      days: [...byDay].map(([date, times]) => ({ date, times })),
+    },
+  };
+}
+
+// The times the candidate may pick right now.
+export async function openSlots(
+  booking: Booking,
+  now = new Date(),
+): Promise<SlotsResult> {
+  const from = now.toISOString();
+  const to = zonedToUtc(
+    addDays(booking.toDate, 1),
+    "00:00",
+    booking.timezone,
+  ).toISOString();
+  if (to <= from) return { ok: true, slots: [] };
+  const taken = await busyTimes(booking.interviewerId, from, to, booking);
+  if (!taken.ok) return taken;
 
   const slots = listSlots({
     rules: rulesOf(booking, now),
-    busy,
+    busy: taken.busy,
     blocks: [],
     now,
   }).filter((at) => {
@@ -178,13 +269,16 @@ export async function openSlots(
 }
 
 export type BookResult =
-  | { ok: true; booking: Booking; moved: boolean }
-  | { ok: false; error: string };
+  { ok: true; booking: Booking; moved: boolean } | { ok: false; error: string };
 
-const GONE = "This interview link is no longer active. Reply to our email if you still want to talk.";
+const GONE =
+  "This interview link is no longer active. Reply to our email if you still want to talk.";
 
 // The candidate picks a time (or a new one).
-export async function bookSlot(token: string, startsAt: string): Promise<BookResult> {
+export async function bookSlot(
+  token: string,
+  startsAt: string,
+): Promise<BookResult> {
   const booking = await bookingByToken(token);
   if (!booking || booking.status === "cancelled")
     return { ok: false, error: GONE };
@@ -196,7 +290,8 @@ export async function bookSlot(token: string, startsAt: string): Promise<BookRes
   if (!open.ok)
     return {
       ok: false,
-      error: "The times cannot be checked right now. Try again in a few minutes.",
+      error:
+        "The times cannot be checked right now. Try again in a few minutes.",
     };
   const starts = start.toISOString();
   if (!open.slots.includes(starts))
@@ -273,7 +368,10 @@ export async function bookSlot(token: string, startsAt: string): Promise<BookRes
               .join("\n\n"),
             ...time,
             attendees: [
-              { email: booking.candidateEmail, displayName: booking.candidateName },
+              {
+                email: booking.candidateEmail,
+                displayName: booking.candidateName,
+              },
             ],
             guestsCanInviteOthers: false,
             guestsCanModify: false,
@@ -326,26 +424,34 @@ export async function cancelBooking(
 
 // Where the interviewer opens the applicant.
 function applicantPlace(booking: Booking, origin: string) {
-  return booking.interviewerKind === "outside"
-    ? `${origin}/portal/hiring/${booking.campaignId}`
-    : `${origin}/hiring/${booking.campaignId}`;
+  return `${origin}${booking.interviewerKind === "outside" ? "/portal" : ""}/hiring/${booking.campaignId}/${booking.applicationId}`;
 }
 
-export function inviteEmail(booking: Booking, origin: string) {
+// The campaign's invite email, filled in for one person.
+export function inviteEmail(
+  booking: Booking,
+  origin: string,
+  template: Pick<InviteEmail, "subject" | "body">,
+) {
+  const words = {
+    "first name": firstName(booking.candidateName),
+    role: booking.role,
+    interviewer: booking.interviewerName,
+    length: `${booking.durationMinutes} minute`,
+    link: interviewUrl(origin, booking.token),
+    sender: booking.senderName || NO_SENDER,
+  };
   return {
-    subject: `Interview for ${booking.role} at Gamma Developers`,
-    body: [
-      `Hi ${firstName(booking.candidateName)},`,
-      `Thank you for applying for ${booking.role} at Gamma Developers. We would like to meet you.`,
-      booking.message.trim() || null,
-      `Pick a time that suits you for a ${booking.durationMinutes} minute video call on Google Meet with ${booking.interviewerName}:\n${interviewUrl(origin, booking.token)}`,
-      `Times are shown in ${zoneName(new Date(), booking.timezone)}. Once you pick one, you get a calendar invite with the Meet link.`,
-      "Gamma Developers Hiring",
-    ]
-      .filter(Boolean)
-      .join("\n\n"),
+    subject: fillWords(template.subject || INVITE_SUBJECT, words),
+    body: fillWords(template.body || INVITE_BODY, words),
   };
 }
+
+// Emails about the interview come from the same person as the invite.
+const signOff = (booking: Booking) =>
+  booking.senderName
+    ? `${booking.senderName}\nGamma Developers`
+    : "Gamma Developers Hiring";
 
 // After a booking or a move: the candidate, the interviewer and the bell.
 export async function tellBooked(booking: Booking, moved: boolean) {
@@ -356,6 +462,7 @@ export async function tellBooked(booking: Booking, moved: boolean) {
     : "Google Meet: the link is in your calendar invite.";
   await emailCandidate({
     to: booking.candidateEmail,
+    fromName: booking.senderName,
     subject: `${moved ? "Your interview has moved" : "Your interview is booked"}: ${formatShortDay(booking.startsAt!, booking.timezone)}, ${formatTime(booking.startsAt!, booking.timezone)}`,
     body: [
       `Hi ${firstName(booking.candidateName)},`,
@@ -364,7 +471,7 @@ export async function tellBooked(booking: Booking, moved: boolean) {
       origin
         ? `To pick another time or cancel: ${interviewUrl(origin, booking.token)}`
         : null,
-      "Gamma Developers Hiring",
+      signOff(booking),
     ]
       .filter(Boolean)
       .join("\n\n"),
@@ -388,19 +495,23 @@ export async function tellBooked(booking: Booking, moved: boolean) {
   await pushNews().catch(() => null);
 }
 
-export async function tellCancelled(booking: Booking, by: "candidate" | "team") {
+export async function tellCancelled(
+  booking: Booking,
+  by: "candidate" | "team",
+) {
   const origin = configuredOrigin() ?? "";
   const when = whenText(booking);
   if (by === "team") {
     await emailCandidate({
       to: booking.candidateEmail,
+      fromName: booking.senderName,
       subject: `Your interview for ${booking.role} is cancelled`,
       body: [
         `Hi ${firstName(booking.candidateName)},`,
         booking.status === "booked" && when
           ? `We have had to cancel your interview for ${booking.role} on ${when}. We will be in touch.`
           : `The interview invite for ${booking.role} is no longer open. We will be in touch.`,
-        "Gamma Developers Hiring",
+        signOff(booking),
       ].join("\n\n"),
     });
     return;
@@ -432,7 +543,7 @@ export function reminderEmail(booking: Booking, origin: string) {
       origin
         ? `Something came up? Pick another time or cancel: ${interviewUrl(origin, booking.token)}`
         : null,
-      "Gamma Developers Hiring",
+      signOff(booking),
     ]
       .filter(Boolean)
       .join("\n\n"),
