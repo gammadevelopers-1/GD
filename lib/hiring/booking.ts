@@ -19,11 +19,10 @@ import {
   noteCalendarHealth,
 } from "@/lib/hiring/calendar";
 import {
+  emailTexts,
   fillWords,
-  INVITE_BODY,
-  INVITE_SUBJECT,
   NO_SENDER,
-  type InviteEmail,
+  type EmailKind,
   type WeekHours,
 } from "@/lib/hiring/fields";
 import { emailCandidate, emailInterviewer } from "@/lib/hiring/mail";
@@ -67,6 +66,8 @@ export type Booking = {
   // The interviewer's hours now. Null when they took them away.
   hours: WeekHours | null;
   senderName: string;
+  // The campaign's own wording of its emails.
+  emails: unknown;
 };
 
 // No booking closer than this to now.
@@ -427,54 +428,39 @@ function applicantPlace(booking: Booking, origin: string) {
   return `${origin}${booking.interviewerKind === "outside" ? "/portal" : ""}/hiring/${booking.campaignId}/${booking.applicationId}`;
 }
 
-// The campaign's invite email, filled in for one person.
-export function inviteEmail(
+// One of the campaign's emails, filled in for this candidate.
+export function candidateEmail(
   booking: Booking,
   origin: string,
-  template: Pick<InviteEmail, "subject" | "body">,
+  kind: EmailKind,
 ) {
+  const { startsAt, timezone } = booking;
+  const link = interviewUrl(origin, booking.token);
   const words = {
     "first name": firstName(booking.candidateName),
     role: booking.role,
     interviewer: booking.interviewerName,
     length: `${booking.durationMinutes} minute`,
-    link: interviewUrl(origin, booking.token),
+    link,
+    when: whenText(booking),
+    day: startsAt ? formatShortDay(startsAt, timezone) : "",
+    time: startsAt ? formatTime(startsAt, timezone) : "",
+    "meet link": booking.meetUrl ?? "the link is in your calendar invite",
+    "change link": origin ? link : "reply to this email",
     sender: booking.senderName || NO_SENDER,
   };
-  return {
-    subject: fillWords(template.subject || INVITE_SUBJECT, words),
-    body: fillWords(template.body || INVITE_BODY, words),
-  };
+  const { subject, body } = emailTexts(booking.emails)[kind];
+  return { subject: fillWords(subject, words), body: fillWords(body, words) };
 }
-
-// Emails about the interview come from the same person as the invite.
-const signOff = (booking: Booking) =>
-  booking.senderName
-    ? `${booking.senderName}\nGamma Developers`
-    : "Gamma Developers Hiring";
 
 // After a booking or a move: the candidate, the interviewer and the bell.
 export async function tellBooked(booking: Booking, moved: boolean) {
   const origin = configuredOrigin() ?? "";
   const when = whenText(booking);
-  const meet = booking.meetUrl
-    ? `Google Meet: ${booking.meetUrl}`
-    : "Google Meet: the link is in your calendar invite.";
   await emailCandidate({
     to: booking.candidateEmail,
     fromName: booking.senderName,
-    subject: `${moved ? "Your interview has moved" : "Your interview is booked"}: ${formatShortDay(booking.startsAt!, booking.timezone)}, ${formatTime(booking.startsAt!, booking.timezone)}`,
-    body: [
-      `Hi ${firstName(booking.candidateName)},`,
-      `Your interview for ${booking.role} ${moved ? "is now" : "is booked"}:`,
-      `When: ${when}\nWith: ${booking.interviewerName}\n${meet}`,
-      origin
-        ? `To pick another time or cancel: ${interviewUrl(origin, booking.token)}`
-        : null,
-      signOff(booking),
-    ]
-      .filter(Boolean)
-      .join("\n\n"),
+    ...candidateEmail(booking, origin, moved ? "moved" : "booked"),
   });
   const heading = `${booking.candidateName} ${moved ? "moved their interview" : "booked an interview"}`;
   await emailInterviewer({
@@ -505,14 +491,11 @@ export async function tellCancelled(
     await emailCandidate({
       to: booking.candidateEmail,
       fromName: booking.senderName,
-      subject: `Your interview for ${booking.role} is cancelled`,
-      body: [
-        `Hi ${firstName(booking.candidateName)},`,
-        booking.status === "booked" && when
-          ? `We have had to cancel your interview for ${booking.role} on ${when}. We will be in touch.`
-          : `The interview invite for ${booking.role} is no longer open. We will be in touch.`,
-        signOff(booking),
-      ].join("\n\n"),
+      ...candidateEmail(
+        booking,
+        origin,
+        booking.status === "booked" && when ? "cancelled" : "withdrawn",
+      ),
     });
     return;
   }
@@ -531,21 +514,4 @@ export async function tellCancelled(
     detail: booking.role,
   });
   await pushNews().catch(() => null);
-}
-
-export function reminderEmail(booking: Booking, origin: string) {
-  return {
-    subject: `Reminder: your interview today at ${formatTime(booking.startsAt!, booking.timezone)}`,
-    body: [
-      `Hi ${firstName(booking.candidateName)},`,
-      `A reminder of your interview for ${booking.role} with ${booking.interviewerName}:`,
-      `When: ${whenText(booking)}\n${booking.meetUrl ? `Google Meet: ${booking.meetUrl}` : "Google Meet: the link is in your calendar invite."}`,
-      origin
-        ? `Something came up? Pick another time or cancel: ${interviewUrl(origin, booking.token)}`
-        : null,
-      signOff(booking),
-    ]
-      .filter(Boolean)
-      .join("\n\n"),
-  };
 }

@@ -78,9 +78,7 @@ async function careersMailbox(url: URL, origin: string) {
   const viewer = await getViewer();
   if (!viewer) return NextResponse.redirect(`${origin}/login`);
   const to = (result: string) =>
-    NextResponse.redirect(
-      `${origin}${back}${back.includes("?") ? "&" : "?"}mailbox=${result}`,
-    );
+    NextResponse.redirect(`${origin}${withResult(back, result, "mailbox")}`);
   if (!canChange(viewer, "hiring")) return to("refused");
   if (!expected || url.searchParams.get("state") !== expected)
     return to("expired");

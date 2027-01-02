@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { Mail, Send } from "lucide-react";
+import { Pencil, Send } from "lucide-react";
 
 import {
   BookingActions,
@@ -10,7 +10,7 @@ import {
   shortDate,
 } from "@/components/admin/hiring/booking";
 import { ConnectCalendar, HoursDialog } from "@/components/admin/hiring/hours";
-import { InviteEmailDialog } from "@/components/admin/hiring/invite";
+import { EmailTemplatesDialog } from "@/components/admin/hiring/email-templates";
 import { ScoreChip } from "@/components/admin/hiring/interviews";
 import { useReturnNotice } from "@/components/admin/hiring/parts";
 import { Pills } from "@/components/admin/sales/controls";
@@ -130,8 +130,8 @@ export function InterviewsTab({
                   size="lg"
                   onClick={() => setWriting(true)}
                 >
-                  <Mail data-icon="inline-start" />
-                  Invite email
+                  <Pencil data-icon="inline-start" />
+                  Edit templates
                 </Button>
               ) : null}
               {waiting ? (
@@ -223,7 +223,7 @@ export function InterviewsTab({
         </section>
       ) : null}
 
-      <InviteEmailDialog
+      <EmailTemplatesDialog
         open={writing}
         onClose={() => setWriting(false)}
         campaign={campaign}

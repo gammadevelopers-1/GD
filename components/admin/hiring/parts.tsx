@@ -126,8 +126,8 @@ export function useReturnNotice(
   useEffect(() => {
     const found = result ? messages[result] : null;
     if (!found) return;
-    if (found[0]) toast.success(found[1]);
-    else toast.error(found[1]);
+    if (found[0]) toast.success(found[1], { id: name });
+    else toast.error(found[1], { id: name });
     const url = new URL(window.location.href);
     url.searchParams.delete(name);
     window.history.replaceState(null, "", url);

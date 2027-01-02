@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 import { adminRpc } from "@/lib/supabase/admin";
 import {
   answerScore,
+  emailTexts,
   questionsOf,
   type ApplicationStatus,
   type ApplyAnswer,
@@ -14,7 +15,7 @@ import {
   type CvType,
   type GuideQuestion,
   type InterviewAnswer,
-  type InviteEmail,
+  type EmailTexts,
   type Verdict,
   type WeekHours,
 } from "@/lib/hiring/fields";
@@ -35,8 +36,9 @@ export type CampaignRow = {
   // The interview guide: never shown on the public pages.
   interviewProcess: string;
   interviewGuide: GuideQuestion[];
-  // The interview invite email. Empty parts use the words in the code.
-  invite: InviteEmail;
+  // The emails its candidates get, and whose name they come from.
+  emailsFrom: string;
+  emails: EmailTexts;
   applications: number;
   fresh: number;
   // May change applicants' status: the Hiring tab with Write, or their own
@@ -179,7 +181,7 @@ export type OpenRole = {
 };
 
 const CAMPAIGN_FIELDS =
-  "id, slug, title, location, work_type, about, question, questions, is_open, created_at, interview_process, interview_guide, invite_from, invite_subject, invite_body";
+  "id, slug, title, location, work_type, about, question, questions, is_open, created_at, interview_process, interview_guide, invite_from, emails";
 
 type CampaignRecord = {
   id: string;
@@ -196,8 +198,7 @@ type CampaignRecord = {
   interview_process: string | null;
   interview_guide: unknown;
   invite_from: string;
-  invite_subject: string;
-  invite_body: string;
+  emails: unknown;
 };
 
 function guideOf(value: unknown): GuideQuestion[] {
@@ -244,11 +245,8 @@ const toCampaign = (
   createdAt: row.created_at,
   interviewProcess: row.interview_process ?? "",
   interviewGuide: guideOf(row.interview_guide),
-  invite: {
-    from: row.invite_from,
-    subject: row.invite_subject,
-    body: row.invite_body,
-  },
+  emailsFrom: row.invite_from,
+  emails: emailTexts(row.emails),
   ...counts,
   mayChange,
 });

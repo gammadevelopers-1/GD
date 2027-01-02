@@ -2,14 +2,14 @@
 // Runs on a throwaway database.
 import { openPortalDb } from "./portal-local/database.mjs";
 import {
+  EMAILS,
+  emailTexts,
   fillWords,
-  INVITE_BODY,
-  INVITE_SUBJECT,
   missingAnswer,
   parseAnswers,
   parseCampaign,
   parseHours,
-  parseInviteEmail,
+  parseEmails,
 } from "../lib/hiring/fields.ts";
 
 let pass = 0;
@@ -200,17 +200,45 @@ check("an interviewer cannot change it", await rename(INTERVIEWER), []);
 check("Super Admin can", await rename(OWNER), [{ invite_from: "Ghulam" }]);
 check("the new name is used", await sender(INTERVIEWER), "Ghulam");
 check("no access reads no name", await sender(NONE), null);
-const email = { from: "Ghulam", subject: INVITE_SUBJECT, body: INVITE_BODY };
-check("the words it starts with pass", parseInviteEmail(email).ok, true);
+const emails = (texts = {}) =>
+  parseEmails({ from: "Ghulam", texts: { ...emailTexts({}), ...texts } });
+const { subject: INVITE_SUBJECT, body: INVITE_BODY } = EMAILS.invite;
+check("the original words pass, and nothing is kept of them", emails().value, {
+  from: "Ghulam",
+  texts: {},
+});
+const wrong = (kind, body) => emails({ [kind]: { subject: "Hi", body } });
 check(
-  "an email without the link is refused",
-  parseInviteEmail({ ...email, body: INVITE_BODY.replace("[link]", "") }).ok,
-  false,
+  "an invite without the link is refused",
+  wrong("invite", INVITE_BODY.replace("[link]", "")).kind,
+  "invite",
 );
 check(
-  "an unknown word in brackets is refused",
-  parseInviteEmail({ ...email, body: `${INVITE_BODY} [salary]` }).ok,
-  false,
+  "a word in brackets this email does not have is refused",
+  [
+    wrong("invite", `${INVITE_BODY} [salary]`).ok,
+    wrong("withdrawn", "Sorry, [when]").ok,
+  ],
+  [false, false],
+);
+const changed = { booked: { subject: "See you", body: "On [when]" } };
+check("only the changed one is kept", emails(changed).value.texts, changed);
+const keep = (who) =>
+  as(
+    who,
+    "update public.app_hiring_campaigns set emails = $2 where id = $1 returning true as saved",
+    [EDITOR, JSON.stringify(changed)],
+  );
+check(
+  "an interviewer cannot change the templates",
+  await keep(INTERVIEWER),
+  [],
+);
+check("Super Admin can", await keep(OWNER), [{ saved: true }]);
+check(
+  "the others stay the original",
+  [emailTexts(changed).booked.subject, emailTexts(changed).invite.subject],
+  ["See you", INVITE_SUBJECT],
 );
 check(
   "words are filled in",
@@ -250,13 +278,19 @@ const read = async (token) => {
   const found = await server("select public.app_hiring_booking_get($1)", [
     token,
   ]);
-  return [found?.usesHours, found?.hours ?? null, found?.senderName];
+  return [
+    found?.usesHours,
+    found?.hours ?? null,
+    found?.senderName,
+    found?.emails?.booked?.subject,
+  ];
 };
 await invite({ uses_hours: true });
 check("with the hours as they are now", await read("t".repeat(32)), [
   true,
   AFTERNOON,
   "Ghulam",
+  "See you",
 ]);
 await invite({ token: "o".repeat(32) });
 check(

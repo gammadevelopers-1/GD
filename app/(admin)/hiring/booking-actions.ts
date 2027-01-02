@@ -11,7 +11,7 @@ import {
   bookingById,
   cancelBooking,
   interviewUrl,
-  inviteEmail,
+  candidateEmail,
   previewHours,
   tellCancelled,
   type Booking,
@@ -83,28 +83,22 @@ export async function inviteToInterview(
     return fail("Only an Interviewer on this campaign can invite people.");
 
   // Only applicants this person can see, on this campaign.
-  const [{ data: people }, { data: open }, { data: campaign }, { data: rows }] =
-    await Promise.all([
-      me.supabase.rpc("app_hiring_interviewers", {
-        campaign: invite.campaignId,
-      }),
-      me.supabase
-        .from("app_hiring_hours")
-        .select("minutes, hours")
-        .eq("campaign_id", invite.campaignId)
-        .eq("person_id", invite.interviewerId)
-        .maybeSingle(),
-      me.supabase
-        .from("app_hiring_campaigns")
-        .select("invite_subject, invite_body")
-        .eq("id", invite.campaignId)
-        .maybeSingle(),
-      me.supabase
-        .from("app_hiring_applications")
-        .select("id")
-        .eq("campaign_id", invite.campaignId)
-        .in("id", invite.applicationIds.filter(isUuid)),
-    ]);
+  const [{ data: people }, { data: open }, { data: rows }] = await Promise.all([
+    me.supabase.rpc("app_hiring_interviewers", {
+      campaign: invite.campaignId,
+    }),
+    me.supabase
+      .from("app_hiring_hours")
+      .select("minutes, hours")
+      .eq("campaign_id", invite.campaignId)
+      .eq("person_id", invite.interviewerId)
+      .maybeSingle(),
+    me.supabase
+      .from("app_hiring_applications")
+      .select("id")
+      .eq("campaign_id", invite.campaignId)
+      .in("id", invite.applicationIds.filter(isUuid)),
+  ]);
   const interviewer = ((people ?? []) as Person[]).find(
     (person) => person.person_id === invite.interviewerId,
   );
@@ -158,15 +152,10 @@ export async function inviteToInterview(
     if (!booking) continue;
     await dropOldInvites(me.supabase, booking, me.person);
     lastLink = origin ? interviewUrl(origin, token) : null;
-    const mail = inviteEmail(booking, origin, {
-      subject: String(campaign?.invite_subject ?? ""),
-      body: String(campaign?.invite_body ?? ""),
-    });
     const result = await emailCandidate({
       to: booking.candidateEmail,
       fromName: booking.senderName,
-      subject: mail.subject,
-      body: mail.body,
+      ...candidateEmail(booking, origin, "invite"),
     });
     if (result.sent) sent += 1;
     else unsent.push(booking.candidateName);

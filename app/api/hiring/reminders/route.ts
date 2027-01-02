@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { bookingByToken, reminderEmail } from "@/lib/hiring/booking";
+import { bookingByToken, candidateEmail } from "@/lib/hiring/booking";
 import { emailCandidate } from "@/lib/hiring/mail";
 import { cronAllowed } from "@/lib/notifications/cron";
 import { configuredOrigin } from "@/lib/site/origin";
@@ -26,11 +26,10 @@ export async function POST(request: Request) {
       booking: booking.id,
     });
     if (!claimed.ok || claimed.data !== true) continue;
-    const mail = reminderEmail(booking, origin);
     const result = await emailCandidate({
       to: booking.candidateEmail,
       fromName: booking.senderName,
-      ...mail,
+      ...candidateEmail(booking, origin, "reminder"),
     });
     if (result.sent) sent += 1;
   }

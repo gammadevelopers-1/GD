@@ -173,7 +173,9 @@ export function CandidateScreen({
           <MailThread
             key={row.id}
             row={row}
-            mailbox={scheduling.mailbox}
+            campaign={campaign}
+            scheduling={scheduling}
+            canEdit={canEdit}
             className={cn("flex-1", shown === "interview" && "hidden")}
           />
           <div

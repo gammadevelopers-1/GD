@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Mail, Paperclip, Send } from "lucide-react";
+import { Mail, Paperclip, Pencil, Send } from "lucide-react";
 
 import {
   candidateMail,
@@ -10,6 +10,7 @@ import {
   emailApplicant,
   type MailItem,
 } from "@/app/(admin)/hiring/mail-actions";
+import { EmailTemplatesDialog } from "@/components/admin/hiring/email-templates";
 import { useReturnNotice } from "@/components/admin/hiring/parts";
 import { ConfirmButton } from "@/components/admin/sales/controls";
 import { ToneBadge } from "@/components/admin/sales/parts";
@@ -17,7 +18,12 @@ import { useSave } from "@/components/admin/sales/use-save";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import type { ApplicationRow, Mailbox } from "@/data/hiring";
+import type {
+  ApplicationRow,
+  CampaignRow,
+  Mailbox,
+  Scheduling,
+} from "@/data/hiring";
 import { fileSize } from "@/lib/hiring/fields";
 import { timeAgo } from "@/lib/projects/format";
 import { cn } from "@/lib/utils";
@@ -51,7 +57,6 @@ export function MailTag({ row }: { row: ApplicationRow }) {
 export function MailboxLine({ mailbox }: { mailbox: Mailbox }) {
   const { pending, save } = useSave();
   useReturnNotice("mailbox", CONNECTED);
-  const connect = "/api/hiring/mailbox/connect?from=/hiring";
 
   if (mailbox && !mailbox.problem)
     return (
@@ -80,12 +85,30 @@ export function MailboxLine({ mailbox }: { mailbox: Mailbox }) {
       </p>
     );
 
+  return <ConnectMailbox mailbox={mailbox} from="/hiring" className="mt-6" />;
+}
+
+function ConnectMailbox({
+  mailbox,
+  from,
+  className,
+}: {
+  mailbox: Mailbox;
+  // The page to come back to.
+  from: string;
+  className?: string;
+}) {
   return (
-    <div className="border-border mt-6 flex flex-col gap-3 rounded-2xl border px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-5">
-      <p className="text-[14px] leading-6">
+    <div
+      className={cn(
+        "border-border flex flex-col gap-3 rounded-2xl border px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between",
+        className,
+      )}
+    >
+      <p className="min-w-0 text-[14px] leading-6">
         {mailbox
           ? `${mailbox.email} stopped working: ${mailbox.problem}`
-          : `Connect ${CAREERS} to read and answer candidates here.`}
+          : `Connect ${CAREERS} to see what candidates write back.`}
       </p>
       <Button
         asChild
@@ -93,7 +116,9 @@ export function MailboxLine({ mailbox }: { mailbox: Mailbox }) {
         variant={mailbox ? "default" : "outline"}
         className="shrink-0"
       >
-        <a href={connect}>
+        <a
+          href={`/api/hiring/mailbox/connect?from=${encodeURIComponent(from)}`}
+        >
           <Mail data-icon="inline-start" />
           {mailbox ? "Connect again" : "Connect mailbox"}
         </a>
@@ -228,13 +253,21 @@ const EVERY = 30_000;
 // while the page is open.
 export function MailThread({
   row,
-  mailbox,
+  campaign,
+  scheduling,
+  canEdit,
   className,
 }: {
   row: ApplicationRow;
-  mailbox: Mailbox;
+  campaign: CampaignRow;
+  scheduling: Scheduling;
+  // Runs the campaign: connects the mailbox and edits the templates.
+  canEdit: boolean;
   className?: string;
 }) {
+  const { mailbox } = scheduling;
+  const [editing, setEditing] = useState(false);
+  useReturnNotice("mailbox", CONNECTED);
   const [items, setItems] = useState<MailItem[] | null>(null);
   const [mayWrite, setMayWrite] = useState(false);
   const [text, setText] = useState("");
@@ -280,6 +313,17 @@ export function MailThread({
 
   return (
     <div className={cn("flex min-h-0 flex-col", className)}>
+      {connected ? null : canEdit ? (
+        <ConnectMailbox
+          mailbox={mailbox}
+          from={`/hiring/${campaign.id}/${row.id}?tab=emails`}
+          className="mb-3"
+        />
+      ) : (
+        <p className="text-muted-foreground mb-3 text-[13px] leading-5">
+          Their replies show here once the careers mailbox is connected.
+        </p>
+      )}
       {items?.length ? (
         <ul
           ref={list}
@@ -299,7 +343,7 @@ export function MailThread({
         <p className="text-muted-foreground flex min-h-32 flex-1 items-center justify-center px-6 text-center text-[14px] leading-6">
           {items === null
             ? "Loading emails"
-            : `No emails with ${row.fullName} yet`}
+            : `No emails with ${row.fullName} yet. They go from ${CAREERS}.`}
         </p>
       )}
 
@@ -344,15 +388,22 @@ export function MailThread({
             <p className="text-destructive text-[13px]">{problem.message}</p>
           ) : null}
           <div className="flex items-center justify-between gap-3">
-            <p className="text-muted-foreground min-w-0 text-[12px] leading-4">
-              {connected
-                ? `From ${mailbox?.email}`
-                : `The careers mailbox is not connected, so their reply goes to ${CAREERS} only.`}
-            </p>
+            {canEdit ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="lg"
+                className="text-muted-foreground -ml-2"
+                onClick={() => setEditing(true)}
+              >
+                <Pencil data-icon="inline-start" />
+                Edit templates
+              </Button>
+            ) : null}
             <Button
               type="submit"
               size="lg"
-              className="shrink-0"
+              className="ml-auto shrink-0"
               disabled={pending || !text.trim()}
             >
               <Send data-icon="inline-start" />
@@ -361,6 +412,12 @@ export function MailThread({
           </div>
         </form>
       ) : null}
+      <EmailTemplatesDialog
+        open={editing}
+        onClose={() => setEditing(false)}
+        campaign={campaign}
+        sender={scheduling.sender}
+      />
     </div>
   );
 }

@@ -8,17 +8,18 @@ import type { HiringResult } from "@/data/hiring";
 import { ensureClientAccount } from "@/lib/clients/account";
 import { withSignInLink } from "@/lib/clients/invite-email";
 import {
+  EMAILS,
   isStatus,
   parseCampaign,
+  parseEmails,
   parseGuide,
   parseInterview,
-  parseInviteEmail,
   parseOutsidePerson,
   slugFor,
   type CampaignInput,
+  type EmailTexts,
   type InterviewGuide,
   type InterviewInput,
-  type InviteEmail,
   type OutsidePerson,
 } from "@/lib/hiring/fields";
 import { refreshCampaign } from "@/lib/hiring/refresh";
@@ -492,23 +493,23 @@ export async function saveInterviewGuide(
   return { ok: true, data: null };
 }
 
-// The words every interview invite on this campaign is sent with.
-export async function saveInviteEmail(
+// The wording of the emails this campaign's candidates get.
+export async function saveEmails(
   id: string,
-  input: Partial<InviteEmail>,
+  input: { from: string; texts: EmailTexts },
 ): Promise<HiringResult> {
   if (!(await mayEdit())) return fail(VIEW_ONLY);
   if (!isUuid(id)) return fail("That campaign was not found.");
-  const parsed = parseInviteEmail(input ?? {});
-  if (!parsed.ok) return parsed;
-  const { from, subject, body } = parsed.value;
+  const parsed = parseEmails(input ?? {});
+  if (!parsed.ok)
+    return fail(`${EMAILS[parsed.kind].label}: ${parsed.message}`);
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("app_hiring_campaigns")
-    .update({ invite_from: from, invite_subject: subject, invite_body: body })
+    .update({ invite_from: parsed.value.from, emails: parsed.value.texts })
     .eq("id", id)
     .select("id");
-  if (error || !data?.length) return fail("The email could not be saved.");
+  if (error || !data?.length) return fail("The emails could not be saved.");
   refresh(id);
   return { ok: true, data: null };
 }

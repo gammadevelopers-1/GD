@@ -13,6 +13,7 @@ import {
   MAILBOX_STATE_COOKIE,
   MAILBOX_STATE_PREFIX,
   calendarBack,
+  withResult,
 } from "@/lib/hiring/connect";
 import { CAREERS_EMAIL } from "@/lib/hiring/mail";
 import { canChange } from "@/lib/team/tabs";
@@ -24,11 +25,16 @@ export async function GET(request: Request) {
   const origin = (await bookingOrigin()) ?? new URL(request.url).origin;
   const viewer = await getViewer();
   if (!viewer) return NextResponse.redirect(`${origin}/login`);
-  const back = calendarBack(new URL(request.url).searchParams.get("from"), false);
+  const back = calendarBack(
+    new URL(request.url).searchParams.get("from"),
+    false,
+  );
   if (!canChange(viewer, "hiring"))
     return NextResponse.redirect(`${origin}${back}`);
   if (!credentialsConfigured())
-    return NextResponse.redirect(`${origin}${back}?mailbox=no-key`);
+    return NextResponse.redirect(
+      `${origin}${withResult(back, "no-key", "mailbox")}`,
+    );
 
   const state = `${MAILBOX_STATE_PREFIX}${randomBytes(24).toString("base64url")}`;
   const url = googleSignInUrl(
@@ -37,7 +43,10 @@ export async function GET(request: Request) {
     GMAIL_SCOPES,
     CAREERS_EMAIL,
   );
-  if (!url) return NextResponse.redirect(`${origin}${back}?mailbox=no-google`);
+  if (!url)
+    return NextResponse.redirect(
+      `${origin}${withResult(back, "no-google", "mailbox")}`,
+    );
 
   (await cookies()).set(MAILBOX_STATE_COOKIE, `${state}|${back}`, {
     httpOnly: true,

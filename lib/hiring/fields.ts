@@ -559,22 +559,29 @@ export function parseInvite(
   };
 }
 
-// The invite email. The words in brackets are filled in for each person.
+// The emails a candidate gets. The words in brackets are filled in for each
+// person, and a campaign can have its own wording.
 
-export type InviteEmail = { from: string; subject: string; body: string };
+export type EmailText = { subject: string; body: string };
 
-export const INVITE_WORDS = [
+const BOOKED_WORDS = [
   "first name",
   "role",
   "interviewer",
-  "length",
-  "link",
+  "when",
+  "day",
+  "time",
+  "meet link",
+  "change link",
   "sender",
-] as const;
-export type InviteWords = Record<(typeof INVITE_WORDS)[number], string>;
+];
 
-export const INVITE_SUBJECT = "You are shortlisted: interview for [role]";
-export const INVITE_BODY = `Hi [first name],
+export const EMAILS = {
+  invite: {
+    label: "Invite to an interview",
+    words: ["first name", "role", "interviewer", "length", "link", "sender"],
+    subject: "You are shortlisted: interview for [role]",
+    body: `Hi [first name],
 
 Thank you for applying for [role] at Gamma Developers. You have been shortlisted, and we would like to meet you.
 
@@ -584,34 +591,138 @@ Pick a time for your [length] video call with [interviewer]:
 Times go to whoever picks first, so choose yours soon. You then get a calendar invite with the Google Meet link.
 
 [sender]
-Gamma Developers`;
+Gamma Developers`,
+  },
+  booked: {
+    label: "Interview booked",
+    words: BOOKED_WORDS,
+    subject: "Your interview is booked: [day], [time]",
+    body: `Hi [first name],
+
+Your interview for [role] is booked:
+
+When: [when]
+With: [interviewer]
+Google Meet: [meet link]
+
+To pick another time or cancel: [change link]
+
+[sender]
+Gamma Developers`,
+  },
+  moved: {
+    label: "Interview moved",
+    words: BOOKED_WORDS,
+    subject: "Your interview has moved: [day], [time]",
+    body: `Hi [first name],
+
+Your interview for [role] is now:
+
+When: [when]
+With: [interviewer]
+Google Meet: [meet link]
+
+To pick another time or cancel: [change link]
+
+[sender]
+Gamma Developers`,
+  },
+  reminder: {
+    label: "Reminder on the day",
+    words: BOOKED_WORDS,
+    subject: "Reminder: your interview today at [time]",
+    body: `Hi [first name],
+
+A reminder of your interview for [role] with [interviewer]:
+
+When: [when]
+Google Meet: [meet link]
+
+Something came up? Pick another time or cancel: [change link]
+
+[sender]
+Gamma Developers`,
+  },
+  cancelled: {
+    label: "Interview cancelled",
+    words: ["first name", "role", "interviewer", "when", "sender"],
+    subject: "Your interview for [role] is cancelled",
+    body: `Hi [first name],
+
+We have had to cancel your interview for [role] on [when]. We will be in touch.
+
+[sender]
+Gamma Developers`,
+  },
+  withdrawn: {
+    label: "Invite cancelled",
+    words: ["first name", "role", "interviewer", "sender"],
+    subject: "Your interview for [role] is cancelled",
+    body: `Hi [first name],
+
+The interview invite for [role] is no longer open. We will be in touch.
+
+[sender]
+Gamma Developers`,
+  },
+} satisfies Record<string, EmailText & { label: string; words: string[] }>;
+
+export type EmailKind = keyof typeof EMAILS;
+export type EmailTexts = Record<EmailKind, EmailText>;
+export const EMAIL_KINDS = Object.keys(EMAILS) as EmailKind[];
 
 export const NO_SENDER = "The hiring team";
 
-export const fillWords = (text: string, words: InviteWords) =>
-  text.replace(/\[([a-z ]+)\]/gi, (found, word: string) => {
-    const key = word.toLowerCase().trim() as keyof InviteWords;
-    return key in words ? words[key] : found;
-  });
+export const fillWords = (text: string, words: Record<string, string>) =>
+  text.replace(
+    /\[([a-z ]+)\]/gi,
+    (found, word: string) => words[word.toLowerCase().trim()] ?? found,
+  );
 
-export function parseInviteEmail(
-  raw: Partial<InviteEmail>,
-): { ok: true; value: InviteEmail } | { ok: false; message: string } {
-  const from = line(raw.from, 80).replace(/["<>]/g, "");
-  const subject = line(raw.subject, 200);
-  const body = block(raw.body, 5000);
-  if (!subject) return { ok: false, message: "Add a subject." };
-  if (!/\[link\]/i.test(body))
-    return {
-      ok: false,
-      message: "Keep [link] in the email. It is how they pick a time.",
-    };
-  const odd = /\[([^\]\n]{1,40})\]/g;
-  for (const [found, word] of `${subject}\n${body}`.matchAll(odd))
-    if (!INVITE_WORDS.includes(word.toLowerCase().trim() as "role"))
-      return {
-        ok: false,
-        message: `${found} cannot be filled in. Use ${INVITE_WORDS.map((item) => `[${item}]`).join(", ")}.`,
-      };
-  return { ok: true, value: { from, subject, body } };
+// The campaign's own wording, and the app's words where it has none.
+export function emailTexts(saved: unknown): EmailTexts {
+  const own = (saved ?? {}) as Partial<Record<EmailKind, Partial<EmailText>>>;
+  return Object.fromEntries(
+    EMAIL_KINDS.map((kind) => [
+      kind,
+      {
+        subject: own[kind]?.subject || EMAILS[kind].subject,
+        body: own[kind]?.body || EMAILS[kind].body,
+      },
+    ]),
+  ) as EmailTexts;
+}
+
+// Only the emails whose wording was changed are kept.
+export function parseEmails(raw: {
+  from?: string;
+  texts?: Partial<EmailTexts>;
+}):
+  | { ok: true; value: { from: string; texts: Partial<EmailTexts> } }
+  | { ok: false; kind: EmailKind; message: string } {
+  const texts: Partial<EmailTexts> = {};
+  for (const kind of EMAIL_KINDS) {
+    const original = EMAILS[kind];
+    const words: string[] = original.words;
+    const subject = line(raw.texts?.[kind]?.subject, 200);
+    const body = block(raw.texts?.[kind]?.body, 5000);
+    const fail = (message: string) => ({ ok: false as const, kind, message });
+    if (!subject) return fail("Add a subject.");
+    if (!body) return fail("Write the email.");
+    if (kind === "invite" && !/\[link\]/i.test(body))
+      return fail("Keep [link] in the email. It is how they pick a time.");
+    for (const [found, word] of `${subject}\n${body}`.matchAll(
+      /\[([^\]\n]{1,40})\]/g,
+    ))
+      if (!words.includes(word.toLowerCase().trim()))
+        return fail(
+          `${found} cannot be filled in. Use ${words.map((item) => `[${item}]`).join(", ")}.`,
+        );
+    if (subject !== original.subject || body !== original.body)
+      texts[kind] = { subject, body };
+  }
+  return {
+    ok: true,
+    value: { from: line(raw.from, 80).replace(/["<>]/g, ""), texts },
+  };
 }

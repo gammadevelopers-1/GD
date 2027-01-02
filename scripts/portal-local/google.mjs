@@ -231,6 +231,13 @@ function fakeGmail(file) {
         text: query.get("text") || "Thank you.",
       });
     }
+    if (path === "/mail/new")
+      keep({
+        from: query.get("from") || "someone@mail.test",
+        to: CAREERS,
+        subject: query.get("subject") || "My application",
+        text: query.get("text") || "Hello.",
+      });
     if (path.startsWith("/mail")) {
       const threads = Map.groupBy(mails, (mail) => mail.threadId);
       const rows = [...threads]
@@ -247,7 +254,10 @@ function fakeGmail(file) {
               )}<form action="/google/mail/answer"><input type="hidden" name="thread" value="${thread}"><input name="text" size="50" placeholder="Answer as the candidate"> <button>Send</button></form></li>`,
         );
       return {
-        html: page("Pretend careers mailbox", `<ul>${rows.join("")}</ul>`),
+        html: page(
+          "Pretend careers mailbox",
+          `<form action="/google/mail/new"><input name="from" size="26" placeholder="The candidate's email" required> <input name="subject" size="20" placeholder="Subject"> <input name="text" size="36" placeholder="Write as the candidate"> <button>Send</button></form><ul>${rows.join("")}</ul>`,
+        ),
       };
     }
 

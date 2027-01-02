@@ -11,7 +11,7 @@ export const CALENDAR_STATE_PREFIX = "cal.";
 export const CALENDAR_COOKIE_PATH = "/api/sales/google";
 
 const BACK =
-  /^\/(hiring|portal\/hiring)(\/[0-9a-f-]{36})?(\?tab=(interviews|guide|people))?$/;
+  /^\/(hiring|portal\/hiring)(\/[0-9a-f-]{36}){0,2}(\?tab=(interviews|guide|people|emails))?$/;
 
 // Only our own hiring pages, so the link cannot send anyone elsewhere.
 export function calendarBack(
@@ -21,8 +21,8 @@ export function calendarBack(
   return value && BACK.test(value) ? value : outside ? "/portal" : "/hiring";
 }
 
-export function withResult(back: string, result: string) {
-  return `${back}${back.includes("?") ? "&" : "?"}calendar=${result}`;
+export function withResult(back: string, result: string, name = "calendar") {
+  return `${back}${back.includes("?") ? "&" : "?"}${name}=${result}`;
 }
 
 // Connecting the careers mailbox (Ghulam, from the Hiring tab), through the
