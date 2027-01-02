@@ -362,10 +362,13 @@ function TimeGroup({
 export function Pills({
   label,
   options,
+  optional,
   ...pick
 }: {
   label: string;
   options: Option[];
+  // Pressing the chosen one again clears it.
+  optional?: boolean;
 } & (
   | { many?: false; value: string; onChange: (value: string) => void }
   | { many: true; value: string[]; onChange: (value: string[]) => void }
@@ -394,7 +397,7 @@ export function Pills({
     <ToggleGroup
       type="single"
       value={pick.value}
-      onValueChange={(next) => (next ? pick.onChange(next) : null)}
+      onValueChange={(next) => (next || optional ? pick.onChange(next) : null)}
       {...look}
     >
       {items}

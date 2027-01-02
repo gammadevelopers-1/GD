@@ -31,13 +31,14 @@ import { StatusPick } from "@/components/admin/hiring/status-pick";
 import { ConfirmButton } from "@/components/admin/sales/controls";
 import { useSave } from "@/components/admin/sales/use-save";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { ApplicationRow, CampaignRow, Scheduling } from "@/data/hiring";
 import { dayKey } from "@/lib/booking/schedule";
 import { fileSize, type ApplyAnswer } from "@/lib/hiring/fields";
 import { cn } from "@/lib/utils";
 
-const TABS = ["cv", "emails", "interview"] as const;
+const TABS = ["emails", "interview"] as const;
 
 const day = (value: string) =>
   new Date(value).toLocaleDateString("en-GB", {
@@ -46,8 +47,8 @@ const day = (value: string) =>
     year: "numeric",
   });
 
-// One candidate, end to end: who they are and their CV on one side, the
-// emails and the interview on the other. On a phone the three are tabs.
+// One candidate. The page is the conversation with them; their CV and answers
+// open on top of it.
 export function CandidateScreen({
   campaign,
   row,
@@ -72,128 +73,93 @@ export function CandidateScreen({
   base: string;
 }) {
   const router = useRouter();
-  const wide = useWide();
-  const [tab, setTab] = useTab(TABS, "cv");
+  const [tab, setTab] = useTab(TABS, "emails");
   const { pending, save } = useSave();
-  const shown = wide && tab === "cv" ? "emails" : tab;
 
   return (
     <div className="flex flex-col lg:h-[calc(100dvh-6.75rem-var(--notice,0px))] lg:min-h-[36rem]">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+      <div className="mb-4 flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
         <div className="min-w-0">
           <h1 className="truncate text-2xl leading-8 font-semibold tracking-[-0.03em]">
             {row.fullName}
           </h1>
-          <p className="text-muted-foreground truncate text-[13px] leading-5">
-            {row.addedByName
-              ? `Added by ${row.addedByName}, ${day(row.createdAt)}`
-              : `Applied ${day(row.createdAt)}`}
-          </p>
+          <Facts row={row} />
         </div>
-        <div className="flex items-center gap-2 max-sm:w-full">
-          <div className="w-36 max-sm:mr-auto">
+        <div className="flex items-center gap-2 max-sm:w-full max-sm:flex-wrap">
+          <CvButton key={row.id} row={row} />
+          <div className="w-36 max-sm:mr-auto max-sm:w-auto max-sm:min-w-32 max-sm:flex-1">
             <StatusPick row={row} canSetStatus={campaign.mayChange} />
           </div>
-          {place.total > 1 ? (
-            <div className="flex items-center">
-              <Step to={place.before} base={base} tab={tab} label="Previous">
-                <ChevronLeft />
-              </Step>
-              <span className="text-muted-foreground px-1 text-[13px] whitespace-nowrap tabular-nums">
-                {place.number} of {place.total}
-              </span>
-              <Step to={place.after} base={base} tab={tab} label="Next">
-                <ChevronRight />
-              </Step>
-            </div>
-          ) : null}
-          {canEdit ? (
-            <ConfirmButton
-              variant="ghost"
-              size="icon-lg"
-              className="text-muted-foreground hover:text-destructive"
-              aria-label="Delete application"
-              question={`Delete ${row.fullName}'s application?`}
-              note="Their CV goes too. This cannot be undone."
-              confirm="Delete"
-              pending={pending}
-              onConfirm={() =>
-                save(() => deleteApplication(row.id), {
-                  notice: "Application deleted",
-                  loud: true,
-                  done: () => router.push(base),
-                })
-              }
-            >
-              <Trash2 />
-            </ConfirmButton>
-          ) : null}
+          <div className="flex items-center gap-2 max-sm:ml-auto max-sm:gap-0">
+            {place.total > 1 ? (
+              <div className="flex items-center">
+                <Step to={place.before} base={base} tab={tab} label="Previous">
+                  <ChevronLeft />
+                </Step>
+                <span className="text-muted-foreground px-1 text-[13px] whitespace-nowrap tabular-nums max-sm:hidden">
+                  {place.number} of {place.total}
+                </span>
+                <Step to={place.after} base={base} tab={tab} label="Next">
+                  <ChevronRight />
+                </Step>
+              </div>
+            ) : null}
+            {canEdit ? (
+              <ConfirmButton
+                variant="ghost"
+                size="icon-lg"
+                className="text-muted-foreground hover:text-destructive"
+                aria-label="Delete application"
+                question={`Delete ${row.fullName}'s application?`}
+                note="Their CV goes too. This cannot be undone."
+                confirm="Delete"
+                pending={pending}
+                onConfirm={() =>
+                  save(() => deleteApplication(row.id), {
+                    notice: "Application deleted",
+                    loud: true,
+                    done: () => router.push(base),
+                  })
+                }
+              >
+                <Trash2 />
+              </ConfirmButton>
+            ) : null}
+          </div>
         </div>
       </div>
 
-      <Tabs
-        value={shown}
-        onValueChange={setTab}
-        className="mb-4 block lg:hidden"
-      >
-        <TabsList className="h-10! w-full">
-          <TabsTrigger value="cv">CV</TabsTrigger>
+      <Tabs value={tab} onValueChange={setTab} className="mb-4 block">
+        <TabsList className="h-10! w-full sm:w-fit">
           <TabsTrigger value="emails">Emails</TabsTrigger>
           <TabsTrigger value="interview">Interview</TabsTrigger>
         </TabsList>
       </Tabs>
 
-      <div className="grid min-h-0 flex-1 gap-5 lg:grid-cols-[minmax(0,1.25fr)_minmax(22rem,1fr)]">
+      <section className="lg:border-border flex min-h-0 min-w-0 flex-1 flex-col lg:rounded-2xl lg:border lg:p-4">
+        <MailThread
+          key={row.id}
+          row={row}
+          campaign={campaign}
+          scheduling={scheduling}
+          canEdit={canEdit}
+          className={cn("flex-1", tab !== "emails" && "hidden")}
+        />
         <div
           className={cn(
-            "flex min-h-0 min-w-0 flex-col gap-4",
-            tab !== "cv" && "max-lg:hidden",
+            "min-h-0 flex-1 space-y-4 overflow-y-auto max-lg:overflow-visible",
+            tab !== "interview" && "hidden",
           )}
         >
-          <Facts row={row} />
-          <Cv row={row} inline={wide} />
-        </div>
-
-        <section
-          className={cn(
-            "lg:border-border flex min-h-0 min-w-0 flex-col lg:rounded-2xl lg:border lg:p-4",
-            tab === "cv" && "max-lg:hidden",
-          )}
-        >
-          <Tabs
-            value={shown}
-            onValueChange={setTab}
-            className="mb-3 block max-lg:hidden"
-          >
-            <TabsList className="w-full">
-              <TabsTrigger value="emails">Emails</TabsTrigger>
-              <TabsTrigger value="interview">Interview</TabsTrigger>
-            </TabsList>
-          </Tabs>
-          <MailThread
+          <InterviewSide
             key={row.id}
-            row={row}
             campaign={campaign}
-            scheduling={scheduling}
+            row={row}
             canEdit={canEdit}
-            className={cn("flex-1", shown === "interview" && "hidden")}
+            scheduling={scheduling}
           />
-          <div
-            className={cn(
-              "min-h-0 flex-1 space-y-4 overflow-y-auto max-lg:overflow-visible",
-              shown !== "interview" && "hidden",
-            )}
-          >
-            <InterviewSide
-              key={row.id}
-              campaign={campaign}
-              row={row}
-              canEdit={canEdit}
-              scheduling={scheduling}
-            />
-          </div>
-        </section>
-      </div>
+        </div>
+      </section>
     </div>
   );
 }
@@ -214,7 +180,7 @@ function Step({
   return to ? (
     <Button asChild variant="ghost" size="icon-lg">
       <Link
-        href={`${base}/${to}${tab === "cv" ? "" : `?tab=${tab}`}`}
+        href={`${base}/${to}${tab === "emails" ? "" : `?tab=${tab}`}`}
         aria-label={`${label} candidate`}
       >
         {children}
@@ -234,151 +200,153 @@ function Step({
 }
 
 const FACT =
-  "text-foreground inline-flex min-w-0 max-w-full items-center gap-1.5 [&>svg]:text-muted-foreground [&>svg]:size-4 [&>svg]:shrink-0";
+  "inline-flex min-w-0 max-w-full items-center gap-1.5 [&>svg]:size-3.5 [&>svg]:shrink-0";
+const FACT_LINK = cn(
+  FACT,
+  "hover:text-foreground underline-offset-4 hover:underline",
+);
 
 function Facts({ row }: { row: ApplicationRow }) {
   const web = /^https?:\/\//i.test(row.link);
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap gap-x-5 gap-y-1.5 text-[14px] leading-6">
-        <a
-          href={`mailto:${row.email}`}
-          className={cn(FACT, "underline-offset-4 hover:underline")}
-        >
-          <Mail />
-          <span className="truncate">{row.email}</span>
-        </a>
-        <a
-          href={`tel:${row.phone.replace(/[^\d+]/g, "")}`}
-          className={cn(FACT, "underline-offset-4 hover:underline")}
-        >
-          <Phone />
-          {row.phone}
-        </a>
-        {row.city ? (
-          <span className={FACT}>
-            <MapPin />
-            {row.city}
-          </span>
-        ) : null}
-        {row.link ? (
-          web ? (
-            <a
-              href={row.link}
-              target="_blank"
-              rel="noopener noreferrer nofollow"
-              className={cn(FACT, "underline-offset-4 hover:underline")}
-            >
-              <Globe />
-              <span className="truncate">
-                {row.link.replace(/^https?:\/\/(www\.)?|\/$/gi, "")}
-              </span>
-            </a>
-          ) : (
-            <span className={FACT}>
-              <Globe />
-              <span className="truncate">{row.link}</span>
-            </span>
-          )
-        ) : null}
-      </div>
-
-      <Answers
-        items={[
-          ...row.answers,
-          ...(row.note ? [{ question: "Note", answer: row.note }] : []),
-        ]}
-      />
-    </div>
-  );
-}
-
-// Folded to the start of the first answer, so the CV stays in view.
-function Answers({ items }: { items: ApplyAnswer[] }) {
-  const [open, setOpen] = useState(false);
-  if (!items.length) return null;
-  const [{ answer }] = items;
-  const folds =
-    items.length > 1 || answer.length > 220 || answer.split("\n").length > 3;
-  return (
-    <div className="text-[14px] leading-6">
-      <dl
-        className={cn(
-          "space-y-3",
-          open && "lg:max-h-[40dvh] lg:overflow-y-auto",
-        )}
-      >
-        {(open ? items : items.slice(0, 1)).map((item, index) => (
-          <div key={index}>
-            <dt className="text-muted-foreground text-[13px] leading-5">
-              {item.question}
-            </dt>
-            <dd
-              className={cn(
-                "break-words whitespace-pre-wrap",
-                !open && "line-clamp-3",
-              )}
-            >
-              {item.answer}
-            </dd>
-          </div>
-        ))}
-      </dl>
-      {folds ? (
-        <button
-          type="button"
-          onClick={() => setOpen((was) => !was)}
-          className="text-muted-foreground hover:text-foreground mt-1 text-[13px] underline-offset-4 hover:underline"
-        >
-          {open
-            ? "Show less"
-            : items.length > 1
-              ? `Show all ${items.length} answers`
-              : "Show all"}
-        </button>
+    <div className="text-muted-foreground mt-1 flex flex-wrap gap-x-4 gap-y-1 text-[13px] leading-5">
+      <a href={`mailto:${row.email}`} className={FACT_LINK}>
+        <Mail />
+        <span className="truncate">{row.email}</span>
+      </a>
+      <a href={`tel:${row.phone.replace(/[^\d+]/g, "")}`} className={FACT_LINK}>
+        <Phone />
+        {row.phone}
+      </a>
+      {row.city ? (
+        <span className={FACT}>
+          <MapPin />
+          {row.city}
+        </span>
       ) : null}
-    </div>
-  );
-}
-
-// The CV itself. A phone cannot show a PDF inside a page and no browser can
-// show a Word file, so those get a button.
-function Cv({ row, inline }: { row: ApplicationRow; inline: boolean }) {
-  const href = `/api/hiring/cv?id=${row.id}`;
-  const pdf = row.cvType === "pdf";
-  return (
-    <div className="border-border flex min-h-0 flex-col overflow-hidden rounded-2xl border lg:flex-1">
-      <div className="bg-muted flex items-center justify-between gap-3 px-4 py-2.5">
-        <p className="flex min-w-0 items-center gap-2 text-[14px] leading-5">
-          <FileText className="text-muted-foreground size-4 shrink-0" />
-          <span className="truncate">{row.cvName}</span>
-          <span className="text-muted-foreground shrink-0 text-[13px] max-sm:hidden">
-            {fileSize(row.cvSize)}
-          </span>
-        </p>
-        <Button asChild variant="outline" size="lg" className="shrink-0">
-          <a href={href} target="_blank" rel="noopener noreferrer">
-            {pdf ? <ExternalLink data-icon="inline-start" /> : null}
-            {pdf ? "Open" : "Download"}
+      {row.link ? (
+        web ? (
+          <a
+            href={row.link}
+            target="_blank"
+            rel="noopener noreferrer nofollow"
+            className={FACT_LINK}
+          >
+            <Globe />
+            <span className="truncate">
+              {row.link.replace(/^https?:\/\/(www\.)?|\/$/gi, "")}
+            </span>
           </a>
-        </Button>
-      </div>
-      {inline ? (
-        pdf ? (
-          <iframe
-            key={row.id}
-            src={`${href}#toolbar=0&navpanes=0&view=FitH`}
-            title={`${row.fullName}'s CV`}
-            className="min-h-0 w-full flex-1 bg-white"
-          />
         ) : (
-          <p className="text-muted-foreground flex flex-1 items-center justify-center px-6 text-center text-[14px] leading-6">
-            This CV is a Word file, which a browser cannot show. Download it to
-            read it.
-          </p>
+          <span className={FACT}>
+            <Globe />
+            <span className="truncate">{row.link}</span>
+          </span>
         )
       ) : null}
+      <span>
+        {row.addedByName
+          ? `Added by ${row.addedByName}, ${day(row.createdAt)}`
+          : `Applied ${day(row.createdAt)}`}
+      </span>
     </div>
+  );
+}
+
+// Their answers and the CV, on top of the page.
+function CvButton({ row }: { row: ApplicationRow }) {
+  const [open, setOpen] = useState(false);
+  const wide = useWide();
+  const answers: ApplyAnswer[] = [
+    ...row.answers,
+    ...(row.note ? [{ question: "Note", answer: row.note }] : []),
+  ];
+  const href = `/api/hiring/cv?id=${row.id}`;
+  const pdf = row.cvType === "pdf";
+  const shown = pdf && wide;
+  return (
+    <>
+      <Button
+        type="button"
+        variant="outline"
+        size="lg"
+        onClick={() => setOpen(true)}
+      >
+        <FileText data-icon="inline-start" />
+        {answers.length ? "CV and answers" : "CV"}
+      </Button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent
+          aria-describedby={undefined}
+          // The PDF frame would take the focus, and with it the Escape key.
+          onOpenAutoFocus={(event) => {
+            event.preventDefault();
+            (event.currentTarget as HTMLElement).focus();
+          }}
+          className={cn(
+            "flex max-h-[calc(100dvh-2rem)] flex-col gap-4 rounded-2xl p-5",
+            shown ? "h-[calc(100dvh-3rem)]" : "overflow-y-auto sm:max-w-lg",
+            shown && (answers.length ? "sm:max-w-6xl" : "sm:max-w-4xl"),
+          )}
+        >
+          <DialogTitle className="truncate pr-8 text-lg leading-snug font-semibold tracking-[-0.015em]">
+            {row.fullName}
+          </DialogTitle>
+          <div
+            className={cn(
+              "flex min-h-0 flex-1 flex-col gap-5",
+              shown &&
+                answers.length &&
+                "lg:grid lg:grid-cols-[minmax(0,1fr)_20rem]",
+            )}
+          >
+            <div className="flex min-h-0 flex-1 flex-col gap-3">
+              <div className="flex items-center justify-between gap-3">
+                <p className="flex min-w-0 items-center gap-2 text-[14px] leading-5">
+                  <FileText className="text-muted-foreground size-4 shrink-0" />
+                  <span className="truncate">{row.cvName}</span>
+                  <span className="text-muted-foreground shrink-0 text-[13px]">
+                    {fileSize(row.cvSize)}
+                  </span>
+                </p>
+                <Button
+                  asChild
+                  variant="outline"
+                  size="lg"
+                  className="shrink-0"
+                >
+                  <a href={href} target="_blank" rel="noopener noreferrer">
+                    {pdf ? <ExternalLink data-icon="inline-start" /> : null}
+                    {pdf ? "Open in a tab" : "Download"}
+                  </a>
+                </Button>
+              </div>
+              {shown ? (
+                <iframe
+                  src={`${href}#toolbar=0&navpanes=0&view=FitH`}
+                  title={`${row.fullName}'s CV`}
+                  className="min-h-0 w-full flex-1 rounded-xl bg-white"
+                />
+              ) : null}
+            </div>
+            {answers.length ? (
+              <dl className="space-y-4 text-[14px] leading-6 lg:overflow-y-auto">
+                {answers.map((item, index) => (
+                  <div key={index}>
+                    <dt className="text-muted-foreground text-[13px] leading-5">
+                      {item.question}
+                    </dt>
+                    <dd className="break-words whitespace-pre-wrap">
+                      {item.answer}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            ) : null}
+          </div>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
 

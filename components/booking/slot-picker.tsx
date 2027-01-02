@@ -37,7 +37,8 @@ export function SlotPicker({
 }: {
   slots: string[];
   timezone: string;
-  onTimezone: (timezone: string) => void;
+  // Left out when everyone is in the same place.
+  onTimezone?: (timezone: string) => void;
   value: string | null;
   onChange: (slot: string | null) => void;
 }) {
@@ -123,18 +124,23 @@ export function SlotPicker({
       </div>
 
       <div className="flex min-w-0 flex-col">
-        <TimezonePicker
-          value={timezone}
-          onChange={(zone) => {
-            onTimezone(zone);
-            setPicked(null);
-            setMonth(null);
-          }}
-          className="w-full"
-        />
+        {onTimezone ? (
+          <TimezonePicker
+            value={timezone}
+            onChange={(zone) => {
+              onTimezone(zone);
+              setPicked(null);
+              setMonth(null);
+            }}
+            className="mb-5 w-full"
+          />
+        ) : null}
         <p
           aria-live="polite"
-          className="text-ink mt-5 text-[14px] font-semibold tracking-[-0.01em]"
+          className={cn(
+            "text-ink text-[14px] font-semibold tracking-[-0.01em]",
+            !onTimezone && "md:flex md:h-10 md:items-center",
+          )}
         >
           {formatDateKey(day)}
         </p>

@@ -368,7 +368,7 @@ export function answerScore(value: unknown) {
 export type InterviewInput = {
   heldOn: string;
   score: number;
-  verdict: Verdict;
+  verdict: Verdict | null;
   notes: string;
   videoLink: string;
   transcript: string;
@@ -378,16 +378,18 @@ export type InterviewInput = {
 export function parseInterview(
   raw: Partial<InterviewInput>,
 ): { ok: true; value: InterviewInput } | { ok: false; message: string } {
-  const heldOn = typeof raw.heldOn === "string" ? raw.heldOn : "";
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(heldOn) || Number.isNaN(Date.parse(heldOn)))
-    return { ok: false, message: "Pick the day of the interview." };
+  const asked = typeof raw.heldOn === "string" ? raw.heldOn : "";
+  const heldOn =
+    DATE.test(asked) && !Number.isNaN(Date.parse(asked))
+      ? asked
+      : new Date().toISOString().slice(0, 10);
+  // The only thing that has to be there.
   const score = Number(raw.score);
   if (!Number.isInteger(score) || score < 1 || score > 10)
-    return { ok: false, message: "Give a score from 1 to 10." };
-  if (!isVerdict(raw.verdict))
-    return { ok: false, message: "Pick Hire, Maybe or No." };
+    return { ok: false, message: "Give an overall score first." };
 
-  let videoLink = line(raw.videoLink, 1000);
+  const typedLink = line(raw.videoLink, 1000);
+  let videoLink = typedLink;
   if (videoLink && !/^https?:\/\//i.test(videoLink))
     videoLink = `https://${videoLink}`;
   if (videoLink) {
@@ -396,7 +398,7 @@ export function parseInterview(
       if (!url.hostname.includes(".") || url.username || url.password)
         throw new Error("bad");
     } catch {
-      return { ok: false, message: "That video link does not look right." };
+      videoLink = "";
     }
   }
 
@@ -416,8 +418,14 @@ export function parseInterview(
     value: {
       heldOn,
       score,
-      verdict: raw.verdict,
-      notes: block(raw.notes, 10000),
+      verdict: isVerdict(raw.verdict) ? raw.verdict : null,
+      // Something that is not a link is kept with the notes, not refused.
+      notes: block(
+        typedLink && !videoLink
+          ? `${raw.notes ?? ""}\nRecording: ${typedLink}`
+          : raw.notes,
+        10000,
+      ),
       videoLink,
       transcript: block(raw.transcript, 200000),
       answers,

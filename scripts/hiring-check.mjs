@@ -12,6 +12,7 @@ import {
   parseCampaign,
   parseHours,
   parseEmails,
+  parseInterview,
 } from "../lib/hiring/fields.ts";
 import { splitQuote } from "../lib/hiring/quote.ts";
 
@@ -460,6 +461,53 @@ const applicant = await value(
   "insert into public.app_hiring_applications (campaign_id, full_name, email, phone, cv_path, cv_name, cv_size, cv_type) values ($1, 'Sana', 'sana@check.test', '+923001234567', 'a/b.pdf', 'b.pdf', 10, 'pdf') returning id",
   [EDITOR],
 );
+
+console.log("\n4c. Scoring an interview");
+check("no score is refused", parseInterview({ notes: "Good" }), {
+  ok: false,
+  message: "Give an overall score first.",
+});
+const scored = parseInterview({ score: 8 });
+check(
+  "the score alone is enough",
+  [scored.ok, scored.value.verdict, scored.value.notes, scored.value.videoLink],
+  [true, null, "", ""],
+);
+check(
+  "the day is filled in",
+  /^\d{4}-\d{2}-\d{2}$/.test(scored.value.heldOn),
+  true,
+);
+const odd = parseInterview({
+  score: 8,
+  notes: "Calm",
+  videoLink: "on my phone",
+});
+check(
+  "a recording that is not a link goes to the notes",
+  [odd.value.videoLink, odd.value.notes],
+  ["", "Calm\nRecording: on my phone"],
+);
+check(
+  "a link without https is completed",
+  parseInterview({ score: 8, videoLink: "kutshot.com/a" }).value.videoLink,
+  "https://kutshot.com/a",
+);
+const keepScore = (who, score) =>
+  as(
+    who,
+    "insert into public.app_hiring_interviews (application_id, score, verdict) values ($1, $2, null) returning score, verdict",
+    [applicant, score],
+  );
+check("the database takes a score alone", await keepScore(INTERVIEWER, 8), [
+  { score: 8, verdict: null },
+]);
+check(
+  "a viewer still cannot score",
+  await keepScore(VIEWER, 3),
+  "refused 42501",
+);
+
 const invite = (extra = {}) =>
   server("select public.app_hiring_booking_create($1)", [
     JSON.stringify({

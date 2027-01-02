@@ -154,7 +154,7 @@ export type InterviewRow = {
   mine: boolean;
   heldOn: string;
   score: number;
-  verdict: Verdict;
+  verdict: Verdict | null;
   notes: string;
   videoLink: string;
   transcript: string;
@@ -398,7 +398,7 @@ export async function getCampaign(
         row.interviewer_client_id === scope.personId,
       heldOn: row.held_on,
       score: row.score,
-      verdict: row.verdict as Verdict,
+      verdict: row.verdict as Verdict | null,
       notes: row.notes,
       videoLink: row.video_link,
       transcript: row.transcript,

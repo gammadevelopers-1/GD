@@ -154,7 +154,7 @@ function MailBubble({
     <li className={cn("flex", out ? "justify-end" : "justify-start")}>
       <div
         className={cn(
-          "max-w-[92%] rounded-2xl px-4 py-3 sm:max-w-[85%]",
+          "max-w-[92%] rounded-2xl px-4 py-3 sm:max-w-[min(85%,42rem)]",
           out ? "bg-good-soft" : "bg-muted",
         )}
       >
