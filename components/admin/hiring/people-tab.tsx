@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { UserPlus, X } from "lucide-react";
+import { UserPlus, Users, X } from "lucide-react";
 import { toast } from "sonner";
 
 import {
@@ -18,12 +18,21 @@ import {
   FormField,
   Pills,
 } from "@/components/admin/sales/controls";
+import { Blank, ToneBadge } from "@/components/admin/sales/parts";
 import { FormEnd } from "@/components/admin/sales/person-form";
 import { useSave } from "@/components/admin/sales/use-save";
+import { initials } from "@/components/admin/work/face";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import type { AccessRow, CampaignRow, HiringPerson } from "@/data/hiring";
+import type {
+  AccessRow,
+  CampaignRow,
+  HiringPerson,
+  Interviewer,
+} from "@/data/hiring";
+import { hoursText } from "@/lib/hiring/fields";
 
 export type People = {
   access: AccessRow[];
@@ -39,41 +48,59 @@ const LEVELS = [
 export function PeopleTab({
   campaignId,
   people: { access, team, campaigns },
+  interviewers,
 }: {
   campaignId: string;
   people: People;
+  interviewers: Interviewer[];
 }) {
   const [adding, setAdding] = useState(false);
   const free = team.filter(
     (person) =>
       !access.some((row) => row.kind === "team" && row.personId === person.id),
   );
-  return (
-    <div className="max-w-3xl">
-      <div className="mb-3 flex items-start justify-between gap-4">
-        <p className="text-muted-foreground text-[14px] leading-6">
-          {access.length
-            ? "They see this campaign only."
-            : "Add someone to interview or to look at the applicants. They see this campaign only."}
-        </p>
-        <Button
-          type="button"
-          size="lg"
-          className="shrink-0"
-          onClick={() => setAdding(true)}
-        >
-          <UserPlus data-icon="inline-start" />
-          Add person
-        </Button>
-      </div>
+  const add = (
+    <Button
+      type="button"
+      size="lg"
+      className="shrink-0"
+      onClick={() => setAdding(true)}
+    >
+      <UserPlus data-icon="inline-start" />
+      Add person
+    </Button>
+  );
 
+  return (
+    <div>
       {access.length ? (
-        <ul className="bg-muted divide-border divide-y rounded-2xl px-4 sm:px-5">
-          {access.map((row) => (
-            <PersonRow key={row.id} row={row} />
-          ))}
-        </ul>
-      ) : null}
+        <>
+          <div className="mb-3 flex items-center justify-between gap-4">
+            <h2 className="text-[15px] leading-6 font-medium">
+              Who can see this campaign
+            </h2>
+            {add}
+          </div>
+          <ul className="@container space-y-1.5">
+            {access.map((row) => (
+              <PersonRow
+                key={row.id}
+                row={row}
+                interviewer={interviewers.find(
+                  (item) => item.id === row.personId,
+                )}
+              />
+            ))}
+          </ul>
+        </>
+      ) : (
+        <Blank
+          icon={Users}
+          title="Nobody added yet"
+          text="Add someone to interview or to look at the applicants. They see this campaign only."
+          action={add}
+        />
+      )}
 
       <FormDialog
         open={adding}
@@ -93,48 +120,82 @@ export function PeopleTab({
   );
 }
 
-function PersonRow({ row }: { row: AccessRow }) {
+function PersonRow({
+  row,
+  interviewer,
+}: {
+  row: AccessRow;
+  interviewer: Interviewer | undefined;
+}) {
   const { pending, save } = useSave();
+  const missing = !row.signedIn
+    ? "Has not joined yet"
+    : !row.canChange
+      ? ""
+      : !interviewer?.calendarEmail
+        ? "No calendar yet"
+        : !interviewer.hours
+          ? "No hours yet"
+          : "";
+  const hours = row.canChange && !missing ? interviewer?.hours : null;
   return (
-    <li className="grid grid-cols-[minmax(0,1fr)_8.5rem_auto] items-center gap-x-2 py-3 sm:gap-x-3">
+    <li className="bg-muted grid grid-cols-[2.25rem_minmax(0,1fr)_2rem] items-center gap-x-3 gap-y-2.5 rounded-2xl px-4 py-3 @3xl:grid-cols-[2.25rem_minmax(0,1fr)_minmax(0,1fr)_9rem_2rem] @3xl:px-5">
+      <Avatar className="size-9 after:hidden">
+        <AvatarFallback className="bg-background text-foreground text-[13px] font-medium">
+          {initials(row.fullName)}
+        </AvatarFallback>
+      </Avatar>
       <div className="min-w-0">
-        <p className="truncate text-[14px] leading-5 font-medium">
+        <p className="truncate text-[15px] leading-6 font-medium">
           {row.fullName}
         </p>
         <p className="text-muted-foreground truncate text-[13px] leading-[18px]">
-          {row.signedIn ? row.email : "Has not set a password yet"}
+          {row.email}
         </p>
       </div>
-      <Choose
-        label={`What ${row.fullName} can do`}
-        value={row.canChange ? "write" : "read"}
-        disabled={pending}
-        onChange={(level) =>
-          save(() => setHiringAccessLevel(row.id, level === "write"), {
-            notice: "Saved",
-            loud: true,
-          })
-        }
-        options={LEVELS}
-      />
-      <ConfirmButton
-        variant="ghost"
-        size="icon"
-        className="text-muted-foreground"
-        aria-label={`Remove ${row.fullName}`}
-        question={`Remove ${row.fullName}?`}
-        note="They stop seeing this campaign straight away. Other campaigns they were given stay."
-        confirm="Remove"
-        pending={pending}
-        onConfirm={() =>
-          save(() => removeHiringAccess(row.id), {
-            notice: "Removed",
-            loud: true,
-          })
-        }
-      >
-        <X />
-      </ConfirmButton>
+      <div className="min-w-0 empty:hidden @max-3xl:col-span-2 @max-3xl:col-start-2 @max-3xl:row-start-2 @3xl:empty:block">
+        {missing ? (
+          <ToneBadge tone="warning">{missing}</ToneBadge>
+        ) : hours ? (
+          <p className="text-muted-foreground text-[13px] leading-5">
+            {hoursText(hours.week)}, {hours.minutes} min each
+          </p>
+        ) : null}
+      </div>
+      <div className="@max-3xl:col-span-2 @max-3xl:col-start-2 @max-3xl:row-start-3">
+        <Choose
+          label={`What ${row.fullName} can do`}
+          value={row.canChange ? "write" : "read"}
+          disabled={pending}
+          onChange={(level) =>
+            save(() => setHiringAccessLevel(row.id, level === "write"), {
+              notice: "Saved",
+              loud: true,
+            })
+          }
+          options={LEVELS}
+        />
+      </div>
+      <div className="@max-3xl:col-start-3 @max-3xl:row-start-1">
+        <ConfirmButton
+          variant="ghost"
+          size="icon"
+          className="text-muted-foreground"
+          aria-label={`Remove ${row.fullName}`}
+          question={`Remove ${row.fullName}?`}
+          note="They stop seeing this campaign straight away. Other campaigns they were given stay."
+          confirm="Remove"
+          pending={pending}
+          onConfirm={() =>
+            save(() => removeHiringAccess(row.id), {
+              notice: "Removed",
+              loud: true,
+            })
+          }
+        >
+          <X />
+        </ConfirmButton>
+      </div>
     </li>
   );
 }

@@ -142,7 +142,11 @@ export function CampaignScreen({
       ) : shown === "guide" ? (
         <GuideTab campaign={campaign} canEdit={canEdit} />
       ) : people ? (
-        <PeopleTab campaignId={campaign.id} people={people} />
+        <PeopleTab
+          campaignId={campaign.id}
+          people={people}
+          interviewers={scheduling.interviewers}
+        />
       ) : null}
 
       <InviteDialog
