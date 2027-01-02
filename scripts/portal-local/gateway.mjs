@@ -3,6 +3,7 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
 import { randomBytes } from "node:crypto";
@@ -240,7 +241,32 @@ export function startGateway({ port, restPort, folder, realEmail = null }) {
       };
     }
 
+    const listed = /^\/object\/list\/([^/]+)$/.exec(path);
+    if (listed) {
+      if (!isServer(request)) return { status: 403, json: {} };
+      const { prefix } = JSON.parse(raw.toString("utf8"));
+      const folder = `${files}/${listed[1]}/${prefix}`;
+      const names = existsSync(folder) ? readdirSync(folder) : [];
+      return {
+        json: names
+          .filter((name) => !name.endsWith(".type"))
+          .map((name) => ({
+            name,
+            created_at: statSync(`${folder}/${name}`).mtime.toISOString(),
+          })),
+      };
+    }
+
     const object = /^\/object\/([^/]+)(?:\/(.+))?$/.exec(path);
+    if (object?.[2] && request.method === "GET") {
+      const file = `${files}/${object[1]}/${object[2]}`;
+      if (!isServer(request) || !existsSync(file))
+        return { status: 404, json: { message: "Not found" } };
+      return {
+        bytes: readFileSync(file),
+        type: readFileSync(`${file}.type`, "utf8"),
+      };
+    }
     if (object && request.method === "DELETE") {
       const { prefixes } = JSON.parse(raw.toString("utf8"));
       const gone = await dev(
@@ -313,7 +339,11 @@ export function startGateway({ port, restPort, folder, realEmail = null }) {
         method: request.method,
         path: path.slice(7),
         query: searchParams,
-        body: form && raw.length ? JSON.parse(raw.toString("utf8")) : {},
+        body:
+          form && raw.length
+            ? JSON.parse(raw.toString("utf8"))
+            : { form: raw.toString("utf8") },
+        token: request.headers.authorization ?? "",
       });
     }
     if (path === "/emails") {

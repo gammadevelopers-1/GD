@@ -62,6 +62,8 @@ export function readJwt(token) {
   return claims.exp * 1000 > Date.now() ? claims : null;
 }
 
+const GHULAM = "55bc86b6-6a7e-4a42-9b33-e7bd7e37f8e4";
+
 export async function openPortalDb(dataDir) {
   const db = await PGlite.create({ dataDir, extensions: { pgcrypto } });
   const { rows } = await db.query("select to_regnamespace('dev') as found");
@@ -71,6 +73,18 @@ export async function openPortalDb(dataDir) {
       readFileSync(new URL("bootstrap.sql", import.meta.url), "utf8"),
     );
 
+  // Live has pg_cron for timed jobs. Here they are only written down, never run.
+  await db.exec(`
+    create schema if not exists cron;
+    create table if not exists cron.job (jobname text primary key, schedule text, command text);
+    create or replace function cron.schedule(a text, b text, c text) returns bigint language sql as
+      $$ insert into cron.job values (a, b, c)
+         on conflict (jobname) do update set schedule = b, command = c returning 1::bigint $$;
+    create or replace function cron.unschedule(a text) returns boolean language sql as
+      $$ delete from cron.job where jobname = a returning true $$;
+    revoke all on schema cron from public;
+  `);
+
   const done = new Set(
     (await db.query("select name from dev.applied")).rows.map(
       (row) => row.name,
@@ -78,8 +92,18 @@ export async function openPortalDb(dataDir) {
   );
   for (const file of readdirSync(MIGRATIONS).sort()) {
     if (!file.endsWith(".sql") || done.has(file)) continue;
+    // This one names Ghulam's live account, which is not here.
+    const needsGhulam = file.startsWith("202701010005");
     try {
+      if (needsGhulam)
+        await db.query(
+          "insert into auth.users (id, email) values ($1, 'live@gamma.test')",
+          [GHULAM],
+        );
       await db.exec(readFileSync(new URL(file, MIGRATIONS), "utf8"));
+      if (needsGhulam)
+        for (const table of ["public.app_profiles", "auth.users"])
+          await db.query(`delete from ${table} where id = $1`, [GHULAM]);
       await db.query("insert into dev.applied (name) values ($1)", [file]);
     } catch (error) {
       throw new Error(`${file}: ${error.message}`, { cause: error });

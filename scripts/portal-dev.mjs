@@ -116,6 +116,14 @@ if (fresh) {
   }
 }
 
+// Ghulam Demo gets the hiring alerts and reads the activity log, like live.
+await db.exec(`
+  insert into private.hiring_watchers (profile_id)
+  select id from public.app_profiles where id = '${ACCOUNTS[0][0]}' on conflict do nothing;
+  insert into private.log_readers (profile_id)
+  select id from public.app_profiles where id = '${ACCOUNTS[0][0]}' on conflict do nothing;
+`);
+
 const rest = await serveRest(db, {
   folder: FOLDER,
   databasePort: PORT + 1,

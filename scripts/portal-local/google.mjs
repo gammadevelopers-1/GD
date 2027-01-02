@@ -1,5 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+
+const HOST = "host.calendar@gamma.test";
+const CAREERS = "careers@gammadevelopers.com";
 
 const escape = (value) =>
   String(value ?? "")
@@ -51,32 +55,47 @@ export function fakeGoogle(file, port = 54329) {
     : exampleEvents();
   const save = () => writeFileSync(file, JSON.stringify(events, null, 2));
   save();
+  const gmail = fakeGmail(join(dirname(file), "gmail.json"));
 
-  return function handle({ method, path, query, body }) {
+  return function handle({ method, path, query, body, token = "" }) {
+    // Each account has its own calendar. Older sign ins have no address.
+    const account = token.split(":")[1] || HOST;
+    const mine = (event) => (event.owner ?? HOST) === account;
     if (path === "/o/oauth2/v2/auth") {
-      const back = new URL(query.get("redirect_uri"));
-      back.searchParams.set("state", query.get("state") ?? "");
-      back.searchParams.set("code", "local-code");
+      const mail = (query.get("scope") ?? "").includes("gmail");
+      const buttons = (
+        mail ? [CAREERS] : [HOST, "waheed.calendar@gamma.test"]
+      ).map((email, index) => {
+        const back = new URL(query.get("redirect_uri"));
+        back.searchParams.set("state", query.get("state") ?? "");
+        back.searchParams.set("code", `local-code:${email}`);
+        return `<p><a class="button" href="${escape(back.href)}">Allow${index || mail ? ` as ${email}` : ""}</a></p>`;
+      });
       return {
         html: page(
           "Pretend Google sign in",
-          `<p>On the live site this is the real Google page, and Ghulam picks the Gmail account there.</p><p><a class="button" href="${escape(back.href)}">Allow</a></p>`,
+          `<p>On the live site this is the real Google page, and the person picks their own account there.</p>${buttons.join("")}`,
         ),
       };
     }
     if (path === "/token") {
-      const claims = Buffer.from(
-        JSON.stringify({ email: "host.calendar@gamma.test" }),
-      ).toString("base64url");
+      const form = new URLSearchParams(body.form ?? "");
+      const given = form.get("code") ?? form.get("refresh_token") ?? "";
+      const email = given.split(":")[1] || HOST;
+      const claims = Buffer.from(JSON.stringify({ email })).toString(
+        "base64url",
+      );
       return {
         json: {
-          access_token: "local-access",
-          refresh_token: "local-refresh",
+          access_token: `local-access:${email}`,
+          refresh_token: `local-refresh:${email}`,
           expires_in: 3600,
           id_token: `x.${claims}.x`,
         },
       };
     }
+    if (path.startsWith("/gmail") || path.startsWith("/mail"))
+      return gmail({ method, path, query, body });
     if (path === "/revoke") return { json: {} };
     if (path === "" || path === "/") {
       const rows = events
@@ -99,6 +118,7 @@ export function fakeGoogle(file, port = 54329) {
       const busy = events
         .filter(
           (event) =>
+            mine(event) &&
             event.status !== "cancelled" &&
             at(event.start) < to &&
             at(event.end) > from,
@@ -122,6 +142,7 @@ export function fakeGoogle(file, port = 54329) {
       const items = events
         .filter(
           (event) =>
+            mine(event) &&
             event.status !== "cancelled" &&
             at(event.start) < to &&
             at(event.end) > from,
@@ -140,6 +161,7 @@ export function fakeGoogle(file, port = 54329) {
         return { status: 409, json: { error: { message: "Already exists" } } };
       const event = {
         ...body,
+        owner: account,
         id: body.id ?? randomUUID().replaceAll("-", ""),
         status: "confirmed",
         htmlLink: `http://localhost:${port}/google`,
@@ -156,5 +178,127 @@ export function fakeGoogle(file, port = 54329) {
     return method === "DELETE"
       ? { status: 204 }
       : { json: { organizer: { self: true }, ...found } };
+  };
+}
+
+// The careers mailbox. /google/mail shows it, with a box to answer as the
+// candidate, so a whole conversation can be tried on this laptop.
+function fakeGmail(file) {
+  let mails = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : [];
+  const keep = (mail) => {
+    const id = randomUUID().replaceAll("-", "").slice(0, 16);
+    const made = {
+      id,
+      threadId: id,
+      messageId: `<${id}@mail.test>`,
+      at: Date.now(),
+      number: mails.length + 1,
+      ...mail,
+    };
+    mails.push(made);
+    writeFileSync(file, JSON.stringify(mails, null, 2));
+    return made;
+  };
+  const show = (mail) => ({
+    id: mail.id,
+    threadId: mail.threadId,
+    labelIds: mail.sent ? ["SENT"] : ["INBOX"],
+    snippet: mail.text.slice(0, 100),
+    internalDate: String(mail.at),
+    payload: {
+      mimeType: "text/plain",
+      headers: [
+        { name: "From", value: mail.from },
+        { name: "To", value: mail.to },
+        { name: "Subject", value: mail.subject },
+        { name: "Message-ID", value: mail.messageId },
+      ],
+      body: { data: Buffer.from(mail.text).toString("base64url") },
+    },
+  });
+
+  return ({ method, path, query, body }) => {
+    if (path === "/mail/answer") {
+      const last = mails
+        .filter((mail) => mail.threadId === query.get("thread"))
+        .at(-1);
+      if (!last) return { status: 404, json: { error: { message: "Gone" } } };
+      keep({
+        threadId: last.threadId,
+        from: last.sent ? last.to : last.from,
+        to: CAREERS,
+        subject: last.subject.replace(/^(re: )?/i, "Re: "),
+        text: query.get("text") || "Thank you.",
+      });
+    }
+    if (path.startsWith("/mail")) {
+      const threads = Map.groupBy(mails, (mail) => mail.threadId);
+      const rows = [...threads]
+        .reverse()
+        .map(
+          ([thread, list]) =>
+            `<li><b>${escape(list[0].subject)}</b>${list
+              .map(
+                (mail) =>
+                  `<pre>${escape(mail.from)}\n${escape(mail.text)}</pre>`,
+              )
+              .join(
+                "",
+              )}<form action="/google/mail/answer"><input type="hidden" name="thread" value="${thread}"><input name="text" size="50" placeholder="Answer as the candidate"> <button>Send</button></form></li>`,
+        );
+      return {
+        html: page("Pretend careers mailbox", `<ul>${rows.join("")}</ul>`),
+      };
+    }
+
+    const route = path.replace("/gmail/v1/users/me", "");
+    if (route === "/profile")
+      return {
+        json: { emailAddress: CAREERS, historyId: String(mails.length + 1) },
+      };
+    if (route === "/messages/send" && method === "POST") {
+      if (
+        body.threadId &&
+        !mails.some((mail) => mail.threadId === body.threadId)
+      )
+        return {
+          status: 400,
+          json: { error: { message: "Invalid thread_id value" } },
+        };
+      const raw = Buffer.from(body.raw, "base64url").toString("utf8");
+      const [head, text] = raw.split("\r\n\r\n");
+      const header = (name) =>
+        new RegExp(`^${name}: (.*)$`, "m").exec(head)?.[1].trim() ?? "";
+      const made = keep({
+        sent: true,
+        from: header("From"),
+        to: header("To"),
+        subject: header("Subject"),
+        text: Buffer.from(text, "base64").toString("utf8"),
+        ...(body.threadId ? { threadId: body.threadId } : null),
+      });
+      return { json: { id: made.id, threadId: made.threadId } };
+    }
+    if (route === "/messages")
+      return {
+        json: { messages: mails.map(({ id, threadId }) => ({ id, threadId })) },
+      };
+    if (route === "/history") {
+      const from = Number(query.get("startHistoryId"));
+      return {
+        json: {
+          historyId: String(mails.length + 1),
+          history: mails
+            .filter((mail) => mail.number >= from)
+            .map(({ id, threadId }) => ({
+              messagesAdded: [{ message: { id, threadId } }],
+            })),
+        },
+      };
+    }
+    const found = mails.find((mail) => route === `/messages/${mail.id}`);
+    return found
+      ? { json: show(found) }
+      : { status: 404, json: { error: { message: "Gone" } } };
   };
 }
