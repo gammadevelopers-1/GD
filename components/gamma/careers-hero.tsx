@@ -1,3 +1,38 @@
+// Green light from the top right over a faint grid. Its parent needs
+// "relative isolate" and the dark ground.
+export function CareersRays() {
+  return (
+    <>
+      <span
+        aria-hidden
+        className="pointer-events-none absolute inset-0 -z-10"
+        style={{
+          background:
+            "conic-gradient(from 164deg at 108% -16%, transparent 0deg, rgba(47,232,92,0.20) 7deg, transparent 16deg, transparent 24deg, rgba(47,232,92,0.28) 31deg, transparent 40deg, transparent 49deg, rgba(47,232,92,0.14) 56deg, transparent 65deg, transparent 74deg, rgba(47,232,92,0.18) 81deg, transparent 90deg)",
+          filter: "blur(26px)",
+          maskImage:
+            "radial-gradient(125% 115% at 100% 0%, #000 0%, rgba(0,0,0,0.5) 44%, transparent 80%)",
+          WebkitMaskImage:
+            "radial-gradient(125% 115% at 100% 0%, #000 0%, rgba(0,0,0,0.5) 44%, transparent 80%)",
+        }}
+      />
+      <span
+        aria-hidden
+        className="pointer-events-none absolute inset-0 -z-10 opacity-[0.55]"
+        style={{
+          backgroundImage:
+            "linear-gradient(rgba(236,236,228,0.028) 1px, transparent 1px), linear-gradient(90deg, rgba(236,236,228,0.028) 1px, transparent 1px)",
+          backgroundSize: "64px 64px",
+          maskImage:
+            "radial-gradient(80% 74% at 50% 42%, #000 0%, transparent 78%)",
+          WebkitMaskImage:
+            "radial-gradient(80% 74% at 50% 42%, #000 0%, transparent 78%)",
+        }}
+      />
+    </>
+  );
+}
+
 // The careers pages: one dark screen each, drawn like the /contact and /work
 // heroes. The whole page is the #hero, so the sticky nav stays dark over it.
 export function CareersScreen({ children }: { children: React.ReactNode }) {
@@ -7,32 +42,7 @@ export function CareersScreen({ children }: { children: React.ReactNode }) {
         id="hero"
         className="bg-dark relative isolate flex min-h-[100dvh] flex-col overflow-hidden"
       >
-        <span
-          aria-hidden
-          className="pointer-events-none absolute inset-0 -z-10"
-          style={{
-            background:
-              "conic-gradient(from 164deg at 108% -16%, transparent 0deg, rgba(47,232,92,0.20) 7deg, transparent 16deg, transparent 24deg, rgba(47,232,92,0.28) 31deg, transparent 40deg, transparent 49deg, rgba(47,232,92,0.14) 56deg, transparent 65deg, transparent 74deg, rgba(47,232,92,0.18) 81deg, transparent 90deg)",
-            filter: "blur(26px)",
-            maskImage:
-              "radial-gradient(125% 115% at 100% 0%, #000 0%, rgba(0,0,0,0.5) 44%, transparent 80%)",
-            WebkitMaskImage:
-              "radial-gradient(125% 115% at 100% 0%, #000 0%, rgba(0,0,0,0.5) 44%, transparent 80%)",
-          }}
-        />
-        <span
-          aria-hidden
-          className="pointer-events-none absolute inset-0 -z-10 opacity-[0.55]"
-          style={{
-            backgroundImage:
-              "linear-gradient(rgba(236,236,228,0.028) 1px, transparent 1px), linear-gradient(90deg, rgba(236,236,228,0.028) 1px, transparent 1px)",
-            backgroundSize: "64px 64px",
-            maskImage:
-              "radial-gradient(80% 74% at 50% 42%, #000 0%, transparent 78%)",
-            WebkitMaskImage:
-              "radial-gradient(80% 74% at 50% 42%, #000 0%, transparent 78%)",
-          }}
-        />
+        <CareersRays />
 
         {/* Clears the fixed StickyNav. */}
         <div aria-hidden className="h-[72px] shrink-0" />

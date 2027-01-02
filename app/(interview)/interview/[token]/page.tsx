@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { BrandLogo } from "@/components/common/brand-logo";
+import { CareersRays } from "@/components/gamma/careers-hero";
 import { InterviewPicker } from "@/components/gamma/interview-picker";
 import { bookingByToken, openSlots } from "@/lib/hiring/booking";
 import { zoneName } from "@/lib/hiring/email";
@@ -25,8 +26,9 @@ export default async function InterviewPage({ params }: Props) {
   const open = booking.status === "cancelled" ? null : await openSlots(booking);
 
   return (
-    <main className="bg-ground flex min-h-[100dvh] flex-col items-center px-4 pt-7 pb-10 sm:px-6">
-      <BrandLogo tone="dark" priority className="h-[20px]" />
+    <main className="bg-dark relative isolate flex min-h-[100dvh] flex-col items-center overflow-clip px-4 pt-7 pb-10 sm:px-6">
+      <CareersRays />
+      <BrandLogo tone="light" priority className="h-[20px]" />
       <div className="my-auto flex w-full justify-center pt-7">
         <InterviewPicker
           token={booking.token}
