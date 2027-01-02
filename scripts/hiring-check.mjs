@@ -5,6 +5,9 @@ import {
   fillWords,
   INVITE_BODY,
   INVITE_SUBJECT,
+  missingAnswer,
+  parseAnswers,
+  parseCampaign,
   parseHours,
   parseInviteEmail,
 } from "../lib/hiring/fields.ts";
@@ -294,6 +297,153 @@ check(
     ],
   }),
   false,
+);
+
+console.log("\n8. Questions on the apply form");
+const ask = (who, where, questions) =>
+  as(
+    who,
+    "update public.app_hiring_campaigns set questions = $2 where id = $1 returning true as saved",
+    [where, questions === null ? null : JSON.stringify(questions)],
+  );
+const asked = async (slug) =>
+  (await server("select public.app_hiring_role($1)", [slug])).questions;
+let network = 0;
+const person = (email, extra) => {
+  network += 1;
+  return JSON.stringify({
+    campaign_id: DESIGNER,
+    full_name: "Sana",
+    email,
+    phone: "+92 300 1234567",
+    city: "Lahore",
+    cv_path: `q/${network}.pdf`,
+    cv_name: "b.pdf",
+    cv_size: 10,
+    cv_type: "pdf",
+    ip_hash: `network-${network}`,
+    added_by: OWNER,
+    ...extra,
+  });
+};
+const apply = (email, extra) =>
+  server("select public.app_hiring_apply($1)", [person(email, extra)]);
+const addByHand = (email, extra) =>
+  server("select public.app_hiring_add($1)", [person(email, extra)]);
+const stored = async (email) =>
+  (
+    await db.query(
+      "select answers, note from public.app_hiring_applications where email = $1",
+      [email],
+    )
+  ).rows[0];
+const ASKED = [
+  { id: "a", text: "Why you?", required: true },
+  { id: "b", text: "Notice period?", required: false },
+];
+
+check("no questions to start with", await asked("graphic-designer"), []);
+await db.query(
+  "update public.app_hiring_campaigns set question = 'Why you?' where id = $1",
+  [DESIGNER],
+);
+check(
+  "the one question from before still asks",
+  await asked("graphic-designer"),
+  [{ id: "first", text: "Why you?", required: true }],
+);
+check(
+  "an older page with no answer",
+  await apply("old@check.test"),
+  "refused P0001",
+);
+await apply("old@check.test", { note: "I draw" });
+check("an older page with its answer", await stored("old@check.test"), {
+  answers: null,
+  note: "I draw",
+});
+check(
+  "an interviewer cannot change them",
+  await ask(INTERVIEWER, DESIGNER, ASKED),
+  [],
+);
+check("Super Admin can", await ask(OWNER, DESIGNER, ASKED), [{ saved: true }]);
+check("Admin with the Hiring tab can", await ask(ADMIN, DESIGNER, ASKED), [
+  { saved: true },
+]);
+check(
+  "no more than 20",
+  await ask(OWNER, DESIGNER, Array(21).fill(ASKED[0])),
+  "refused 23514",
+);
+check("both are asked, in order", await asked("graphic-designer"), ASKED);
+check(
+  "a required one left empty",
+  await apply("new@check.test", {
+    answers: [
+      { id: "a", answer: "  " },
+      { id: "b", answer: "Now" },
+    ],
+  }),
+  "refused P0001",
+);
+check("nothing was stored", await stored("new@check.test"), undefined);
+await apply("new@check.test", { answers: [{ id: "a", answer: "I draw" }] });
+check(
+  "an optional one may be empty",
+  (await stored("new@check.test")).answers,
+  [{ answer: "I draw", question: "Why you?" }],
+);
+await apply("new@check.test", {
+  answers: [
+    { id: "x", answer: "Not asked" },
+    { id: "b", answer: "Now" },
+    { id: "a", answer: "I draw a lot" },
+  ],
+});
+check(
+  "sent again: newer answers, in the campaign's order, nothing extra",
+  (await stored("new@check.test")).answers,
+  [
+    { answer: "I draw a lot", question: "Why you?" },
+    { answer: "Now", question: "Notice period?" },
+  ],
+);
+await addByHand("hand@check.test", { answers: [], note: "From WhatsApp" });
+check("added by hand needs no answers", await stored("hand@check.test"), {
+  answers: [],
+  note: "From WhatsApp",
+});
+await addByHand("new@check.test", { answers: [], note: "" });
+check(
+  "added again with blanks keeps their answers",
+  (await stored("new@check.test")).answers.length,
+  2,
+);
+await addByHand("old@check.test", { answers: [], note: "Called them" });
+check("an older answer moves out of the note", await stored("old@check.test"), {
+  answers: [{ answer: "I draw", question: "Why you?" }],
+  note: "Called them",
+});
+await ask(OWNER, DESIGNER, []);
+check("all taken away", await asked("graphic-designer"), []);
+check(
+  "then nothing is needed",
+  typeof (await apply("free@check.test", { answers: [] })),
+  "object",
+);
+const saved = parseCampaign({
+  title: "Designer",
+  questions: [...ASKED, { id: "c", text: "  " }, { id: "a", text: "Twice" }],
+});
+check("empty rows are dropped", saved.value.questions, ASKED);
+check(
+  "the form names the one that is missing",
+  [
+    missingAnswer(ASKED, parseAnswers([{ id: "a", answer: " " }]))?.id,
+    missingAnswer(ASKED, parseAnswers([{ id: "a", answer: "Yes" }]))?.id,
+  ],
+  ["a", undefined],
 );
 
 console.log(`\n${pass} passed, ${fail} failed`);

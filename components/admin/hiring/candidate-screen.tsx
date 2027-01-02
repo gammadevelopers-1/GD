@@ -34,7 +34,7 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { ApplicationRow, CampaignRow, Scheduling } from "@/data/hiring";
 import { dayKey } from "@/lib/booking/schedule";
-import { fileSize } from "@/lib/hiring/fields";
+import { fileSize, type ApplyAnswer } from "@/lib/hiring/fields";
 import { cn } from "@/lib/utils";
 
 const TABS = ["cv", "emails", "interview"] as const;
@@ -150,7 +150,7 @@ export function CandidateScreen({
             tab !== "cv" && "max-lg:hidden",
           )}
         >
-          <Facts row={row} question={campaign.question} />
+          <Facts row={row} />
           <Cv row={row} inline={wide} />
         </div>
 
@@ -234,9 +234,7 @@ function Step({
 const FACT =
   "text-foreground inline-flex min-w-0 max-w-full items-center gap-1.5 [&>svg]:text-muted-foreground [&>svg]:size-4 [&>svg]:shrink-0";
 
-function Facts({ row, question }: { row: ApplicationRow; question: string }) {
-  const [open, setOpen] = useState(false);
-  const long = row.note.length > 220 || row.note.split("\n").length > 3;
+function Facts({ row }: { row: ApplicationRow }) {
   const web = /^https?:\/\//i.test(row.link);
   return (
     <div className="space-y-3">
@@ -283,32 +281,59 @@ function Facts({ row, question }: { row: ApplicationRow; question: string }) {
         ) : null}
       </div>
 
-      {row.note ? (
-        <div className="text-[14px] leading-6">
-          {question ? (
-            <p className="text-muted-foreground text-[13px] leading-5">
-              {question}
-            </p>
-          ) : null}
-          <p
-            className={cn(
-              "break-words whitespace-pre-wrap",
-              !open && long && "line-clamp-3",
-              open && "lg:max-h-48 lg:overflow-y-auto",
-            )}
-          >
-            {row.note}
-          </p>
-          {long ? (
-            <button
-              type="button"
-              onClick={() => setOpen((was) => !was)}
-              className="text-muted-foreground hover:text-foreground text-[13px] underline-offset-4 hover:underline"
+      <Answers
+        items={[
+          ...row.answers,
+          ...(row.note ? [{ question: "Note", answer: row.note }] : []),
+        ]}
+      />
+    </div>
+  );
+}
+
+// Folded to the start of the first answer, so the CV stays in view.
+function Answers({ items }: { items: ApplyAnswer[] }) {
+  const [open, setOpen] = useState(false);
+  if (!items.length) return null;
+  const [{ answer }] = items;
+  const folds =
+    items.length > 1 || answer.length > 220 || answer.split("\n").length > 3;
+  return (
+    <div className="text-[14px] leading-6">
+      <dl
+        className={cn(
+          "space-y-3",
+          open && "lg:max-h-[40dvh] lg:overflow-y-auto",
+        )}
+      >
+        {(open ? items : items.slice(0, 1)).map((item, index) => (
+          <div key={index}>
+            <dt className="text-muted-foreground text-[13px] leading-5">
+              {item.question}
+            </dt>
+            <dd
+              className={cn(
+                "break-words whitespace-pre-wrap",
+                !open && "line-clamp-3",
+              )}
             >
-              {open ? "Show less" : "Show all"}
-            </button>
-          ) : null}
-        </div>
+              {item.answer}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      {folds ? (
+        <button
+          type="button"
+          onClick={() => setOpen((was) => !was)}
+          className="text-muted-foreground hover:text-foreground mt-1 text-[13px] underline-offset-4 hover:underline"
+        >
+          {open
+            ? "Show less"
+            : items.length > 1
+              ? `Show all ${items.length} answers`
+              : "Show all"}
+        </button>
       ) : null}
     </div>
   );

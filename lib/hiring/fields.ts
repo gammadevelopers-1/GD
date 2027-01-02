@@ -44,7 +44,14 @@ export type ApplyInput = {
   note: string;
 };
 
-export type ApplyField = keyof ApplyInput | "cv";
+// What a campaign asks on the apply form, next to the usual fields.
+export type ApplyQuestion = { id: string; text: string; required: boolean };
+export type ApplyAnswer = { question: string; answer: string };
+export type SentAnswer = { id: string; answer: string };
+
+export const QUESTIONS_MAX = 20;
+
+export type ApplyField = keyof ApplyInput | "cv" | `answer-${string}`;
 
 type Parsed =
   | { ok: true; value: ApplyInput }
@@ -188,10 +195,36 @@ export function pakistaniPhone(value: string): string | null {
   return null;
 }
 
-// When a campaign asks its own question, an answer is required (any length).
-export function checkAnswer(question: string, note: string) {
-  if (!question) return null;
-  return note.trim() ? null : "Answer the question before you send.";
+export const ANSWER_NEEDED = "Answer every question marked * before you send.";
+
+export const answerField = (id: string) => `answer-${id}` as const;
+
+// What was typed for each question, as the server takes it.
+export function parseAnswers(raw: unknown): SentAnswer[] {
+  return (Array.isArray(raw) ? raw : [])
+    .slice(0, QUESTIONS_MAX)
+    .map((item) => ({
+      id: line(item?.id, 60),
+      answer: block(item?.answer, 3000),
+    }))
+    .filter((item) => item.id && item.answer);
+}
+
+// The first required question without an answer.
+export function missingAnswer(questions: ApplyQuestion[], sent: SentAnswer[]) {
+  return questions.find(
+    (item) => item.required && !sent.some((one) => one.id === item.id),
+  );
+}
+
+export function questionsOf(value: unknown): ApplyQuestion[] {
+  return (Array.isArray(value) ? value : [])
+    .map((item) => ({
+      id: String(item?.id ?? ""),
+      text: String(item?.text ?? ""),
+      required: item?.required === true,
+    }))
+    .filter((item) => item.id && item.text);
 }
 
 // Only size here: what the file really is gets checked from its contents on
@@ -214,7 +247,7 @@ export type CampaignInput = {
   location: string;
   workType: string;
   about: string;
-  question: string;
+  questions: ApplyQuestion[];
 };
 
 export function parseCampaign(
@@ -224,9 +257,19 @@ export function parseCampaign(
   const location = line(raw.location, 120);
   const workType = line(raw.workType, 60);
   const about = block(raw.about, 8000);
-  const question = line(raw.question, 500);
   if (title.length < 2) return { ok: false, message: "Add the role's title." };
-  return { ok: true, value: { title, location, workType, about, question } };
+  // Empty rows are dropped, and every question keeps its own id.
+  const questions: ApplyQuestion[] = [];
+  for (const item of Array.isArray(raw.questions) ? raw.questions : []) {
+    const text = line(item?.text, 500);
+    if (!text) continue;
+    const id = /^[\w-]{1,60}$/.test(String(item.id)) ? String(item.id) : "";
+    if (!id || questions.some((one) => one.id === id)) continue;
+    questions.push({ id, text, required: item.required === true });
+  }
+  if (questions.length > QUESTIONS_MAX)
+    return { ok: false, message: `Keep it to ${QUESTIONS_MAX} questions.` };
+  return { ok: true, value: { title, location, workType, about, questions } };
 }
 
 export function slugFor(title: string) {

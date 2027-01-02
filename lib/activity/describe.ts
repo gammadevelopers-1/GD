@@ -214,6 +214,10 @@ export function valueText(value: unknown, names: Names): string {
   if (typeof value === "object") {
     const pairs = Object.entries(value as Record<string, unknown>);
     if (!pairs.length) return "nothing";
+    // A question on the apply form.
+    const asked = value as { text?: unknown; required?: unknown };
+    if (typeof asked.text === "string" && typeof asked.required === "boolean")
+      return asked.required ? asked.text : `${asked.text} (optional)`;
     if (pairs.length <= 8 && pairs.every(([, item]) => item === null || typeof item !== "object"))
       return pairs
         .map(([key, item]) => `${fieldName(key)}: ${valueText(item, names)}`)

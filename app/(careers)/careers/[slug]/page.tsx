@@ -114,10 +114,7 @@ export default async function RolePage({ params }: Props) {
               {copy.applyLead}
             </p>
             <div className="mt-4 sm:mt-5 [@media(max-height:760px)]:mt-4">
-              <ApplyForm
-                campaignId={role.id}
-                question={role.question}
-              />
+              <ApplyForm campaignId={role.id} questions={role.questions} />
             </div>
           </CareersCard>
         ) : (

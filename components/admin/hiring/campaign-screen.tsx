@@ -175,7 +175,7 @@ export function CampaignScreen({
         {adding ? (
           <AddApplicantForm
             campaignId={campaign.id}
-            question={campaign.question}
+            questions={campaign.questions}
             onDone={() => setAdding(false)}
           />
         ) : null}

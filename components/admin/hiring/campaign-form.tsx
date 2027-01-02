@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { saveCampaign } from "@/app/(admin)/hiring/actions";
+import { ApplyQuestions } from "@/components/admin/hiring/apply-questions";
 import { Choose, FormField } from "@/components/admin/sales/controls";
 import { FormEnd } from "@/components/admin/sales/person-form";
 import { useSave } from "@/components/admin/sales/use-save";
@@ -29,7 +30,7 @@ export function CampaignForm({
   const [location, setLocation] = useState(campaign?.location ?? "");
   const [workType, setWorkType] = useState(campaign?.workType ?? "Full-time");
   const [about, setAbout] = useState(campaign?.about ?? "");
-  const [question, setQuestion] = useState(campaign?.question ?? "");
+  const [questions, setQuestions] = useState(campaign?.questions ?? []);
   const { pending, problem, save } = useSave();
 
   return (
@@ -44,7 +45,7 @@ export function CampaignForm({
               location,
               workType,
               about,
-              question,
+              questions,
             }),
           {
             notice: campaign ? "Campaign saved" : "Campaign created",
@@ -101,22 +102,8 @@ export function CampaignForm({
           className="max-h-[50dvh] min-h-36"
         />
       </FormField>
-      <FormField
-        label="Question for applicants (optional)"
-        htmlFor="hiring-question"
-      >
-        <Input
-          id="hiring-question"
-          value={question}
-          onChange={(event) => setQuestion(event.target.value)}
-          placeholder="Write a 4 to 5 line cold message you would send to a prospect."
-          maxLength={500}
-          className="h-9 md:h-8"
-        />
-        <p className="text-muted-foreground text-[12px] leading-4">
-          Shown on the form with a box to answer in. When set, an answer is
-          needed to apply.
-        </p>
+      <FormField label="Questions for applicants">
+        <ApplyQuestions items={questions} onChange={setQuestions} />
       </FormField>
       <FormEnd
         pending={pending}

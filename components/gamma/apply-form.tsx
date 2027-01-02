@@ -9,13 +9,17 @@ import { putFile } from "@/lib/chat/upload";
 import { careers } from "@/lib/content/careers";
 import {
   CITIES,
+  ANSWER_NEEDED,
+  answerField,
   CV_ACCEPT,
-  checkAnswer,
   checkCity,
   checkCvFile,
   fileSize,
+  missingAnswer,
+  parseAnswers,
   parseApplication,
   type ApplyField,
+  type ApplyQuestion,
 } from "@/lib/hiring/fields";
 import { cn } from "@/lib/utils";
 
@@ -39,11 +43,11 @@ function Required() {
 
 export function ApplyForm({
   campaignId,
-  question,
+  questions,
 }: {
   campaignId: string;
-  // The campaign's own question, when it asks one.
-  question: string;
+  // What this campaign asks, next to the usual fields.
+  questions: ApplyQuestion[];
 }) {
   const [sending, setSending] = useState(false);
   // How much of the CV has gone up, 0 to 100, while it uploads.
@@ -103,10 +107,14 @@ export function ApplyForm({
       setBadField(parsed.field);
       return;
     }
-    const answerProblem = checkAnswer(question, parsed.value.note);
-    if (answerProblem) {
-      setError(answerProblem);
-      setBadField("note");
+    const answers = parseAnswers(
+      questions.map(({ id }) => ({ id, answer: data.get(answerField(id)) })),
+    );
+    const missing = missingAnswer(questions, answers);
+    if (missing) {
+      setError(ANSWER_NEEDED);
+      setBadField(answerField(missing.id));
+      document.getElementById(answerField(missing.id))?.focus();
       return;
     }
     const fileProblem = file ? checkCvFile(file) : "Attach your CV.";
@@ -122,8 +130,7 @@ export function ApplyForm({
     try {
       // Step one: the CV goes straight to storage (up to 30 MB), with a link
       // from the server. Step two: the details, naming the uploaded file.
-      let path =
-        uploaded.current?.file === file ? uploaded.current.path : null;
+      let path = uploaded.current?.file === file ? uploaded.current.path : null;
       if (!path) {
         const start = await fetch("/api/careers/upload", {
           method: "POST",
@@ -154,7 +161,8 @@ export function ApplyForm({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          ...Object.fromEntries(data.entries()),
+          ...parsed.value,
+          answers,
           campaign: campaignId,
           upload: path,
           fileName: file.name,
@@ -326,24 +334,30 @@ export function ApplyForm({
         />
       </div>
 
-      {question ? (
-        <div>
-          <label className={LABEL} htmlFor="note">
-            {question}
-            <Required />
+      {questions.map(({ id, text, required }) => (
+        <div key={id}>
+          <label className={LABEL} htmlFor={answerField(id)}>
+            {text}
+            {required ? (
+              <Required />
+            ) : (
+              <span className="text-dim-dark ml-1.5 font-normal">
+                {form.optional}
+              </span>
+            )}
           </label>
           <textarea
-            id="note"
-            name="note"
-            rows={3}
+            id={answerField(id)}
+            name={answerField(id)}
+            aria-required={required}
             maxLength={3000}
             className={cn(
-              ring("note"),
-              "h-auto resize-none py-2.5 leading-[1.5]",
+              ring(answerField(id)),
+              "field-sizing-content h-auto max-h-60 min-h-[70px] resize-none py-2.5 leading-[1.5]",
             )}
           />
         </div>
-      ) : null}
+      ))}
 
       <div>
         <span className={LABEL} id="cv-label">

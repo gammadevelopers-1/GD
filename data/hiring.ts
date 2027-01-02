@@ -7,7 +7,10 @@ import { createClient } from "@/lib/supabase/server";
 import { adminRpc } from "@/lib/supabase/admin";
 import {
   answerScore,
+  questionsOf,
   type ApplicationStatus,
+  type ApplyAnswer,
+  type ApplyQuestion,
   type CvType,
   type GuideQuestion,
   type InterviewAnswer,
@@ -26,7 +29,7 @@ export type CampaignRow = {
   location: string;
   workType: string;
   about: string;
-  question: string;
+  questions: ApplyQuestion[];
   isOpen: boolean;
   createdAt: string;
   // The interview guide: never shown on the public pages.
@@ -63,6 +66,8 @@ export type ApplicationRow = {
   phone: string;
   city: string;
   link: string;
+  // Their answers to the campaign's questions.
+  answers: ApplyAnswer[];
   note: string;
   cvName: string;
   cvSize: number;
@@ -162,7 +167,7 @@ export type PublicRole = {
   location: string;
   workType: string;
   about: string;
-  question: string;
+  questions: ApplyQuestion[];
   isOpen: boolean;
 };
 
@@ -174,7 +179,7 @@ export type OpenRole = {
 };
 
 const CAMPAIGN_FIELDS =
-  "id, slug, title, location, work_type, about, question, is_open, created_at, interview_process, interview_guide, invite_from, invite_subject, invite_body";
+  "id, slug, title, location, work_type, about, question, questions, is_open, created_at, interview_process, interview_guide, invite_from, invite_subject, invite_body";
 
 type CampaignRecord = {
   id: string;
@@ -183,7 +188,9 @@ type CampaignRecord = {
   location: string;
   work_type: string;
   about: string;
+  // The one question from before there could be many.
   question: string;
+  questions: unknown;
   is_open: boolean;
   created_at: string;
   interview_process: string | null;
@@ -228,7 +235,11 @@ const toCampaign = (
   location: row.location,
   workType: row.work_type,
   about: row.about,
-  question: row.question ?? "",
+  questions: row.questions
+    ? questionsOf(row.questions)
+    : row.question
+      ? [{ id: "first", text: row.question, required: true }]
+      : [],
   isOpen: row.is_open,
   createdAt: row.created_at,
   interviewProcess: row.interview_process ?? "",
@@ -317,7 +328,7 @@ export async function getCampaign(
     supabase
       .from("app_hiring_applications")
       .select(
-        "id, full_name, email, phone, city, link, note, cv_name, cv_size, cv_type, status, created_at, added_by_name",
+        "id, full_name, email, phone, city, link, note, answers, cv_name, cv_size, cv_type, status, created_at, added_by_name",
       )
       .eq("campaign_id", id)
       .order("created_at", { ascending: false }),
@@ -407,6 +418,7 @@ export async function getCampaign(
     ),
   );
 
+  const oldQuestion = String(campaign?.question ?? "");
   const rows: ApplicationRow[] = (applications ?? []).map((row) => {
     const seen = byApplication.get(row.id) ?? [];
     return {
@@ -416,7 +428,13 @@ export async function getCampaign(
       phone: row.phone,
       city: row.city,
       link: row.link,
-      note: row.note,
+      // Before there could be many questions, the note was the answer.
+      answers: Array.isArray(row.answers)
+        ? (row.answers as ApplyAnswer[])
+        : oldQuestion && row.note
+          ? [{ question: oldQuestion, answer: row.note }]
+          : [],
+      note: !row.answers && oldQuestion ? "" : row.note,
       cvName: row.cv_name,
       cvSize: row.cv_size,
       cvType: row.cv_type as CvType,
@@ -625,7 +643,7 @@ export async function getPublicRole(slug: string): Promise<PublicRole | null> {
     location: String(row.location ?? ""),
     workType: String(row.work_type ?? ""),
     about: String(row.about ?? ""),
-    question: String(row.question ?? ""),
+    questions: questionsOf(row.questions),
     isOpen: Boolean(row.is_open),
   };
 }

@@ -1,24 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import {
-  closestCenter,
-  DndContext,
-  KeyboardSensor,
-  PointerSensor,
-  useSensor,
-  useSensors,
-} from "@dnd-kit/core";
-import {
-  arrayMove,
-  SortableContext,
-  sortableKeyboardCoordinates,
-  useSortable,
-  verticalListSortingStrategy,
-} from "@dnd-kit/sortable";
-import { BookOpenCheck, GripVertical, Plus, X } from "lucide-react";
+import { BookOpenCheck, Plus } from "lucide-react";
 
 import { saveInterviewGuide } from "@/app/(admin)/hiring/actions";
+import { SortableList, SortableRow } from "@/components/admin/hiring/sortable";
 import { Blank, Problem, SubmitButton } from "@/components/admin/sales/parts";
 import { useSave } from "@/components/admin/sales/use-save";
 import { Button } from "@/components/ui/button";
@@ -26,7 +12,6 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import type { CampaignRow } from "@/data/hiring";
 import { GUIDE_MAX, type GuideQuestion } from "@/lib/hiring/fields";
-import { cn } from "@/lib/utils";
 
 // Those who run the campaign write the questions and their right answers,
 // and Interviewers read them. Applicants never see any of it.
@@ -133,12 +118,6 @@ function GuideForm({
     campaign.interviewGuide.length ? campaign.interviewGuide : [blank()],
   );
   const { pending, problem, save } = useSave();
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
-    useSensor(KeyboardSensor, {
-      coordinateGetter: sortableKeyboardCoordinates,
-    }),
-  );
 
   const change = (id: string, patch: Partial<GuideQuestion>) =>
     setItems((list) =>
@@ -166,40 +145,24 @@ function GuideForm({
         className="mb-4 min-h-16"
       />
 
-      <DndContext
-        id="guide"
-        sensors={sensors}
-        collisionDetection={closestCenter}
-        onDragEnd={({ active, over }) => {
-          if (!over || active.id === over.id) return;
-          setItems((list) =>
-            arrayMove(
-              list,
-              list.findIndex((item) => item.id === active.id),
-              list.findIndex((item) => item.id === over.id),
-            ),
-          );
-        }}
-      >
-        <SortableContext
-          items={items.map((item) => item.id)}
-          strategy={verticalListSortingStrategy}
-        >
-          <ol className="space-y-2">
-            {items.map((item, index) => (
-              <QuestionRow
-                key={item.id}
-                item={item}
-                number={index + 1}
-                onChange={(patch) => change(item.id, patch)}
-                onRemove={() =>
-                  setItems((list) => list.filter((row) => row.id !== item.id))
-                }
-              />
-            ))}
-          </ol>
-        </SortableContext>
-      </DndContext>
+      <SortableList id="guide" items={items} onMove={setItems}>
+        {(item, index) => (
+          <SortableRow
+            key={item.id}
+            id={item.id}
+            number={index + 1}
+            onRemove={() =>
+              setItems((list) => list.filter((row) => row.id !== item.id))
+            }
+          >
+            <QuestionFields
+              item={item}
+              number={index + 1}
+              onChange={(patch) => change(item.id, patch)}
+            />
+          </SortableRow>
+        )}
+      </SortableList>
 
       {items.length < GUIDE_MAX ? (
         <Button
@@ -225,79 +188,34 @@ function GuideForm({
   );
 }
 
-function QuestionRow({
+function QuestionFields({
   item,
   number,
   onChange,
-  onRemove,
 }: {
   item: GuideQuestion;
   number: number;
   onChange: (patch: Partial<GuideQuestion>) => void;
-  onRemove: () => void;
 }) {
-  const {
-    attributes,
-    listeners,
-    setNodeRef,
-    setActivatorNodeRef,
-    transform,
-    transition,
-    isDragging,
-  } = useSortable({ id: item.id });
   return (
-    <li
-      ref={setNodeRef}
-      style={{
-        transform: transform
-          ? `translate3d(0, ${Math.round(transform.y)}px, 0)`
-          : undefined,
-        transition,
-      }}
-      className={cn(
-        "bg-muted relative grid grid-cols-[1.75rem_minmax(0,1fr)_2rem] items-start gap-x-2 rounded-2xl p-2.5 sm:p-3",
-        isDragging && "bg-secondary z-10 shadow-lg",
-      )}
-    >
-      <button
-        type="button"
-        ref={setActivatorNodeRef}
-        {...attributes}
-        {...listeners}
-        aria-label={`Move question ${number}`}
-        className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 flex h-9 cursor-grab touch-none items-center justify-center rounded-lg outline-none focus-visible:ring-3 active:cursor-grabbing md:h-8"
-      >
-        <GripVertical className="size-4" />
-      </button>
-      <div className="min-w-0 space-y-1.5">
-        <Input
-          aria-label={`Question ${number}`}
-          value={item.question}
-          onChange={(event) => onChange({ question: event.target.value })}
-          placeholder="Question"
-          maxLength={500}
-          className="bg-background h-9 font-medium md:h-8"
-        />
-        <Textarea
-          aria-label={`Right answer to question ${number}`}
-          value={item.answer}
-          onChange={(event) => onChange({ answer: event.target.value })}
-          placeholder="Right answer"
-          maxLength={2000}
-          rows={1}
-          className="bg-background min-h-9"
-        />
-      </div>
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon"
-        aria-label={`Remove question ${number}`}
-        className="text-muted-foreground"
-        onClick={onRemove}
-      >
-        <X />
-      </Button>
-    </li>
+    <div className="min-w-0 space-y-1.5">
+      <Input
+        aria-label={`Question ${number}`}
+        value={item.question}
+        onChange={(event) => onChange({ question: event.target.value })}
+        placeholder="Question"
+        maxLength={500}
+        className="bg-background h-9 font-medium md:h-8"
+      />
+      <Textarea
+        aria-label={`Right answer to question ${number}`}
+        value={item.answer}
+        onChange={(event) => onChange({ answer: event.target.value })}
+        placeholder="Right answer"
+        maxLength={2000}
+        rows={1}
+        className="bg-background min-h-9"
+      />
+    </div>
   );
 }

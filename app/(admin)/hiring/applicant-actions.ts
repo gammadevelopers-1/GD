@@ -9,7 +9,9 @@ import {
   checkCvFile,
   LAHORE_ONLY,
   PAKISTAN_ONLY,
+  parseAnswers,
   parseApplication,
+  type SentAnswer,
 } from "@/lib/hiring/fields";
 import { refreshCampaign } from "@/lib/hiring/refresh";
 import {
@@ -69,6 +71,7 @@ const REFUSED: Record<string, string> = {
 export async function addApplicant(input: {
   campaignId: string;
   fields: Record<string, string>;
+  answers: SentAnswer[];
   upload: string;
   fileName: string;
 }): Promise<HiringResult<{ id: string; updated: boolean }>> {
@@ -104,6 +107,7 @@ export async function addApplicant(input: {
         city: person.city,
         link: person.link,
         note: person.note,
+        answers: parseAnswers(input.answers),
         cv_path: path,
         cv_name: cleanFileName(String(input.fileName ?? "CV"), type),
         cv_size: bytes.byteLength,

@@ -2,13 +2,17 @@ import { after, NextResponse } from "next/server";
 
 import { hashIp } from "@/lib/audit/rate-limit";
 import {
+  ANSWER_NEEDED,
   checkCvFile,
   fileSize,
   LAHORE_ONLY,
   PAKISTAN_ONLY,
+  parseAnswers,
   parseApplication,
+  type ApplyAnswer,
   type ApplyField,
   type ApplyInput,
+  type SentAnswer,
 } from "@/lib/hiring/fields";
 import {
   CV_BUCKET,
@@ -52,8 +56,8 @@ const REFUSED: Record<
     status: 409,
   },
   answer: {
-    error: "Answer the question before you send.",
-    field: "note",
+    // The form checks first, so this page is older than the question.
+    error: `${ANSWER_NEEDED} If you cannot see it, refresh the page.`,
     status: 400,
   },
   busy: {
@@ -72,6 +76,8 @@ function fail(error: string, status: number, field?: ApplyField) {
 type Sent = {
   campaignId: string;
   raw: Record<string, unknown>;
+  // Null from a page opened before campaigns had many questions.
+  answers: SentAnswer[] | null;
   fileName: string;
   // Already in storage (incoming/<id>), or inside the request.
   upload: string | null;
@@ -91,6 +97,7 @@ async function readRequest(req: Request): Promise<Sent | null> {
     return {
       campaignId: String(body.campaign ?? ""),
       raw,
+      answers: Array.isArray(body.answers) ? parseAnswers(body.answers) : null,
       fileName: String(body.fileName ?? "CV").slice(0, 200),
       upload: typeof body.upload === "string" ? body.upload : null,
       inline: null,
@@ -107,6 +114,7 @@ async function readRequest(req: Request): Promise<Sent | null> {
   return {
     campaignId: String(form.get("campaign") ?? ""),
     raw,
+    answers: null,
     fileName: file instanceof File ? file.name : "CV",
     upload: null,
     inline: file instanceof File ? file : null,
@@ -175,6 +183,7 @@ export async function POST(req: Request) {
       city: parsed.value.city,
       link: parsed.value.link,
       note: parsed.value.note,
+      ...(sent.answers ? { answers: sent.answers } : null),
       cv_path: path,
       cv_name: cvName,
       cv_size: bytes.byteLength,
@@ -198,6 +207,7 @@ export async function POST(req: Request) {
     campaign_id: string;
     title: string;
     question: string;
+    answers: ApplyAnswer[] | null;
     replaced_cv: string | null;
     emails: string[];
   };
@@ -214,7 +224,16 @@ export async function POST(req: Request) {
     const mail = applicationEmail(parsed.value, {
       again: Boolean(result.replaced_cv),
       role: result.title,
-      question: result.question,
+      answers:
+        result.answers ??
+        (parsed.value.note
+          ? [
+              {
+                question: result.question || "Their note",
+                answer: parsed.value.note,
+              },
+            ]
+          : []),
       cvName,
       cvSize: bytes.byteLength,
       link: `${configuredOrigin() ?? ""}/hiring/${result.campaign_id}`,
@@ -240,14 +259,14 @@ function applicationEmail(
   {
     again,
     role,
-    question,
+    answers,
     cvName,
     cvSize,
     link,
   }: {
     again: boolean;
     role: string;
-    question: string;
+    answers: ApplyAnswer[];
     cvName: string;
     cvSize: number;
     link: string;
@@ -264,13 +283,7 @@ function applicationEmail(
     person.city ? `City: ${person.city}` : null,
     person.link ? `Link: ${person.link}` : null,
     `CV: ${cvName} (${fileSize(cvSize)})`,
-    person.note
-      ? [
-          "",
-          question ? `Their answer to: ${question}` : "Their note:",
-          person.note,
-        ].join("\n")
-      : null,
+    ...answers.flatMap((item) => ["", item.question, item.answer]),
     "",
     `Open it in the dashboard to read the CV: ${link}`,
     "",

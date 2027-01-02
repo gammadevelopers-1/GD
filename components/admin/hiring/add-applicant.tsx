@@ -22,6 +22,7 @@ import {
   fileSize,
   parseApplication,
   type ApplyInput,
+  type ApplyQuestion,
 } from "@/lib/hiring/fields";
 import { cn } from "@/lib/utils";
 
@@ -44,14 +45,15 @@ const EMPTY: ApplyInput = {
 
 export function AddApplicantForm({
   campaignId,
-  question,
+  questions,
   onDone,
 }: {
   campaignId: string;
-  question: string;
+  questions: ApplyQuestion[];
   onDone: () => void;
 }) {
   const [value, setValue] = useState<ApplyInput>(EMPTY);
+  const [answers, setAnswers] = useState<Record<string, string>>({});
   const [file, setFile] = useState<File | null>(null);
   const [dragging, setDragging] = useState(false);
   const [progress, setProgress] = useState<number | null>(null);
@@ -102,6 +104,10 @@ export function AddApplicantForm({
         const added = await addApplicant({
           campaignId,
           fields: { ...value },
+          answers: questions.map(({ id }) => ({
+            id,
+            answer: answers[id] ?? "",
+          })),
           upload: path,
           fileName: file.name,
         });
@@ -190,19 +196,30 @@ export function AddApplicantForm({
           />
         </FormField>
       </div>
-      <FormField
-        label={question ? `${question} (optional)` : "Note (optional)"}
-        htmlFor="add-note"
-      >
+      {questions.map(({ id, text }) => (
+        <FormField
+          key={id}
+          label={`${text} (optional)`}
+          htmlFor={`add-answer-${id}`}
+        >
+          <Textarea
+            id={`add-answer-${id}`}
+            value={answers[id] ?? ""}
+            onChange={(event) =>
+              setAnswers((old) => ({ ...old, [id]: event.target.value }))
+            }
+            maxLength={3000}
+            rows={1}
+            className="max-h-[30dvh] min-h-9"
+          />
+        </FormField>
+      ))}
+      <FormField label="Note (optional)" htmlFor="add-note">
         <Textarea
           id="add-note"
           value={value.note}
           onChange={(event) => set("note")(event.target.value)}
-          placeholder={
-            question
-              ? "Their answer, if they sent one"
-              : "Anything worth knowing, like where they came from"
-          }
+          placeholder="Anything worth knowing, like where they came from"
           maxLength={3000}
           rows={3}
           className="max-h-[30dvh] min-h-20"

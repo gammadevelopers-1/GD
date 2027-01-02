@@ -57,8 +57,8 @@ export async function saveCampaign(
   if (id !== null && !isUuid(id)) return fail("That campaign was not found.");
   const parsed = parseCampaign(input ?? {});
   if (!parsed.ok) return parsed;
-  const { title, location, workType, about, question } = parsed.value;
-  const fields = { title, location, work_type: workType, about, question };
+  const { title, location, workType, about, questions } = parsed.value;
+  const fields = { title, location, work_type: workType, about, questions };
 
   const supabase = await createClient();
   if (id) {
