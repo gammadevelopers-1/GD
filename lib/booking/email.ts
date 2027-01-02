@@ -16,23 +16,19 @@ import type {
   MeetingEmailKind,
 } from "@/lib/booking/types";
 import { site } from "@/lib/content/site";
-
-const COLOR = {
-  ground: "#f4f4ee",
-  dark: "#16181c",
-  darkHead: "#ecece4",
-  darkDim: "#848a82",
-  brand: "#2fe85c",
-  ink: "#14171a",
-  soft: "#4b5148",
-  dim: "#696e66",
-  line: "#e1e2da",
-  green: "#0d7728",
-} as const;
-
-const SANS =
-  "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
-const MONO = "ui-monospace,SFMono-Regular,Menlo,Consolas,monospace";
+import {
+  cardButton,
+  cardLinks,
+  cardQuiet,
+  cardRows,
+  cardText,
+  cardWhen,
+  emailCard,
+  escLines,
+  type CardLink,
+  type CardRow,
+  type CardWhen,
+} from "@/lib/email/card";
 
 export type MeetingEmailContext = {
   meeting: Meeting;
@@ -46,7 +42,7 @@ export type MeetingEmailContext = {
 
 export type BuiltEmail = { subject: string; html: string; body: string };
 
-type Row = { label: string; value: string; href?: string };
+type Row = CardRow;
 
 type Layout = {
   origin: string | null;
@@ -54,21 +50,12 @@ type Layout = {
   eyebrow: string;
   heading: string;
   intro: string[];
-  when: { day: string; time: string; zone: string; struck?: string } | null;
+  when: CardWhen | null;
   rows: Row[];
-  button: { label: string; href: string } | null;
-  links: { label: string; href: string }[];
-  quiet: { text: string; label: string; href: string } | null;
+  button: CardLink | null;
+  links: CardLink[];
+  quiet: (CardLink & { text: string }) | null;
 };
-
-const esc = (value: string) =>
-  value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
-
-const lines = (value: string) => esc(value).replace(/\r?\n/g, "<br>");
 
 export const firstName = (name: string) => name.trim().split(/\s+/)[0] ?? name;
 
@@ -76,70 +63,18 @@ export function manageUrl(origin: string | null, token: string) {
   return origin ? `${origin}/book/manage/${token}` : null;
 }
 
-function logo(origin: string | null) {
-  if (origin?.startsWith("https://"))
-    return `<img src="${esc(origin)}/gd-logo-light.png" width="118" height="21" alt="GAMMA" style="display:block;border:0;width:118px;height:21px;color:${COLOR.darkHead};font:800 20px ${SANS};letter-spacing:1px">`;
-  return `<span style="font:800 21px ${SANS};letter-spacing:1px;color:${COLOR.darkHead}"><span style="color:${COLOR.brand}">G</span>AMMA</span>`;
-}
-
 function render(layout: Layout) {
-  const eyebrowStyle = `font:500 10.5px ${MONO};letter-spacing:1.8px;text-transform:uppercase`;
-
-  const when = layout.when
-    ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:26px 0 0;background:${COLOR.ground};border-radius:14px;border-left:4px solid ${COLOR.brand}"><tr><td style="padding:22px 24px">
-${layout.when.struck ? `<div style="font:400 14px/1.5 ${SANS};color:${COLOR.dim};text-decoration:line-through;margin:0 0 6px">${esc(layout.when.struck)}</div>` : ""}
-<div style="font:700 20px/1.3 ${SANS};letter-spacing:-.4px;color:${COLOR.ink}">${esc(layout.when.day)}</div>
-<div style="font:600 17px/1.4 ${SANS};color:${COLOR.green};margin-top:4px">${esc(layout.when.time)}</div>
-<div style="font:400 13px/1.5 ${SANS};color:${COLOR.dim};margin-top:4px">${esc(layout.when.zone)}</div>
-</td></tr></table>`
-    : "";
-
-  const rows = layout.rows.length
-    ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:22px 0 0">${layout.rows
-        .map(
-          (row) =>
-            `<tr><td style="padding:12px 0;border-top:1px solid ${COLOR.line}"><div style="${eyebrowStyle};color:${COLOR.dim}">${esc(row.label)}</div><div style="font:400 15px/1.55 ${SANS};color:${COLOR.ink};margin-top:5px;word-break:break-word">${
-              row.href
-                ? `<a href="${esc(row.href)}" style="color:${COLOR.green}">${lines(row.value)}</a>`
-                : lines(row.value)
-            }</div></td></tr>`,
-        )
-        .join("")}</table>`
-    : "";
-
-  const button = layout.button
-    ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:28px 0 0"><tr><td style="background:${COLOR.brand};border-radius:999px"><a href="${esc(layout.button.href)}" style="display:inline-block;padding:15px 28px;font:700 15px/1 ${SANS};color:${COLOR.ink};text-decoration:none">${esc(layout.button.label)}</a></td></tr></table>`
-    : "";
-
-  const links = layout.links.length
-    ? `<p style="margin:18px 0 0;font:500 14px/1.6 ${SANS}">${layout.links
-        .map(
-          (link) =>
-            `<a href="${esc(link.href)}" style="color:${COLOR.green};text-decoration:underline">${esc(link.label)}</a>`,
-        )
-        .join("&nbsp;&nbsp;&nbsp;")}</p>`
-    : "";
-
-  const quiet = layout.quiet
-    ? `<p style="margin:30px 0 0;padding-top:20px;border-top:1px solid ${COLOR.line};font:400 13px/1.6 ${SANS};color:${COLOR.darkDim}">${esc(layout.quiet.text)} <a href="${esc(layout.quiet.href)}" style="color:${COLOR.darkDim};text-decoration:underline">${esc(layout.quiet.label)}</a></p>`
-    : "";
-
-  return `<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"><title>${esc(layout.heading)}</title></head>
-<body style="margin:0;padding:0;background:${COLOR.ground}">
-<div style="display:none;max-height:0;overflow:hidden;opacity:0">${esc(layout.preheader)}</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${COLOR.ground}"><tr><td align="center" style="padding:32px 14px">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:580px">
-<tr><td style="background:${COLOR.dark};border-radius:18px 18px 0 0;padding:24px 32px;border-bottom:3px solid ${COLOR.brand}">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="left">${logo(layout.origin)}</td><td align="right" style="${eyebrowStyle};color:${COLOR.darkDim}">${esc(layout.eyebrow)}</td></tr></table>
-</td></tr>
-<tr><td style="background:#ffffff;border:1px solid ${COLOR.line};border-top:0;border-radius:0 0 18px 18px;padding:34px 32px 32px">
-<h1 style="margin:0;font:700 27px/1.18 ${SANS};letter-spacing:-.9px;color:${COLOR.ink}">${esc(layout.heading)}</h1>
-${layout.intro.map((text) => `<p style="margin:14px 0 0;font:400 15.5px/1.65 ${SANS};color:${COLOR.soft}">${lines(text)}</p>`).join("")}
-${when}${rows}${button}${links}${quiet}
-</td></tr>
-<tr><td style="padding:22px 32px 0;font:400 12px/1.6 ${SANS};color:${COLOR.darkDim}">${esc(site.name)}<br>${esc(site.address.line1)}, ${esc(site.address.line2)}</td></tr>
-</table></td></tr></table></body></html>`;
+  const parts = [
+    layout.when ? cardWhen(layout.when) : "",
+    layout.rows.length ? cardRows(layout.rows) : "",
+    layout.button ? cardButton(layout.button) : "",
+    layout.links.length ? cardLinks(layout.links) : "",
+    layout.quiet ? cardQuiet(layout.quiet) : "",
+  ];
+  return emailCard({
+    ...layout,
+    inner: `${layout.intro.map((text) => cardText(escLines(text))).join("")}\n${parts.join("")}`,
+  });
 }
 
 function plain(layout: Layout) {

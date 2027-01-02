@@ -1,5 +1,7 @@
 // Interview hours, the invite email and who may touch them.
 // Runs on a throwaway database.
+import { registerHooks } from "node:module";
+
 import { openPortalDb } from "./portal-local/database.mjs";
 import {
   EMAILS,
@@ -11,6 +13,31 @@ import {
   parseHours,
   parseEmails,
 } from "../lib/hiring/fields.ts";
+import { splitQuote } from "../lib/hiring/quote.ts";
+
+// Only the reading and writing of emails is checked here, not the sign in.
+const STUBS = {
+  "server-only": "",
+  "@/lib/google/calendar":
+    "export let GOOGLE_API_BASE, GoogleError, forgetAccessToken, googleAccessToken;",
+};
+registerHooks({
+  resolve(name, context, next) {
+    if (name in STUBS)
+      return {
+        url: `data:text/javascript,${encodeURIComponent(STUBS[name])}`,
+        shortCircuit: true,
+      };
+    return next(
+      name.startsWith("@/")
+        ? new URL(`../${name.slice(2)}.ts`, import.meta.url).href
+        : name,
+      context,
+    );
+  },
+});
+const { hiringEmail } = await import("../lib/hiring/email.ts");
+const { rawEmail, readMessage } = await import("../lib/google/gmail.ts");
 
 let pass = 0;
 let fail = 0;
@@ -207,7 +234,8 @@ check("the original words pass, and nothing is kept of them", emails().value, {
   from: "Ghulam",
   texts: {},
 });
-const wrong = (kind, body) => emails({ [kind]: { subject: "Hi", body } });
+const wrong = (kind, body) =>
+  emails({ [kind]: { subject: "Hi", heading: "Hi", body } });
 check(
   "an invite without the link is refused",
   wrong("invite", INVITE_BODY.replace("[link]", "")).kind,
@@ -221,7 +249,9 @@ check(
   ],
   [false, false],
 );
-const changed = { booked: { subject: "See you", body: "On [when]" } };
+const changed = {
+  booked: { subject: "See you", heading: "Booked", body: "On [when]" },
+};
 check("only the changed one is kept", emails(changed).value.texts, changed);
 const keep = (who) =>
   as(
@@ -247,6 +277,182 @@ check(
     role: "Editor",
   }),
   "Hi Sana, Editor",
+);
+
+console.log("\n4b. How the emails look, and reading replies");
+const sana = {
+  candidateName: "Sana <b> Ali",
+  role: "Video Editor",
+  interviewerName: "Waheed",
+  durationMinutes: 30,
+  senderName: "Ghulam",
+  timezone: "Asia/Karachi",
+  startsAt: "2027-01-04T09:00:00.000Z",
+  endsAt: "2027-01-04T09:30:00.000Z",
+  meetUrl: "https://meet.google.com/abc",
+};
+const LINK = "https://gamma.test/interview/token";
+const draw = (kind, { text, ...booking } = {}) =>
+  hiringEmail(
+    { ...EMAILS[kind], ...text },
+    { ...sana, ...booking },
+    { link: LINK, origin: "https://gamma.test" },
+  );
+const has = (html, ...parts) => parts.map((part) => html.includes(part));
+const button = (label, href) =>
+  new RegExp(`border-radius:999px"><a href="${href}"[^>]*>${label}</a>`);
+check(
+  "every email is filled in and has the heading",
+  Object.keys(EMAILS).filter((kind) => {
+    const mail = draw(kind);
+    return (
+      /\[[a-z ]+\]/.test(mail.subject + mail.body + mail.html) ||
+      !mail.html.includes(`${EMAILS[kind].heading}</h1>`)
+    );
+  }),
+  [],
+);
+check(
+  "the invite has a button to pick a time",
+  button("Pick a time", LINK).test(draw("invite").html),
+  true,
+);
+check(
+  "booked has the time card, who with, and the Meet button",
+  [
+    ...has(
+      draw("booked").html,
+      ">Monday, 4 January 2027</div>",
+      ">2:00 PM to 2:30 PM</div>",
+      ">Pakistan time</div>",
+      ">With</div>",
+      `<a href="${LINK}"`,
+      ">Pick another time or cancel</a>",
+    ),
+    button("Join Google Meet", sana.meetUrl).test(draw("booked").html),
+  ],
+  Array(7).fill(true),
+);
+check(
+  "with no Meet link yet it says where the link is",
+  has(
+    draw("booked", { meetUrl: null }).html,
+    "Join Google Meet",
+    "the link is in your calendar invite",
+  ),
+  [false, true],
+);
+check(
+  "a name with HTML in it stays text",
+  has(draw("booked", { candidateName: "<b>Sana" }).html, "<b>", "&lt;b&gt;"),
+  [false, true],
+);
+check(
+  "own words with links in the middle still work",
+  has(
+    draw("invite", {
+      text: { body: "Hello\nBook here: [link]\n\nSee https://gamma.test/a." },
+    }).html,
+    "Book here:",
+    "Pick a time</a>",
+    '<a href="https://gamma.test/a"',
+  ),
+  [true, true, true],
+);
+
+const encode = (text) => Buffer.from(text).toString("base64url");
+const raw = Buffer.from(
+  rawEmail({
+    fromName: "Ghulam",
+    from: "careers@gamma.test",
+    to: "sana@check.test",
+    ...draw("booked"),
+  }),
+  "base64url",
+).toString("utf8");
+const parts = raw
+  .split(/--part-[\w-]+(?:\r\n|$)/)
+  .slice(1)
+  .map((part) => part.split("\r\n\r\n"));
+check(
+  "Gmail gets the plain words and the design",
+  parts
+    .slice(0, 2)
+    .map(([head, text]) => [
+      head.split(";")[0],
+      Buffer.from(text, "base64").toString("utf8") ===
+        draw("booked")[head.includes("html") ? "html" : "body"],
+    ]),
+  [
+    ["Content-Type: text/plain", true],
+    ["Content-Type: text/html", true],
+  ],
+);
+const reply = (mimeType, text) =>
+  splitQuote(
+    readMessage(
+      {
+        id: "1",
+        threadId: "1",
+        payload: {
+          mimeType: "multipart/alternative",
+          headers: [{ name: "From", value: "Sana <sana@check.test>" }],
+          parts: [{ mimeType, body: { data: encode(text) } }],
+        },
+      },
+      "careers@gamma.test",
+    ).text,
+  );
+const gmailReply =
+  "Yes, I will be there.\r\n\r\nOn Sat, 2 Jan 2027 at 19:32, Ghulam Demo <careers@gammadevelopers.com>\r\nwrote:\r\n\r\n> Hi Sana,\r\n>\r\n> Your interview is booked\r\n";
+for (const [name, type, text, want] of [
+  ["Gmail", "text/plain", gmailReply, "Yes, I will be there."],
+  [
+    "Gmail, written under the earlier email",
+    "text/plain",
+    `${gmailReply.slice(25)}\r\nSee you then.`,
+    "See you then.",
+  ],
+  [
+    "iPhone",
+    "text/plain",
+    "Ok thanks\n\nSent from my iPhone\n\n> On 2 Jan 2027, at 7:32 PM, Ghulam <c@g.test> wrote:\n> \n> Hi",
+    "Ok thanks\n\nSent from my iPhone",
+  ],
+  [
+    "Outlook",
+    "text/plain",
+    "Sounds good\n\n________________________________\nFrom: Ghulam <c@g.test>\nSent: 02 January 2027\nTo: Sana\n\nHi Sana",
+    "Sounds good",
+  ],
+  [
+    "Gmail in French",
+    "text/plain",
+    "Merci\n\nLe sam. 2 janv. 2027, Ghulam <c@g.test> a écrit :\n\n> Hi",
+    "Merci",
+  ],
+  [
+    "an app that sends only HTML",
+    "text/html",
+    '<html><head><title>x</title></head><body><div>I&#8217;ll come</div><div class="gmail_quote"><div>On Sat, Ghulam wrote:</div><blockquote>Hi Sana</blockquote></div></body></html>',
+    "I’ll come",
+  ],
+  [
+    "no quote",
+    "text/plain",
+    "On Monday I am free.\nThanks",
+    "On Monday I am free.\nThanks",
+  ],
+])
+  check(
+    `only the new words of a reply show: ${name}`,
+    reply(type, text).fresh,
+    want,
+  );
+check(
+  "the earlier email is kept under it",
+  reply("text/plain", gmailReply).quoted.includes("> Your interview is booked"),
+  true,
 );
 
 console.log("\n5. An invite uses the hours");

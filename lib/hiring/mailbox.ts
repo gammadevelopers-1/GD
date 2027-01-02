@@ -174,6 +174,23 @@ async function inTurn<T, R>(
 
 const SEARCH = "-in:spam -in:trash";
 
+// The same inbox written another way: Gmail ignores dots, and a "+tag" is
+// only a label. Their reply can come from the plain address.
+function inboxOf(address: string) {
+  const [name, host] = address.toLowerCase().split("@");
+  const plain = name.split("+")[0];
+  return /^(gmail|googlemail)\.com$/.test(host ?? "")
+    ? `${plain.replaceAll(".", "")}@gmail.com`
+    : `${plain}@${host}`;
+}
+
+function matcher(emails: string[]) {
+  const exact = new Set(emails);
+  const inboxes = new Map(emails.map((email) => [inboxOf(email), email]));
+  return (address: string) =>
+    exact.has(address) ? address : inboxes.get(inboxOf(address));
+}
+
 export type SyncResult =
   | { ok: true; added: number }
   | { ok: false; reason: "not-connected" | "failed"; problem?: string };
@@ -189,7 +206,7 @@ export async function syncMailbox(): Promise<SyncResult> {
     const known = targets.ok
       ? (targets.data as { emails: string[]; threads: Record<string, string> })
       : { emails: [], threads: {} };
-    const applicants = new Set(known.emails);
+    const applicantOf = matcher(known.emails);
     const threads = new Map(Object.entries(known.threads));
 
     let found: { id: string; threadId: string }[] = [];
@@ -237,12 +254,15 @@ export async function syncMailbox(): Promise<SyncResult> {
         if (thread) return { ...item, candidate: thread };
         const head = await gmail.headers(item.id);
         const from = fromOf(head).email;
-        const people = (
+        const candidate = (
           from === box.email
             ? recipientsOf(head)
             : [from, ...recipientsOf(head)]
-        ).filter((address) => address !== box.email && applicants.has(address));
-        return people[0] ? { ...item, candidate: people[0] } : null;
+        )
+          .filter((address) => address !== box.email)
+          .map(applicantOf)
+          .find(Boolean);
+        return candidate ? { ...item, candidate } : null;
       })
     ).filter((item) => item !== null);
 
@@ -265,6 +285,34 @@ export async function syncMailbox(): Promise<SyncResult> {
   }
 }
 
+// Every email with one person, found by their address. Catches what the
+// minute check could not know about: emails from before they were added as an
+// applicant, and replies Gmail put in spam.
+export async function collectWith(candidate: string, known: Set<string>) {
+  const box = await openMailbox();
+  if (!box) return 0;
+  const words = [...new Set([candidate, inboxOf(candidate)])].flatMap((who) =>
+    ["from", "to", "cc"].map((field) => `${field}:"${who}"`),
+  );
+  try {
+    const listed = await box.gmail.list(
+      `{${words.join(" ")}} newer_than:180d in:anywhere -in:trash`,
+    );
+    const missing = (listed.messages ?? []).filter(({ id }) => !known.has(id));
+    const dayAgo = Date.now() - 24 * 60 * 60 * 1000;
+    const rows = await inTurn(missing, async ({ id }) => {
+      const mail = readMessage(await box.gmail.message(id), box.email);
+      return rowOf(mail, candidate, {
+        alert: !mail.sent && new Date(mail.sentAt).getTime() > dayAgo,
+      });
+    });
+    return await store(rows);
+  } catch (error) {
+    console.error("[hiring] collect", problemOf(error));
+    return 0;
+  }
+}
+
 export type SendResult = {
   sent: boolean;
   through: "mailbox" | "none";
@@ -277,6 +325,7 @@ export async function sendThroughMailbox(input: {
   to: string;
   subject: string;
   body: string;
+  html?: string;
   reply?: boolean;
   fromName?: string;
   sentBy?: { id: string; name: string } | null;
@@ -308,6 +357,7 @@ export async function sendThroughMailbox(input: {
         to,
         subject,
         body: input.body,
+        html: input.html,
         inReplyTo: thread?.messageId || null,
         references: thread?.refs || null,
       }),

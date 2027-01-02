@@ -49,13 +49,14 @@ function exampleEvents() {
   );
 }
 
-export function fakeGoogle(file, port = 54329) {
+// deliver gets every email sent through the pretend mailbox.
+export function fakeGoogle(file, port = 54329, deliver = () => null) {
   let events = existsSync(file)
     ? JSON.parse(readFileSync(file, "utf8"))
     : exampleEvents();
   const save = () => writeFileSync(file, JSON.stringify(events, null, 2));
   save();
-  const gmail = fakeGmail(join(dirname(file), "gmail.json"));
+  const gmail = fakeGmail(join(dirname(file), "gmail.json"), deliver);
 
   return function handle({ method, path, query, body, token = "" }) {
     // Each account has its own calendar. Older sign ins have no address.
@@ -183,7 +184,7 @@ export function fakeGoogle(file, port = 54329) {
 
 // The careers mailbox. /google/mail shows it, with a box to answer as the
 // candidate, so a whole conversation can be tried on this laptop.
-function fakeGmail(file) {
+function fakeGmail(file, deliver) {
   let mails = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : [];
   const keep = (mail) => {
     const id = randomUUID().replaceAll("-", "").slice(0, 16);
@@ -228,7 +229,8 @@ function fakeGmail(file) {
         from: last.sent ? last.to : last.from,
         to: CAREERS,
         subject: last.subject.replace(/^(re: )?/i, "Re: "),
-        text: query.get("text") || "Thank you.",
+        // Gmail adds the earlier email under the answer, like this.
+        text: `${query.get("text") || "Thank you."}\r\n\r\nOn ${new Date(last.at).toUTCString()}, ${last.from}\r\nwrote:\r\n\r\n${last.text.replace(/^/gm, "> ")}\r\n`,
       });
     }
     if (path === "/mail/new")
@@ -276,23 +278,47 @@ function fakeGmail(file) {
           json: { error: { message: "Invalid thread_id value" } },
         };
       const raw = Buffer.from(body.raw, "base64url").toString("utf8");
-      const [head, text] = raw.split("\r\n\r\n");
+      const [head] = raw.split("\r\n\r\n");
       const header = (name) =>
-        new RegExp(`^${name}: (.*)$`, "m").exec(head)?.[1].trim() ?? "";
+        new RegExp(`^${name}: (.*)$`, "m")
+          .exec(head)?.[1]
+          .trim()
+          .replace(/=\?UTF-8\?B\?([^?]*)\?=/g, (_, text) =>
+            Buffer.from(text, "base64").toString("utf8"),
+          ) ?? "";
+      const partOf = (type) => {
+        const found = new RegExp(
+          `Content-Type: ${type}[^\\r\\n]*\\r\\nContent-Transfer-Encoding: base64\\r\\n\\r\\n([A-Za-z0-9+/=\\r\\n]*)`,
+        ).exec(raw);
+        return found ? Buffer.from(found[1], "base64").toString("utf8") : "";
+      };
       const made = keep({
         sent: true,
         from: header("From"),
         to: header("To"),
         subject: header("Subject"),
-        text: Buffer.from(text, "base64").toString("utf8"),
+        text: partOf("text/plain"),
+        html: partOf("text/html") || undefined,
         ...(body.threadId ? { threadId: body.threadId } : null),
       });
+      deliver({ ...made, mailbox: CAREERS });
       return { json: { id: made.id, threadId: made.threadId } };
     }
-    if (route === "/messages")
+    if (route === "/messages") {
+      const who = [...(query.get("q") ?? "").matchAll(/from:"([^"]+)"/g)];
+      const wanted = mails.filter(
+        (mail) =>
+          !who.length ||
+          who.some(([, address]) =>
+            `${mail.from} ${mail.to}`.toLowerCase().includes(address),
+          ),
+      );
       return {
-        json: { messages: mails.map(({ id, threadId }) => ({ id, threadId })) },
+        json: {
+          messages: wanted.map(({ id, threadId }) => ({ id, threadId })),
+        },
       };
+    }
     if (route === "/history") {
       const from = Number(query.get("startHistoryId"));
       return {

@@ -5,6 +5,7 @@ import { Pencil } from "lucide-react";
 import { toast } from "sonner";
 
 import { inviteToInterview } from "@/app/(admin)/hiring/booking-actions";
+import { EmailPreview } from "@/components/admin/hiring/email-preview";
 import { EmailTemplatesForm } from "@/components/admin/hiring/email-templates";
 import { CopyLink } from "@/components/admin/hiring/parts";
 import {
@@ -21,7 +22,6 @@ import { DialogFooter } from "@/components/ui/dialog";
 import type { CampaignRow, Scheduling } from "@/data/hiring";
 import { addDays, dayKey } from "@/lib/booking/schedule";
 import {
-  fillWords,
   hoursText,
   INVITE_DAYS,
   INVITE_DAYS_MAX,
@@ -64,7 +64,8 @@ export function InviteDialog({
             ? `Invite ${people[0].name}`
             : "Invite to an interview"
       }
-      wide
+      wide={!writing}
+      land={writing}
     >
       {open ? (
         <>
@@ -115,6 +116,20 @@ function InviteForm({
   const [toDate, setToDate] = useState(addDays(today, INVITE_DAYS));
   const [handover, setHandover] = useState<string | null>(null);
   const chosen = ready.find((item) => item.id === interviewerId);
+  const first = people.find((person) => picked.includes(person.id))?.name ?? "";
+  const interviewerName = chosen?.name ?? "";
+  const durationMinutes = chosen?.hours?.minutes ?? 30;
+  const booking = {
+    candidateName: first,
+    role: campaign.title,
+    interviewerName,
+    durationMinutes,
+    senderName: scheduling.sender,
+    timezone: ZONE,
+    startsAt: null,
+    endsAt: null,
+    meetUrl: null,
+  };
 
   if (!ready.length)
     return (
@@ -149,16 +164,6 @@ function InviteForm({
         </DialogFooter>
       </div>
     );
-
-  const first = people.find((person) => picked.includes(person.id));
-  const words = {
-    "first name": first?.name.trim().split(/\s+/)[0] ?? "",
-    role: campaign.title,
-    interviewer: chosen?.name ?? "",
-    length: `${chosen?.hours?.minutes ?? 30} minute`,
-    link: "(their own booking link)",
-    sender: scheduling.sender || NO_SENDER,
-  };
 
   return (
     <form
@@ -241,17 +246,14 @@ function InviteForm({
             </Button>
           ) : null}
         </div>
-        <div className="bg-muted rounded-xl px-4 py-3">
-          <p className="text-muted-foreground text-[13px] leading-5">
-            From {words.sender}
-          </p>
-          <p className="text-[14px] leading-6 font-medium">
-            {fillWords(campaign.emails.invite.subject, words)}
-          </p>
-          <p className="mt-2 max-h-56 overflow-y-auto text-[14px] leading-6 break-words whitespace-pre-wrap">
-            {fillWords(campaign.emails.invite.body, words)}
-          </p>
-        </div>
+        <p className="text-muted-foreground mb-2 text-[13px] leading-5">
+          From {scheduling.sender || NO_SENDER}
+        </p>
+        <EmailPreview
+          text={campaign.emails.invite}
+          booking={booking}
+          className="h-80"
+        />
       </div>
 
       <FormEnd

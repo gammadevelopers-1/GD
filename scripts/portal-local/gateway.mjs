@@ -45,7 +45,13 @@ export function startGateway({ port, restPort, folder, realEmail = null }) {
   const outbox = `${folder}/outbox`;
   const files = `${folder}/files`;
   mkdirSync(outbox, { recursive: true });
-  const google = fakeGoogle(`${folder}/google.json`, port);
+  // Emails through the pretend mailbox reach the test inboxes too.
+  const google = fakeGoogle(
+    `${folder}/google.json`,
+    port,
+    ({ from, to, subject, text, html, mailbox }) =>
+      void deliver({ from, to: [to], subject, text, html, reply_to: mailbox }),
+  );
   const keepMail = (mail) => {
     const id = String(Date.now()) + Math.random().toString(16).slice(2, 6);
     writeFileSync(`${outbox}/${id}.json`, JSON.stringify(mail, null, 2));
@@ -326,6 +332,24 @@ export function startGateway({ port, restPort, folder, realEmail = null }) {
     return { status: response.status, json: await response.json() };
   }
 
+  async function deliver(mail) {
+    const real = mail.to.every((to) =>
+      realEmail?.to.includes(to.toLowerCase()),
+    );
+    const result = real
+      ? await sendForReal(mail).catch((error) => ({
+          status: 502,
+          json: { message: error.message },
+        }))
+      : { json: { id: "local" } };
+    const sent = real && result.status < 300;
+    keepMail({ ...mail, sent });
+    console.log(
+      `email  ${mail.subject}  to ${mail.to.join(", ")}  ${sent ? "really sent" : real ? `not sent: ${result.json?.message}` : "only saved here"}`,
+    );
+    return result;
+  }
+
   async function answer(request, url, raw) {
     const { pathname, searchParams } = url;
     const path = decodeURIComponent(pathname);
@@ -346,24 +370,7 @@ export function startGateway({ port, restPort, folder, realEmail = null }) {
         token: request.headers.authorization ?? "",
       });
     }
-    if (path === "/emails") {
-      const mail = JSON.parse(raw.toString("utf8"));
-      const real = mail.to.every((to) =>
-        realEmail?.to.includes(to.toLowerCase()),
-      );
-      const result = real
-        ? await sendForReal(mail).catch((error) => ({
-            status: 502,
-            json: { message: error.message },
-          }))
-        : { json: { id: "local" } };
-      const sent = real && result.status < 300;
-      keepMail({ ...mail, sent });
-      console.log(
-        `email  ${mail.subject}  to ${mail.to.join(", ")}  ${sent ? "really sent" : real ? `not sent: ${result.json?.message}` : "only saved here"}`,
-      );
-      return result;
-    }
+    if (path === "/emails") return deliver(JSON.parse(raw.toString("utf8")));
     if (path === "/outbox") return { html: inbox() };
     const mail = /^\/outbox\/(\w+)$/.exec(path);
     if (mail && existsSync(`${outbox}/${mail[1]}.json`)) {

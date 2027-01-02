@@ -15,6 +15,7 @@ export async function emailCandidate(input: {
   to: string;
   subject: string;
   body: string;
+  html?: string;
   reply?: boolean;
   // Whose name it comes from. The address stays the careers mailbox.
   fromName?: string;
@@ -29,6 +30,7 @@ export async function emailCandidate(input: {
     to: [input.to],
     subject: input.subject,
     body: input.body,
+    html: input.html,
     replyTo: CAREERS_EMAIL,
     fromName: input.fromName?.trim() || FROM_NAME,
   });
@@ -44,12 +46,14 @@ export async function emailInterviewer(input: {
   to: string;
   subject: string;
   body: string;
+  html: string;
 }): Promise<EmailResult> {
   if (!input.to) return { sent: false, reason: "failed", detail: "no address" };
   return sendEmailQuietly({
     to: [input.to],
     subject: input.subject,
     body: input.body,
+    html: input.html,
     fromName: FROM_NAME,
   });
 }

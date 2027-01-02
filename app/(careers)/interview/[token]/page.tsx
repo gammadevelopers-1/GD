@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 
 import { CareersCard, CareersScreen } from "@/components/gamma/careers-hero";
 import { InterviewPicker } from "@/components/gamma/interview-picker";
-import { bookingByToken, openSlots, whenText, zoneName } from "@/lib/hiring/booking";
+import { bookingByToken, openSlots } from "@/lib/hiring/booking";
+import { whenText, zoneName } from "@/lib/hiring/email";
 
 export const dynamic = "force-dynamic";
 

@@ -562,7 +562,7 @@ export function parseInvite(
 // The emails a candidate gets. The words in brackets are filled in for each
 // person, and a campaign can have its own wording.
 
-export type EmailText = { subject: string; body: string };
+export type EmailText = { subject: string; heading: string; body: string };
 
 const BOOKED_WORDS = [
   "first name",
@@ -581,6 +581,7 @@ export const EMAILS = {
     label: "Invite to an interview",
     words: ["first name", "role", "interviewer", "length", "link", "sender"],
     subject: "You are shortlisted: interview for [role]",
+    heading: "You are shortlisted",
     body: `Hi [first name],
 
 Thank you for applying for [role] at Gamma Developers. You have been shortlisted, and we would like to meet you.
@@ -597,6 +598,7 @@ Gamma Developers`,
     label: "Interview booked",
     words: BOOKED_WORDS,
     subject: "Your interview is booked: [day], [time]",
+    heading: "Your interview is booked",
     body: `Hi [first name],
 
 Your interview for [role] is booked:
@@ -605,7 +607,7 @@ When: [when]
 With: [interviewer]
 Google Meet: [meet link]
 
-To pick another time or cancel: [change link]
+Need a different time? Pick another time or cancel: [change link]
 
 [sender]
 Gamma Developers`,
@@ -614,6 +616,7 @@ Gamma Developers`,
     label: "Interview moved",
     words: BOOKED_WORDS,
     subject: "Your interview has moved: [day], [time]",
+    heading: "Your interview has a new time",
     body: `Hi [first name],
 
 Your interview for [role] is now:
@@ -622,7 +625,7 @@ When: [when]
 With: [interviewer]
 Google Meet: [meet link]
 
-To pick another time or cancel: [change link]
+Need a different time? Pick another time or cancel: [change link]
 
 [sender]
 Gamma Developers`,
@@ -631,6 +634,7 @@ Gamma Developers`,
     label: "Reminder on the day",
     words: BOOKED_WORDS,
     subject: "Reminder: your interview today at [time]",
+    heading: "Your interview is today",
     body: `Hi [first name],
 
 A reminder of your interview for [role] with [interviewer]:
@@ -647,6 +651,7 @@ Gamma Developers`,
     label: "Interview cancelled",
     words: ["first name", "role", "interviewer", "when", "sender"],
     subject: "Your interview for [role] is cancelled",
+    heading: "Your interview is cancelled",
     body: `Hi [first name],
 
 We have had to cancel your interview for [role] on [when]. We will be in touch.
@@ -658,6 +663,7 @@ Gamma Developers`,
     label: "Invite cancelled",
     words: ["first name", "role", "interviewer", "sender"],
     subject: "Your interview for [role] is cancelled",
+    heading: "Your interview invite is closed",
     body: `Hi [first name],
 
 The interview invite for [role] is no longer open. We will be in touch.
@@ -687,6 +693,7 @@ export function emailTexts(saved: unknown): EmailTexts {
       kind,
       {
         subject: own[kind]?.subject || EMAILS[kind].subject,
+        heading: own[kind]?.heading || EMAILS[kind].heading,
         body: own[kind]?.body || EMAILS[kind].body,
       },
     ]),
@@ -705,21 +712,27 @@ export function parseEmails(raw: {
     const original = EMAILS[kind];
     const words: string[] = original.words;
     const subject = line(raw.texts?.[kind]?.subject, 200);
+    const heading = line(raw.texts?.[kind]?.heading, 120);
     const body = block(raw.texts?.[kind]?.body, 5000);
     const fail = (message: string) => ({ ok: false as const, kind, message });
     if (!subject) return fail("Add a subject.");
+    if (!heading) return fail("Add a heading.");
     if (!body) return fail("Write the email.");
     if (kind === "invite" && !/\[link\]/i.test(body))
       return fail("Keep [link] in the email. It is how they pick a time.");
-    for (const [found, word] of `${subject}\n${body}`.matchAll(
+    for (const [found, word] of `${subject}\n${heading}\n${body}`.matchAll(
       /\[([^\]\n]{1,40})\]/g,
     ))
       if (!words.includes(word.toLowerCase().trim()))
         return fail(
           `${found} cannot be filled in. Use ${words.map((item) => `[${item}]`).join(", ")}.`,
         );
-    if (subject !== original.subject || body !== original.body)
-      texts[kind] = { subject, body };
+    if (
+      subject !== original.subject ||
+      heading !== original.heading ||
+      body !== original.body
+    )
+      texts[kind] = { subject, heading, body };
   }
   return {
     ok: true,

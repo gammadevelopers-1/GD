@@ -6,7 +6,6 @@ import { after } from "next/server";
 import { mayChange, requireTab, VIEW_ONLY } from "@/data/auth";
 import type { HiringResult } from "@/data/hiring";
 import { ensureClientAccount } from "@/lib/clients/account";
-import { withSignInLink } from "@/lib/clients/invite-email";
 import {
   EMAILS,
   isStatus,
@@ -24,8 +23,8 @@ import {
 } from "@/lib/hiring/fields";
 import { refreshCampaign } from "@/lib/hiring/refresh";
 import { CV_BUCKET } from "@/lib/hiring/server";
-import { withInviteLink } from "@/lib/invites/email";
 import { linkBaseMessage, resolveLinkBase } from "@/lib/invites/base-url";
+import { finish, firstName } from "@/lib/booking/email";
 import { sendEmail } from "@/lib/notifications/send";
 import { isUuid } from "@/lib/projects/validation";
 import {
@@ -351,39 +350,30 @@ export async function giveHiringAccess(
       },
     };
 
-  const firstName = person.fullName.split(/\s+/)[0] || person.fullName;
   const can = allowChange
     ? "see the applicants and their CVs, follow the interview guide, score your interviews and update their status"
     : "see the applicants and open their CVs";
   const intro = [
-    `Hi ${firstName},`,
-    "",
+    `Hi ${firstName(person.fullName)},`,
     `${viewer.fullName} gave you access to the applicants for ${named} at Gamma Developers. You can ${can}.`,
-    "",
     "Their details and CVs are private, so please keep them to yourself.",
   ];
   const subject = `Applicants for ${named} at Gamma Developers`;
 
   let link: string;
-  let body: string;
+  let how: { text?: string; button: string };
   if (person.kind === "team") {
     link =
       ids.length === 1
         ? `${base.origin}/hiring/${ids[0]}`
         : `${base.origin}/hiring`;
-    body = `${[...intro, "", viewer.fullName].join("\n")}\n\nOpen:\n${link}\n`;
+    how = { button: "Open the applicants" };
   } else if (person.activated) {
     link = `${base.origin}/portal/sign-in`;
-    body = withSignInLink(
-      [
-        ...intro,
-        "",
-        "Sign in with this email address and the password you already use.",
-        "",
-        viewer.fullName,
-      ].join("\n"),
-      link,
-    );
+    how = {
+      text: "Sign in with this email address and the password you already use.",
+      button: "Sign in",
+    };
   } else {
     const token = await generatePasswordToken(person.email);
     if (!token.ok)
@@ -399,19 +389,27 @@ export async function giveHiringAccess(
       .from("app_client_users")
       .update({ password_link_pending: true })
       .eq("id", person.id);
-    body = withInviteLink(
-      [
-        ...intro,
-        "",
-        "Set a password using the link below. After that, sign in with this email address and the password you chose.",
-        "",
-        viewer.fullName,
-      ].join("\n"),
-      link,
-    );
+    how = {
+      text: "Set a password first. After that, sign in with this email address and the password you chose.",
+      button: "Set a password",
+    };
   }
 
-  const sent = await sendEmail({ to: person.email, subject, body });
+  const sent = await sendEmail({
+    to: person.email,
+    ...finish(subject, {
+      origin: base.origin,
+      preheader: `${viewer.fullName} gave you access to the applicants for ${named}.`,
+      eyebrow: "Hiring",
+      heading: "You can see the applicants now",
+      intro: [...intro, ...(how.text ? [how.text] : [])],
+      when: null,
+      rows: [],
+      button: { label: how.button, href: link },
+      links: [],
+      quiet: null,
+    }),
+  });
   if (!sent.sent) {
     const why =
       sent.reason === "not-configured"

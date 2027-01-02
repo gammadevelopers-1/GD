@@ -6,6 +6,7 @@ import { Mail, Paperclip, Pencil, Send } from "lucide-react";
 import {
   candidateMail,
   checkMailNow,
+  collectMail,
   disconnectMailbox,
   emailApplicant,
   type MailItem,
@@ -25,6 +26,7 @@ import type {
   Scheduling,
 } from "@/data/hiring";
 import { fileSize } from "@/lib/hiring/fields";
+import { splitQuote } from "@/lib/hiring/quote";
 import { timeAgo } from "@/lib/projects/format";
 import { cn } from "@/lib/utils";
 
@@ -125,26 +127,6 @@ function ConnectMailbox({
       </Button>
     </div>
   );
-}
-
-// "On Tue, 5 Jan 2027, Ali wrote:" and the lines after it are the earlier
-// emails quoted again: folded away.
-function splitQuote(body: string) {
-  const lines = body.split("\n");
-  const at = lines.findIndex(
-    (line, index) =>
-      /^On .{6,200}wrote:\s*$/.test(line.trim()) ||
-      (line.startsWith(">") &&
-        lines
-          .slice(index)
-          .every((rest) => !rest.trim() || rest.startsWith(">"))),
-  );
-  return at > 0
-    ? {
-        fresh: lines.slice(0, at).join("\n").trim(),
-        quoted: lines.slice(at).join("\n"),
-      }
-    : { fresh: body.trim(), quoted: "" };
 }
 
 const plainSubject = (subject: string) =>
@@ -287,9 +269,13 @@ export function MailThread({
 
   useEffect(() => {
     let live = true;
+    let whole = false;
     const look = async () => {
       if (document.hidden) return;
-      if (connected) await checkMailNow().catch(() => null);
+      if (connected && !whole) {
+        whole = true;
+        await collectMail(row.id).catch(() => null);
+      } else if (connected) await checkMailNow().catch(() => null);
       if (live) await load();
     };
     const begin = window.setTimeout(async () => {
@@ -304,7 +290,7 @@ export function MailThread({
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", look);
     };
-  }, [load, connected]);
+  }, [load, connected, row.id]);
 
   useEffect(() => {
     const box = list.current;

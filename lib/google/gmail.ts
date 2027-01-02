@@ -1,5 +1,7 @@
 import "server-only";
 
+import { randomUUID } from "node:crypto";
+
 import {
   GOOGLE_API_BASE,
   GoogleError,
@@ -105,7 +107,9 @@ export function openGmail(refreshToken: string) {
       ),
     history: (startHistoryId: string, pageToken?: string) =>
       call<{
-        history?: { messagesAdded?: { message: { id: string; threadId: string } }[] }[];
+        history?: {
+          messagesAdded?: { message: { id: string; threadId: string } }[];
+        }[];
         historyId?: string;
         nextPageToken?: string;
       }>(
@@ -122,7 +126,8 @@ export function openGmail(refreshToken: string) {
         "GET",
         `/messages/${id}?format=metadata&metadataHeaders=From&metadataHeaders=To&metadataHeaders=Cc`,
       ),
-    message: (id: string) => call<GmailMessage>("GET", `/messages/${id}?format=full`),
+    message: (id: string) =>
+      call<GmailMessage>("GET", `/messages/${id}?format=full`),
     attachment: (messageId: string, attachmentId: string) =>
       call<{ data?: string; size?: number }>(
         "GET",
@@ -144,9 +149,9 @@ const headerOf = (part: Part | undefined, name: string) =>
 
 // "Name <a@b.c>, d@e.f" -> the addresses, lower case.
 export function addressesIn(value: string): string[] {
-  return [...value.matchAll(/[\w.!#$%&'*+/=?^`{|}~-]+@[\w-]+(?:\.[\w-]+)+/g)].map(
-    (match) => match[0].toLowerCase(),
-  );
+  return [
+    ...value.matchAll(/[\w.!#$%&'*+/=?^`{|}~-]+@[\w-]+(?:\.[\w-]+)+/g),
+  ].map((match) => match[0].toLowerCase());
 }
 
 function nameAndAddress(value: string) {
@@ -174,9 +179,21 @@ const decode = (data: string) =>
     "utf8",
   );
 
+// Where mail apps start the quoted earlier email.
+const QUOTE =
+  /<div[^>]+(?:class="?gmail_quote|id="?(?:appendonsend|divRplyFwdMsg))|<blockquote/i;
+
+// For a reply that came without a plain text version.
+function replyText(html: string) {
+  const at = html.search(QUOTE);
+  if (at < 0) return htmlToText(html);
+  const quoted = htmlToText(html.slice(at));
+  return `${htmlToText(html.slice(0, at))}\n\n${quoted.replace(/^/gm, "> ")}`;
+}
+
 function htmlToText(html: string) {
   return html
-    .replace(/<(style|script)[\s\S]*?<\/\1>/gi, "")
+    .replace(/<(style|script|head)\b[\s\S]*?<\/\1>/gi, "")
     .replace(/<br\s*\/?>/gi, "\n")
     .replace(/<\/(p|div|li|tr|h\d)>/gi, "\n")
     .replace(/<[^>]+>/g, "")
@@ -185,12 +202,17 @@ function htmlToText(html: string) {
     .replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">")
     .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
+    .replace(/&[lr]squo;/g, "'")
+    .replace(/&[lr]dquo;/g, '"')
+    .replace(/&#(\d{1,6});/g, (_, code) => String.fromCodePoint(Number(code)))
     .replace(/\n{3,}/g, "\n\n")
     .trim();
 }
 
-function walk(part: Part | undefined, found: { plain: string[]; html: string[]; files: MailAttachment[] }) {
+function walk(
+  part: Part | undefined,
+  found: { plain: string[]; html: string[]; files: MailAttachment[] },
+) {
   if (!part) return;
   const type = (part.mimeType ?? "").toLowerCase();
   if (part.filename && part.body?.attachmentId) {
@@ -209,10 +231,14 @@ function walk(part: Part | undefined, found: { plain: string[]; html: string[]; 
 }
 
 export function readMessage(message: GmailMessage, mailbox: string): ReadMail {
-  const found = { plain: [] as string[], html: [] as string[], files: [] as MailAttachment[] };
+  const found = {
+    plain: [] as string[],
+    html: [] as string[],
+    files: [] as MailAttachment[],
+  };
   walk(message.payload, found);
   const text = (
-    found.plain.join("\n").trim() || htmlToText(found.html.join("\n"))
+    found.plain.join("\n").trim() || replyText(found.html.join("\n"))
   ).slice(0, 50_000);
   const from = fromOf(message);
   return {
@@ -234,13 +260,15 @@ export function readMessage(message: GmailMessage, mailbox: string): ReadMail {
   };
 }
 
-// A plain text email, ready for messages.send.
+// An email ready for messages.send: plain text, with the designed version
+// next to it when there is one.
 export function rawEmail(input: {
   fromName: string;
   from: string;
   to: string;
   subject: string;
   body: string;
+  html?: string;
   inReplyTo?: string | null;
   references?: string | null;
 }) {
@@ -249,19 +277,35 @@ export function rawEmail(input: {
       ? value
       : `=?UTF-8?B?${Buffer.from(value, "utf8").toString("base64")}?=`;
   const clean = (value: string) => value.replace(/[\r\n]+/g, " ").trim();
+  const part = (type: string, text: string) => [
+    `Content-Type: ${type}; charset=UTF-8`,
+    "Content-Transfer-Encoding: base64",
+    "",
+    Buffer.from(text, "utf8").toString("base64").replace(/.{76}/g, "$&\r\n"),
+  ];
+  const boundary = `part-${randomUUID()}`;
   const lines = [
     `From: ${encodeHeader(clean(input.fromName.replace(/["<>(),:;@[\]\\]/g, " ")))} <${clean(input.from)}>`,
     `To: ${clean(input.to)}`,
     `Subject: ${encodeHeader(clean(input.subject))}`,
     ...(input.inReplyTo ? [`In-Reply-To: ${clean(input.inReplyTo)}`] : []),
     ...(input.references || input.inReplyTo
-      ? [`References: ${clean(`${input.references ?? ""} ${input.inReplyTo ?? ""}`)}`]
+      ? [
+          `References: ${clean(`${input.references ?? ""} ${input.inReplyTo ?? ""}`)}`,
+        ]
       : []),
     "MIME-Version: 1.0",
-    "Content-Type: text/plain; charset=UTF-8",
-    "Content-Transfer-Encoding: base64",
-    "",
-    Buffer.from(input.body, "utf8").toString("base64").replace(/.{76}/g, "$&\r\n"),
+    ...(input.html
+      ? [
+          `Content-Type: multipart/alternative; boundary="${boundary}"`,
+          "",
+          `--${boundary}`,
+          ...part("text/plain", input.body),
+          `--${boundary}`,
+          ...part("text/html", input.html),
+          `--${boundary}--`,
+        ]
+      : part("text/plain", input.body)),
   ];
   return Buffer.from(lines.join("\r\n"), "utf8").toString("base64url");
 }

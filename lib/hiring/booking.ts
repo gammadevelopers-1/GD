@@ -3,12 +3,9 @@ import "server-only";
 import {
   addDays,
   dayKey,
-  formatDay,
-  formatRange,
   formatShortDay,
   formatTime,
   listSlots,
-  zoneLabel,
   zonedToUtc,
   type Interval,
   type ScheduleRules,
@@ -18,10 +15,10 @@ import {
   interviewerCalendar,
   noteCalendarHealth,
 } from "@/lib/hiring/calendar";
+import { finish, firstName } from "@/lib/booking/email";
+import { hiringEmail, whenCard, whenText } from "@/lib/hiring/email";
 import {
   emailTexts,
-  fillWords,
-  NO_SENDER,
   type EmailKind,
   type WeekHours,
 } from "@/lib/hiring/fields";
@@ -92,22 +89,6 @@ export const bookingById = (id: string) => fetchBooking(id, true);
 
 export const interviewUrl = (origin: string, token: string) =>
   `${origin}/interview/${token}`;
-
-export function zoneName(at: string | Date, timezone: string) {
-  return timezone === "Asia/Karachi"
-    ? "Pakistan time"
-    : zoneLabel(at, timezone);
-}
-
-export function whenText(
-  booking: Pick<Booking, "startsAt" | "endsAt" | "timezone">,
-) {
-  if (!booking.startsAt || !booking.endsAt) return "";
-  const meeting = { startsAt: booking.startsAt, endsAt: booking.endsAt };
-  return `${formatDay(booking.startsAt, booking.timezone)}, ${formatRange(meeting, booking.timezone)} (${zoneName(booking.startsAt, booking.timezone)})`;
-}
-
-const firstName = (name: string) => name.trim().split(/\s+/)[0] || name;
 
 // Interviews one after the other, from the start of each window.
 function hoursRules(
@@ -429,29 +410,15 @@ function applicantPlace(booking: Booking, origin: string) {
 }
 
 // One of the campaign's emails, filled in for this candidate.
-export function candidateEmail(
+export const candidateEmail = (
   booking: Booking,
   origin: string,
   kind: EmailKind,
-) {
-  const { startsAt, timezone } = booking;
-  const link = interviewUrl(origin, booking.token);
-  const words = {
-    "first name": firstName(booking.candidateName),
-    role: booking.role,
-    interviewer: booking.interviewerName,
-    length: `${booking.durationMinutes} minute`,
-    link,
-    when: whenText(booking),
-    day: startsAt ? formatShortDay(startsAt, timezone) : "",
-    time: startsAt ? formatTime(startsAt, timezone) : "",
-    "meet link": booking.meetUrl ?? "the link is in your calendar invite",
-    "change link": origin ? link : "reply to this email",
-    sender: booking.senderName || NO_SENDER,
-  };
-  const { subject, body } = emailTexts(booking.emails)[kind];
-  return { subject: fillWords(subject, words), body: fillWords(body, words) };
-}
+) =>
+  hiringEmail(emailTexts(booking.emails)[kind], booking, {
+    link: interviewUrl(origin, booking.token),
+    origin,
+  });
 
 // After a booking or a move: the candidate, the interviewer and the bell.
 export async function tellBooked(booking: Booking, moved: boolean) {
@@ -465,13 +432,29 @@ export async function tellBooked(booking: Booking, moved: boolean) {
   const heading = `${booking.candidateName} ${moved ? "moved their interview" : "booked an interview"}`;
   await emailInterviewer({
     to: booking.interviewerEmail,
-    subject: `${heading}: ${formatShortDay(booking.startsAt!, booking.timezone)}, ${formatTime(booking.startsAt!, booking.timezone)}`,
-    body: [
-      `${heading} for ${booking.role}.`,
-      `When: ${when}${booking.meetUrl ? `\nGoogle Meet: ${booking.meetUrl}` : ""}`,
-      "It is on your Google Calendar. The interview guide and the applicant are here:",
-      applicantPlace(booking, origin),
-    ].join("\n\n"),
+    ...finish(
+      `${heading}: ${formatShortDay(booking.startsAt!, booking.timezone)}, ${formatTime(booking.startsAt!, booking.timezone)}`,
+      {
+        origin: origin || null,
+        preheader: `${booking.role}: ${when}`,
+        eyebrow: "Hiring",
+        heading,
+        intro: [
+          `Hi ${firstName(booking.interviewerName)},`,
+          `This is for ${booking.role}. It is on your Google Calendar.`,
+        ],
+        when: whenCard(booking),
+        rows: [],
+        button: {
+          label: "Open the applicant",
+          href: applicantPlace(booking, origin),
+        },
+        links: booking.meetUrl
+          ? [{ label: "Join Google Meet", href: booking.meetUrl }]
+          : [],
+        quiet: null,
+      },
+    ),
   });
   await adminRpc("app_hiring_booking_alert", {
     booking: booking.id,
@@ -502,11 +485,24 @@ export async function tellCancelled(
   const heading = `${booking.candidateName} cancelled their interview`;
   await emailInterviewer({
     to: booking.interviewerEmail,
-    subject: heading,
-    body: [
-      `${heading} for ${booking.role}${when ? ` (${when})` : ""}. It is off your calendar.`,
-      applicantPlace(booking, origin),
-    ].join("\n\n"),
+    ...finish(heading, {
+      origin: origin || null,
+      preheader: `${booking.role}${when ? `: ${when}` : ""}`,
+      eyebrow: "Hiring",
+      heading,
+      intro: [
+        `Hi ${firstName(booking.interviewerName)},`,
+        `This was for ${booking.role}. It is off your calendar.`,
+      ],
+      when: whenCard(booking),
+      rows: [],
+      button: {
+        label: "Open the applicant",
+        href: applicantPlace(booking, origin),
+      },
+      links: [],
+      quiet: null,
+    }),
   });
   await adminRpc("app_hiring_booking_alert", {
     booking: booking.id,

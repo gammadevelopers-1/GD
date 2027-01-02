@@ -27,6 +27,7 @@ import {
   sweepIncoming,
 } from "@/lib/hiring/server";
 import { pushNews } from "@/lib/notifications/push";
+import { finish } from "@/lib/booking/email";
 import { sendEmailQuietly } from "@/lib/notifications/send";
 import { configuredOrigin } from "@/lib/site/origin";
 import {
@@ -236,12 +237,12 @@ export async function POST(req: Request) {
           : []),
       cvName,
       cvSize: bytes.byteLength,
-      link: `${configuredOrigin() ?? ""}/hiring/${result.campaign_id}`,
+      origin: configuredOrigin(),
+      place: `/hiring/${result.campaign_id}/${result.id}`,
     });
     const sent = await sendEmailQuietly({
       to: result.emails,
-      subject: mail.subject,
-      body: mail.body,
+      ...mail,
       replyTo: parsed.value.email,
       fromName: "Gamma Developers Hiring",
     });
@@ -262,35 +263,57 @@ function applicationEmail(
     answers,
     cvName,
     cvSize,
-    link,
+    origin,
+    place,
   }: {
     again: boolean;
     role: string;
     answers: ApplyAnswer[];
     cvName: string;
     cvSize: number;
-    link: string;
+    origin: string | null;
+    place: string;
   },
 ) {
-  const lines = [
-    again
-      ? `${person.fullName} applied again for ${role}. Their newer details and CV replace the older ones.`
-      : `${person.fullName} applied for ${role}.`,
-    "",
-    `Name: ${person.fullName}`,
-    `Email: ${person.email}`,
-    `Phone: ${person.phone}`,
-    person.city ? `City: ${person.city}` : null,
-    person.link ? `Link: ${person.link}` : null,
-    `CV: ${cvName} (${fileSize(cvSize)})`,
-    ...answers.flatMap((item) => ["", item.question, item.answer]),
-    "",
-    `Open it in the dashboard to read the CV: ${link}`,
-    "",
-    "Reply to this email to answer them.",
-  ];
-  return {
-    subject: `${again ? "Updated" : "New"} application: ${person.fullName} for ${role}`,
-    body: lines.filter((line) => line !== null).join("\n"),
-  };
+  const heading = `${person.fullName} ${again ? "applied again" : "applied"} for ${role}`;
+  return finish(
+    `${again ? "Updated" : "New"} application: ${person.fullName} for ${role}`,
+    {
+      origin,
+      preheader: `${person.email}, ${person.phone}`,
+      eyebrow: "Hiring",
+      heading,
+      intro: [
+        ...(again
+          ? ["Their newer details and CV replace the older ones."]
+          : []),
+        "Reply to this email to answer them.",
+      ],
+      when: null,
+      rows: [
+        { label: "Email", value: person.email, href: `mailto:${person.email}` },
+        { label: "Phone", value: person.phone },
+        ...(person.city ? [{ label: "City", value: person.city }] : []),
+        ...(person.link
+          ? [
+              {
+                label: "Link",
+                value: person.link,
+                href: /^https?:/i.test(person.link) ? person.link : undefined,
+              },
+            ]
+          : []),
+        { label: "CV", value: `${cvName} (${fileSize(cvSize)})` },
+        ...answers.map((item) => ({
+          label: item.question,
+          value: item.answer,
+        })),
+      ],
+      button: origin
+        ? { label: "Open the application", href: `${origin}${place}` }
+        : null,
+      links: [],
+      quiet: null,
+    },
+  );
 }

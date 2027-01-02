@@ -6,8 +6,14 @@ import { getViewer } from "@/data/auth";
 import { getClientViewer } from "@/data/portal";
 import type { HiringResult } from "@/data/hiring";
 import { emailCandidate } from "@/lib/hiring/mail";
-import { clearMailbox, openMailbox, syncMailbox } from "@/lib/hiring/mailbox";
+import {
+  clearMailbox,
+  collectWith,
+  openMailbox,
+  syncMailbox,
+} from "@/lib/hiring/mailbox";
 import { refreshCampaign } from "@/lib/hiring/refresh";
+import { pushNews } from "@/lib/notifications/push";
 import { isUuid } from "@/lib/projects/validation";
 import { createClient } from "@/lib/supabase/server";
 import { canChange } from "@/lib/team/tabs";
@@ -112,6 +118,27 @@ export async function emailApplicant(input: {
   if (!result.sent) return fail("The email did not go. Try again in a minute.");
   refreshCampaign(String(applicant.campaign_id));
   return { ok: true, data: null };
+}
+
+// Opening a candidate looks through the whole mailbox for them once.
+export async function collectMail(
+  applicationId: string,
+): Promise<HiringResult<number>> {
+  const found = await applicantOf(applicationId);
+  if (!found) return fail("This applicant is gone.");
+  await checkMailNow();
+  const email = String(found.applicant.email).toLowerCase();
+  const { data } = await found.supabase
+    .from("app_hiring_mail")
+    .select("gmail_id")
+    .eq("candidate_email", email)
+    .limit(1000);
+  const added = await collectWith(
+    email,
+    new Set((data ?? []).map((row) => String(row.gmail_id))),
+  );
+  if (added) await pushNews().catch(() => null);
+  return { ok: true, data: added };
 }
 
 // "Check for new mail": the minute-by-minute check, right now.
