@@ -2,14 +2,16 @@
 
 import { track } from "@vercel/analytics";
 import Link from "next/link";
-import { Check, FileText, UploadCloud, X } from "lucide-react";
+import { Check, ChevronDown, FileText, UploadCloud, X } from "lucide-react";
 import { useRef, useState, type DragEvent, type FormEvent } from "react";
 
 import { putFile } from "@/lib/chat/upload";
 import { careers } from "@/lib/content/careers";
 import {
+  CITIES,
   CV_ACCEPT,
   checkAnswer,
+  checkCity,
   checkCvFile,
   fileSize,
   parseApplication,
@@ -52,8 +54,22 @@ export function ApplyForm({
   const [error, setError] = useState("");
   const [badField, setBadField] = useState<ApplyField | null>(null);
   const [file, setFile] = useState<File | null>(null);
+  const [city, setCity] = useState("");
   const [dragging, setDragging] = useState(false);
   const input = useRef<HTMLInputElement>(null);
+
+  // Said as soon as they pick, before they fill in the rest and upload a CV.
+  function pickCity(next: string) {
+    setCity(next);
+    const problem = checkCity(next);
+    if (problem) {
+      setError(problem);
+      setBadField("city");
+    } else if (badField === "city") {
+      setError("");
+      setBadField(null);
+    }
+  }
 
   function pick(next: File | null) {
     setFile(next);
@@ -159,6 +175,7 @@ export function ApplyForm({
       uploaded.current = null;
       formEl.reset();
       setFile(null);
+      setCity("");
       setDone(true);
       track("Application sent");
     } catch (problem) {
@@ -207,19 +224,54 @@ export function ApplyForm({
       noValidate
       className="relative grid gap-3 sm:gap-3.5 [@media(max-height:760px)]:gap-3"
     >
-      <div>
-        <label className={LABEL} htmlFor="fullName">
-          {form.labels.fullName}
-          <Required />
-        </label>
-        <input
-          id="fullName"
-          name="fullName"
-          autoComplete="name"
-          maxLength={120}
-          placeholder={form.placeholders.fullName}
-          className={ring("fullName")}
-        />
+      <div className="grid gap-3 sm:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] sm:gap-3.5">
+        <div>
+          <label className={LABEL} htmlFor="fullName">
+            {form.labels.fullName}
+            <Required />
+          </label>
+          <input
+            id="fullName"
+            name="fullName"
+            autoComplete="name"
+            maxLength={120}
+            placeholder={form.placeholders.fullName}
+            className={ring("fullName")}
+          />
+        </div>
+        <div>
+          <label className={LABEL} htmlFor="city">
+            {form.labels.city}
+            <Required />
+          </label>
+          <div className="relative">
+            <select
+              id="city"
+              name="city"
+              value={city}
+              onChange={(event) => pickCity(event.target.value)}
+              autoComplete="address-level2"
+              className={cn(
+                ring("city"),
+                "cursor-pointer appearance-none pr-9 [color-scheme:dark] [&>option]:bg-[#202328] [&>option]:text-[#ecece4]",
+                !city && "text-dim-dark/70",
+              )}
+            >
+              <option value="" disabled hidden>
+                {form.placeholders.city}
+              </option>
+              {CITIES.map((name) => (
+                <option key={name} value={name}>
+                  {name}
+                </option>
+              ))}
+            </select>
+            <ChevronDown
+              aria-hidden
+              className="text-dim-dark pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2"
+            />
+          </div>
+        </div>
       </div>
 
       <div className="grid grid-cols-2 gap-3 sm:gap-3.5">

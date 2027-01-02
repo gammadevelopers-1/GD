@@ -7,6 +7,7 @@ import { getViewer, VIEW_ONLY } from "@/data/auth";
 import type { HiringResult } from "@/data/hiring";
 import {
   checkCvFile,
+  LAHORE_ONLY,
   PAKISTAN_ONLY,
   parseApplication,
 } from "@/lib/hiring/fields";
@@ -31,8 +32,8 @@ import {
 import { canChange } from "@/lib/team/tabs";
 
 // Adding someone who sent their CV another way, like WhatsApp (Ghulam,
-// 1 Jan 2027). The same details, CV checks and Pakistan rule as the careers
-// page; no spam limit, no answer needed, and the role may be closed. Only
+// 1 Jan 2027). The same details, CV checks, Pakistan rule and Lahore rule as
+// the careers page; no spam limit, no answer needed, and the role may be closed. Only
 // people with Write on the Hiring tab, checked here and in the database.
 
 const fail = (message: string) => ({ ok: false as const, message });
@@ -59,6 +60,7 @@ export async function startApplicantUpload(
 
 const REFUSED: Record<string, string> = {
   abroad: PAKISTAN_ONLY,
+  city: LAHORE_ONLY,
   denied: VIEW_ONLY,
   missing: "That campaign was not found.",
 };

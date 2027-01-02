@@ -8,13 +8,14 @@ import {
   addApplicant,
   startApplicantUpload,
 } from "@/app/(admin)/hiring/applicant-actions";
-import { FormField } from "@/components/admin/sales/controls";
+import { Choose, FormField } from "@/components/admin/sales/controls";
 import { FormEnd } from "@/components/admin/sales/person-form";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { putFile } from "@/lib/chat/upload";
 import {
+  CITIES,
   CV_ACCEPT,
   CV_MAX_LABEL,
   checkCvFile,
@@ -26,6 +27,11 @@ import { cn } from "@/lib/utils";
 
 // For someone who sent their CV on WhatsApp or anywhere else: the same form
 // as the careers page, filled in from the dashboard.
+
+const CITY_OPTIONS = [
+  { value: "", label: "Pick a city" },
+  ...CITIES.map((city) => ({ value: city, label: city })),
+];
 
 const EMPTY: ApplyInput = {
   fullName: "",
@@ -163,14 +169,13 @@ export function AddApplicantForm({
             className="h-9 md:h-8"
           />
         </FormField>
-        <FormField label="City (optional)" htmlFor="add-city">
-          <Input
+        <FormField label="City (Lahore only)" htmlFor="add-city">
+          <Choose
             id="add-city"
+            label="City"
             value={value.city}
-            onChange={(event) => set("city")(event.target.value)}
-            placeholder="Lahore"
-            maxLength={80}
-            className="h-9 md:h-8"
+            onChange={set("city")}
+            options={CITY_OPTIONS}
           />
         </FormField>
         <FormField label="LinkedIn or portfolio (optional)" htmlFor="add-link">

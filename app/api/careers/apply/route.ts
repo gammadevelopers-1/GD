@@ -4,6 +4,7 @@ import { hashIp } from "@/lib/audit/rate-limit";
 import {
   checkCvFile,
   fileSize,
+  LAHORE_ONLY,
   PAKISTAN_ONLY,
   parseApplication,
   type ApplyField,
@@ -61,6 +62,7 @@ const REFUSED: Record<
     status: 429,
   },
   abroad: { error: PAKISTAN_ONLY, field: "phone", status: 400 },
+  city: { error: LAHORE_ONLY, field: "city", status: 400 },
 };
 
 function fail(error: string, status: number, field?: ApplyField) {

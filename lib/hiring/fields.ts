@@ -114,10 +114,48 @@ export function parseApplication(raw: Record<string, unknown>): Parsed {
     };
   const pakistani = pakistaniPhone(phone);
   if (!pakistani) return { ok: false, error: PAKISTAN_ONLY, field: "phone" };
+  const cityProblem = checkCity(city);
+  if (cityProblem) return { ok: false, error: cityProblem, field: "city" };
   return {
     ok: true,
-    value: { fullName, email, phone: pakistani, city, link, note },
+    value: { fullName, email, phone: pakistani, city: HIRING_CITY, link, note },
   };
+}
+
+// We hire in Lahore only (Ghulam, 2 Jan 2027). The careers form and the
+// dashboard's "Add applicant" ask for the city from the list below, and the
+// database refuses any other city too. Applications from before this have no
+// city; they stay as they are.
+export const HIRING_CITY = "Lahore";
+
+export const LAHORE_ONLY =
+  "We're only accepting candidates based in Lahore right now.";
+
+// What both forms offer. Only HIRING_CITY gets through.
+export const CITIES = [
+  "Lahore",
+  "Karachi",
+  "Islamabad",
+  "Rawalpindi",
+  "Faisalabad",
+  "Multan",
+  "Gujranwala",
+  "Sialkot",
+  "Peshawar",
+  "Quetta",
+  "Hyderabad",
+  "Bahawalpur",
+  "Sargodha",
+  "Sahiwal",
+  "Another city",
+] as const;
+
+// The message to show for a city, or null when it is fine.
+export function checkCity(city: string) {
+  if (!city.trim()) return "Pick a city.";
+  return city.trim().toLowerCase() === HIRING_CITY.toLowerCase()
+    ? null
+    : LAHORE_ONLY;
 }
 
 // We hire from Pakistan only (Ghulam, 1 Jan 2027). The database refuses any
